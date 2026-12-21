@@ -11,7 +11,27 @@ import (
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/audit"
+	"github.com/Orthic-Labs/legion/internal/lgtask"
 )
+
+// Before the single-binary migration, verify RUN read an audit. The task
+// ladder takes no positional arguments. Select by syntax, never by probing
+// whether a path exists or by interpreting a task option's value as a run.
+func verifyTool(args []string, stdin io.Reader, out, errOut io.Writer) int {
+	var rest []string
+	jsonOut := false
+	for _, arg := range args {
+		if arg == "--json" {
+			jsonOut = true
+		} else {
+			rest = append(rest, arg)
+		}
+	}
+	if len(rest) > 0 && (!strings.HasPrefix(rest[0], "-") || rest[0] == "--replay") {
+		return runVerify(rest, out, errOut, jsonOut)
+	}
+	return task(lgtask.RunVerify)(args, stdin, out, errOut)
+}
 
 func verifyArgs(args []string) (run, other string, err error) {
 	bad := fmt.Errorf("Usage: legion audit verify RUN [--replay OTHER_RUN]")

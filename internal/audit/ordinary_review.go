@@ -33,21 +33,27 @@ type ReviewUnit struct {
 
 // ReviewLens is one reviewer lens of the review plan and the units that cover its files.
 type ReviewLens struct {
-	ID       string   `json:"id"`
-	Contract string   `json:"contract"`
-	Files    int      `json:"files"`
-	Units    []string `json:"units"`
+	ID        string   `json:"id"`
+	Questions []string `json:"questions,omitempty"`
+	Contract  string   `json:"contract"`
+	Files     int      `json:"files"`
+	Units     []string `json:"units"`
 }
 
 // ReviewPlan is review.json: the lenses and units a review will cover, fixed before any reviewer runs.
 type ReviewPlan struct {
-	SchemaVersion int          `json:"schemaVersion"`
-	Kind          string       `json:"kind"`
-	FilesDigest   string       `json:"filesDigest"`
-	Sampled       bool         `json:"sampled"`
-	Sample        []string     `json:"sample"`
-	Lenses        []ReviewLens `json:"lenses"`
-	Units         []ReviewUnit `json:"units"`
+	SchemaVersion  int           `json:"schemaVersion"`
+	Kind           string        `json:"kind"`
+	FilesDigest    string        `json:"filesDigest"`
+	Sampled        bool          `json:"sampled"`
+	Sample         []string      `json:"sample"`
+	ChangedFrom    string        `json:"changedFrom,omitempty"`
+	OmittedChanges []string      `json:"omittedChanges,omitempty"`
+	Standards      []unitPath    `json:"standards,omitempty"`
+	Context        []unitPath    `json:"context,omitempty"`
+	Limits         *ReviewLimits `json:"limits,omitempty"`
+	Lenses         []ReviewLens  `json:"lenses"`
+	Units          []ReviewUnit  `json:"units"`
 }
 
 type unitFile struct {
@@ -57,6 +63,7 @@ type unitFile struct {
 	Digest        string     `json:"digest"`
 	FilesDigest   string     `json:"filesDigest"`
 	Files         []unitPath `json:"files"`
+	Context       []unitPath `json:"context,omitempty"`
 }
 
 type unitPath struct {
@@ -97,6 +104,17 @@ func sampleFiles(judged []FrozenFile, n int) []string {
 
 // BuildReviewPlan groups the files of the chosen lenses into units and freezes the plan; a sample limits it to n files.
 func BuildReviewPlan(run string, lensIDs []string, sample int) (ReviewPlan, error) {
+	return PlanReview(run, ReviewOptions{Lenses: lensIDs, Sample: sample})
+}
+
+// PlanReview freezes one repository or explicitly restricted review. Limits
+// affect packing only. They can never reduce a lens's denominator.
+func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
+	lensIDs, sample := opts.Lenses, opts.Sample
+	limits, err := opts.limits()
+	if err != nil {
+		return ReviewPlan{}, err
+	}
 	root, err := OrdinaryRoot(run)
 	if err != nil {
 		return ReviewPlan{}, err
@@ -134,70 +152,89 @@ func BuildReviewPlan(run string, lensIDs []string, sample int) (ReviewPlan, erro
 	for _, f := range judged {
 		scopePaths = append(scopePaths, f.Path)
 	}
-	plan := ReviewPlan{SchemaVersion: 1, Kind: ordinaryReviewPlanKind, FilesDigest: files.Digest, Sample: []string{}}
+	plan := ReviewPlan{SchemaVersion: 1, Kind: ordinaryReviewPlanKind, FilesDigest: files.Digest, Sample: []string{}, Limits: &limits, Standards: reviewStandards(judged)}
+	plan.Context, err = reviewContext(files, opts.Context, opts.Isolate)
+	if err != nil {
+		return ReviewPlan{}, err
+	}
 	if sample > 0 {
 		plan.Sampled, plan.Sample = true, sampleFiles(judged, sample)
 		scopePaths = plan.Sample
 	}
+	if opts.ChangedFrom != "" {
+		plan.ChangedFrom, plan.Sample, plan.OmittedChanges, err = changedReviewFiles(root, opts.ChangedFrom, judged)
+		if err != nil {
+			return ReviewPlan{}, err
+		}
+		plan.Sampled, scopePaths = true, plan.Sample
+	}
 	for _, p := range scopePaths {
 		inScope[p] = true
+	}
+	// An input the host must handle separately still counts in every
+	// applicable lens. It cannot make the rest of its unit unreadable.
+	isolate := map[string]bool{}
+	for _, p := range opts.Isolate {
+		if !inScope[p] {
+			return ReviewPlan{}, fmt.Errorf("file %q is outside the selected review", p)
+		}
+		isolate[p] = true
 	}
 	digests := map[string]string{}
 	for _, f := range files.Files {
 		digests[f.Path] = f.Digest
 	}
-	needed := map[string]bool{}
-	for _, id := range lensIDs {
-		for _, p := range scopes.Lenses[id].Paths {
-			if inScope[p] {
-				needed[p] = true
-			}
-		}
+	boundaries, err := resumeBoundaries(run, opts.Previous)
+	if err != nil {
+		return ReviewPlan{}, err
 	}
-	paths := make([]string, 0, len(needed))
-	for p := range needed {
-		paths = append(paths, p)
-	}
-	sort.Strings(paths)
-	var current *ReviewUnit
-	flush := func() {
-		if current != nil {
-			current.Digest = unitDigest(current.ID, current.Files, digests)
-			plan.Units = append(plan.Units, *current)
-			current = nil
-		}
-	}
-	for _, p := range paths {
-		info, err := os.Stat(filepath.Join(root, filepath.FromSlash(p)))
-		if err != nil {
-			return ReviewPlan{}, fmt.Errorf("%s cannot be read: %w", p, err)
-		}
-		if current != nil && (len(current.Files) >= MaxUnitFiles || current.Bytes+info.Size() > MaxUnitBytes) {
-			flush()
-		}
-		if current == nil {
-			current = &ReviewUnit{ID: fmt.Sprintf("u%03d", len(plan.Units)+1), Files: []string{}}
-		}
-		current.Files = append(current.Files, p)
-		current.Bytes += info.Size()
-	}
-	flush()
+	units := map[string]string{}
+	sizes := map[string]int64{}
 	for _, id := range lensIDs {
 		lens := ReviewLens{ID: id, Contract: scopes.Lenses[id].Contract, Units: []string{}}
-		want := map[string]bool{}
-		for _, p := range scopes.Lenses[id].Paths {
-			if inScope[p] {
-				want[p] = true
-			}
+		lens.Questions, err = reviewQuestions(id)
+		if err != nil {
+			return ReviewPlan{}, err
 		}
-		lens.Files = len(want)
-		for _, u := range plan.Units {
-			for _, p := range u.Files {
-				if want[p] {
-					lens.Units = append(lens.Units, u.ID)
-					break
+		var current ReviewUnit
+		flush := func() {
+			if len(current.Files) == 0 {
+				return
+			}
+			key := unitDigest("", current.Files, digests)
+			uid, exists := units[key]
+			if !exists {
+				uid = fmt.Sprintf("u%03d", len(plan.Units)+1)
+				current.ID = uid
+				current.Digest = plan.packetDigest(uid, current.Files, digests)
+				units[key] = uid
+				plan.Units = append(plan.Units, current)
+			}
+			lens.Units = append(lens.Units, uid)
+			current = ReviewUnit{}
+		}
+		for _, batch := range boundaries[id].batches(scopes.Lenses[id].Paths, inScope) {
+			for _, p := range batch {
+				size, ok := sizes[p]
+				if !ok {
+					info, statErr := os.Lstat(filepath.Join(root, filepath.FromSlash(p)))
+					if statErr != nil || !info.Mode().IsRegular() {
+						return ReviewPlan{}, fmt.Errorf("%s cannot be read as a regular file", p)
+					}
+					size = info.Size()
+					sizes[p] = size
+				}
+				if isolate[p] || len(current.Files) >= limits.Files || current.Bytes+size > limits.Bytes {
+					flush()
+				}
+				current.Files = append(current.Files, p)
+				current.Bytes += size
+				lens.Files++
+				if isolate[p] {
+					flush()
 				}
 			}
+			flush()
 		}
 		plan.Lenses = append(plan.Lenses, lens)
 	}
@@ -212,23 +249,16 @@ func BuildReviewPlan(run string, lensIDs []string, sample int) (ReviewPlan, erro
 		a, _ := json.Marshal(existing)
 		b, _ := json.Marshal(plan)
 		if string(a) != string(b) {
-			return ReviewPlan{}, errors.New("the review plan is already frozen with different lenses or sample; start a new audit run to change it")
+			return ReviewPlan{}, errors.New("the review plan is already frozen with different lenses, limits or scope; start a new audit run to change it")
 		}
 		return existing, nil
 	}
-	if err := os.MkdirAll(filepath.Join(run, "units"), 0o755); err != nil {
-		return ReviewPlan{}, err
-	}
 	for _, u := range plan.Units {
-		doc := unitFile{SchemaVersion: 1, Kind: ordinaryUnitKind, Unit: u.ID, Digest: u.Digest, FilesDigest: files.Digest}
-		for _, p := range u.Files {
-			doc.Files = append(doc.Files, unitPath{Path: p, Digest: digests[p]})
-		}
-		raw, err := json.MarshalIndent(doc, "", "  ")
+		raw, err := plan.packet(u, digests)
 		if err != nil {
 			return ReviewPlan{}, err
 		}
-		if err := writeRunFile(filepath.Join(run, "units"), u.ID+".json", append(raw, '\n')); err != nil {
+		if err := writeReviewFile(run, "units/"+u.ID+".json", raw); err != nil {
 			return ReviewPlan{}, err
 		}
 	}
@@ -270,7 +300,7 @@ func ReadReviewPlan(run string) (ReviewPlan, error) {
 		digests[f.Path] = f.Digest
 	}
 	for _, u := range plan.Units {
-		if unitDigest(u.ID, u.Files, digests) != u.Digest {
+		if plan.packetDigest(u.ID, u.Files, digests) != u.Digest {
 			return ReviewPlan{}, fmt.Errorf("unit %s does not match the frozen file list", u.ID)
 		}
 	}
@@ -279,20 +309,48 @@ func ReadReviewPlan(run string) (ReviewPlan, error) {
 			return ReviewPlan{}, fmt.Errorf("lens id %q is not valid", l.ID)
 		}
 	}
-	return plan, nil
+	if err := validateReviewPlan(plan, files); err != nil {
+		return ReviewPlan{}, err
+	}
+	return plan, checkReviewAssignment(run, plan, files)
+}
+
+// ReviewLocation retains additional source quotes without changing the primary cause.
+type ReviewLocation struct {
+	Path string `json:"path"`
+	Line uint64 `json:"line"`
+	Text string `json:"text"`
+}
+
+func validateReviewLocations(f ReasoningLensFinding, locations []ReviewLocation, sources map[string][]byte) error {
+	if err := ValidateReasoningFinding(f, sources); err != nil {
+		return err
+	}
+	for _, loc := range locations {
+		a := ReasoningAnchor(loc)
+		if !safeReasoningPath(a.Path) || !coversReasoningEvidence(f.Evidence, a) {
+			return errors.New("additional location needs a matching evidence reference")
+		}
+		if err := validateReasoningAnchor(a, sources); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ReviewFinding is a finding that passed the quote check.
 type ReviewFinding struct {
-	ID       string   `json:"id"`
-	Severity string   `json:"severity"`
-	Title    string   `json:"title"`
-	Claim    string   `json:"claim"`
-	Cause    string   `json:"cause"`
-	Path     string   `json:"path"`
-	Line     uint64   `json:"line"`
-	Quote    string   `json:"quote"`
-	Evidence []string `json:"evidence"`
+	Locations    []ReviewLocation `json:"locations,omitempty"`
+	ID           string           `json:"id"`
+	Severity     string           `json:"severity"`
+	Title        string           `json:"title"`
+	Claim        string           `json:"claim"`
+	Cause        string           `json:"cause"`
+	Path         string           `json:"path"`
+	Line         uint64           `json:"line"`
+	Quote        string           `json:"quote"`
+	Evidence     []string         `json:"evidence"`
+	Reproduction string           `json:"reproduction,omitempty"`
 }
 
 // RejectedFinding is a finding the audit refused, with the reason.
@@ -311,11 +369,49 @@ type ReviewRecord struct {
 	Files         []string          `json:"files"`
 	Findings      []ReviewFinding   `json:"findings"`
 	Rejected      []RejectedFinding `json:"rejected"`
+	ResumedFrom   string            `json:"resumedFrom,omitempty"`
+	Topics        map[string]string `json:"topics,omitempty"`
+}
+
+// A retained topic note is a reviewer's statement about the current unit.
+// It never certifies a scanner. Older records may carry no topic notes.
+func validateTopicNotes(lens ReviewLens, notes map[string]string) error {
+	if notes == nil {
+		return nil
+	}
+	if lens.ID != "reasoning.security" || len(notes) == 0 {
+		return errors.New("topic notes require the security lens and its full question set")
+	}
+	expected := 0
+	for _, question := range lens.Questions {
+		id, _, ok := strings.Cut(question, " — ")
+		if !ok || !strings.HasPrefix(id, "security.") {
+			continue
+		}
+		expected++
+		note := strings.TrimSpace(notes[id])
+		if note == "" || len(note) > 4096 {
+			return fmt.Errorf("missing or oversized topic note for %s", id)
+		}
+	}
+	if len(notes) != expected {
+		return errors.New("topic notes do not match the frozen questions")
+	}
+	return nil
 }
 
 var severityWords = map[string]bool{"critical": true, "high": true, "medium": true, "low": true}
 
-// IngestLensResult records one reviewer result; a finding with a bad quote is rejected alone, a result for the wrong unit whole.
+// RefusedResultError lists every finding that kept a reviewer result from being stored; the reviewer corrects them and submits again.
+type RefusedResultError struct {
+	Rejected []RejectedFinding
+}
+
+func (e *RefusedResultError) Error() string {
+	return fmt.Sprintf("%d finding(s) refused, nothing stored: correct or drop them and submit the result again", len(e.Rejected))
+}
+
+// IngestLensResult stores one reviewer result only when every finding passes, so a bad quote costs a resubmission, never the review.
 func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 	root, err := OrdinaryRoot(run)
 	if err != nil {
@@ -362,8 +458,16 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 		return ReviewRecord{}, fmt.Errorf("unit %s was already ingested for %s", unit.ID, lens.ID)
 	}
 	byPath := map[string]FrozenFile{}
+	digests := map[string]string{}
 	for _, f := range files.Files {
 		byPath[f.Path] = f
+		digests[f.Path] = f.Digest
+	}
+	if err := plan.checkPacket(run, *unit, digests); err != nil {
+		return ReviewRecord{}, err
+	}
+	if err := plan.checkContext(root, byPath); err != nil {
+		return ReviewRecord{}, err
 	}
 	unitFiles := make([]FrozenFile, 0, len(unit.Files))
 	for _, p := range unit.Files {
@@ -375,11 +479,16 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 	}
 	var top struct {
 		Findings []map[string]json.RawMessage `json:"findings"`
+		Topics   map[string]string            `json:"topics"`
 	}
 	if err := json.Unmarshal(raw, &top); err != nil || len(top.Findings) != len(result.Findings) {
 		return ReviewRecord{}, errors.New("findings cannot be read twice")
 	}
 	record := ReviewRecord{SchemaVersion: 1, Kind: ordinaryReviewKind, Lens: lens.ID, Unit: unit.ID, PacketDigest: unit.Digest, Files: unit.Files, Findings: []ReviewFinding{}, Rejected: []RejectedFinding{}}
+	if err := validateTopicNotes(*lens, top.Topics); err != nil {
+		return ReviewRecord{}, err
+	}
+	record.Topics = top.Topics
 	inUnit := map[string]bool{}
 	for _, p := range unit.Files {
 		inUnit[p] = true
@@ -393,7 +502,12 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 			reject("the quote is in a file outside this unit")
 			continue
 		}
-		if err := ValidateReasoningFinding(f, sources); err != nil {
+		var locations []ReviewLocation
+		if raw, ok := extra["locations"]; ok && (json.Unmarshal(raw, &locations) != nil || locations == nil) {
+			reject("locations must be an array of source quotes")
+			continue
+		}
+		if err := validateReviewLocations(f, locations, sources); err != nil {
 			reject(err.Error())
 			continue
 		}
@@ -410,16 +524,22 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 			continue
 		}
 		cause, _ := rawString(extra["cause"])
-		record.Findings = append(record.Findings, ReviewFinding{ID: f.ID, Severity: severity, Title: strings.TrimSpace(title), Claim: strings.TrimSpace(claim), Cause: strings.TrimSpace(cause), Path: f.Anchor.Path, Line: f.Anchor.Line, Quote: f.Anchor.Text, Evidence: f.Evidence})
+		reproduction, _ := rawString(extra["reproduction"])
+		kind, _ := rawString(extra["kind"])
+		if (kind == "bug" || lens.ID == "reasoning.correctness") && strings.TrimSpace(reproduction) == "" {
+			reject("a bug needs a reproducing command or test")
+			continue
+		}
+		record.Findings = append(record.Findings, ReviewFinding{Locations: locations, ID: f.ID, Severity: severity, Title: strings.TrimSpace(title), Claim: strings.TrimSpace(claim), Cause: strings.TrimSpace(cause), Path: f.Anchor.Path, Line: f.Anchor.Line, Quote: f.Anchor.Text, Evidence: f.Evidence, Reproduction: strings.TrimSpace(reproduction)})
+	}
+	if len(record.Rejected) > 0 {
+		return record, &RefusedResultError{Rejected: record.Rejected}
 	}
 	out, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
 		return ReviewRecord{}, err
 	}
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return ReviewRecord{}, err
-	}
-	return record, writeRunFile(filepath.Dir(target), unit.ID+".json", append(out, '\n'))
+	return record, writeReviewFile(run, "reviews/"+lens.ID+"/"+unit.ID+".json", append(out, '\n'))
 }
 
 // ReadReviewRecords reads every accepted reviewer result of a run, in lens then unit order.
@@ -436,7 +556,7 @@ func ReadReviewRecords(run string) ([]ReviewRecord, error) {
 			return nil, err
 		}
 		var r ReviewRecord
-		if err := json.Unmarshal(raw, &r); err != nil || r.Kind != ordinaryReviewKind {
+		if err := json.Unmarshal(raw, &r); err != nil || r.Kind != ordinaryReviewKind || r.SchemaVersion != 1 || filepath.Base(path) != r.Unit+".json" || filepath.Base(filepath.Dir(path)) != r.Lens {
 			return nil, fmt.Errorf("%s is not a review record", path)
 		}
 		records = append(records, r)
@@ -446,24 +566,28 @@ func ReadReviewRecords(run string) ([]ReviewRecord, error) {
 
 // GroupMember is one finding inside a group.
 type GroupMember struct {
-	Lens     string `json:"lens"`
-	Unit     string `json:"unit"`
-	Finding  string `json:"finding"`
-	Severity string `json:"severity"`
-	Title    string `json:"title"`
-	Claim    string `json:"claim"`
-	Line     uint64 `json:"line"`
-	Quote    string `json:"quote"`
+	Locations    []ReviewLocation `json:"locations,omitempty"`
+	Lens         string           `json:"lens"`
+	Unit         string           `json:"unit"`
+	Finding      string           `json:"finding"`
+	Severity     string           `json:"severity"`
+	Title        string           `json:"title"`
+	Claim        string           `json:"claim"`
+	Line         uint64           `json:"line"`
+	Quote        string           `json:"quote"`
+	Reproduction string           `json:"reproduction,omitempty"`
 }
 
 // FindingGroup collects the findings that name one file and one root cause. It is challenged once.
 type FindingGroup struct {
-	ID       string        `json:"id"`
-	Path     string        `json:"path"`
-	Cause    string        `json:"cause"`
-	Severity string        `json:"severity"`
-	Digest   string        `json:"digest"`
-	Members  []GroupMember `json:"members"`
+	ID          string        `json:"id"`
+	Path        string        `json:"path"`
+	Cause       string        `json:"cause"`
+	Severity    string        `json:"severity"`
+	Digest      string        `json:"digest"`
+	Members     []GroupMember `json:"members"`
+	MergedFrom  []string      `json:"mergedFrom,omitempty"`
+	MergeReason string        `json:"mergeReason,omitempty"`
 }
 
 var spaceRun = regexp.MustCompile(`\s+`)
@@ -492,7 +616,7 @@ func GroupFindings(records []ReviewRecord) []FindingGroup {
 			if severityRank(f.Severity) > severityRank(g.Severity) {
 				g.Severity = f.Severity
 			}
-			g.Members = append(g.Members, GroupMember{Lens: r.Lens, Unit: r.Unit, Finding: f.ID, Severity: f.Severity, Title: f.Title, Claim: f.Claim, Line: f.Line, Quote: f.Quote})
+			g.Members = append(g.Members, GroupMember{Locations: f.Locations, Lens: r.Lens, Unit: r.Unit, Finding: f.ID, Severity: f.Severity, Title: f.Title, Claim: f.Claim, Line: f.Line, Quote: f.Quote, Reproduction: f.Reproduction})
 		}
 	}
 	sort.Strings(keys)
@@ -507,7 +631,9 @@ func GroupFindings(records []ReviewRecord) []FindingGroup {
 		h := sha256.New()
 		fmt.Fprintf(h, "%s\n%s\n", g.Path, g.Cause)
 		for _, m := range g.Members {
-			fmt.Fprintf(h, "%s/%s/%s\t%d\t%s\t%s\n", m.Lens, m.Unit, m.Finding, m.Line, m.Severity, m.Quote)
+			raw, _ := json.Marshal(m)
+			h.Write(raw)
+			h.Write([]byte{'\n'})
 		}
 		g.Digest = "sha256:" + hex.EncodeToString(h.Sum(nil))
 		out = append(out, *g)
@@ -524,6 +650,7 @@ const (
 
 // ChallengeRecord is the accepted challenge of one group.
 type ChallengeRecord struct {
+	Status        string           `json:"status,omitempty"`
 	SchemaVersion int              `json:"schemaVersion"`
 	Kind          string           `json:"kind"`
 	Group         string           `json:"group"`
@@ -543,6 +670,7 @@ type challengeInput struct {
 	SchemaVersion int    `json:"schemaVersion"`
 	Kind          string `json:"kind"`
 	Groups        []struct {
+		Status   string `json:"status,omitempty"`
 		Group    string `json:"group"`
 		Digest   string `json:"digest"`
 		Verdict  string `json:"verdict"`
@@ -553,6 +681,27 @@ type challengeInput struct {
 			Text string `json:"text"`
 		} `json:"disproof"`
 	} `json:"groups"`
+}
+
+// Disagreement is separate from confidence. Never hide a second location.
+func validChallengeStatus(g FindingGroup, verdict, status string) bool {
+	if status == "" {
+		return true
+	}
+	if status != "disputed" || verdict != ChallengeUncertain || len(g.Members) < 2 {
+		return false
+	}
+	first := g.Members[0]
+	different := false
+	for _, m := range g.Members {
+		if m.Line == 0 || m.Line != first.Line {
+			return false
+		}
+		if m.Lens != first.Lens {
+			different = true
+		}
+	}
+	return different
 }
 
 // IngestChallenge records a second agent's verdict on groups; a refutation counts only with a disproof quote that passes the check.
@@ -569,8 +718,12 @@ func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 	if err != nil {
 		return ChallengeOutcome{}, err
 	}
+	current, err := reviewedGroups(run, files, records)
+	if err != nil {
+		return ChallengeOutcome{}, err
+	}
 	groups := map[string]FindingGroup{}
-	for _, g := range GroupFindings(records) {
+	for _, g := range current {
 		groups[g.ID] = g
 	}
 	var in challengeInput
@@ -597,6 +750,9 @@ func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 		case c.Verdict != ChallengeConfirmed && c.Verdict != ChallengeRefuted && c.Verdict != ChallengeUncertain:
 			reject("verdict must be confirmed, refuted or uncertain")
 			continue
+		case !validChallengeStatus(g, c.Verdict, c.Status):
+			reject("disputed requires uncertainty and different lenses at one location")
+			continue
 		case strings.TrimSpace(c.Reason) == "":
 			reject("a reason is required")
 			continue
@@ -606,7 +762,7 @@ func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 			reject("the group was already challenged")
 			continue
 		}
-		record := ChallengeRecord{SchemaVersion: 1, Kind: ordinaryChallengeKind, Group: g.ID, Digest: g.Digest, Verdict: c.Verdict, Reason: strings.TrimSpace(c.Reason)}
+		record := ChallengeRecord{SchemaVersion: 1, Kind: ordinaryChallengeKind, Group: g.ID, Digest: g.Digest, Status: c.Status, Verdict: c.Verdict, Reason: strings.TrimSpace(c.Reason)}
 		if c.Verdict == ChallengeRefuted {
 			if c.Disproof == nil {
 				reject("a refutation needs a disproof quote")
@@ -633,10 +789,7 @@ func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 		if err != nil {
 			return ChallengeOutcome{}, err
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return ChallengeOutcome{}, err
-		}
-		if err := writeRunFile(filepath.Dir(target), g.ID+".json", append(doc, '\n')); err != nil {
+		if err := writeReviewFile(run, "challenges/"+g.ID+".json", append(doc, '\n')); err != nil {
 			return ChallengeOutcome{}, err
 		}
 		out.Recorded = append(out.Recorded, g.ID)
@@ -657,7 +810,7 @@ func ReadChallengeRecords(run string) (map[string]ChallengeRecord, error) {
 			return nil, err
 		}
 		var r ChallengeRecord
-		if err := json.Unmarshal(raw, &r); err != nil || r.Kind != ordinaryChallengeKind {
+		if err := json.Unmarshal(raw, &r); err != nil || r.Kind != ordinaryChallengeKind || r.SchemaVersion != 1 || filepath.Base(path) != r.Group+".json" {
 			return nil, fmt.Errorf("%s is not a challenge record", path)
 		}
 		out[r.Group] = r

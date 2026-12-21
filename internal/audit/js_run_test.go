@@ -68,6 +68,10 @@ func TestJSBoundedSourceRejectsEscapeAndOversize(t *testing.T) {
 		}
 	}
 	write("ok.js", []byte("source"))
+	write("bundle.js", make([]byte, MaxJudgedFileBytes))
+	if data, err := readJSBounded(root, "bundle.js"); err != nil || len(data) != MaxJudgedFileBytes {
+		t.Fatalf("judged bundle missing: %d, %v", len(data), err)
+	}
 	write("large.js", make([]byte, jsRunMaxSource+1))
 	if b, e := readJSBounded(root, "ok.js"); e != nil || string(b) != "source" {
 		t.Fatal(e)

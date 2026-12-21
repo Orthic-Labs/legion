@@ -2,6 +2,8 @@ package audit
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -44,5 +46,27 @@ func TestQualifyToolTimeout(t *testing.T) {
 	got := QualifyTool(context.Background(), "slow", "/bin/sh", []string{"-c", "sleep 1"}, 10*time.Millisecond)
 	if got.Status != ToolTimeout {
 		t.Fatalf("status = %q", got.Status)
+	}
+}
+
+func TestLicenseCheckerVersionProtocolIsToolSpecific(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX tool protocol fixture")
+	}
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "license-checker")
+	for _, tc := range []struct {
+		name, output string
+		ok           bool
+	}{
+		{"license-checker", "25.0.1", true}, {"license-checker", "unexpected failure", false}, {"another", "25.0.1", false},
+	} {
+		if err := os.WriteFile(exe, []byte("#!/bin/sh\necho '"+tc.output+"' >&2\nexit 1\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		q := QualifyTool(context.Background(), tc.name, exe, nil, 0)
+		if (q.Status == ToolAvailable) != tc.ok || q.Probe.ExitCode == nil || *q.Probe.ExitCode != 1 {
+			t.Fatalf("%s: %+v", tc.name, q)
+		}
 	}
 }

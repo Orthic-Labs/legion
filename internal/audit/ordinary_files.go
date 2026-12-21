@@ -19,7 +19,7 @@ const (
 	// OrdinaryFilesKind names the frozen file list of an ordinary audit run.
 	OrdinaryFilesKind = "legion-audit-files"
 	// MaxJudgedFileBytes is the largest file a reviewer is asked to read.
-	MaxJudgedFileBytes = 256 << 10
+	MaxJudgedFileBytes = 1 << 20
 	binarySniffBytes   = 8000
 )
 
@@ -148,6 +148,11 @@ func ReadFrozenFiles(dir string) (FrozenFiles, error) {
 	if frozenFilesDigest(files.Files) != files.Digest {
 		return FrozenFiles{}, errors.New("files.json digest does not match its list")
 	}
+	for i, f := range files.Files {
+		if !safeReasoningPath(f.Path) || !filepath.IsLocal(filepath.FromSlash(f.Path)) || i > 0 && files.Files[i-1].Path >= f.Path {
+			return FrozenFiles{}, fmt.Errorf("files.json has a non-local, duplicate or out-of-order path at entry %d", i)
+		}
+	}
 	return files, nil
 }
 
@@ -180,15 +185,23 @@ func ObserveGitFacts(ctx context.Context, root string) GitFacts {
 func ReadJudgedSources(root string, files []FrozenFile) (map[string][]byte, error) {
 	out := make(map[string][]byte, len(files))
 	for _, f := range files {
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f.Path)))
+		if !safeReasoningPath(f.Path) || !f.Judged {
+			return nil, fmt.Errorf("unjudged or unsafe source path %q", f.Path)
+		}
+		data, err := os.OpenInRoot(root, filepath.FromSlash(f.Path))
 		if err != nil {
 			return nil, fmt.Errorf("%s cannot be read: %w", f.Path, err)
 		}
-		sum := sha256.Sum256(data)
+		source, err := io.ReadAll(io.LimitReader(data, MaxJudgedFileBytes+1))
+		data.Close()
+		if err != nil || len(source) > MaxJudgedFileBytes {
+			return nil, fmt.Errorf("%s is unreadable or exceeds the review limit", f.Path)
+		}
+		sum := sha256.Sum256(source)
 		if "sha256:"+hex.EncodeToString(sum[:]) != f.Digest {
 			return nil, fmt.Errorf("%s changed since the file list was frozen", f.Path)
 		}
-		out[f.Path] = data
+		out[f.Path] = source
 	}
 	return out, nil
 }

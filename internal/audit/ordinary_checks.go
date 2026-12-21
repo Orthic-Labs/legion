@@ -48,13 +48,15 @@ type ToolFinding struct {
 
 // ToolRecord says which tool ran for a check, which command, how it ended and where its output is.
 type ToolRecord struct {
-	Check    string   `json:"check"`
-	Name     string   `json:"name"`
-	Status   string   `json:"status"`
-	Version  string   `json:"version,omitempty"`
-	Command  []string `json:"command"`
-	ExitCode *int     `json:"exitCode"`
-	Output   string   `json:"output,omitempty"`
+	Inputs    []string `json:"inputs,omitempty"`
+	Directory string   `json:"directory,omitempty"`
+	Check     string   `json:"check"`
+	Name      string   `json:"name"`
+	Status    string   `json:"status"`
+	Version   string   `json:"version,omitempty"`
+	Command   []string `json:"command"`
+	ExitCode  *int     `json:"exitCode"`
+	Output    string   `json:"output,omitempty"`
 }
 
 // OrdinaryCheckInput is everything the status table is built from.
@@ -135,13 +137,22 @@ func BuildCheckRows(in OrdinaryCheckInput) ([]CheckRow, []ToolFinding, error) {
 		rows = append(rows, row)
 		findings = append(findings, found...)
 	}
+	for _, id := range SourceCoverageChecks() {
+		o, ok := in.Tools[id]
+		if !ok {
+			return nil, nil, fmt.Errorf("missing source accounting for %s", id)
+		}
+		row, found := rowFromTool(PlannedProvider{ID: id, Required: true, DenominatorCount: o.Files}, "source", o)
+		rows = append(rows, row)
+		findings = append(findings, found...)
+	}
 	for _, id := range GoToolChecks {
 		o := in.Tools[id]
 		if !o.Active {
 			rows = append(rows, CheckRow{ID: id, Kind: "tool", Status: CheckNA, Reason: "no go.mod in this repository"})
 			continue
 		}
-		row, found := rowFromTool(PlannedProvider{ID: id}, "tool", o)
+		row, found := rowFromTool(PlannedProvider{ID: id, DenominatorCount: o.Files}, "tool", o)
 		rows = append(rows, row)
 		findings = append(findings, found...)
 	}
@@ -156,6 +167,10 @@ const (
 
 func rowFromTool(p PlannedProvider, kind string, o ToolOutcome) (CheckRow, []ToolFinding) {
 	row := CheckRow{ID: p.ID, Kind: kind, Required: p.Required, Files: p.DenominatorCount, Evidence: o.Evidence, Findings: len(o.Findings)}
+	if !o.Active && o.NoMatch {
+		row.Status, row.Reason, row.Files = CheckNA, o.Reason, 0
+		return row, nil
+	}
 	if len(o.Gaps) == 0 {
 		row.Status = CheckChecked
 		return row, o.Findings
@@ -163,6 +178,9 @@ func rowFromTool(p PlannedProvider, kind string, o ToolOutcome) (CheckRow, []Too
 	row.Status, row.Gaps, row.Reason, row.Close = CheckGap, o.Gaps, o.Reason, o.Close
 	if !contains(o.Gaps, GapToolHeld) && !contains(o.Gaps, GapNoToolInput) {
 		row.Rerun = "legion audit " + FolderToken
+		if row.Close == "" {
+			row.Close = toolRecovery(row.ID, row.Gaps)
+		}
 	}
 	return row, o.Findings
 }
@@ -194,7 +212,7 @@ func gateBackedRow(p PlannedProvider, kind, gateID string, in OrdinaryCheckInput
 	if !in.GateOn {
 		row.Status, row.Gaps = CheckGap, []string{"no-gate-configured"}
 		row.Rerun = "legion audit " + FolderToken
-		row.Close = "the audit never runs a build or a test: add a .gate.toml, run the gate (gate build " + FolderToken + "), then rerun the audit"
+		row.Close = "configure the gate and run gate build " + FolderToken + " --workspace <name> for each workspace, then rerun the audit"
 		return row
 	}
 	g, ok := in.Gate[gateID]
@@ -276,6 +294,10 @@ func rowFromOutcome(p PlannedProvider, kind string, o ProviderOutcome, extras []
 	if kind == "reviewer" {
 		row.Rerun = "legion audit units " + RunToken + " --lens " + p.ID
 	}
+	if p.ID == visualProviderID {
+		row.Rerun = "legion audit " + FolderToken + " --visual-spec <spec.json>"
+		row.Close = "supply captures & approved baselines for each expected case, then run " + row.Rerun
+	}
 	for _, g := range row.Gaps {
 		if advice := GapAdvice(g); advice != "" {
 			row.Close = advice
@@ -293,13 +315,57 @@ func truncateReason(s string) string {
 	return s
 }
 
+// A rerun alone cannot repair a missing input. Name the evidence the next
+// attempt needs without directing the audit to execute a project script.
+func toolRecovery(id string, gaps []string) string {
+	step := ""
+	for _, g := range gaps {
+		switch {
+		case strings.HasPrefix(g, "node-modules-missing:"):
+			step = "restore the installed dependency tree matching each package and lockfile"
+		case strings.HasPrefix(g, "no-lockfile:"):
+			step = "supply each selected package's matching lockfile"
+		case strings.HasPrefix(g, "nginx-"):
+			step = "resolve the recorded include, syntax or scope problem in the Nginx inputs"
+		case g == "trivy-unexamined-inputs":
+			step = "compare Trivy targets with the recorded input list, account for unsupported configuration files"
+		case strings.HasSuffix(g, "-output-unreadable"):
+			step = "check the saved scanner output and provide a complete report in the supported format"
+		case strings.Contains(g, "-exit-") || strings.HasSuffix(g, "-timeout"):
+			step = "inspect the failing invocation and its saved output, then resolve the tool error"
+		}
+		if step != "" {
+			break
+		}
+	}
+	if id == "supply-chain.license-sbom-provenance" {
+		step = "supply the license, SPDX or CycloneDX inventory and provenance for this tree"
+	}
+	if step == "" {
+		return ""
+	}
+	return step + " and rerun legion audit " + FolderToken
+}
+
 // GapAdvice names the step that closes a gap, or returns "" when no command closes it yet.
 func GapAdvice(gap string) string {
 	switch {
+	case gap == "docs-claim-authority-unverified", strings.HasPrefix(gap, "docs-without-verified-authority:"):
+		return "supply audit/docs.contract.json from the gate with each document, baseline and consumer quote, then rerun legion audit " + FolderToken
+	case gap == "code.python:python-zero-files-selected":
+		return "supply the Python source for the selected project or account for the unsupported inputs, then rerun legion audit " + FolderToken
 	case gap == "shellcheck-tool-unavailable":
 		return "install ShellCheck (brew install shellcheck, apt install shellcheck or scoop install shellcheck), then rerun: legion audit " + FolderToken
 	case gap == "ruff-tool-unavailable":
 		return "install Ruff (pipx install ruff or brew install ruff), then rerun: legion audit " + FolderToken
+	case gap == "gate-report-missing:code.python", strings.HasPrefix(gap, "python-") && strings.HasSuffix(gap, "-result-required"):
+		return "export audit/code.python.json from the gate with each required phase and environment, then rerun legion audit " + FolderToken
+	case gap == "policy-denominator-zero", gap == "unavailable:artifact-not-produced:governance.policy":
+		return "supply verified policy records with owner, evidence and expiry, then rerun legion audit " + FolderToken
+	case gap == "ownership-scan-declaration-missing":
+		return "supply the host ownership declaration and its scan evidence, then rerun legion audit " + FolderToken
+	case strings.HasPrefix(gap, "imported-sarif-"):
+		return "supply a SARIF 2.1.0 report under reports/ with producer and scope evidence, then rerun legion audit " + FolderToken
 	case gap == "biome-asset-unavailable":
 		return "pass an absolute path to a pinned Biome distribution: legion audit " + FolderToken + " --biome-asset <path>"
 	case gap == "oxlint-asset-unavailable":
@@ -397,5 +463,5 @@ func Fill(s, folder, run string) string {
 }
 
 func tableCell(s string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(s, "|", "\\|"), "\n", " ")
+	return reportText(s)
 }

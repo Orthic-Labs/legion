@@ -163,6 +163,56 @@ func TestOrdinaryAuditAReadableScannerReportIsCheckedWithoutAReviewer(t *testing
 	}
 }
 
+func TestOrdinaryPythonNeedsSourceOrProjectEvidence(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("PATH", t.TempDir())
+	write := func(name, data string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("entry.ts", "export const ready = true;\n")
+	write("package.json", "{\"name\":\"ordinary-example\"}\n")
+	plain := readFacts(t, newRun(t, root))
+	if row := mustRow(t, plain, "code.python"); row.Status != audit.CheckNA || row.Reason == "" {
+		t.Fatalf("no Python inputs: %+v", row)
+	}
+	if row := mustRow(t, plain, "supply-chain.license-sbom-provenance"); row.Status != audit.CheckGap || !strings.Contains(row.Close, "CycloneDX") {
+		t.Fatalf("need a concrete recovery step: %+v", row)
+	}
+	write("pyproject.toml", "[project]\nname = 'sample'\n")
+	row := mustRow(t, readFacts(t, newRun(t, root)), "code.python")
+	if row.Status != audit.CheckGap || !strings.Contains(row.Close, "Python source") {
+		t.Fatalf("configured Python must remain visible: %+v", row)
+	}
+	write("entry.py", "print(1)\n")
+	row = mustRow(t, readFacts(t, newRun(t, root)), "code.python")
+	if row.Status != audit.CheckGap || !contains(row.Gaps, "ruff-tool-unavailable") {
+		t.Fatalf("Python source without Ruff: %+v", row)
+	}
+}
+
+func TestOrdinaryGoToolsCountAllNestedModuleInputsEvenWhenUnavailable(t *testing.T) {
+	root := t.TempDir()
+	for _, folder := range []string{"qa", "nested/utility"} {
+		dir := filepath.Join(root, folder)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.test/"+folder+"\n\ngo 1.22\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", t.TempDir())
+	facts := readFacts(t, newRun(t, root))
+	for _, id := range []string{"go.staticcheck", "go.govulncheck"} {
+		if row := mustRow(t, facts, id); row.Files != 2 || row.Status != audit.CheckGap {
+			t.Errorf("%s should name two missing module checks, got %+v", id, row)
+		}
+	}
+}
+
 func TestOrdinaryAuditEveryApplicableCheckAppearsExactlyOnce(t *testing.T) {
 	for _, name := range []string{"service", "app"} {
 		t.Run(name, func(t *testing.T) {
@@ -173,6 +223,9 @@ func TestOrdinaryAuditEveryApplicableCheckAppearsExactlyOnce(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := map[string]bool{"gate.preflight": true, "gate.build": true, "gate.tests": true, "go.staticcheck": true, "go.govulncheck": true}
+			for _, id := range []string{"generic.source-accounting", "native.family-suite", "code.c-family", "code.php-ruby"} {
+				want[id] = true
+			}
 			for _, spec := range specs {
 				if spec.Selectable {
 					want[spec.ID] = true
@@ -392,19 +445,22 @@ func TestIngestRejectsAnAlteredOrTooShortQuote(t *testing.T) {
 		findingJSON("other-line", "high", "cause d", "main.go", line+1, text),
 	)
 	code, doc, diag := ingestResult(t, run, lens, path)
-	if code != 0 || doc == nil {
+	if code != 2 || doc == nil || doc["stored"] != false {
 		t.Fatalf("code=%d doc=%v stderr=%s", code, doc, diag)
 	}
-	result := doc["results"].([]any)[0].(map[string]any)
-	if result["accepted"] != float64(1) {
-		t.Fatalf("accepted %v findings, want 1", result["accepted"])
-	}
 	rejected := map[string]bool{}
-	for _, raw := range result["rejected"].([]any) {
+	for _, raw := range doc["rejected"].([]any) {
 		rejected[raw.(map[string]any)["id"].(string)] = true
 	}
 	if len(rejected) != 3 || !rejected["altered"] || !rejected["short"] || !rejected["other-line"] {
 		t.Fatalf("rejected %v, want altered, short and other-line", rejected)
+	}
+	if records, err := audit.ReadReviewRecords(run); err != nil || len(records) != 0 {
+		t.Fatalf("a refused result was stored: %+v, err %v", records, err)
+	}
+	fixed := writeLensResult(t, t.TempDir(), lens, plan, unit, findingJSON("ok", "high", "cause a", "main.go", line, text))
+	if code, doc, diag := ingestResult(t, run, lens, fixed); code != 0 || doc["results"].([]any)[0].(map[string]any)["accepted"] != float64(1) {
+		t.Fatalf("corrected result: code=%d doc=%v stderr=%s", code, doc, diag)
 	}
 	records, err := audit.ReadReviewRecords(run)
 	if err != nil || len(records) != 1 || len(records[0].Findings) != 1 || records[0].Findings[0].ID != "ok" {
@@ -541,6 +597,14 @@ func TestJourneyServiceRepository(t *testing.T) {
 	var verified map[string]any
 	if err := json.Unmarshal(out.Bytes(), &verified); err != nil || verified["status"] != "consistent" || verified["releaseApproval"] != false || verified["signing"] != "none" {
 		t.Fatalf("verify: %v %s", err, out.String())
+	}
+	var legacy, legacyErr bytes.Buffer
+	if code := Run([]string{"verify", "--json", run}, &legacy, &legacyErr); code != 2 || !bytes.Equal(out.Bytes(), legacy.Bytes()) {
+		t.Fatalf("verify RUN returned different ordinary evidence: exit %d, %s", code, legacyErr.String())
+	}
+	legacyErr.Reset()
+	if code := Run([]string{"verify", "--json", "--status", "--for", "invalid"}, &legacy, &legacyErr); code != 2 || !strings.Contains(legacyErr.String(), "lg-verify") {
+		t.Fatalf("task flags changed owner: exit %d, %s", code, legacyErr.String())
 	}
 	out.Reset()
 	if code := Run([]string{"audit", "gate", "--run", run, "--profile", "release"}, &out, &errOut); code != 2 {
@@ -694,7 +758,9 @@ func TestOrdinaryAuditAStandingScannerFindingBlocks(t *testing.T) {
 		t.Fatalf("code=%d doc=%v stderr=%s", code, doc, diag)
 	}
 	facts := readFacts(t, doc["run"].(string))
-	if len(facts.Findings) != 1 || facts.Findings[0].Check != "legacy.security.secrets" || facts.Findings[0].Location != "app.py:2" {
+	if len(facts.Findings) != 2 || facts.Findings[0].Check != "legacy.security.secrets" || facts.Findings[0].Location != "app.py:2" ||
+		facts.Findings[0].Severity != "high" || facts.Findings[1].Check != "test-quality.core" ||
+		facts.Findings[1].Title != "untested-source" || facts.Findings[1].Location != "app.py:1" || facts.Findings[1].Severity != "low" {
 		t.Fatalf("%+v", facts.Findings)
 	}
 }
@@ -704,7 +770,10 @@ func TestAuditToolsListsTheTableWithInstallCommands(t *testing.T) {
 	if code := runAudit([]string{"tools"}, &out, &diag, false); code != 0 {
 		t.Fatalf("%d %s", code, diag.String())
 	}
-	for _, want := range []string{"gitleaks\t", "brew install gitleaks", "staticcheck\t", "govulncheck\t", "cargo-audit\t", "held: legacy.security.sast"} {
+	if strings.Contains(out.String(), "held: legacy.security.sast") {
+		t.Fatal("the pinned Semgrep pack must run when installed")
+	}
+	for _, want := range []string{"gitleaks\t", "brew install gitleaks", "staticcheck\t", "govulncheck\t", "cargo-audit\t", "semgrep\t", "brew install semgrep", "import: legacy.security.rust-unsafe", "import: code.kotlin.detekt-typed"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("legion audit tools lacks %q:\n%s", want, out.String())
 		}

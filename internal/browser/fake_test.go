@@ -46,7 +46,12 @@ func fakeWritePid(name string, pid int) {
 	if dir == "" {
 		return
 	}
-	os.WriteFile(filepath.Join(dir, name), []byte(strconv.Itoa(pid)), 0o600)
+	// The parent treats the file's existence as a readiness signal. Publish
+	// only after the entire PID is written, including for the deepest child.
+	if err := writeAtomic(filepath.Join(dir, name), []byte(strconv.Itoa(pid))); err != nil {
+		fmt.Fprintf(os.Stderr, "publish %s: %v\n", name, err)
+		os.Exit(6)
+	}
 }
 
 func fakeLog(line string) {
@@ -91,7 +96,8 @@ func fakeBrowser() {
 		os.Exit(4)
 	}
 	os.WriteFile(filepath.Join(profile, "Local State"), []byte("{}"), 0o600)
-	if dir := os.Getenv(fakePidDirEnv); dir != "" {
+	dir := os.Getenv(fakePidDirEnv)
+	if dir != "" {
 		os.WriteFile(filepath.Join(dir, "args.txt"), []byte(strings.Join(os.Args[1:], "\n")), 0o600)
 		exe, _ := os.Executable()
 		os.WriteFile(filepath.Join(dir, "exe.txt"), []byte(exe), 0o600)
@@ -102,11 +108,16 @@ func fakeBrowser() {
 	if err := grandchild.Start(); err != nil {
 		os.Exit(5)
 	}
-	for i := 0; i < 400; i++ {
-		_, errA := os.Stat(filepath.Join(os.Getenv(fakePidDirEnv), "grandchild.pid"))
-		_, errB := os.Stat(filepath.Join(os.Getenv(fakePidDirEnv), "greatgrandchild.pid"))
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		_, errA := os.Stat(filepath.Join(dir, "grandchild.pid"))
+		_, errB := os.Stat(filepath.Join(dir, "greatgrandchild.pid"))
 		if errA == nil && errB == nil {
 			break
+		}
+		if !time.Now().Before(deadline) {
+			fmt.Fprintf(os.Stderr, "child PID files not ready: %v, %v\n", errA, errB)
+			os.Exit(7)
 		}
 		time.Sleep(25 * time.Millisecond)
 	}

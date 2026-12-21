@@ -33,6 +33,9 @@ type OrdinaryFacts struct {
 	Dirty         bool           `json:"dirty"`
 	Files         FactsFiles     `json:"files"`
 	Gate          GateFacts      `json:"gate"`
+	Observations  string         `json:"observations,omitempty"`
+	Visual        []string       `json:"visual,omitempty"`
+	OutputIndex   string         `json:"outputIndex,omitempty"`
 	Tools         []ToolRecord   `json:"tools"`
 	Checks        []CheckRow     `json:"checks"`
 	Findings      []ToolFinding  `json:"findings"`
@@ -157,6 +160,13 @@ func BuildLensScopes(plan *NativePlan, files FrozenFiles) LensScopes {
 		if len(paths) == 0 {
 			continue
 		}
+		// Prose, configuration and otherwise unassigned text also need a reader.
+		if p.ID == "reasoning.ai-slop" {
+			paths = paths[:0]
+			for path := range judged {
+				paths = append(paths, path)
+			}
+		}
 		sort.Strings(paths)
 		out.Lenses[p.ID] = LensScope{Contract: contract.Contract, Paths: paths}
 	}
@@ -197,6 +207,11 @@ func OrdinaryRoot(run string) (string, error) {
 	parent := filepath.Dir(abs)
 	if filepath.Base(parent) != ".audit" {
 		return "", fmt.Errorf("%s is not a run folder: it does not sit under a .audit folder", run)
+	}
+	for _, p := range []string{parent, abs} {
+		if stat, e := os.Lstat(p); e != nil || !stat.IsDir() {
+			return "", fmt.Errorf("expected a real run directory at %s", p)
+		}
 	}
 	return filepath.Dir(parent), nil
 }

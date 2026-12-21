@@ -58,14 +58,41 @@ const ShellReasonNoComparison = "missing comparison evidence"
 // RunShellCheck executes the exact argv accepted by the native ShellCheck
 // provider. Missing, empty, malformed or incomplete evidence never passes.
 func RunShellCheck(ctx context.Context, cfg ShellRunConfig) (ShellRunResult, error) {
+	plan, err := ParseShellPlanWithInventory(cfg.Plan, cfg.Inventory)
+	if err != nil {
+		return ShellRunResult{}, err
+	}
+	return runBoundShellCheck(ctx, cfg, plan)
+}
+
+// RunOrdinaryShellCheck binds the selector to the frozen inventory directly.
+// Signed-plan parsing remains mandatory on the separate release route.
+func RunOrdinaryShellCheck(ctx context.Context, cfg ShellRunConfig, scope *NativePlan) (ShellRunResult, error) {
+	if scope == nil || scope.providerInputs == nil || len(cfg.Plan) > 0 || len(cfg.ExpectedJSON) > 0 {
+		return ShellRunResult{}, errors.New("ordinary shell check requires an unsigned scope")
+	}
+	for _, p := range scope.Providers {
+		if p.ID != shellPlanProviderID {
+			continue
+		}
+		selector, err := json.Marshal(p.Selector)
+		if err != nil {
+			return ShellRunResult{}, err
+		}
+		plan, err := bindShellInventory(ShellPlan{RepositoryID: scope.Repository, InventoryGeneration: scope.Generation, InventoryDigest: scope.InventoryDigest, ProviderID: p.ID, Selector: selector, DenominatorDigest: p.DenominatorDigest, DenominatorCount: uint64(p.DenominatorCount), sourceSides: map[string]any{}}, scope.Inventory)
+		if err != nil {
+			return ShellRunResult{}, err
+		}
+		return runBoundShellCheck(ctx, cfg, plan)
+	}
+	return ShellRunResult{}, errors.New("ShellCheck is outside the frozen scope")
+}
+
+func runBoundShellCheck(ctx context.Context, cfg ShellRunConfig, plan ShellPlan) (ShellRunResult, error) {
 	if cfg.Timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, cfg.Timeout)
 		defer cancel()
-	}
-	plan, err := ParseShellPlanWithInventory(cfg.Plan, cfg.Inventory)
-	if err != nil {
-		return ShellRunResult{}, err
 	}
 	if cfg.Root == "" || cfg.ShellCheck == "" {
 		return ShellRunResult{}, errors.New("shell run requires root and shellcheck")

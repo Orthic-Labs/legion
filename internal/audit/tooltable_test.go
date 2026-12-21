@@ -18,6 +18,13 @@ type fakeTool struct {
 	onStderr bool
 }
 
+func recordedToolVersion(name string) string {
+	if name == "knip" {
+		return "6.56.2"
+	}
+	return "fake 1.2.3"
+}
+
 func installFakeTools(t *testing.T, tools map[string]fakeTool) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -26,7 +33,7 @@ func installFakeTools(t *testing.T, tools map[string]fakeTool) string {
 	dir := t.TempDir()
 	for name, tool := range tools {
 		var body strings.Builder
-		body.WriteString("#!/bin/sh\ncase \"$1\" in --version|-version|version) echo 'fake 1.2.3'; exit 0;; esac\n")
+		body.WriteString("#!/bin/sh\ncase \"$1\" in --version|-version|version) echo '" + recordedToolVersion(name) + "'; exit 0;; esac\n")
 		body.WriteString("dir=\"\"\nprev=\"\"\nfor a in \"$@\"; do if [ \"$prev\" = \"--output\" ]; then dir=\"$a\"; fi; prev=\"$a\"; done\n")
 		switch {
 		case tool.toFile != "":
@@ -154,7 +161,7 @@ func benchDetectors() map[string]benchDetector {
 	}
 }
 
-func TestBenchDetectorsFindThePlantedDefectAndStayCleanOnTheControl(t *testing.T) {
+func TestScannerReadersDecodePositiveAndNegativeReports(t *testing.T) {
 	entries := loadBench(t)
 	detectors := benchDetectors()
 	covered := map[string][2]int{}
@@ -199,7 +206,7 @@ func TestBenchDetectorsFindThePlantedDefectAndStayCleanOnTheControl(t *testing.T
 			} else if len(o.Findings) != 0 {
 				t.Fatalf("the negative control %s was flagged: %+v", e.ID, o.Findings)
 			}
-			if len(res.Records) != 1 || res.Records[0].Version != "fake 1.2.3" || res.Records[0].ExitCode == nil || *res.Records[0].ExitCode != tool.exit || res.Records[0].Output == "" || res.Outputs[res.Records[0].Output] == nil && tool.recorded != "" && e.ID != "AU20-013" {
+			if len(res.Records) != 1 || res.Records[0].Version != recordedToolVersion(d.tool) || res.Records[0].ExitCode == nil || *res.Records[0].ExitCode != tool.exit || res.Records[0].Output == "" || res.Outputs[res.Records[0].Output] == nil && tool.recorded != "" && e.ID != "AU20-013" {
 				t.Fatalf("records %+v", res.Records)
 			}
 			if o.Evidence != res.Records[0].Output {
@@ -272,12 +279,45 @@ func TestToolTableRefusesAToolInsideTheAuditedFolder(t *testing.T) {
 	}
 }
 
-func TestToolTableHoldsWhatItCannotRunSafely(t *testing.T) {
-	res := runTable(t, t.TempDir(), t.TempDir(), only("legacy.security.sast", "legacy.security.rust-unsafe"))
-	for id := range HeldTools() {
-		o := res.Outcomes[id]
-		if !contains(o.Gaps, GapToolHeld) || o.Reason == "" || o.Close != "" {
-			t.Fatalf("%s: %+v", id, o)
+func TestScannerFailureIsIndependentOfPrivateDiagnosticPaths(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"app.js": "const a = 1;\n"})
+	for _, folder := range []string{"legion-scanners-768248", "legion-scanners-842"} {
+		raw := scratchFile(t, "error reading /tmp/"+folder+"/app.js\n")
+		dir := installFakeTools(t, map[string]fakeTool{"gitleaks": {recorded: raw, onStderr: true, exit: 3}})
+		res := runTable(t, root, dir, only("legacy.security.secrets"))
+		o := res.Outcomes["legacy.security.secrets"]
+		if len(res.Records) != 1 || !contains(o.Gaps, "gitleaks-exit-3") ||
+			o.Reason != "gitleaks returned unexpected exit status 3. See "+res.Records[0].Output {
+			t.Fatalf("failure is not reproducible from its tool record: %+v", o)
+		}
+	}
+}
+
+func TestToolTableUsesEmbeddedRulesOnFrozenFiles(t *testing.T) {
+	in := toolPlanInput{Root: t.TempDir(), Paths: []string{"app.py", "app.ts", "README.md"}}
+	for _, spec := range toolTable() {
+		if spec.Name != "semgrep" && spec.Name != "ast-grep" {
+			continue
+		}
+		plans, gaps := spec.Plan(in)
+		if len(plans) != 1 || len(gaps) != 0 || plans[0].Rules == "" || !contains(plans[0].Args, toolRulesFile) ||
+			!contains(plans[0].Files, "app.ts") || contains(plans[0].Files, "README.md") {
+			t.Fatalf("%s: %+v, %v", spec.Name, plans, gaps)
+		}
+	}
+}
+
+func TestRustUnsafeUsesGateEvidenceWithoutCompiling(t *testing.T) {
+	root := repoFixture(t, map[string]string{"Cargo.toml": "[package]\nname='sample'\n", "src/main.rs": "fn main() {}\n"})
+	res := runTable(t, root, t.TempDir(), only("legacy.security.rust-unsafe"))
+	row := res.Outcomes["legacy.security.rust-unsafe"]
+	if !contains(row.Gaps, "gate-report-missing:legacy.security.rust-unsafe") || row.Close == "" {
+		t.Fatalf("unobserved Rust code: %+v", row)
+	}
+	for _, r := range res.Records {
+		if r.Name == "cargo-geiger" {
+			t.Fatal("audit attempted to compile")
 		}
 	}
 }
@@ -318,7 +358,7 @@ func TestToolTableGoAnalyzersNeedAModule(t *testing.T) {
 	rec := scratchFile(t, `{"code":"SA4006","severity":"error","location":{"file":"main.go","line":3,"column":2},"message":"value is never used"}`+"\n")
 	dir := installFakeTools(t, map[string]fakeTool{"staticcheck": {recorded: rec, exit: 1}})
 	o := runTable(t, root, dir, only()).Outcomes["go.staticcheck"]
-	if !o.Active || len(o.Gaps) != 0 || len(o.Findings) != 1 || o.Findings[0].Location != "main.go:3" || o.Findings[0].Severity != "medium" {
+	if !o.Active || o.Files != 1 || len(o.Gaps) != 0 || len(o.Findings) != 1 || o.Findings[0].Location != "main.go:3" || o.Findings[0].Severity != "medium" {
 		t.Fatalf("%+v", o)
 	}
 	if g := runTable(t, root, dir, only()).Outcomes["go.govulncheck"]; !contains(g.Gaps, "govulncheck-tool-unavailable") {
@@ -369,7 +409,7 @@ func TestToolReadersParseTheirTools(t *testing.T) {
 		{"actionlint clean", readActionlint, in(0, `null`), 0, in(0, "")},
 		{"pip-audit", readPipAudit, in(1, `{"dependencies":[{"name":"flask","version":"0.5","vulns":[{"id":"PYSEC-1","description":"d"}]}]}`), 1, in(1, `{"dependencies":[]}`)},
 		{"cargo-audit", readCargoAudit, in(1, `{"vulnerabilities":{"found":true,"count":1,"list":[{"advisory":{"id":"RUSTSEC-1","title":"t"},"package":{"name":"a","version":"1"}}]}}`), 1, in(0, `{}`)},
-		{"cargo-deny", readCargoDeny, ToolReadInput{Root: "/r", Exit: 1, Stderr: []byte(`{"type":"diagnostic","fields":{"code":"banned","message":"m","severity":"error"}}` + "\n" + `{"type":"summary","fields":{}}` + "\n")}, 1, ToolReadInput{Root: "/r", Stderr: []byte(`{"type":"diagnostic","fields":{"severity":"error"}}` + "\n")}},
+		{"cargo-deny", readCargoDeny, ToolReadInput{Root: "/r", Exit: 1, Stderr: []byte(`{"type":"diagnostic","fields":{"code":"banned","message":"m","severity":"error"}}` + "\n" + `{"type":"summary","fields":{"advisories":{"errors":0,"warnings":0},"bans":{"errors":1,"warnings":0},"licenses":{"errors":0,"warnings":0},"sources":{"errors":0,"warnings":0}}}` + "\n")}, 1, ToolReadInput{Root: "/r", Stderr: []byte(`{"type":"diagnostic","fields":{"severity":"error"}}` + "\n")}},
 		{"cargo-machete", readCargoMachete, in(1, "cargo-machete found the following unused dependencies in this directory:\nfoo -- ./Cargo.toml:\n\tserde\n"), 1, in(1, "something else\n")},
 		{"cargo-machete clean", readCargoMachete, in(0, "cargo-machete didn't find any unused dependencies in this directory. Good job!\n"), 0, in(0, "")},
 		{"cargo-outdated", readCargoOutdated, in(0, `{"crate_name":"x","dependencies":[{"name":"a","project":"1.0.0","latest":"2.0.0"},{"name":"b","project":"1.0.0","latest":"1.0.0"}]}`), 1, in(0, `{}`)},

@@ -142,18 +142,12 @@ func dataSuiteRedis(text, file string, out *[]any) {
 		return
 	}
 	bindings := regexp.MustCompile(`(?m)\b([A-Za-z_$][\w$]*)\s*=\s*(new\s+)?(Redis|redis\.Redis|redis\.StrictRedis|createClient|redis\.createClient)\s*\(`)
+	clients := redisReceivers(text, bindings.FindAllStringSubmatchIndex(text, -1))
 	call := regexp.MustCompile(`\b([A-Za-z_$][\w$]*)\.(set|hset)\s*\(`)
 	ephemeral := regexp.MustCompile(`(?i)session|cache|token|temp|ephemeral|lock|nonce|otp`)
 	for _, m := range call.FindAllStringSubmatchIndex(text, -1) {
 		name := text[m[2]:m[3]]
-		bound := false
-		for _, b := range bindings.FindAllStringSubmatchIndex(text, -1) {
-			if text[b[2]:b[3]] == name && b[0] < m[0] {
-				bound = true
-				break
-			}
-		}
-		if !bound {
+		if !clients[m[2]] {
 			continue
 		}
 		args, end, ok := dataSuiteCallArgs(text, m[1]-1)
@@ -161,8 +155,7 @@ func dataSuiteRedis(text, file string, out *[]any) {
 			continue
 		}
 		options := strings.Join(args[2:], ",")
-		ttl := regexp.MustCompile(`(?i)['"]?(EX|PX|EXAT|PXAT)['"]?\s*[:,=]\s*([1-9][0-9]*)`).FindStringSubmatch(options)
-		if len(ttl) == 3 && !strings.Contains(options, "...") && !strings.Contains(options, "**") {
+		if redisPositiveTTL(options) {
 			continue
 		}
 		tailEnd := end + 300

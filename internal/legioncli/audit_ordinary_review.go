@@ -2,6 +2,7 @@ package legioncli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -59,7 +60,7 @@ func ordinaryArgs(cmd string, args []string, errOut io.Writer, many ...string) (
 }
 
 func runAuditUnits(args []string, out, errOut io.Writer) int {
-	run, flags, code := ordinaryArgs("units", args, errOut, "--lens", "--sample")
+	run, flags, code := ordinaryArgs("units", args, errOut, "--lens", "--sample", "--changed-from", "--resume", "--unit-files", "--unit-bytes", "--isolate-file", "--context-file")
 	if code != 0 {
 		return code
 	}
@@ -72,12 +73,49 @@ func runAuditUnits(args []string, out, errOut io.Writer) int {
 		}
 		sample = n
 	}
-	plan, err := audit.BuildReviewPlan(run, flags["--lens"], sample)
+	opts := audit.ReviewOptions{Lenses: flags["--lens"], Sample: sample, Isolate: flags["--isolate-file"], Context: flags["--context-file"]}
+	previous := ""
+	for name, values := range flags {
+		if name == "--lens" || name == "--isolate-file" || name == "--context-file" {
+			continue
+		}
+		if len(values) != 1 {
+			fmt.Fprintln(errOut, "legion audit units: duplicate", name)
+			return 2
+		}
+		switch name {
+		case "--changed-from":
+			opts.ChangedFrom = values[0]
+		case "--resume":
+			previous = abs(values[0])
+		case "--unit-files", "--unit-bytes":
+			n, err := strconv.Atoi(values[0])
+			if err != nil || n < 1 {
+				fmt.Fprintln(errOut, "legion audit units: expected a positive integer for", name)
+				return 2
+			}
+			if name == "--unit-files" {
+				opts.Limits.Files = n
+			} else {
+				opts.Limits.Bytes = int64(n)
+			}
+		}
+	}
+	opts.Previous = previous
+	plan, err := audit.PlanReview(run, opts)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit units:", err)
 		return 2
 	}
-	return writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-units", "run": run, "units": filepath.Join(run, "units"), "plan": plan}, 0)
+	resumed := 0
+	if previous != "" {
+		resumed, err = audit.ResumeReviews(run, previous)
+		if err != nil {
+			fmt.Fprintln(errOut, "legion audit units:", err)
+			return 2
+		}
+	}
+	return writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-units", "resumed": resumed, "run": run, "units": filepath.Join(run, "units"), "plan": plan}, 0)
 }
 
 func runOrdinaryIngest(run, provider string, results []string, out, errOut io.Writer) int {
@@ -89,6 +127,12 @@ func runOrdinaryIngest(run, provider string, results []string, out, errOut io.Wr
 			return 1
 		}
 		record, err := audit.IngestLensResult(run, provider, raw)
+		var refused *audit.RefusedResultError
+		if errors.As(err, &refused) {
+			fmt.Fprintf(errOut, "legion audit ingest: %s: %v\n", path, err)
+			writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-ingest", "run": run, "stored": false, "result": path, "lens": record.Lens, "unit": record.Unit, "rejected": refused.Rejected}, 2)
+			return 2
+		}
 		if err != nil {
 			fmt.Fprintf(errOut, "legion audit ingest: %s: %v\n", path, err)
 			return 2
@@ -99,23 +143,36 @@ func runOrdinaryIngest(run, provider string, results []string, out, errOut io.Wr
 }
 
 func runAuditGroups(args []string, out, errOut io.Writer) int {
-	run, _, code := ordinaryArgs("groups", args, errOut)
+	run, flags, code := ordinaryArgs("groups", args, errOut, "--result")
 	if code != 0 {
 		return code
+	}
+	if paths := flags["--result"]; len(paths) > 1 {
+		fmt.Fprintln(errOut, "legion audit groups accepts at most one --result <file>")
+		return 2
+	} else if len(paths) == 1 {
+		raw, err := os.ReadFile(paths[0])
+		if err == nil {
+			err = audit.IngestGrouping(run, raw)
+		}
+		if err != nil {
+			fmt.Fprintln(errOut, "legion audit groups:", err)
+			return 2
+		}
 	}
 	r, err := audit.ComputeOrdinaryRun(run)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit groups:", err)
 		return 2
 	}
-	doc := map[string]any{"schemaVersion": 1, "kind": "legion-audit-groups", "run": run, "groups": nonNilGroups(r.Groups)}
+	doc := map[string]any{"schemaVersion": 1, "kind": "legion-audit-groups", "run": run, "filesDigest": r.Files.Digest, "groups": nonNilGroups(r.Groups)}
 	b, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit groups:", err)
 		return 1
 	}
 	b = append(b, '\n')
-	if err := os.WriteFile(filepath.Join(run, "groups.json"), b, 0o644); err != nil {
+	if err := audit.WriteOrdinaryGroups(run, b); err != nil {
 		fmt.Fprintln(errOut, "legion audit groups:", err)
 		return 1
 	}

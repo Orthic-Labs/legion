@@ -108,7 +108,7 @@
   "engine/crates/legion-apple/src/profiling.rs": 11,
   "engine/crates/legion-apple/src/swiftui_trace.rs": 7,
   "engine/crates/legion-application/src/lib.rs": 69,
-  "engine/crates/legion-audit/assets/axe-core-4.14.0.min.js": 11,
+  "internal/audit/testdata/legacy/assets/axe-core-4.14.0.min.js": 11,
   "engine/crates/legion-audit/src/amendment.rs": 57,
   "engine/crates/legion-audit/src/artifact_evidence.rs": 89,
   "engine/crates/legion-audit/src/assurance.rs": 222,

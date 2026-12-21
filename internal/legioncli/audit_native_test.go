@@ -8,8 +8,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Orthic-Labs/legion/internal/audit"
 	"github.com/Orthic-Labs/legion/internal/identity"
 )
+
+func TestSameLineNativeDiagnosticsHaveStableIDs(t *testing.T) {
+	a := toolFinding("code.javascript.native", "biome", "dependencies", "warning", "file.tsx", "missing a", 20)
+	b := toolFinding("code.javascript.native", "biome", "dependencies", "warning", "file.tsx", "missing b", 20)
+	for _, input := range [][]audit.ResultFinding{{a, b}, {b, a}} {
+		orderNativeFindings(input)
+		if input[0].ID != a.ID || input[0].Message != "missing a" || input[1].ID != b.ID+"#2" || input[1].Message != "missing b" {
+			t.Fatalf("unstable same-line diagnostics: %+v", input)
+		}
+	}
+}
 
 func nativeRepo(t *testing.T) (repo, state string) {
 	t.Helper()
@@ -118,6 +130,10 @@ func TestAuditOutPlansSignsAndWritesVerifiableArtifacts(t *testing.T) {
 	}
 	if verified["status"] != "incomplete" {
 		t.Fatalf("a run with pending lenses must stay incomplete: %v", verified["status"])
+	}
+	var legacy, legacyErr bytes.Buffer
+	if code := Run([]string{"verify", run, "--json"}, &legacy, &legacyErr); code != 1 || !bytes.Equal(vout.Bytes(), legacy.Bytes()) {
+		t.Fatalf("verify RUN returned different signed evidence: exit %d, %s", code, legacyErr.String())
 	}
 
 	// legion report reads the audit's own report.json unchanged.

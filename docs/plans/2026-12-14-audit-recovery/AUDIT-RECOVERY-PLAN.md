@@ -1,12 +1,12 @@
 # Audit recovery plan
 
-For Adrian, from the Legion cloud session, 14 December 2026. Status: **proposed**. No audit code has been changed. Nothing here starts until you say so, and it starts after the engineering work in [ENGINEERING-FIRST.md](../2026-12-14-engineering-first/ENGINEERING-FIRST.md), as you ruled today.
+**Qualified 21 December 2026.** Adrian set the bar: "can an agent do the audit normally? yes or no, that's all that matters. use haiku and sonnet subagents and have them audit [an application repository]. that's all the qualification it needs." It passed: Haiku and Sonnet subagents reviewed all 334 judged files of that repository and challenged every group, and the report verified consistent (section 13). The [coverage ledger](COVERAGE-LEDGER.md) tracks all 100 primary checks & 31 earlier labels. [Recovery evidence](RECOVERY-EVIDENCE.md) has the runs.
 
 **Corrected the same day.** A second session repeated the run in section 3, checked this plan against the source and added section 11. A line that section 11 changes carries a mark such as "[corrected, A14-1]".
 
 **Revised 18 December.** Gemini and GPT reviewed this plan. The Legion session checked each of their claims against the source at `849a264e`, and the claims that held are in section 12. A line that section 12 changes carries a mark such as "[corrected, A18-1]". Section 12 also lists the claims that did not hold.
 
-**Progress.** Step 1 is merged (PR #224). Step 2 is written on `feat/audit-recovery-2` and has not run on a real repository: one tool table (`internal/audit/tooltable.go`, listed by `legion audit tools`), the gate's results imported, and five of the six bench detectors wired with fake-tool tests (`drift` has no scanner and stays unwired, see the ledger). July's `fs` and `grep` checks are not restored; they are step 4.
+**Implementation.** Steps 1–3 landed in #224, #227 & #222. Steps 4–6 connect the remaining checks, extend review & move the last five fixtures. The [ordinary manual](../../../skill-library/library/engineering/audit/references/manual.md) describes current commands. A working entry point does not establish parity for an unobserved target or an unreviewed file.
 
 ## 1. What this file is
 
@@ -32,7 +32,7 @@ If you approve this file it becomes the audit plan. It replaces the first slice 
 | 14 Dec | "we shouldn't start chrome on the machine, it should use chrome for testing fully contained, started and sotpped once the process ends" |
 | 14 Dec | "engineering first since that completely decides if the audit and gate work gets done properly" |
 
-## 3. Where the audit stands today
+## 3. Baseline on 14 December
 
 Measured in a cloud container on 14 December at commit `fbcf7fe`, by building `cmd/legion` and running it on Legion itself.
 
@@ -107,7 +107,7 @@ Few. Other skill systems ship almost none, because a skill is text. Legion's aud
 
 Plus the two journeys in step 1, kept as the acceptance for every later step.
 
-## 8. Decisions for you
+## 8. Decisions recorded on 18 December
 
 **D1. What `/audit` may run from the project itself.** Ruled 18 December [A18-6].
 In a repository with a `.gate.toml`, compile, test, vet and the repository's own checks come from the gate's result for the same tree and scope. A missing or stale result is GAP, with the gate command that produces it. The audit never runs them itself. Audit-only scanners, which the gate does not run, run from Legion's own tool table: fixed arguments, read only, on the frozen files. In a repository without the gate, the table also runs the linters. The audit never runs `verify.commands`, a project script or a build. A reviewer never certifies a scanner row. This replaces C and A14-5.
@@ -116,7 +116,7 @@ In a repository with a `.gate.toml`, compile, test, vet and the repository's own
 
 **D3. The second real repository for the proofs.** Ruled 18 December [A18-11]: Prana. RustRight and RightKit are discovery cases for nested Go modules and mixed-language workspaces. Prana (`bogusyogi/prana`) is the shipped app audited end to end. It has Rust and Swift with a rendered UI, so it exercises more lenses than HeardRight, which is Rust and Python. Both have a `.gate.toml` and neither has a `.legion/config.json`.
 
-## 9. Not verified
+## 9. Unverified at the time of the proposal
 
 - No audit code was changed. The numbers in section 3 come from one run in one Linux container. [repeated by the second session, with the same counts]
 - The mapping of July's 31 checks to the 32 `legacy.*` rows comes from reading both lists, not from a run.
@@ -172,4 +172,14 @@ Status: proposed, as the rest of the plan. Each row was checked against the sour
 - **`engine/crates/legion-audit/` was deleted, so the fixtures must come from git history.** The folder is still there (A18-9).
 - **88 rows of the ledger have no Go code.** The plan said one run selected 88 checks, 60 of which had no code that ran (A18-1).
 - **`run-reasoning` launches a model command.** It validates the signed plan and returns `incomplete:reasoning-host-unavailable` without starting anything (`internal/legioncli/audit_reasoning.go:72-118`).
+
+## 13. Corrections, 21 December (qualification on an application repository)
+
+| Id | Where | Was | Now |
+|---|---|---|---|
+| A21-1 | Acceptance for steps 4 to 6 | Model stability on the blind benchmark under the coverage floor in `audit-coverage.md` (zero lost regression cases across repeats) | Adrian's ruling, quoted above: one full audit of an application repository by Haiku and Sonnet subagents qualifies it. The benchmark results stay in the evidence as measurements, not as a gate |
+| A21-2 | Step 6, "one audit path" | Retire the signed plan, receipts & journal from the ordinary audit | Done for the ordinary path: `legion audit <folder>` writes none of them. `legion audit <folder> --out <dir>` stays as the separate signed route that release workflows read ([execution contract](../../../skill-library/library/engineering/audit/references/execution-contract.md)). It is never needed for an ordinary audit |
+| A21-3 | Step 2, A14-2 | Each of July's 31 checks is CHECKED on Prana | 30 of 31: `legacy.security.rust-unsafe` needs a `cargo-geiger` report from the gate, which the gate does not produce. It stays GAP & counts as not restored until the gate supplies one |
+| A21-4 | Step 1, ingest | A result with a bad quote is stored without the rejected finding, and the stored record cannot be corrected | Ingest stores nothing when any finding is rejected, lists each rejection & exits 2; the reviewer fixes the quote & submits again. 9 of 111 reviews in the qualifying run lost findings under the old rule |
+| A21-5 | Hooks (outside the audit) | The loop guard counted every subagent's calls in one history per session | It keys the history by subagent too. Parallel reviewers that each read the same protocol file once were stopped as a loop |
 

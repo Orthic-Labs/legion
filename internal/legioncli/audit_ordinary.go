@@ -39,7 +39,7 @@ func ordinaryExit(verdict string) int {
 }
 
 // runOrdinaryAudit freezes the folder's files, runs the checks Go can run and writes facts.json and the status table.
-func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map[audit.JSLinter]string, out, errOut io.Writer, jsonOut bool) int {
+func runOrdinaryAudit(root, shellcheck, visualSpec string, timeout time.Duration, assets map[audit.JSLinter]string, out, errOut io.Writer, jsonOut bool) int {
 	resolved, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit:", err)
@@ -48,20 +48,29 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	git := audit.ObserveGitFacts(ctx, resolved)
-	plan, err := audit.CompileNativePlan(ctx, audit.NativePlanRequest{Root: resolved})
+	plan, err := audit.CompileOrdinaryScope(ctx, resolved)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit:", err)
 		return 1
 	}
-	defer clear(plan.Key)
+
 	files, err := audit.FreezeFiles(ctx, resolved, plan.Inventory)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit:", err)
 		return 1
 	}
 	tools := &toolLog{}
-	outcomes, extras := executeNativePlanDetailed(ctx, nativeExecEnv{root: resolved, plan: plan, shellcheck: shellcheck, timeout: timeout, assets: assets, tools: tools, ordinary: true})
+	var visual map[string]any
+	var images map[string][]byte
+	if visualSpec != "" {
+		visual, images, err = audit.RunOrdinaryVisual(ctx, plan, visualSpec)
+		if err != nil {
+			fmt.Fprintln(errOut, "legion audit: --visual-spec:", err)
+			return 2
+		}
+	}
 	gateFacts, gateRows := audit.ImportGate(ordinaryGate, resolved, git)
+	outcomes, extras := executeNativePlanDetailed(ctx, nativeExecEnv{root: resolved, plan: plan, shellcheck: shellcheck, timeout: timeout, assets: assets, tools: tools, ordinary: true, visual: visual, gate: gateFacts})
 	records, outputs := tools.records()
 	executed, err := audit.ExecutedOutputs(plan, outcomes)
 	if err != nil {
@@ -74,9 +83,12 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 	for name, raw := range executed {
 		outputs[name] = raw
 	}
+	for name, raw := range images {
+		outputs[name] = raw
+	}
 	evidence := map[string]string{}
 	for _, r := range records {
-		if r.Output != "" {
+		if r.Output != "" && r.Check != "code.javascript.native" && r.Check != "code.python" {
 			evidence[r.Check] = r.Output
 		}
 	}
@@ -84,7 +96,10 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 	for _, p := range plan.Providers {
 		applicable[p.ID] = true
 	}
-	table := audit.RunToolTable(ctx, resolved, files, audit.ToolTableOptions{Applicable: applicable, HasGate: gateFacts.Configured})
+	for _, id := range audit.SourceCoverageChecks() {
+		applicable[id] = true
+	}
+	table := audit.RunToolTable(ctx, resolved, files, audit.ToolTableOptions{Applicable: applicable, HasGate: gateFacts.Configured, Gate: gateFacts})
 	records = append(records, table.Records...)
 	for name, raw := range table.Outputs {
 		outputs[name] = raw
@@ -98,9 +113,19 @@ func runOrdinaryAudit(root, shellcheck string, timeout time.Duration, assets map
 		fmt.Fprintln(errOut, "legion audit:", err)
 		return 1
 	}
+	findings = audit.AppendOfflineSignals(resolved, files, rows, findings)
 	scopes := audit.BuildLensScopes(plan, files)
 	rows = markUnplannableLenses(append(gateRows, rows...), scopes)
+	if err := audit.PrepareObservations(plan, files, rows, outputs); err != nil {
+		fmt.Fprintln(errOut, "legion audit:", err)
+		return 1
+	}
 	facts := audit.NewOrdinaryFacts(git, files, gateFacts, records, rows, findings)
+	facts.Observations = audit.ObservationIndex
+	for name := range images {
+		facts.Visual = append(facts.Visual, name)
+	}
+	sort.Strings(facts.Visual)
 	runDir, err := newOrdinaryRunDir(resolved, files.Digest)
 	if err != nil {
 		fmt.Fprintln(errOut, "legion audit:", err)
@@ -149,6 +174,9 @@ func newOrdinaryRunDir(root, filesDigest string) (string, error) {
 	if err := os.MkdirAll(auditDir, 0o755); err != nil {
 		return "", err
 	}
+	if info, err := os.Lstat(auditDir); err != nil || !info.IsDir() {
+		return "", errors.New(".audit must be an actual directory under the audited folder")
+	}
 	if f, err := os.OpenFile(filepath.Join(auditDir, ".gitignore"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644); err == nil {
 		_, werr := f.WriteString("*\n")
 		if cerr := f.Close(); werr != nil || cerr != nil {
@@ -162,7 +190,7 @@ func newOrdinaryRunDir(root, filesDigest string) (string, error) {
 			name = id + "-" + strconv.Itoa(n)
 		}
 		dir := filepath.Join(auditDir, name)
-		err := os.Mkdir(dir, 0o755)
+		err := os.Mkdir(dir, 0o700)
 		if err == nil {
 			return dir, nil
 		}
@@ -180,6 +208,10 @@ func writeOrdinaryRun(runDir string, files audit.FrozenFiles, scopes audit.LensS
 	if err := audit.WriteLensScopes(runDir, scopes); err != nil {
 		return err
 	}
+	if err := audit.WriteOutputIndex(runDir, outputs); err != nil {
+		return err
+	}
+	facts.OutputIndex = audit.OrdinaryEvidenceIndex
 	names := make([]string, 0, len(outputs))
 	for name := range outputs {
 		names = append(names, name)
@@ -190,7 +222,7 @@ func writeOrdinaryRun(runDir string, files audit.FrozenFiles, scopes audit.LensS
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(path, outputs[name], 0o644); err != nil {
+		if err := os.WriteFile(path, outputs[name], 0o600); err != nil {
 			return err
 		}
 	}

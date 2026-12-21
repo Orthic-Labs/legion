@@ -57,6 +57,10 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 	// counter updates would be lost. Contention is bounded by the store's busy
 	// timeout; nothing inside the transaction calls out of the process.
 	readIdentity := liveLoopPrefetchIdentity(ctx, db, env, calls, session)
+	// Parallel subagents read the same files; each keeps its own call history.
+	if env.Agent != "" {
+		session += "~" + env.Agent
+	}
 	var result HookResult
 	err := withImmediateWrite(ctx, db, func(conn *sql.Conn) error {
 		var runErr error

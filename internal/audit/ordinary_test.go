@@ -115,6 +115,26 @@ func TestImportGateOnlyReadsTheStoredResult(t *testing.T) {
 	}
 }
 
+func TestImportGateAcceptsStoredArtifactsOnlyForTheAuditedCommit(t *testing.T) {
+	root := gateFixture(t, true)
+	git := GitFacts{Available: true, Commit: "abc", Tree: "tree1"}
+	stored := `{"commit":"abc","tree":"tree1","class_a":"pass","tests_status":"pass","workspaces":{"root":{"stored":[{"class":"build","step":"build:1","folder":"/private/output","sha256":{"bin/legion":"digest"}}],"not_stored":[]}}}`
+	facts, rows := ImportGate(fakeGate(stored, 0, true, nil), root, git)
+	if !facts.Stored || strings.Join(facts.Workspaces["root"].Stored, ",") != "build:1" || gateRowsByID(rows)["gate.build"].Status != CheckChecked {
+		t.Fatalf("stored artifact not recognized: %+v, %+v", facts, rows)
+	}
+	for _, bad := range []string{
+		strings.Replace(stored, "abc", "other", 1),
+		strings.Replace(stored, "tree1", "", 1),
+		strings.Replace(stored, "build:1", "", 1),
+	} {
+		_, rows := ImportGate(fakeGate(bad, 0, true, nil), root, git)
+		if gateRowsByID(rows)["gate.build"].Status != CheckGap {
+			t.Fatalf("invalid or unrelated evidence counted: %+v", rows)
+		}
+	}
+}
+
 func TestImportGateMissingOrStaleResultIsAGapWithTheGateCommand(t *testing.T) {
 	git := GitFacts{Available: true, Commit: "abc", Tree: "tree1"}
 	cases := map[string]struct {

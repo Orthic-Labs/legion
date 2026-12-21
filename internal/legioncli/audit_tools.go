@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
-	"sort"
 
 	"github.com/Orthic-Labs/legion/internal/audit"
 )
@@ -19,14 +18,8 @@ func runAuditTools(out io.Writer) int {
 		}
 		fmt.Fprintf(out, "%s\t%s\t%s\n", tool[0], state, tool[1])
 	}
-	held := audit.HeldTools()
-	ids := make([]string, 0, len(held))
-	for id := range held {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		fmt.Fprintf(out, "held: %s: %s\n", id, held[id])
+	for _, id := range audit.GateReportChecks() {
+		fmt.Fprintf(out, "import: %s\tgate artifact audit/%s.json\n", id, id)
 	}
 	return 0
 }

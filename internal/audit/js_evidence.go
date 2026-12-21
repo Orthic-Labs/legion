@@ -35,6 +35,10 @@ type JSEvidenceInput struct {
 // JSEvidenceResult is deliberately not an execution, provenance or coverage
 // receipt.  Gaps are retained even when a report contains findings.
 type JSEvidenceResult struct {
+	Command                              []string `json:"-"`
+	Version                              string   `json:"-"`
+	ExitCode                             *int     `json:"-"`
+	RawReport                            []byte   `json:"-"`
 	DistributionDigest, ExecutableDigest string
 	Status                               string
 	Findings                             []JSFinding

@@ -20,26 +20,67 @@ type GateWorkspace struct {
 
 // GateFacts is what the audit read from the gate. The audit never runs a build, a test or a project script.
 type GateFacts struct {
-	Configured  bool                     `json:"configured"`
-	Command     []string                 `json:"command,omitempty"`
-	Installed   bool                     `json:"installed"`
-	Stored      bool                     `json:"stored"`
-	ClassA      string                   `json:"classA,omitempty"`
-	TestsStatus string                   `json:"testsStatus,omitempty"`
-	Tree        string                   `json:"tree,omitempty"`
-	Workspaces  map[string]GateWorkspace `json:"workspaces,omitempty"`
-	Note        string                   `json:"note,omitempty"`
+	reports      map[string][]gateReport
+	reads        map[string][]string
+	commit       string
+	Configured   bool                     `json:"configured"`
+	Command      []string                 `json:"command,omitempty"`
+	ScopeCommand []string                 `json:"scopeCommand,omitempty"`
+	Installed    bool                     `json:"installed"`
+	Stored       bool                     `json:"stored"`
+	ClassA       string                   `json:"classA,omitempty"`
+	TestsStatus  string                   `json:"testsStatus,omitempty"`
+	Tree         string                   `json:"tree,omitempty"`
+	Workspaces   map[string]GateWorkspace `json:"workspaces,omitempty"`
+	Note         string                   `json:"note,omitempty"`
 }
 
 var gateRowIDs = []string{"gate.preflight", "gate.build", "gate.tests"}
 
+// Gate used to return a list of step names. Current releases return artifact
+// objects. Keep the step, never the machine-local output directory.
+type storedSteps struct {
+	names     []string
+	artifacts []gateArtifact
+}
+type gateArtifact struct {
+	Step   string            `json:"step"`
+	Folder string            `json:"folder"`
+	SHA256 map[string]string `json:"sha256"`
+}
+type gateReport struct{ folder, path, digest, workspace, step string }
+
+func (s *storedSteps) UnmarshalJSON(raw []byte) error {
+	var entries []json.RawMessage
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		var step string
+		if err := json.Unmarshal(entry, &step); err != nil {
+			var artifact gateArtifact
+			if err := json.Unmarshal(entry, &artifact); err != nil {
+				return err
+			}
+			step = artifact.Step
+			s.artifacts = append(s.artifacts, artifact)
+		}
+		if strings.TrimSpace(step) == "" {
+			return fmt.Errorf("gate returned an empty step")
+		}
+		s.names = append(s.names, step)
+	}
+	return nil
+}
+
 type gateStored struct {
+	Commit      string `json:"commit"`
 	ClassA      string `json:"class_a"`
 	TestsStatus string `json:"tests_status"`
 	Tree        string `json:"tree"`
 	Workspaces  map[string]struct {
-		Stored    []string `json:"stored"`
-		NotStored []string `json:"not_stored"`
+		Stored    storedSteps `json:"stored"`
+		NotStored []string    `json:"not_stored"`
 	} `json:"workspaces"`
 }
 
@@ -64,29 +105,29 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 	switch {
 	case !git.Available:
 		facts.Note = "the folder is not a git repository with a commit"
-		return facts, gaps("no-git-commit", "put the folder under git and commit, run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
+		return facts, gaps("no-git-commit", "put the folder under git and commit, run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
 	case git.Dirty:
 		facts.Note = "the working tree differs from commit " + git.Commit
-		return facts, gaps("uncommitted-changes", "commit or stash the changes, run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
+		return facts, gaps("uncommitted-changes", "commit or stash the changes, run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
 	}
 	facts.Command = []string{"gate", "stored", FolderToken, "--commit", git.Commit, "--to", "build"}
 	out, code, found := runner(root, "stored", root, "--commit", git.Commit, "--to", "build")
 	if !found {
 		facts.Note = "the gate is not installed"
-		return facts, gaps("gate-not-installed", "install the gate, run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
+		return facts, gaps("gate-not-installed", "install the gate, run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
 	}
 	facts.Installed = true
 	var s gateStored
 	if json.Unmarshal([]byte(out), &s) != nil || s.ClassA == "" {
 		first := strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
 		facts.Note = fmt.Sprintf("the gate gave no stored result for %s (exit %d): %s", git.Commit, code, first)
-		return facts, gaps("gate-no-stored-result", "run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
+		return facts, gaps("gate-no-stored-result", "run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
 	}
 	facts.Stored, facts.ClassA, facts.TestsStatus, facts.Tree = true, s.ClassA, s.TestsStatus, s.Tree
 	facts.Workspaces = map[string]GateWorkspace{}
 	var ids, missing []string
 	for id, w := range s.Workspaces {
-		facts.Workspaces[id] = GateWorkspace{Stored: nonNilStrings(w.Stored), NotStored: nonNilStrings(w.NotStored)}
+		facts.Workspaces[id] = GateWorkspace{Stored: nonNilStrings(w.Stored.names), NotStored: nonNilStrings(w.NotStored)}
 		ids = append(ids, id)
 		for _, step := range w.NotStored {
 			missing = append(missing, id+" "+step)
@@ -94,11 +135,18 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 	}
 	sort.Strings(ids)
 	sort.Strings(missing)
-	if s.Tree != "" && git.Tree != "" && s.Tree != git.Tree {
+	if s.Commit != "" && s.Commit != git.Commit {
+		facts.Note = "the gate returned a different commit"
+		return facts, gaps("gate-result-for-another-commit", "run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
+	}
+	if s.Tree == "" || git.Tree == "" || s.Tree != git.Tree {
 		facts.Note = "the stored result is for tree " + s.Tree + ", the commit's tree is " + git.Tree
-		return facts, gaps("gate-result-for-another-tree", "run: gate build "+FolderToken+", then rerun: legion audit "+FolderToken)
+		return facts, gaps("gate-result-for-another-tree", "run: gate build "+FolderToken+" --workspace <name>, then rerun: legion audit "+FolderToken)
 	}
 	buildCmd := "gate build " + FolderToken
+	if len(ids) == 0 {
+		buildCmd += " --workspace <name>"
+	}
 	for _, id := range ids {
 		buildCmd += " --workspace " + id
 	}
@@ -118,8 +166,32 @@ func ImportGate(runner GateRunner, root string, git GitFacts) (GateFacts, []Chec
 	default:
 		preflight = gap(preflight, "gate-preflight-not-stored", "gate preflight "+FolderToken)
 	}
-	if s.ClassA == "pass" && len(ids) > 0 && len(missing) == 0 {
+	if code == 0 && s.ClassA == "pass" && len(ids) > 0 && len(missing) == 0 {
 		build.Status = CheckChecked
+		// Tool reports are admitted only from the gate artifact manifest for
+		// this exact commit. Do not expose its machine-local folder in facts.
+		if s.Commit == git.Commit && git.Commit != "" {
+			facts.commit = git.Commit
+			facts.reports = map[string][]gateReport{}
+			for _, id := range ids {
+				for _, a := range s.Workspaces[id].Stored.artifacts {
+					for name, digest := range a.SHA256 {
+						if !strings.HasPrefix(name, "audit/") || !strings.HasSuffix(name, ".json") || !safeReasoningPath(name) {
+							continue
+						}
+						provider := strings.TrimSuffix(strings.TrimPrefix(name, "audit/"), ".json")
+						if !lensIDPattern.MatchString(provider) {
+							continue
+						}
+						facts.reports[provider] = append(facts.reports[provider], gateReport{a.Folder, name, digest, id, a.Step})
+					}
+				}
+			}
+			if len(facts.reports) > 0 {
+				facts.ScopeCommand = []string{"gate", "preflight", FolderToken, "--commit", git.Commit, "--dry-run"}
+				facts.reads = workspaceReads(runner, root, git.Commit, facts.Workspaces)
+			}
+		}
 	} else {
 		build = gap(build, "gate-build-not-stored", buildCmd)
 		if len(missing) > 0 {

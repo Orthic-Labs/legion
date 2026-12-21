@@ -2,6 +2,7 @@ package legioncli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -21,6 +22,7 @@ import (
 // nativeAuditOptions are the planner flags. They are extracted before the
 // signed-plan argument parser runs, so that parser keeps its exact behavior.
 type nativeAuditOptions struct {
+	visualSpec        string
 	coverage, profile string
 	only, skip        []string
 	planOnly          bool
@@ -45,7 +47,7 @@ func extractNativeAuditOptions(args []string, errOut io.Writer) (nativeAuditOpti
 				return fail("duplicate option %q", name)
 			}
 			opts.planOnly, opts.set = true, true
-		case "--coverage", "--profile", "--only", "--skip":
+		case "--coverage", "--profile", "--only", "--skip", "--visual-spec":
 			if !hasValue {
 				if i+1 >= len(args) {
 					return fail("%s requires a value", name)
@@ -55,6 +57,13 @@ func extractNativeAuditOptions(args []string, errOut io.Writer) (nativeAuditOpti
 			}
 			if value == "" || strings.HasPrefix(value, "-") {
 				return fail("%s requires a value", name)
+			}
+			if name == "--visual-spec" {
+				if opts.visualSpec != "" {
+					return fail("duplicate option %q", name)
+				}
+				opts.visualSpec = value
+				continue
 			}
 			opts.set = true
 			switch name {
@@ -255,6 +264,8 @@ func finishNative(out, errOut io.Writer, doc map[string]any, code int) int {
 }
 
 type nativeExecEnv struct {
+	visual     map[string]any
+	gate       audit.GateFacts
 	root       string
 	plan       *audit.NativePlan
 	shellcheck string
@@ -313,10 +324,23 @@ func rejectedProvider(p audit.PlannedProvider, err error) audit.ProviderOutcome 
 
 func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedProvider) (audit.ProviderOutcome, []string) {
 	plan := env.plan
+	if env.ordinary {
+		if result, supplied := audit.ImportOwnerEvidence(env.root, plan, p, env.gate); supplied {
+			return result, nil
+		}
+	}
 	switch p.ID {
 	case "security.scanner-shellcheck":
 		probe := env.tools.probe(ctx, p.ID, "shellcheck", env.shellcheck, []string{"shellcheck", "--norc", "-f", "json", "--severity=style", "--", fmt.Sprintf("<%d files>", p.DenominatorCount)})
-		res, err := audit.RunShellCheck(ctx, audit.ShellRunConfig{Root: env.root, Plan: plan.Sealed.Raw, Inventory: plan.Inventory, ShellCheck: env.shellcheck, ExpectedJSON: env.expected, Timeout: env.timeout})
+		cfg := audit.ShellRunConfig{Root: env.root, Inventory: plan.Inventory, ShellCheck: env.shellcheck, ExpectedJSON: env.expected, Timeout: env.timeout}
+		var res audit.ShellRunResult
+		var err error
+		if env.ordinary {
+			res, err = audit.RunOrdinaryShellCheck(ctx, cfg, plan)
+		} else {
+			cfg.Plan = plan.Sealed.Raw
+			res, err = audit.RunShellCheck(ctx, cfg)
+		}
 		if err == nil {
 			probe.ran(&res.ExitCode, "tools/shellcheck.json", res.RawReport)
 		}
@@ -357,6 +381,8 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		analyze := audit.RunDocsContract
 		if p.ID == "imported.sarif" {
 			analyze = audit.RunImportedSARIF
+		} else if env.ordinary {
+			analyze = audit.RunOrdinaryDocsContract
 		}
 		observed, err := analyze(env.root, plan.Inventory, plan.InventoryDigest)
 		if err != nil {
@@ -364,21 +390,41 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		}
 		count := listLen(observed["findings"])
 		details := map[string]any{"candidates": observed["findings"], "candidateCount": count, "expected": observed["expected"], "examined": observed["examined"]}
+		if p.ID == "imported.sarif" && env.ordinary {
+			details["denominator"] = observed["denominator"]
+			details["executionProvenance"] = false
+		}
 		return providerOutcome(p, "finished", 1, "partial", false, auditStrings(observed["coverageGaps"]), nil, details), candidateGap(p.ID, count)
 	case "code.python", "code.javascript.native":
 		row := map[string]any{}
 		if p.ID == "code.python" {
-			runPythonLint(ctx, env.root, plan.Inventory, plan.InventoryDigest, row)
+			if env.ordinary {
+				runOrdinaryPython(ctx, env, row)
+			} else {
+				runPythonLint(ctx, env.root, plan.Inventory, plan.InventoryDigest, row)
+			}
 		} else {
 			runJavaScriptLint(ctx, env.root, plan.Inventory, plan.InventoryDigest, env.assets, row)
 		}
 		gaps := auditStrings(row["coverageGaps"])
 		if p.ID == "code.python" {
 			recordRuff(ctx, env, p.ID, row, gaps)
+		} else {
+			recordJS(env.tools, p.ID, row)
 		}
 		attempts, _ := row["attempts"].(int)
 		details := map[string]any{"selection": row["selection"], "attempts": attempts}
-		result := providerOutcome(p, "finished", attempts, "partial", false, gaps, nil, details)
+		if env.ordinary {
+			details["execution"] = row["execution"]
+			if targets, ok := row["targetEvidence"]; ok {
+				details["targetEvidence"] = targets
+			}
+		}
+		status, complete := "partial", false
+		if env.ordinary && len(gaps) == 0 && attempts > 0 {
+			status, complete = "complete", true
+		}
+		result := providerOutcome(p, "finished", attempts, status, complete, gaps, nil, details)
 		records, _ := row["findingRecords"].([]audit.ResultFinding)
 		kept, dropped := frozenFindings(plan, p.ID, records)
 		if len(kept) > 0 {
@@ -389,9 +435,13 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		}
 		return result, nil
 	case "legacy.visual.core", "governance.policy", "governance.capability-ownership":
-		observed, err := audit.RunArtifactProvider(env.root, p.ID, plan.Sealed.Raw, plan.Inventory, plan.InventoryDigest)
-		if err != nil {
-			return rejectedProvider(p, err), nil
+		observed := env.visual
+		if !env.ordinary || p.ID != "legacy.visual.core" || observed == nil {
+			var err error
+			observed, err = audit.RunArtifactProvider(env.root, p.ID, plan.ProviderInputs(), plan.Inventory, plan.InventoryDigest)
+			if err != nil {
+				return rejectedProvider(p, err), nil
+			}
 		}
 		result, ok := observed["result"].(map[string]any)
 		if !ok {
@@ -399,12 +449,16 @@ func runPlannedProvider(ctx context.Context, env nativeExecEnv, p audit.PlannedP
 		}
 		return audit.ProviderOutcome{ID: p.ID, Outcome: "finished", Attempts: 1, Result: result}, nil
 	case "legacy.infrastructure.internal-suite", "legacy.data.internal-suite", "legacy.accessibility.internal-suite", "legacy.framework.major-suite":
-		observed, err := audit.RunCandidateSuite(env.root, p.ID, plan.Sealed.Raw, plan.Inventory, plan.InventoryDigest)
+		observed, err := audit.RunCandidateSuite(env.root, p.ID, plan.ProviderInputs(), plan.Inventory, plan.InventoryDigest)
 		if err != nil {
 			return rejectedProvider(p, err), nil
 		}
 		count := listLen(observed["candidates"]) + listLen(observed["findings"])
 		details := map[string]any{"candidateCount": count, "inspectedFiles": observed["inspectedFiles"], "suiteStatus": observed["status"]}
+		if env.ordinary && count > 0 {
+			details["candidates"] = observed["candidates"]
+			details["findings"] = observed["findings"]
+		}
 		cov, _ := observed["coverage"].(map[string]any)
 		expected, _ := numberOf(cov["expected"])
 		examined, _ := numberOf(cov["examined"])
@@ -426,7 +480,6 @@ func frozenFindings(plan *audit.NativePlan, id string, records []audit.ResultFin
 	if err != nil {
 		return nil, len(records)
 	}
-	seen := map[string]int{}
 	kept := make([]audit.ResultFinding, 0, len(records))
 	dropped := 0
 	for _, f := range records {
@@ -438,13 +491,28 @@ func frozenFindings(plan *audit.NativePlan, id string, records []audit.ResultFin
 			dropped++
 			continue
 		}
-		seen[f.ID]++
-		if n := seen[f.ID]; n > 1 {
-			f.ID = fmt.Sprintf("%s#%d", f.ID, n)
-		}
 		kept = append(kept, f)
 	}
+	orderNativeFindings(kept)
 	return kept, dropped
+}
+
+// Linters may emit several diagnostics for the same rule and line in
+// different orders. Assign suffixes only after the diagnostic text is stable.
+func orderNativeFindings(records []audit.ResultFinding) {
+	sort.SliceStable(records, func(i, j int) bool {
+		a, b := records[i], records[j]
+		return cmp.Or(cmp.Compare(a.ID, b.ID), cmp.Compare(a.Location, b.Location),
+			cmp.Compare(a.Severity, b.Severity), cmp.Compare(a.Title, b.Title),
+			cmp.Compare(a.Message, b.Message)) < 0
+	})
+	seen := map[string]int{}
+	for i, f := range records {
+		seen[f.ID]++
+		if n := seen[f.ID]; n > 1 {
+			records[i].ID = fmt.Sprintf("%s#%d", f.ID, n)
+		}
+	}
 }
 
 func toolFinding(provider, tool, rule, severity, path, message string, line int) audit.ResultFinding {
@@ -606,5 +674,28 @@ func recordRuff(ctx context.Context, env nativeExecEnv, check string, row map[st
 	handle := env.tools.probe(ctx, check, "ruff", "ruff", command)
 	if ran {
 		handle.ran(evidence.ExitCode, "tools/ruff.json", evidence.RawReport)
+		if len(evidence.ListCommand) > 0 {
+			list := env.tools.probe(ctx, check, "ruff", "ruff", evidence.ListCommand)
+			list.ran(evidence.ListExit, "tools/ruff-files.txt", evidence.FileList)
+		}
+	}
+}
+
+func recordJS(log *toolLog, check string, row map[string]any) {
+	if log == nil {
+		return
+	}
+	results, _ := row["execution"].([]jsObservations)
+	log.mu.Lock()
+	defer log.mu.Unlock()
+	for _, obs := range results {
+		name := string(obs.Tool)
+		if len(obs.Units) == 0 {
+			log.runs = append(log.runs, toolRun{record: audit.ToolRecord{Check: check, Name: name, Status: "unavailable", Command: []string{name}}})
+		}
+		for i, unit := range obs.Units {
+			rec := audit.ToolRecord{Check: check, Name: name, Directory: unit.PackageDir, Version: unit.Version, Command: unit.Command, ExitCode: unit.ExitCode, Status: "ran", Output: fmt.Sprintf("tools/%s-%d.json", name, i)}
+			log.runs = append(log.runs, toolRun{record: rec, output: unit.RawReport})
+		}
 	}
 }

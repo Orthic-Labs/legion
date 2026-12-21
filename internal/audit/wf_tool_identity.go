@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -40,6 +42,10 @@ type ToolQualification struct {
 
 // QualifyTool runs one bounded version probe. A zero timeout uses five seconds.
 func QualifyTool(ctx context.Context, name, executable string, versionArgs []string, timeout time.Duration) ToolQualification {
+	return qualifyToolIn(ctx, name, executable, versionArgs, timeout, "")
+}
+
+func qualifyToolIn(ctx context.Context, name, executable string, versionArgs []string, timeout time.Duration, project string) ToolQualification {
 	if timeout <= 0 {
 		timeout = 5 * time.Second
 	}
@@ -50,7 +56,25 @@ func QualifyTool(ctx context.Context, name, executable string, versionArgs []str
 	result := ToolQualification{Name: name, Probe: ToolProbe{Command: command}}
 	probeCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	out, err := exec.CommandContext(probeCtx, executable, versionArgs...).CombinedOutput()
+	home, err := os.MkdirTemp("", "legion-version-")
+	if err != nil {
+		result.Status = ToolProbeError
+		result.Error = err.Error()
+		return result
+	}
+	defer os.RemoveAll(home)
+	cmd := exec.CommandContext(probeCtx, executable, versionArgs...)
+	cmd.Dir = home
+	cmd.Env = scannerEnv(home, project)
+	cmd.WaitDelay = 2 * time.Second
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &boundedBuffer{buf: &stdout, limit: 65536}
+	cmd.Stderr = &boundedBuffer{buf: &stderr, limit: 65536}
+	err = cmd.Run()
+	out := stdout.Bytes()
+	if len(bytes.TrimSpace(out)) == 0 {
+		out = stderr.Bytes()
+	}
 	sum := sha256.Sum256(out)
 	result.Probe.OutputDigest = "sha256:" + hex.EncodeToString(sum[:])
 	// A program that is not there is missing however long the search for it
@@ -64,6 +88,12 @@ func QualifyTool(ctx context.Context, name, executable string, versionArgs []str
 		result.Error = probeCtx.Err().Error()
 		return result
 	}
+	// license-checker 25 prints the bare version on stderr and deliberately
+	// returns 1. Accept only that tool's exact version protocol.
+	code := 0
+	if ee, ok := err.(*exec.ExitError); ok && name == "license-checker" && ee.ExitCode() == 1 && len(versionArgs) == 1 && versionArgs[0] == "--version" && stdout.Len() == 0 && regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`).Match(bytes.TrimSpace(stderr.Bytes())) {
+		code, err = 1, nil
+	}
 	if err != nil {
 		result.Status = ToolProbeError
 		result.Error = err.Error()
@@ -73,10 +103,17 @@ func QualifyTool(ctx context.Context, name, executable string, versionArgs []str
 		}
 		return result
 	}
-	code := 0
 	result.Probe.ExitCode = &code
 	result.Status = ToolAvailable
 	line := strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0])
+	if name == "govulncheck" {
+		for _, part := range strings.Split(string(out), "\n") {
+			if strings.HasPrefix(part, "Scanner: ") {
+				line = strings.TrimSpace(strings.TrimPrefix(part, "Scanner: "))
+				break
+			}
+		}
+	}
 	result.Version = &line
 	if filepath.IsAbs(executable) {
 		if data, readErr := os.ReadFile(executable); readErr == nil {

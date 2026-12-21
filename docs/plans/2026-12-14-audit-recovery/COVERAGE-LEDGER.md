@@ -1,19 +1,179 @@
 # Audit coverage ledger
 
-Companion to [AUDIT-RECOVERY-PLAN.md](AUDIT-RECOVERY-PLAN.md). Built once, on 14 December 2026, from `src/registry/providers.json`, the list of checks the Go program can run (`internal/audit/scope_languages.go`), the destinations in [audit-provider-map.md](../../architecture/audit-provider-map.md) and one real run of `legion audit . --out <folder>` on Legion itself at commit `fbcf7fe`. From here it is edited by hand: a row changes state only when a real run on a real repository shows the evidence.
+This ledger tracks the [recovery plan](AUDIT-RECOVERY-PLAN.md) & [provider map](../../architecture/audit-provider-map.md). [Recovery evidence](RECOVERY-EVIDENCE.md) records the comparison runs, limitations & rollback. The original 14 & 18 December inventory remains in Git at `1413f3b9`.
 
-The provider map owns the destination of each check. This file tracks only whether the check works yet.
+## Reading the results
 
-**Revised 18 December 2026.** The first version had one column, "Go code today", and read "no Go code runs it" for 60 checks. Readers took that to mean the code does not exist, and some of it does. Each check now records four separate facts, taken from the source at `849a264e` [plan A18-1]:
+The Legion column reports a clean checkout at freeze time. `C` means CHECKED, `G` means GAP & `NA` means no matching input or trigger. Parentheses count raw findings, including deliberate test cases. They do not establish a defect. Scanner results come from `facts.json` before any reviewer input. `report.md` carries later decisions, challenges & the final per-run coverage.
 
-- **Go code:** `yes`, `no`, or the file that holds it. `unused` means the code exists and only its tests call it. `partial` means it covers part of the check.
-- **Callable by:** the command that can run it today. `tests only` and `nothing` mean no command can.
-- **`legion audit` runs it:** whether the ordinary audit dispatches it (`internal/legioncli/audit_native.go:309-369`), with the result of the run on Legion on 14 December.
-- **Proved on a real repository:** a run on a real repository found what the check is for, or a planted defect. A clean run on Legion is not proof. No check has this yet.
+| Repository | Commit | Run | Frozen / judged | C / NA / G |
+|---|---|---|---:|---:|
+| Legion | `2f51983ae654` | `20261220T133710Z-b5a84551` | 3541 / 3535 | 52 / 7 / 50 |
 
-Before any check is ported, its existing code is wired into `legion audit` or retired with a retirement row [plan A18-2].
+Each run has 109 unique check IDs. The primary registry supplies 100. The other nine cover three gate stages, two Go analyzers & four historical source checks. The 31 historical labels below include aliases & reviewer questions. Counting them as additional executed checks would inflate coverage.
 
-**State values.** `open`: not yet shown working. `runs`: the check ran on a real repository and its result was read. `reviewed`: a reviewer lens covered it in a real report. `imported`: the result came from the gate or from QA and was shown. `gap by design`: the audit reports it as a gap on purpose, with the reason and the command. Each row in this state needs the owner's approval by name [added by the second session, 14 December; audit plan A14-3].
+**Evidence.** The last column covers three clean checkouts. `Ran` means at least one produced a complete result. `Imported` means the gate supplied matching evidence. `Reviewed` records an accepted answer for at least one unit. `Control only` identifies an isolated executable example. `Evidence gap` & `Decision required` describe implemented paths awaiting input. No behavior was retired by design. Private app results stay with their owners.
+
+**How to inspect a row.** Look up the ID under `checks` in `facts.json`. Follow `evidence` for the output, `tools` for executable, version, arguments, exit & inputs, or `gate` for stored results. A gap records the reason & next action. Lens assignments are in `review.json` with the accepted answers in `reviews/<lens>/`. Independent observations live in `decisions/` & group dispositions in `challenges/`. Raw evidence stays local.
+
+## Primary registry
+
+The historical columns preserve the August inventory, destination & recovery step. Step 4 has 38 rows. “Ext” means an August extension.
+
+| Check | Kind | August | Destination | Step | Successor | Legion | Evidence |
+| --- | --- | --- | --- | ---: | --- | ---: | --- |
+| `architecture.core` | script | yes | Keep | 4 | Go import graph & cycles | C | Ran |
+| `architecture.structure` | script | no | Keep | 4 | Go module & ownership inventory | C | Ran |
+| `code.dotnet` | script | yes | Import | 4 | Gate target frameworks | G | Evidence gap |
+| `code.javascript` | script | yes | Split | 4 | Go JS/TS source rules | C (96) | Ran |
+| `code.javascript.native` | script | no | Split | 1 | Biome & Oxlint file accounting | G (1108) | Ran |
+| `code.jvm` | script | yes | Import | 4 | Gate classpath & generated files | G (1) | Evidence gap |
+| `code.kotlin.detekt-source` | script | no | Import | 4 | Detekt source SARIF | G | Ran |
+| `code.kotlin.detekt-typed` | script | no | Import | 4 | Typed Detekt, gate classpath & generated files | G | Evidence gap |
+| `code.android.lint` | script | no | Import | 4 | Gate Android variants | G | Evidence gap |
+| `code.long-tail` | script | yes | Split | 4 | Go language rules | C | Ran |
+| `code.mobile` | script | yes | Split | 4 | Go mobile source rules | C | Ran |
+| `code.apple.targets` | script | no | Split | 4 | Gate destinations & tests | G | Evidence gap |
+| `code.python` | script | yes | Import | 1 | Ruff & gate phase evidence | G | Evidence gap |
+| `code.rust` | script | yes | Split | 4 | Go Rust source rules | NA | Ran |
+| `code.rust.targets` | script | no | Split | 4 | Gate triples, features & target results | G | Evidence gap |
+| `compatibility.core` | script | yes | Split | 4 | Gate producer, consumer & baseline | G | Evidence gap |
+| `container.iac` | script | yes | Split | 4 | trivy | G | Control only |
+| `dependency.osv` | script | yes | Split | 4 | osv-scanner | C (144) | Ran |
+| `docs.contract` | script | yes | Split | 1 | Frozen citations, gate claim pairs & independent decisions | G (2) | Decision required |
+| `framework.backend` | script | yes | Split | 4 | Go backend inventory | C | Ran |
+| `framework.data` | script | yes | Split | 4 | Go data inventory | C | Ran |
+| `framework.nginx` | script | no | Split | 4 | Go bounded includes & directives | G (7) | Control only |
+| `framework.frontend` | script | yes | Split | 4 | Go frontend inventory | C | Ran |
+| `governance.policy` | script | yes | Keep | 1 | Gate policy authority & expiry | G | Evidence gap |
+| `governance.capability-ownership` | script | no | Keep | 1 | Gate declaration & observed owner | G | Evidence gap |
+| `imported.sarif` | script | yes | Keep | 1 | Gate producer, exit & source digests | G | Evidence gap |
+| `legacy.accessibility.internal-suite` | script | yes | Split | 1 | Go candidates & source-bound decisions | G | Decision required |
+| `legacy.apple.platform` | tool check | yes | Split | 2 | Go Apple platform inventory | C (2) | Ran |
+| `legacy.architecture.decomposition` | tool check | yes | Keep | 2 | Go source size checks | C (147) | Ran |
+| `legacy.core.repo` | tool check | yes | Keep | 2 | Go checkout status | C | Ran |
+| `legacy.framework.major-suite` | script | yes | Split | 1 | Go candidates & source-bound decisions | G | Ran |
+| `legacy.data.internal-suite` | script | no | Split | 1 | Go candidates & source-bound decisions | G | Decision required |
+| `legacy.infrastructure.internal-suite` | script | no | Split | 1 | Go candidates & source-bound decisions | G | Decision required |
+| `legacy.quality.build` | tool check | yes | Delegate | 2 | Gate stored build | C | Imported |
+| `legacy.quality.test` | tool check | no | Delegate | 2 | Gate stored tests | C | Imported |
+| `legacy.quality.dead-code` | tool check | yes | Import | 2 | knip | C (207) | Ran |
+| `legacy.quality.debt-markers` | tool check | yes | Optional | 2 | Go debt markers | C (29) | Ran |
+| `legacy.quality.duplication` | tool check | yes | Import | 2 | jscpd | C (2059) | Ran |
+| `legacy.quality.lint` | tool check | yes | Import | 2 | Gate preflight or isolated linters | C | Imported |
+| `legacy.quality.negative-space` | tool check | yes | Keep | 2 | Go empty-source checks | C | Ran |
+| `legacy.quality.rust-unused-deps` | tool check | yes | Import | 2 | cargo-machete | C (16) | Ran |
+| `legacy.quality.swift-lint` | tool check | yes | Import | 2 | swiftlint | C | Ran |
+| `legacy.quality.tool-coverage` | tool check | yes | Keep | 2 | Go manifest coverage | C | Ran |
+| `legacy.quality.types` | tool check | yes | Import | 2 | mypy & tsc | G (20) | Ran |
+| `legacy.react.hooks-config` | tool check | yes | Split | 2 | Go hooks config, effects & keys | C | Ran |
+| `legacy.runtime.app` | tool check | yes | Delegate | 3 | Installed RightKit QA v4 via gate | G | Evidence gap |
+| `reasoning.doc-drift` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.architecture` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.correctness` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.ai-slop` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.naming` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.dead-file` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.schema` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.security` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.minimize` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.performance` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.a11y` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.data-safety` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.resilience` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.platform-parity` | reviewer | no | Review | 1 | Host lens & independent challenge | G | Reviewed |
+| `reasoning.release-readiness` | reviewer | no | Split | 1 | Host lens & independent challenge | G | Reviewed |
+| `legacy.security.adjudication` | reviewer | yes | Review | 1 | Source-bound independent decisions | G | Decision required |
+| `legacy.security.binary-pins` | tool check | yes | Keep | 2 | Go source rules | C (1) | Ran |
+| `legacy.security.dependency-pinning` | tool check | yes | Keep | 2 | Go source rules | C | Ran |
+| `legacy.security.docker` | tool check | yes | Split | 2 | Hadolint | NA | Control only |
+| `legacy.security.github-actions-lint` | tool check | yes | Import | 2 | actionlint | C (5) | Ran |
+| `legacy.security.js-licenses` | tool check | yes | Split | 2 | license-checker | G (1) | Ran |
+| `legacy.security.node-dependencies` | tool check | yes | Split | 2 | npm & pnpm | G (16) | Ran |
+| `legacy.security.python-dependencies` | tool check | yes | Split | 2 | pip-audit & uv | NA | Ran |
+| `legacy.security.rust-advisories` | tool check | yes | Split | 2 | cargo-audit | C (2) | Ran |
+| `legacy.security.rust-policy` | tool check | yes | Split | 2 | cargo-deny | G | Ran |
+| `legacy.security.rust-unsafe` | tool check | yes | Import | 2 | Gate cargo-geiger report | G | Evidence gap |
+| `legacy.security.sast` | tool check | yes | Split | 2 | semgrep | G | Ran |
+| `legacy.security.secrets` | tool check | yes | Split | 2 | gitleaks | C (6) | Ran |
+| `legacy.security.variant-analysis` | reviewer | yes | Review | 1 | Follow-up after confirmation | NA | No trigger |
+| `legacy.security.vendored-dependencies` | tool check | yes | Keep | 2 | Go source rules | C (1) | Ran |
+| `legacy.stack.node-outdated` | tool check | yes | Optional | 2 | npm & pnpm | C (11) | Ran |
+| `legacy.stack.rust-outdated` | tool check | yes | Optional | 2 | cargo-outdated | G | Ran |
+| `legacy.tauri.capabilities` | tool check | yes | Keep | 2 | Go Tauri permissions | C (6) | Ran |
+| `legacy.tauri.contract-mirror` | tool check | yes | Keep | 2 | Go Tauri call & command matching | C (6) | Ran |
+| `legacy.visual.core` | script | yes | Delegate | 3 | Go PNG comparison with supplied spec | G | Visual control |
+| `requirements.traceability` | script | yes | Split | 4 | Go document, code & test references | NA | Control only |
+| `secrets.current-history` | script | yes | Split | 4 | gitleaks | C (94) | Ran |
+| `security.opengrep` | script | yes | Split | 4 | opengrep | G | Ran |
+| `security.credentials` | script | Ext | Split | 4 | Go source rules | C (3) | Ran |
+| `security.insecure-defaults` | script | Ext | Split | 4 | Go source rules | C | Ran |
+| `security.misuse-resistance` | script | no | Split | 4 | Go source rules | C (7) | Ran |
+| `security.agentic-ci` | script | no | Split | 4 | Go source rules | C (1) | Ran |
+| `security.agent-skill-mcp` | script | no | Split | 4 | Go source rules | C (6) | Ran |
+| `structural.ast-grep` | script | yes | Split | 4 | ast-grep | C (50) | Ran |
+| `supply-chain.license-sbom-provenance` | script | yes | Split | 4 | Go license, SBOM & provenance inventory | G | Evidence gap |
+| `test-quality.core` | script | yes | Split | 4 | Go test subjects & assertion checks | C (233) | Ran |
+| `security.scanner-squawk` | script | no | Import | 4 | squawk | C (100) | Ran |
+| `security.scanner-sqlfluff` | script | no | Import | 4 | sqlfluff | C (2) | Ran |
+| `security.scanner-shellcheck` | script | no | Import | 1 | shellcheck | C (13) | Ran |
+| `security.scanner-zizmor` | script | no | Import | 4 | zizmor | C (7) | Ran |
+| `security.suppression-changes` | script | no | Keep | 4 | Go source rules | C (16) | Ran |
+| `security.surface-model` | script | no | Review | 4 | Frozen source & control inventory | C | Ran |
+| `security.attack-path-synthesis` | script | no | Review | 4 | Control co-occurrences for review | C | Ran |
+| `security.chain-adjudication` | script | no | Review | 4 | Separate independent relationship decision | G | Decision required |
+
+## Nine supplemental checks
+
+| Check | Successor | Legion | Evidence |
+| --- | --- | ---: | --- |
+| `gate.preflight` | Stored Class A result | C | Imported |
+| `gate.build` | Stored workspace steps | C | Imported |
+| `gate.tests` | Stored test outcome | C | Imported |
+| `go.staticcheck` | staticcheck | C (90) | Ran |
+| `go.govulncheck` | govulncheck | G | Ran |
+| `native.family-suite` | Gate language phases per source & target | G | Evidence gap |
+| `generic.source-accounting` | Go per-file source family inventory | C | Ran |
+| `code.c-family` | Gate compilation database & five phases | NA | Evidence gap |
+| `code.php-ruby` | Gate five phases per language | NA | No trigger |
+
+## Earlier labels
+
+The 31 labels comprise five aliases, four independent source rows, the Go mapping & 21 security topics. The remaining two of the 23 security questions share primary IDs `security.credentials` & `security.insecure-defaults`. A single accepted host answer included all 23 topic keys with nonempty notes. A topic can be inapplicable with a reason. The notes do not certify a scanner or a whole repository.
+
+| Label | Destination | Step | Evidence |
+|---|---|---:|---|
+| `accessibility.internal-suite` | `legacy.accessibility.internal-suite` | 1 | Decision required |
+| `code.c-family` | Supplemental check above | 4 | Evidence gap |
+| `code.go` | Gate build, vet & tests plus `go.staticcheck` & `go.govulncheck` | 2 | See supplemental rows |
+| `code.php-ruby` | Supplemental check above | 4 | No trigger |
+| `data.internal-suite` | `legacy.data.internal-suite` | 1 | Decision required |
+| `framework.major-suite` | `legacy.framework.major-suite` | 1 | Ran |
+| `generic.source-accounting` | Supplemental check above | 4 | Ran |
+| `infrastructure.internal-suite` | `legacy.infrastructure.internal-suite` | 1 | Decision required |
+| `native.family-suite` | Supplemental check above | 4 | Evidence gap |
+| `security.abuse-observability` | `reasoning.security` | 1 | Topic reviewed |
+| `security.ai-excessive-agency` | `reasoning.security` | 1 | Topic reviewed |
+| `security.ai-integrity` | `reasoning.security` | 1 | Topic reviewed |
+| `security.ai-output-handling` | `reasoning.security` | 1 | Topic reviewed |
+| `security.ai-prompt-injection` | `reasoning.security` | 1 | Topic reviewed |
+| `security.authentication-session` | `reasoning.security` | 1 | Topic reviewed |
+| `security.authorization-tenant` | `reasoning.security` | 1 | Topic reviewed |
+| `security.browser-http` | `reasoning.security` | 1 | Topic reviewed |
+| `security.business-logic` | `reasoning.security` | 1 | Topic reviewed |
+| `security.cicd-automation` | `reasoning.security` | 1 | Topic reviewed |
+| `security.crypto-data-privacy` | `reasoning.security` | 1 | Topic reviewed |
+| `security.embedded-iot` | `reasoning.security` | 1 | Topic reviewed |
+| `security.ics-ot` | `reasoning.security` | 1 | Topic reviewed |
+| `security.injection` | `reasoning.security` | 1 | Topic reviewed |
+| `security.mobile` | `reasoning.security` | 1 | Topic reviewed |
+| `security.native-workspace` | `reasoning.security` | 1 | Topic reviewed |
+| `security.output-handling` | `reasoning.security` | 1 | Topic reviewed |
+| `security.repository-footprint` | `reasoning.security` | 1 | Topic reviewed |
+| `security.request-boundaries` | `reasoning.security` | 1 | Topic reviewed |
+| `security.smart-contract` | `reasoning.security` | 1 | Topic reviewed |
+| `security.supply-developer` | `reasoning.security` | 1 | Topic reviewed |
+| `visual.core` | `legacy.visual.core` | 3 | Visual control |
 
 ## Inventory decisions, step 1 [plan A18-2]
 
@@ -37,179 +197,3 @@ Made on the branch `feat/audit-recovery`. "Reached" means a symbol-level walk fr
 | `legacy_node_outdated.go`, `legacy_node_observed.go`, `legacy_python_requirements.go`, `legacy_python_observed.go`, `legacy_rust_outdated.go` | kept as readers of old signed runs | reached by `ReconstructVerdict` for `legion verify`; the checks themselves are step 2 rows of the tool table |
 | `dotnet_sdk.go`, `go_*.go`, `gomodules.go` (except `GoVariant`), `tree.go`, `workspace_inputs.go`, `js_package*.go`, `kotlin_scope.go`, `python_{compile,manifest,mypy,record,snapshot,tree,wheel}.go`, `shell_{evidence,gaps,ledger,observation,path_compare,paths,selection,candidates}.go`, `reasoning_challenge.go`, `review_{gather,host,stream}.go`, dead chunks of `lens_plan.go` | retired | only the retired programs or tests called them |
 | `GoVariant` (`gomodules.go`) | kept | `VerifyProviderSettlements` reads old signed Go settlements with it |
-
-## What `legion audit <folder>` does with a check, step 1
-
-Written on the branch `feat/audit-recovery`; nothing here has run on a real repository yet, so no row changes state. The fixtures under `internal/legioncli/testdata/audit/` are not a proof.
-
-| Kind of check | Result in `facts.json` |
-|---|---|
-| The 12 checks Go can run (`audit_native.go`) | `CHECKED` only when the result is complete and holds no gap, no degradation and no unadjudicated candidate; otherwise `GAP` with the executor's own gap codes. Output is in `checks/<id>.json`; ShellCheck and Ruff also write `tools/` with command, exit status and raw output |
-| Every other applicable check with no executor | `GAP` with `provider-execution-unavailable:<id>`; no command closes it yet |
-| The 17 reviewer lenses | `GAP` until `legion audit units`, `ingest` and `report` cover every file of the lens; a lens that adjudicates scanner candidates, or holds no readable file, is `GAP` with `reasoning-lens-unplannable` |
-| A check with an empty denominator, or a lens whose trigger did not fire | `NA` with the reason |
-| `legacy.quality.build`, `legacy.quality.test`, and the rows `gate.preflight`, `gate.build`, `gate.tests` | read from the gate's stored result for the audited commit; `GAP` with the gate command when the result is missing, stale (another tree), the tree is dirty or the folder has no commit; `NA` without a `.gate.toml`; a stored failure stands as a failure |
-
-Finding while wiring: `CompileNativePlan` froze provider slots without `version`, `denominatorKind`, `runner` and `sourceSides`, so `ParseShellPlan` rejected every plan and `security.scanner-shellcheck` could only end `shellcheck-input-rejected`. The slots now carry them, and ShellCheck ran in a real run of the fixture. A second defect hid behind it: `NativePlan.DenominatorPaths` never passed the frozen denominator digest, so it failed for every check; no reviewer lens got a file and every scanner finding was dropped. Both are fixed. In an ordinary run a readable ShellCheck report that covers its frozen files is `CHECKED` and its findings go to `facts.json`; the signed route still asks for a second report to compare with.
-
-## The tool table, step 2 [plan A14-2, A18-6, D1]
-
-`internal/audit/tooltable.go` holds one table: check, tool, fixed read-only argument list given the frozen files, how the output is read, install hint. `legion audit tools` prints it with what is on PATH. Written on `feat/audit-recovery-2`; no row has run on a real repository, so the last column of the ledger is untouched.
-
-| Rule | Behaviour |
-|---|---|
-| Missing tool | `GAP` `<tool>-tool-unavailable` with the install command; a tool found inside the audited folder is refused |
-| Tool fails, wrong exit status, unreadable or inconsistent output | `GAP` (`<tool>-exit-N`, `<tool>-output-unreadable`, `<tool>-timeout`); an exit status that disagrees with the findings printed is unreadable |
-| `CHECKED` | the tool ran and its output was read; `facts.json` records version, argv (`<N files>` for the file list), exit status and the output file under `tools/` |
-| Findings | recorded in `facts.json`; a finding outside the frozen file list is dropped; high and critical block, medium and low are listed |
-| Linters | `ruff` and `biome` run only without a gate; with a `.gate.toml` the lint row is the gate's stored preflight |
-| Held | `semgrep` (no pinned local rule set) and the Rust unsafe counter (compiles the crate) are `GAP tool-held-by-design`, with no command |
-| No input | a check whose tool has nothing to read here (for example `pip-audit` with no requirements file) is `GAP tool-table-has-no-input` with the reason |
-| Rust tools | the rows read `cargo-audit`, `cargo-deny`, `cargo-machete` and `cargo-outdated`; `legacy.security.rust-unsafe` is held for `cargo-geiger` |
-| Go analyzers | `go.staticcheck` and `go.govulncheck` are table rows with no registry check; `NA` without a `go.mod` |
-| Not in the table | `eslint` and the Rust linter (they load project code or compile), `yarn audit` (lockfile not read), and every `fs` or `grep` row (`legacy.apple.platform`, `architecture.decomposition`, `core.repo`, `debt-markers`, `negative-space`, `tool-coverage`, `binary-pins`, `dependency-pinning`, `vendored-dependencies`, `react.hooks-config`, `tauri.*`): `GAP no-go-code-yet`, step 4. These July checks are not restored |
-
-Bench detectors (`bench/manifest.json`): secrets, deps_cve, dead_code, duplication and types are wired. Each has a Go test that runs the table against the planted case and the negative control with a fake tool on PATH replaying `internal/audit/testdata/tools/<detector>/<id>.out`. Those recordings are written by hand in each tool's documented output shape, not captured from a real run, so the tests prove the reader and the row logic, not the tool's recall: knip does not report unreachable code, so a real knip will not find AU20-005. `drift` is not wired: no scanner reads a README against a constant, and a reviewer lens may not certify a scanner case (A18-5).
-
-## The 100 checks in the registry
-
-| Check | Kind | Go code | Callable by | `legion audit` runs it (Legion, 14 Dec) | Proved on a real repository | Destination | In the August version | Step | State |
-|---|---|---|---|---|---|---|---|---|---|
-| `architecture.core` | script | no: `AnalyzeArchitecture` retired (AR1) | nothing | no | no | Keep | yes | 4 | open |
-| `architecture.structure` | script | no | nothing | no | no | Keep | no | 4 | open |
-| `code.dotnet` | script | no: `dotnet_sdk.go` retired (AR1) | nothing | no | no | Import | yes | 4 | open |
-| `code.javascript` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `code.javascript.native` | script | yes | `legion audit` | yes: incomplete: biome-asset-unavailable | no | Split | no | 1 | open |
-| `code.jvm` | script | no | nothing | no | no | Import | yes | 4 | open |
-| `code.kotlin.detekt-source` | script | partial: `kotlin_selector.go` chooses targets; nothing runs detekt | nothing | no | no | Import | no | 4 | open |
-| `code.kotlin.detekt-typed` | script | partial: `kotlin_selector.go` chooses targets; nothing runs detekt | nothing | no | no | Import | no | 4 | open |
-| `code.android.lint` | script | no | nothing | no | no | Import | no | 4 | open |
-| `code.long-tail` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `code.mobile` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `code.apple.targets` | script | no | nothing | no | no | Split | no | 4 | open |
-| `code.python` | script | yes | `legion audit` | yes: incomplete: python-provider-coverage-unverified | no | Import | yes | 1 | open |
-| `code.rust` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `code.rust.targets` | script | no: `PlanRustObligations` retired (AR1) | nothing | no: not selected for Legion | no | Split | no | 4 | open |
-| `compatibility.core` | script | no: `AnalyzeCompatibility` retired (AR1) | nothing | no | no | Split | yes | 4 | open |
-| `container.iac` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `dependency.osv` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `docs.contract` | script | yes | `legion audit` | yes: incomplete: docs-claim-authority-unverified | no | Split | yes | 1 | open |
-| `framework.backend` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `framework.data` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `framework.nginx` | script | no | nothing | no | no | Split | no | 4 | open |
-| `framework.frontend` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `governance.policy` | script | yes | `legion audit` | yes: incomplete: policy-denominator-zero | no | Keep | yes | 1 | open |
-| `governance.capability-ownership` | script | yes | `legion audit` | yes: incomplete: ownership-scan-declaration-missing | no | Keep | no | 1 | open |
-| `imported.sarif` | script | yes | `legion audit` | yes: incomplete: imported-sarif-execution-unverified | no | Keep | yes | 1 | open |
-| `legacy.accessibility.internal-suite` | script | yes | `legion audit` | yes: complete | no: ran on Legion with 0 findings | Split | yes | 1 | open |
-| `legacy.apple.platform` | tool check | no | nothing | no | no | Split | yes | 2 | open |
-| `legacy.architecture.decomposition` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
-| `legacy.core.repo` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
-| `legacy.framework.major-suite` | script | yes | `legion audit` | yes: incomplete: framework-no-family-detected | no | Split | yes | 1 | open |
-| `legacy.data.internal-suite` | script | yes | `legion audit` | yes: complete | no: ran on Legion with 0 findings | Split | no | 1 | open |
-| `legacy.infrastructure.internal-suite` | script | yes | `legion audit` | yes: complete | no: ran on Legion with 0 findings | Split | no | 1 | open |
-| `legacy.quality.build` | tool check | imported from the gate (`gate.build`) | `legion audit` | yes: from the stored gate result; GAP with the gate command when missing | no | Delegate | yes | 2 | open |
-| `legacy.quality.test` | tool check | imported from the gate (`gate.tests`) | `legion audit` | yes: from the stored gate result; GAP with the gate command when missing | no | Delegate | no | 2 | open |
-| `legacy.quality.dead-code` | tool check | tool table: knip (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
-| `legacy.quality.debt-markers` | tool check | no | nothing | no | no | Optional | yes | 2 | open |
-| `legacy.quality.duplication` | tool check | tool table: jscpd (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
-| `legacy.quality.lint` | tool check | tool table: ruff, biome (no gate); the gate preflight (gate repository) (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
-| `legacy.quality.negative-space` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
-| `legacy.quality.rust-unused-deps` | tool check | tool table: the Rust unused-dependency finder (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
-| `legacy.quality.swift-lint` | tool check | tool table: swiftlint (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
-| `legacy.quality.tool-coverage` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
-| `legacy.quality.types` | tool check | tool table: tsc, mypy (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
-| `legacy.react.hooks-config` | tool check | no | nothing | no | no | Split | yes | 2 | open |
-| `legacy.runtime.app` | tool check | partial: `visual_runtime.go`, part of the visual code | tests only | no: not selected for Legion | no | Delegate | yes | 3 | open |
-| `reasoning.doc-drift` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.architecture` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.correctness` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.ai-slop` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.naming` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.dead-file` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.schema` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.security` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.minimize` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.performance` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.a11y` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.data-safety` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.resilience` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.platform-parity` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | no | 1 | open |
-| `reasoning.release-readiness` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Split | no | 1 | open |
-| `legacy.security.adjudication` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: waits for a reviewer | no | Review | yes | 1 | open |
-| `legacy.security.binary-pins` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
-| `legacy.security.dependency-pinning` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
-| `legacy.security.docker` | tool check | tool table: hadolint (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
-| `legacy.security.github-actions-lint` | tool check | tool table: actionlint (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Import | yes | 2 | open |
-| `legacy.security.js-licenses` | tool check | tool table: license-checker (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
-| `legacy.security.node-dependencies` | tool check | tool table: npm audit, pnpm audit (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
-| `legacy.security.python-dependencies` | tool check | tool table: pip-audit (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
-| `legacy.security.rust-advisories` | tool check | tool table: the Rust advisory scanner (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
-| `legacy.security.rust-policy` | tool check | tool table: the Rust policy checker (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
-| `legacy.security.rust-unsafe` | tool check | tool table names it, held: the unsafe counter compiles the crate | nothing | no: GAP `tool-held-by-design` | no | Import | yes | 2 | open |
-| `legacy.security.sast` | tool check | tool table names it, held: semgrep needs a pinned local rule set | nothing | no: GAP `tool-held-by-design` | no | Split | yes | 2 | open |
-| `legacy.security.secrets` | tool check | tool table: gitleaks (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Split | yes | 2 | open |
-| `legacy.security.variant-analysis` | reviewer | lens registry and ingest (`reasoning_registry.go`, `reasoning_ingest.go`) | `legion audit ingest` | no: not selected for Legion | no | Review | yes | 1 | open |
-| `legacy.security.vendored-dependencies` | tool check | no | nothing | no | no | Keep | yes | 2 | open |
-| `legacy.stack.node-outdated` | tool check | tool table: npm outdated, pnpm outdated (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Optional | yes | 2 | open |
-| `legacy.stack.rust-outdated` | tool check | tool table: the Rust outdated reporter (`tooltable.go`, `tooltable_read.go`) | `legion audit` | yes: CHECKED with version, argv, exit status and output path in `facts.json`; GAP with the install command when the tool is missing | no | Optional | yes | 2 | open |
-| `legacy.tauri.capabilities` | tool check | no | nothing | no: not selected for Legion | no | Keep | yes | 2 | open |
-| `legacy.tauri.contract-mirror` | tool check | no | nothing | no: not selected for Legion | no | Keep | yes | 2 | open |
-| `legacy.visual.core` | script | yes | `legion audit` | yes: incomplete: unavailable | no | Delegate | yes | 3 | open |
-| `requirements.traceability` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `secrets.current-history` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `security.opengrep` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `security.credentials` | script | no | nothing | no | no | Split | as an extension | 4 | open |
-| `security.insecure-defaults` | script | no | nothing | no | no | Split | as an extension | 4 | open |
-| `security.misuse-resistance` | script | no | nothing | no | no | Split | no | 4 | open |
-| `security.agentic-ci` | script | no | nothing | no | no | Split | no | 4 | open |
-| `security.agent-skill-mcp` | script | no | nothing | no | no | Split | no | 4 | open |
-| `structural.ast-grep` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `supply-chain.license-sbom-provenance` | script | no | nothing | no | no | Split | yes | 4 | open |
-| `test-quality.core` | script | no: `AnalyzeTestQuality` retired (AR1) | nothing | no | no | Split | yes | 4 | open |
-| `security.scanner-squawk` | script | no | nothing | no | no | Import | no | 4 | open |
-| `security.scanner-sqlfluff` | script | no | nothing | no | no | Import | no | 4 | open |
-| `security.scanner-shellcheck` | script | yes | `legion audit` | yes: incomplete: shellcheck-input-rejected | no | Import | no | 1 | open |
-| `security.scanner-zizmor` | script | no | nothing | no | no | Import | no | 4 | open |
-| `security.suppression-changes` | script | no | nothing | no | no | Keep | no | 4 | open |
-| `security.surface-model` | script | no | nothing | no | no | Review | no | 4 | open |
-| `security.attack-path-synthesis` | script | no | nothing | no | no | Review | no | 4 | open |
-| `security.chain-adjudication` | script | no | nothing | no | no | Review | no | 4 | open |
-
-## The 31 labels from earlier versions that have no row of their own today
-
-Revised 18 December [plan A18-10]: `security.high-consequence` is not in `src/registry/security-lenses.json` and was removed. The three lenses the registry has and this table lacked were added. The two runtime extensions are registered in `src/registry/providers-runtime.json`; they still need a row here.
-
-| Label | Group | Where it goes | Step | State |
-|---|---|---|---|---|
-| `accessibility.internal-suite` | runtime extension | follows `legacy.accessibility.internal-suite` | 1 | open |
-| `code.c-family` | base providers | no row today; add one or mark it retired with a reason | 4 | open |
-| `code.go` | base providers | Go checks in the tool table (`go vet`, staticcheck, govulncheck) | 2 | open |
-| `code.php-ruby` | base providers | no row today; add one or mark it retired with a reason | 4 | open |
-| `data.internal-suite` | runtime extension | follows `legacy.data.internal-suite` | 1 | open |
-| `framework.major-suite` | runtime extension | follows `legacy.framework.major-suite` | 1 | open |
-| `generic.source-accounting` | runtime extension | registered in `src/registry/providers-runtime.json`; add its row here, or retire it with your approval by name | 4 | open |
-| `infrastructure.internal-suite` | runtime extension | follows `legacy.infrastructure.internal-suite` | 1 | open |
-| `native.family-suite` | runtime extension | registered in `src/registry/providers-runtime.json`; add its row here, or retire it with your approval by name | 4 | open |
-| `security.abuse-observability` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.ai-excessive-agency` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.ai-integrity` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.ai-output-handling` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.ai-prompt-injection` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.authentication-session` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.authorization-tenant` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.browser-http` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.business-logic` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.cicd-automation` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.crypto-data-privacy` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.embedded-iot` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.ics-ot` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.injection` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.mobile` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.native-workspace` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.output-handling` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.repository-footprint` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.request-boundaries` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.smart-contract` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `security.supply-developer` | security lens registry | already listed in `src/registry/security-lenses.json`; shown used when the security reviewer cites it | 1 | open |
-| `visual.core` | runtime extension | follows `legacy.visual.core` | 3 | open |

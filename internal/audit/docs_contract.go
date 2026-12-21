@@ -20,6 +20,16 @@ var docsContractLink = regexp.MustCompile(`\[[^]]*\]\(([^)]+)\)|` + "`" + `([^` 
 // RunDocsContract evaluates markdown path claims against a digest-bound inventory.
 // It reads only regular, bounded files named by that inventory.
 func RunDocsContract(root string, inventory []byte, digest string) (map[string]any, error) {
+	return scanDocClaims(root, inventory, digest, 200)
+}
+
+// RunOrdinaryDocsContract keeps the full denominator even if the result has
+// to be clipped. Old signed runs retain their original candidate limit.
+func RunOrdinaryDocsContract(root string, inventory []byte, digest string) (map[string]any, error) {
+	return scanDocClaims(root, inventory, digest, 10000)
+}
+
+func scanDocClaims(root string, inventory []byte, digest string, limit int) (map[string]any, error) {
 	if err := verifyInventoryDigest(inventory, digest); err != nil {
 		return nil, err
 	}
@@ -40,16 +50,23 @@ func RunDocsContract(root string, inventory []byte, digest string) (map[string]a
 			}
 		}
 	}
-	var expected, examined, total int
+	var expected, examined, total, claimsBytes int
+	for _, entry := range inv.Entries {
+		if docsSource(entry.Path) {
+			expected++
+		}
+	}
 	gaps := []string{}
 	findings := []any{}
 	seen := map[string]bool{}
+	truncated := false
+	var selected int
 	for _, entry := range inv.Entries {
 		if !docsSource(entry.Path) {
 			continue
 		}
-		expected++
-		if expected > 50000 || total >= 128<<20 {
+		selected++
+		if selected > 50000 || total >= 128<<20 {
 			gaps = append(gaps, "docs-read-budget")
 			break
 		}
@@ -79,21 +96,18 @@ func RunDocsContract(root string, inventory []byte, digest string) (map[string]a
 				if seen[claim] {
 					continue
 				}
-				if len(findings) >= 200 {
-					gaps = append(gaps, "docs-findings-truncated")
-					break
+				if truncated || len(findings) >= limit || claimsBytes+len(claim) > 4<<20 {
+					truncated = true
+					continue
 				}
+				claimsBytes += len(claim)
 				seen[claim] = true
 				findings = append(findings, map[string]any{"claim": claim, "line": n + 1, "authority": entry.Path, "status": "contradicted", "evidence": []any{}, "implementationInferred": false})
 			}
-			if len(findings) >= 200 {
-				break
-			}
 		}
-		if len(findings) >= 200 {
-			gaps = append(gaps, "docs-findings-truncated")
-			break
-		}
+	}
+	if truncated {
+		gaps = append(gaps, "docs-findings-truncated")
 	}
 	status := "unproven"
 	if expected == 0 {

@@ -2,13 +2,18 @@ package audit
 
 import (
 	"bytes"
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -16,40 +21,56 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	registrydata "github.com/Orthic-Labs/legion/src/registry"
 )
 
 const (
 	toolRunTimeout  = 3 * time.Minute
 	toolOutputLimit = 16 << 20
 	toolArgvLimit   = 100 << 10
-	toolDirLimit    = 20
+	toolDirLimit    = 64
 	toolOutDir      = "{out}"
+	toolRulesFile   = "{rules}"
 )
 
 // ToolInvocation is one run of a tool: a fixed argument list plus the frozen files it is given.
 type ToolInvocation struct {
-	Exe     string
-	Dir     string
-	Args    []string
-	Files   []string
-	Output  string
-	OKExits []int
+	cargoHome string
+	Source    string
+	Expected  []string
+	Exe       string
+	Dir       string
+	Args      []string
+	Files     []string
+	Output    string
+	OKExits   []int
+	Rules     string
+	RuleName  string
 }
 
 // ToolReadInput is what a reader gets from one finished invocation.
 type ToolReadInput struct {
-	Root   string
-	Inv    ToolInvocation
-	Exit   int
-	Stdout []byte
-	Stderr []byte
-	File   []byte
+	// Only the runner can attach a completed private-file invocation.
+	observedTool, observedVersion string
+	ProjectRoot                   string
+	Root                          string
+	Inv                           ToolInvocation
+	Exit                          int
+	Stdout                        []byte
+	Stderr                        []byte
+	File                          []byte
 }
 
 type toolPlanInput struct {
-	Root  string
-	Paths []string
-	Has   map[string]bool
+	Root     string
+	Paths    []string
+	Has      map[string]bool
+	digests  map[string]string
+	observed map[string]any
+	unread   map[string]string
+	gate     GateFacts
+	scanners *scannerInputs
 }
 
 // ToolSpec is one row of the tool table: the check it settles, the tool, how to run it and how to read it.
@@ -61,15 +82,20 @@ type ToolSpec struct {
 	NoInput     string
 	NoGate      bool
 	MaxSeverity string
+	AnyPath     bool
 	Plan        func(toolPlanInput) ([]ToolInvocation, []string)
 	Read        func(ToolReadInput) ([]ToolFinding, error)
+	// Go, when set, settles the check in process over the frozen files instead of running a tool.
+	// ran is false when the check has nothing to read here.
+	Go func(toolPlanInput) (findings []ToolFinding, gaps []string, ran bool)
 }
 
 // ToolOutcome is what the tool table settled for one check.
 type ToolOutcome struct {
+	Files    int
 	Check    string
 	Active   bool
-	Held     bool
+	NoMatch  bool
 	Gaps     []string
 	Reason   string
 	Close    string
@@ -89,6 +115,7 @@ func CapSeverity(severity, max string) string {
 type ToolTableOptions struct {
 	Applicable map[string]bool
 	HasGate    bool
+	Gate       GateFacts
 }
 
 // ToolTableResult is everything the table produced, ready for facts.json and the run folder.
@@ -101,28 +128,17 @@ type ToolTableResult struct {
 // GoToolChecks are table rows with no registry check: the Go analyzers the gate does not run.
 var GoToolChecks = []string{"go.staticcheck", "go.govulncheck"}
 
-var toolHeld = map[string]string{
-	"legacy.security.sast":        "semgrep needs a pinned local rule set and the audit fetches no mutable rules; held until step 4 pins one",
-	"legacy.security.rust-unsafe": "cargo-geiger compiles the crate and the audit never builds; held",
-}
-
-// HeldTools returns the checks the table names but holds back, with the reason.
-func HeldTools() map[string]string {
-	out := make(map[string]string, len(toolHeld))
-	for k, v := range toolHeld {
-		out[k] = v
-	}
-	return out
-}
-
 // ToolTableInstalls lists every tool the table can run with its install command, in table order.
 func ToolTableInstalls() [][2]string {
 	var out [][2]string
 	seen := map[string]bool{}
 	for _, spec := range toolTable() {
-		if !seen[spec.Name] {
+		if spec.Go == nil && !seen[spec.Name] {
 			seen[spec.Name] = true
 			out = append(out, [2]string{spec.Name, spec.Install})
+			if spec.Name == "pip-audit" {
+				out = append(out, [2]string{"uv", uvInstall})
+			}
 		}
 	}
 	return out
@@ -193,6 +209,43 @@ func withFiles(args, files []string, ok ...int) ([]ToolInvocation, []string) {
 	return []ToolInvocation{{Args: args, Files: files, OKExits: ok}}, nil
 }
 
+// Mypy derives the same top-level module name from identically named
+// scripts below non-package paths (for example, separate fixture projects
+// under a hyphenated directory). Keep valid package trees together. Each
+// disjoint script directory still runs with the full frozen import tree.
+func planMypy(in toolPlanInput) ([]ToolInvocation, []string) {
+	groups := map[string][]string{}
+	for _, p := range in.withExt(".py") {
+		d := path.Dir(p)
+		key := ""
+		if d != "." {
+			for _, s := range strings.Split(d, "/") {
+				if !pythonPackageSegment.MatchString(s) {
+					key = d
+					break
+				}
+			}
+		}
+		groups[key] = append(groups[key], p)
+	}
+	var dirs []string
+	for d := range groups {
+		dirs = append(dirs, d)
+	}
+	slices.Sort(dirs)
+	dirs, gaps := capDirs(dirs)
+	var jobs []ToolInvocation
+	for _, d := range dirs {
+		args := []string{"--config-file=", "--explicit-package-bases", "--no-color-output", "--show-column-numbers", "--show-error-codes", "--ignore-missing-imports", "--no-incremental", "--cache-dir=" + nullDevice()}
+		part, missing := withFiles(args, groups[d], 0, 1)
+		jobs = append(jobs, part...)
+		gaps = append(gaps, missing...)
+	}
+	return jobs, gaps
+}
+
+var pythonPackageSegment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
 func nullDevice() string {
 	if runtime.GOOS == "windows" {
 		return "nul"
@@ -207,13 +260,14 @@ func isDockerfile(p string) bool {
 
 func isWorkflow(p string) bool {
 	ext := path.Ext(p)
-	return strings.HasPrefix(p, ".github/workflows/") && (ext == ".yml" || ext == ".yaml")
+	dir := path.Dir(p)
+	return path.Base(dir) == "workflows" && path.Base(path.Dir(dir)) == ".github" && (ext == ".yml" || ext == ".yaml")
 }
 
 // toolTable is the one table of audit-only scanners. Every argument list is fixed, read only and given the frozen files.
 func toolTable() []ToolSpec {
 	nodeInstall := "install Node.js (brew install node); a pnpm lockfile needs pnpm (npm install --global pnpm)"
-	return []ToolSpec{
+	return append([]ToolSpec{
 		{Check: "legacy.security.secrets", Name: "gitleaks", Install: "brew install gitleaks (or: go install github.com/zricethezav/gitleaks/v8@latest)", VersionArgs: []string{"version"},
 			Plan: func(toolPlanInput) ([]ToolInvocation, []string) {
 				return []ToolInvocation{{Args: []string{"dir", "--no-banner", "--no-color", "--redact", "--log-level", "error", "--report-format", "json", "--report-path", "-", "."}, OKExits: []int{0, 1}}}, nil
@@ -223,32 +277,21 @@ func toolTable() []ToolSpec {
 				if len(in.withExt(".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".py", ".go", ".rs", ".java", ".kt", ".swift", ".c", ".cc", ".cpp", ".h", ".cs", ".rb", ".php")) == 0 {
 					return nil, nil
 				}
-				return []ToolInvocation{{Args: []string{"--silent", "--reporters", "json", "--output", toolOutDir, "--gitignore", "--ignore", "**/node_modules/**,**/.audit/**", "."}, Output: "jscpd-report.json", OKExits: []int{0}}}, nil
+				return []ToolInvocation{{Args: []string{"--silent", "--reporters", "json", "--output", toolOutDir, "--config", toolRulesFile, "--ignore", "**/node_modules/**,**/.audit/**", "."}, Rules: "{}", RuleName: "jscpd.json", Output: "jscpd-report.json", OKExits: []int{0}}}, nil
 			}, Read: readJscpd},
-		{Check: "legacy.quality.dead-code", MaxSeverity: "low", Name: "knip", Install: "npm install --global knip", NoInput: "knip reads a package.json directory and none was frozen",
+		{Check: "legacy.quality.dead-code", MaxSeverity: "low", Name: "knip", Install: "pnpm add --global knip@" + scannerKnipVersion, NoInput: "knip reads a package.json directory and none was frozen",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				dirs, gaps := capDirs(in.dirsHolding("package.json"))
 				var out []ToolInvocation
 				for _, d := range dirs {
-					out = append(out, ToolInvocation{Dir: d, Args: []string{"--reporter", "json", "--no-progress", "--no-config-hints"}, OKExits: []int{0, 1}})
+					out = append(out, ToolInvocation{Dir: d, Args: []string{"--reporter", "json", "--no-progress", "--no-config-hints", "--config", toolRulesFile}, Rules: scannerKnipConfig(), RuleName: "knip.json", OKExits: []int{0, 1}})
 				}
 				return out, gaps
 			}, Read: readKnip},
 		{Check: "legacy.quality.types", Name: "tsc", MaxSeverity: "medium", Install: "npm install --global typescript", NoInput: "no TypeScript file",
-			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				files := in.withExt(".ts", ".tsx", ".mts", ".cts")
-				if in.Has["tsconfig.json"] {
-					if len(files) == 0 {
-						return nil, nil
-					}
-					return []ToolInvocation{{Args: []string{"--noEmit", "--pretty", "false", "-p", "."}, OKExits: []int{0, 1, 2}}}, nil
-				}
-				return withFiles([]string{"--noEmit", "--pretty", "false", "--skipLibCheck", "--strict"}, files, 0, 1, 2)
-			}, Read: readTsc},
+			Plan: planTypescript, Read: readTsc},
 		{Check: "legacy.quality.types", Name: "mypy", MaxSeverity: "medium", Install: "pipx install mypy (or: pip install mypy)", NoInput: "no Python file",
-			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				return withFiles([]string{"--config-file=", "--no-color-output", "--show-column-numbers", "--show-error-codes", "--ignore-missing-imports", "--no-incremental", "--cache-dir=" + nullDevice()}, in.withExt(".py"), 0, 1)
-			}, Read: readMypy},
+			Plan: planMypy, Read: readMypy},
 		{Check: "legacy.quality.lint", Name: "ruff", MaxSeverity: "medium", Install: "pipx install ruff (or: brew install ruff)", NoGate: true, NoInput: "ruff reads Python and the repository has none",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				return withFiles([]string{"check", "--isolated", "--no-cache", "--output-format", "json", "--"}, in.withExt(".py"), 0, 1)
@@ -273,10 +316,10 @@ func toolTable() []ToolSpec {
 			Plan: planNodeAudit, Read: readNodeAudit},
 		{Check: "legacy.security.js-licenses", MaxSeverity: "low", Name: "license-checker", Install: "npm install --global license-checker", NoInput: "no package.json directory",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				dirs, gaps := capDirs(in.dirsHolding("package.json"))
+				dirs, gaps := capDirs(in.dependencyDirs())
 				var out []ToolInvocation
 				for _, d := range dirs {
-					if info, err := os.Stat(filepath.Join(in.Root, filepath.FromSlash(d), "node_modules")); err != nil || !info.IsDir() {
+					if info, err := os.Lstat(filepath.Join(in.Root, filepath.FromSlash(d), "node_modules")); err != nil || !info.IsDir() {
 						gaps = append(gaps, "node-modules-missing:"+d)
 						continue
 					}
@@ -287,34 +330,204 @@ func toolTable() []ToolSpec {
 		{Check: "legacy.stack.node-outdated", MaxSeverity: "low", Name: "npm", Install: nodeInstall, NoInput: "no npm or pnpm lockfile",
 			Plan: planNodeOutdated, Read: readNodeOutdated},
 		{Check: "legacy.security.python-dependencies", Name: "pip-audit", Install: "pipx install pip-audit", NoInput: "pip-audit reads requirements files and none was frozen",
-			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				var out []ToolInvocation
-				for _, p := range in.named(func(p string) bool {
-					base := path.Base(p)
-					return strings.HasPrefix(base, "requirements") && strings.HasSuffix(base, ".txt")
-				}) {
-					out = append(out, ToolInvocation{Args: []string{"--requirement", p, "--no-deps", "--disable-pip", "--format", "json", "--progress-spinner", "off"}, OKExits: []int{0, 1}})
-				}
-				return out, nil
-			}, Read: readPipAudit},
+			Plan: planPythonDependencies, Read: readPipAudit},
 		{Check: "legacy.security.rust-advisories", Name: "cargo-audit", Install: "cargo install cargo-audit --locked (or: brew install cargo-audit)", NoInput: "no Cargo.lock",
 			Plan: cargoPlan([]string{"audit", "--json", "--file", "Cargo.lock"}, []int{0, 1}, "Cargo.lock"), Read: readCargoAudit},
-		{Check: "legacy.security.rust-policy", MaxSeverity: "medium", Name: "cargo-deny", Install: "cargo install cargo-deny --locked (or: brew install cargo-deny)", NoInput: "no root Cargo.toml",
+		{Check: "legacy.security.rust-policy", MaxSeverity: "medium", Name: "cargo-deny", Install: "cargo install cargo-deny --locked (or: brew install cargo-deny)", NoInput: "no Rust workspace manifest associated with a lockfile",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				if !in.Has["Cargo.toml"] {
-					return nil, nil
+				dirs, gaps := capDirs(in.dirsHolding("Cargo.lock"))
+				if len(dirs) == 0 && in.Has["Cargo.toml"] {
+					dirs = []string{""}
 				}
-				return []ToolInvocation{{Args: []string{"--format", "json", "check"}, Output: "stderr", OKExits: []int{0, 1}}}, nil
+				var invs []ToolInvocation
+				for _, d := range dirs {
+					if !in.Has[path.Join(d, "Cargo.toml")] {
+						gaps = append(gaps, "rust-policy-manifest-missing:"+d)
+						continue
+					}
+					invs = append(invs, ToolInvocation{Dir: d, Args: []string{"--format", "json", "--frozen", "check", "--disable-fetch"}, Output: "stderr", OKExits: []int{0, 1}})
+				}
+				return invs, gaps
 			}, Read: readCargoDeny},
 		{Check: "legacy.quality.rust-unused-deps", MaxSeverity: "low", Name: "cargo-machete", Install: "cargo install cargo-machete --locked (or: brew install cargo-machete)", NoInput: "no Cargo.toml",
 			Plan: cargoPlan([]string{"."}, []int{0, 1}, "Cargo.toml"), Read: readCargoMachete},
-		{Check: "legacy.stack.rust-outdated", MaxSeverity: "low", Name: "cargo-outdated", Install: "cargo install cargo-outdated --locked", NoInput: "no Cargo.lock",
-			Plan: cargoPlan([]string{"outdated", "--format", "json", "--root-deps-only"}, []int{0}, "Cargo.lock"), Read: readCargoOutdated},
+		{Check: "legacy.stack.rust-outdated", MaxSeverity: "low", Name: "cargo-outdated", VersionArgs: []string{"outdated", "--version"}, Install: "cargo install cargo-outdated --locked", NoInput: "no Cargo.lock",
+			Plan: cargoPlan([]string{"outdated", "--offline", "--format", "json", "--root-deps-only"}, []int{0}, "Cargo.lock"), Read: readCargoOutdated},
+		{Check: "dependency.osv", Name: "osv-scanner", Install: "brew install osv-scanner (or: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest)", NoInput: "osv-scanner reads lockfiles and none was frozen",
+			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
+				if len(in.named(isLockfile)) == 0 {
+					return nil, nil
+				}
+				return []ToolInvocation{{Args: []string{"scan", "source", "--format", "json", "-r", "."}, OKExits: []int{0, 1}}}, nil
+			}, Read: readOsv},
+		{Check: "secrets.current-history", AnyPath: true, Name: "gitleaks", Install: "brew install gitleaks (or: go install github.com/zricethezav/gitleaks/v8@latest)", VersionArgs: []string{"version"},
+			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
+				if _, err := os.Stat(filepath.Join(in.Root, ".git")); err != nil {
+					return nil, []string{"no-git-history"}
+				}
+				return []ToolInvocation{{Args: []string{"git", "--log-opts=--no-ext-diff --no-textconv", "--config", toolRulesFile, "--gitleaks-ignore-path", toolOutDir, "--no-banner", "--no-color", "--redact", "--log-level", "error", "--report-format", "json", "--report-path", "-", "."}, Rules: "[extend]\nuseDefault = true\n", RuleName: "config.toml", OKExits: []int{0, 1}}}, nil
+			}, Read: readGitleaks},
+		{Check: "container.iac", Name: "trivy", Install: "brew install trivy", VersionArgs: []string{"--version"}, NoInput: "no Dockerfile, compose, Terraform or YAML file",
+			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
+				files := in.named(isIaC)
+				if len(files) == 0 {
+					return nil, nil
+				}
+				return []ToolInvocation{{Expected: files, Args: []string{"config", "--format", "json", "--quiet", "--skip-check-update", "--skip-version-check", "--exit-code", "0", "--include-non-failures", "."}, OKExits: []int{0}}}, nil
+			}, Read: readTrivyConfig},
+		{Check: "security.scanner-squawk", MaxSeverity: "medium", Name: "squawk", Install: "npm install --global squawk-cli (or: brew install squawk)", NoInput: "no SQL file",
+			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
+				return withFiles([]string{"--reporter", "json", "--config", nullDevice(), "--"}, in.withExt(".sql"), 0, 1)
+			}, Read: readSquawk},
+		{Check: "security.scanner-sqlfluff", MaxSeverity: "medium", Name: "sqlfluff", Install: "pipx install sqlfluff", NoInput: "no SQL file",
+			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
+				return withFiles([]string{"lint", "--format", "json", "--nocolor", "--dialect", "postgres", "--templater", "raw", "--encoding", "utf-8", "--ignore-local-config", "--disable-noqa", "--processes", "1", "--disable-progress-bar", "--rules", "AM01,AM02,AM03,AM04,AM06,AM07,RF01,ST03", "--"}, in.withExt(".sql"), 0, 1)
+			}, Read: readSqlfluff},
+		{Check: "security.scanner-zizmor", Name: "zizmor", Install: "brew install zizmor (or: pipx install zizmor)", NoInput: "no GitHub workflow file",
+			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
+				return withFiles([]string{"--offline", "--no-config", "--no-progress", "--no-exit-codes", "--color", "never", "--format", "json-v1", "--"}, in.named(isActionsFile), 0)
+			}, Read: readZizmor},
+		{Check: "legacy.security.sast", Name: "semgrep", Install: "brew install semgrep (or: pipx install semgrep)", NoInput: "no source file in a language the pinned rules cover",
+			MaxSeverity: "high", Plan: semgrepPlan("scan", "--metrics=off", "--disable-version-check", "--disable-nosem", "--no-git-ignore"), Read: readSemgrepAsHigh},
+		{Check: "security.opengrep", Name: "opengrep", Install: "install opengrep from https://github.com/opengrep/opengrep/releases", NoInput: "no matching source for the pinned or repository OpenGrep rules",
+			Plan: planOpengrep, Read: readSemgrep},
+		{Check: "structural.ast-grep", MaxSeverity: "medium", Name: "ast-grep", Install: "brew install ast-grep (or: npm install --global @ast-grep/cli)", NoInput: "no JavaScript or TypeScript file",
+			Plan: planAstGrep, Read: readAstGrep},
+		{Check: "code.kotlin.detekt-source", MaxSeverity: "medium", Name: "detekt", Install: "brew install detekt (needs a Java runtime)", NoInput: "no Kotlin file",
+			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
+				files := in.withExt(".kt", ".kts")
+				if len(files) == 0 {
+					return nil, nil
+				}
+				if tooLong(files) {
+					return nil, []string{"too-many-files-for-one-run"}
+				}
+				for _, f := range files {
+					if strings.Contains(f, ",") {
+						return nil, []string{"detekt-ambiguous-input-path"}
+					}
+				}
+				return []ToolInvocation{{Expected: files, Args: []string{"--input", strings.Join(files, ","), "--report", "sarif:" + toolOutDir + "/detekt.sarif"}, Output: "detekt.sarif", OKExits: []int{0, 2}}}, nil
+			}, Read: readSarif("detekt")},
 		{Check: "go.staticcheck", MaxSeverity: "medium", Name: "staticcheck", Install: "go install honnef.co/go/tools/cmd/staticcheck@latest (or: brew install staticcheck)", VersionArgs: []string{"-version"},
 			Plan: goPlan([]string{"-f", "json", "./..."}, []int{0, 1}), Read: readStaticcheck},
 		{Check: "go.govulncheck", Name: "govulncheck", Install: "go install golang.org/x/vuln/cmd/govulncheck@latest", VersionArgs: []string{"-version"},
 			Plan: goPlan([]string{"-format", "json", "./..."}, []int{0}), Read: readGovulncheck},
+	}, builtInAuditChecks()...)
+}
+
+func isLockfile(p string) bool {
+	switch path.Base(p) {
+	case "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "Cargo.lock", "go.mod", "poetry.lock", "Pipfile.lock", "composer.lock", "Gemfile.lock", "uv.lock":
+		return true
 	}
+	return strings.HasPrefix(path.Base(p), "requirements") && strings.HasSuffix(p, ".txt")
+}
+
+func isActionsFile(p string) bool {
+	base := path.Base(p)
+	return isWorkflow(p) || base == "action.yml" || base == "action.yaml" || p == ".github/dependabot.yml" || p == ".github/dependabot.yaml"
+}
+
+func isIaC(p string) bool {
+	// Preserve the historical, case-insensitive full-path selection. Trivy
+	// can legitimately decline a candidate, e.g. a non-deployment YAML file.
+	lower := strings.ToLower(p)
+	ext := path.Ext(lower)
+	return isDockerfile(p) || strings.Contains(lower, "dockerfile") || strings.Contains(lower, "compose") ||
+		ext == ".tf" || strings.HasSuffix(lower, ".tf.json") || ext == ".yaml" || ext == ".yml"
+}
+
+// planOpengrep runs only the rule files the repository owns, as the earlier check did; with none the row has no input.
+func planOpengrep(in toolPlanInput) ([]ToolInvocation, []string) {
+	var rules []string
+	for _, p := range in.Paths {
+		ext := path.Ext(p)
+		top := strings.SplitN(p, "/", 2)[0]
+		inDir := (top == ".opengrep" || top == ".semgrep" || top == "opengrep-rules") && (ext == ".yml" || ext == ".yaml")
+		switch {
+		case inDir, p == ".opengrep.yml", p == ".opengrep.yaml", p == ".semgrep.yml", p == ".semgrep.yaml", p == "opengrep.yml", p == "semgrep.yml":
+			rules = append(rules, p)
+		}
+	}
+	if len(rules) == 0 {
+		return semgrepPlan("scan", "--disable-version-check", "--no-git-ignore", "--disable-nosem")(in)
+	}
+	args := []string{"scan", "--json", "--quiet", "--disable-version-check"}
+	for _, r := range rules {
+		args = append(args, "--config", r)
+	}
+	return []ToolInvocation{{Args: append(args, "."), OKExits: []int{0}}}, nil
+}
+
+// semgrepPlan runs Legion's pinned rule pack; the audit never fetches a registry rule set.
+func semgrepPlan(flags ...string) func(toolPlanInput) ([]ToolInvocation, []string) {
+	return func(in toolPlanInput) ([]ToolInvocation, []string) {
+		rules, err := fs.ReadFile(registrydata.Files(), "rules/opengrep/legion-core.yml")
+		if err != nil {
+			return nil, []string{"rule-pack-unreadable"}
+		}
+		args := append(append([]string(nil), flags...), "--config", toolRulesFile, "--json", "--quiet", "--timeout", "45")
+		inv, gaps := withFiles(args, in.withExt(".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"), 0)
+		for i := range inv {
+			inv[i].Rules = string(rules)
+		}
+		return inv, gaps
+	}
+}
+
+// astGrepLanguages maps file extensions to the ast-grep language that parses them.
+var astGrepLanguages = []struct {
+	lang string
+	exts []string
+}{{"JavaScript", []string{".js", ".jsx", ".mjs", ".cjs"}}, {"TypeScript", []string{".ts", ".mts", ".cts"}}, {"Tsx", []string{".tsx"}}}
+
+// planAstGrep runs Legion's pinned structural pack once per language; JSON is valid YAML, so each rule is one document.
+func planAstGrep(in toolPlanInput) ([]ToolInvocation, []string) {
+	raw, err := fs.ReadFile(registrydata.Files(), "rules/ast-grep/structural-core.json")
+	if err != nil {
+		return nil, []string{"rule-pack-unreadable"}
+	}
+	var pack struct {
+		Rules []struct {
+			ID, Severity, Message, Pattern string
+		}
+	}
+	if err := json.Unmarshal(raw, &pack); err != nil || len(pack.Rules) == 0 {
+		return nil, []string{"rule-pack-unreadable"}
+	}
+	var out []ToolInvocation
+	var gaps []string
+	for _, l := range astGrepLanguages {
+		files := in.withExt(l.exts...)
+		if len(files) == 0 {
+			continue
+		}
+		if tooLong(files) {
+			gaps = append(gaps, "too-many-files-for-one-run")
+			continue
+		}
+		var docs []string
+		for _, r := range pack.Rules {
+			doc, _ := json.Marshal(map[string]any{"id": r.ID, "language": l.lang, "severity": r.Severity, "message": r.Message, "rule": map[string]string{"pattern": r.Pattern}})
+			docs = append(docs, string(doc))
+		}
+		out = append(out, ToolInvocation{Args: []string{"scan", "--rule", toolRulesFile, "--json=compact"}, Files: files, Rules: strings.Join(docs, "\n---\n") + "\n", OKExits: []int{0, 1}})
+	}
+	for _, cfg := range []string{"sgconfig.yml", "sgconfig.yaml"} {
+		text, ok := in.text(cfg)
+		if !ok {
+			continue
+		}
+		if strings.Contains(text, "customLanguages") {
+			// A custom language loads a parser library from the repository, which would run project code.
+			gaps = append(gaps, "ast-grep-custom-language-refused")
+			break
+		}
+		out = append(out, ToolInvocation{Args: []string{"scan", "--config", cfg, "--json=compact"}, OKExits: []int{0, 1}})
+		break
+	}
+	return out, gaps
 }
 
 func cargoPlan(args []string, ok []int, marker string) func(toolPlanInput) ([]ToolInvocation, []string) {
@@ -340,7 +553,7 @@ func goPlan(args []string, ok []int) func(toolPlanInput) ([]ToolInvocation, []st
 }
 
 func planNodeAudit(in toolPlanInput) ([]ToolInvocation, []string) {
-	dirs, gaps := capDirs(in.dirsHolding("package.json"))
+	dirs, gaps := capDirs(in.dependencyDirs())
 	var out []ToolInvocation
 	for _, d := range dirs {
 		has := func(name string) bool { return in.Has[path.Join(d, name)] }
@@ -373,11 +586,14 @@ func planNodeOutdated(in toolPlanInput) ([]ToolInvocation, []string) {
 
 // RunToolTable runs every table row that applies and settles one outcome per check; a missing or unreadable tool is a gap.
 func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolTableOptions) ToolTableResult {
-	in := toolPlanInput{Root: root, Has: map[string]bool{}}
+	scanners := &scannerInputs{root: root}
+	defer scanners.close()
+	in := toolPlanInput{Root: root, scanners: scanners, gate: opt.Gate, Has: map[string]bool{}, digests: map[string]string{}}
 	frozen := map[string]bool{}
 	for _, f := range files.Files {
 		in.Paths = append(in.Paths, f.Path)
 		in.Has[f.Path] = true
+		in.digests[f.Path] = f.Digest
 		frozen[f.Path] = true
 	}
 	var specs []ToolSpec
@@ -390,10 +606,24 @@ func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolT
 	}
 	results := make([]specResult, len(specs))
 	var wg sync.WaitGroup
+	// The policy scanner can use the same public advisory data as the lock
+	// scanner. All unrelated checks retain their independent execution.
+	var advisories sync.WaitGroup
+	for _, spec := range specs {
+		if spec.Name == "cargo-audit" {
+			advisories.Add(1)
+		}
+	}
 	for i, spec := range specs {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			switch spec.Name {
+			case "cargo-audit":
+				defer advisories.Done()
+			case "cargo-deny":
+				advisories.Wait()
+			}
 			results[i] = runToolSpec(ctx, root, in, frozen, spec)
 		}()
 	}
@@ -418,8 +648,13 @@ func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolT
 			if o.Reason == "" {
 				o.Reason = r.reason
 			}
-		} else if spec.NoInput != "" {
-			noInput[spec.Check] = append(noInput[spec.Check], spec.NoInput)
+		} else {
+			if spec.Go != nil {
+				o.NoMatch = true
+			}
+			if spec.NoInput != "" {
+				noInput[spec.Check] = append(noInput[spec.Check], spec.NoInput)
+			}
 		}
 		out.Outcomes[spec.Check] = o
 		out.Records = append(out.Records, r.records...)
@@ -428,20 +663,26 @@ func RunToolTable(ctx context.Context, root string, files FrozenFiles, opt ToolT
 		}
 	}
 	for check, o := range out.Outcomes {
+		if slices.Contains(SourceCoverageChecks(), check) {
+			o.Files = len(sourceInputs(in, check))
+		}
+		if slices.Contains(GoToolChecks, check) {
+			// Go invocations select a module through its manifest. Keep the
+			// full denominator when a tool or some invocations are missing.
+			o.Files = len(in.dirsHolding("go.mod"))
+		}
 		sort.Strings(o.Gaps)
 		o.Gaps = slices.Compact(o.Gaps)
 		o.Close = strings.Join(closes[check], "; ")
 		if !o.Active {
 			o.Gaps = []string{GapNoToolInput}
 			o.Reason = "the table's tool has nothing to read here: " + strings.Join(noInput[check], "; ")
+			if o.NoMatch && len(noInput[check]) == 0 {
+				o.Reason = "no matching inputs for " + check + " in the frozen inventory"
+			}
 		}
 		sort.SliceStable(o.Findings, func(i, j int) bool { return o.Findings[i].ID < o.Findings[j].ID })
 		out.Outcomes[check] = o
-	}
-	for check, reason := range toolHeld {
-		if opt.Applicable[check] {
-			out.Outcomes[check] = ToolOutcome{Check: check, Held: true, Active: true, Gaps: []string{GapToolHeld}, Reason: reason}
-		}
 	}
 	return out
 }
@@ -459,19 +700,31 @@ type specResult struct {
 
 func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[string]bool, spec ToolSpec) specResult {
 	res := specResult{outputs: map[string][]byte{}}
+	if spec.Go != nil {
+		return runGoCheck(in, frozen, spec)
+	}
 	invs, planGaps := spec.Plan(in)
 	if len(invs) == 0 && len(planGaps) == 0 {
 		return res
 	}
+	stage := in.scanners
+	if spec.Name == "cargo-outdated" {
+		stage = &scannerInputs{root: root, outdated: true}
+		defer stage.close()
+	}
 	res.active = true
 	res.gaps = append(res.gaps, planGaps...)
+	if spec.Name == "pip-audit" && len(planGaps) > 0 {
+		res.close = "supply a frozen requirements file with exact versions for each package and rerun legion audit " + FolderToken
+	}
 	type resolved struct {
 		path, version string
 		err           error
 	}
 	exes := map[string]*resolved{}
 	seen := map[string]bool{}
-	for n, inv := range invs {
+	for n := 0; n < len(invs); n++ {
+		inv := invs[n]
 		exe := inv.Exe
 		if exe == "" {
 			exe = spec.Name
@@ -480,7 +733,17 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		if len(inv.Files) > 0 {
 			command = append(command, fmt.Sprintf("<%d files>", len(inv.Files)))
 		}
-		record := ToolRecord{Check: spec.Check, Name: exe, Command: command}
+		record := ToolRecord{Check: spec.Check, Name: exe, Command: command, Directory: inv.Dir, Inputs: slices.Clone(inv.Files)}
+		if inv.Source != "" {
+			record.Inputs = []string{inv.Source}
+		}
+		install := spec.Install
+		if exe == "uv" {
+			install = uvInstall
+		}
+		if len(record.Inputs) == 0 && (exe == "tsc" || exe == "trivy" || exe == "detekt") {
+			record.Inputs = slices.Clone(inv.Expected)
+		}
 		r := exes[exe]
 		if r == nil {
 			r = &resolved{}
@@ -491,7 +754,11 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 				if len(versionArgs) == 0 {
 					versionArgs = []string{"--version"}
 				}
-				if q := QualifyTool(ctx, exe, r.path, versionArgs, 5*time.Second); q.Version != nil {
+				probeTimeout := 10 * time.Second
+				if exe == "opengrep" {
+					probeTimeout = 30 * time.Second
+				}
+				if q := qualifyToolIn(ctx, exe, r.path, versionArgs, probeTimeout, root); q.Version != nil {
 					r.version = *q.Version
 				}
 			}
@@ -503,11 +770,53 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 			if !seen[exe] {
 				seen[exe] = true
 				res.gaps = append(res.gaps, exe+"-tool-unavailable")
-				res.close = spec.Install
+				res.close = install
 			}
 			continue
 		}
-		raw, input, runErr := invokeTool(ctx, root, r.path, inv)
+		if r.version == "" || exe == "knip" && r.version != scannerKnipVersion {
+			record.Status = "unqualified"
+			res.records = append(res.records, record)
+			res.gaps = append(res.gaps, exe+"-version-unverified")
+			res.close = install
+			continue
+		}
+		switch exe {
+		case "cargo-audit", "cargo-deny", "cargo-outdated":
+			record.Inputs = []string{path.Join(inv.Dir, "Cargo.lock")}
+			if exe != "cargo-audit" {
+				record.Inputs = append(record.Inputs, path.Join(inv.Dir, "Cargo.toml"))
+			}
+			home, err := in.scanners.cargo.prepare(ctx, root, exe != "cargo-audit")
+			if err != nil {
+				record.Status = "input-rejected"
+				res.records = append(res.records, record)
+				res.gaps = append(res.gaps, exe+"-offline-cache-unavailable")
+				res.reason = "Provide an isolated data export in " + cargoDataVariable + " and rerun the audit"
+				continue
+			}
+			inv = cargoScannerInvocation(inv, exe, r.version, home, n)
+			record.Command = append([]string{exe}, inv.Args...)
+		}
+		work := root
+		if spec.Check != "secrets.current-history" && exe != "license-checker" {
+			var err error
+			work, err = stage.prepare(ctx, in)
+			if err != nil {
+				record.Status = "input-rejected"
+				res.records = append(res.records, record)
+				res.gaps = append(res.gaps, exe+"-input-rejected")
+				res.reason = truncateReason(err.Error())
+				continue
+			}
+		}
+		// The standalone compiler never loads language-service plugins or
+		// package scripts. Use the verified checkout for installed declarations,
+		// with all emitted state redirected outside it.
+		if exe == "tsc" && len(inv.Expected) > 0 {
+			work = root
+		}
+		raw, input, runErr := invokeTool(ctx, root, work, r.path, exe, inv)
 		record.Status = "ran"
 		if runErr != nil {
 			record.Status = "failed-to-run"
@@ -527,25 +836,103 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		res.records = append(res.records, record)
 		if !slices.Contains(inv.OKExits, exit) {
 			res.gaps = append(res.gaps, exe+"-exit-"+strconv.Itoa(exit))
-			res.reason = truncateReason(firstLine(input.Stderr))
+			// Stderr may quote source, private paths, or an ephemeral staging
+			// directory. Bind the failure to its recorded invocation instead.
+			res.reason = fmt.Sprintf("%s returned unexpected exit status %d. See %s", exe, exit, name)
 			continue
 		}
+		if exe == "uv" {
+			next, err := resolvedPythonAudit(input)
+			if err != nil {
+				res.gaps = append(res.gaps, "uv-resolution-incomplete:"+inv.Source)
+				res.reason = truncateReason(err.Error())
+			} else {
+				invs = append(invs, next)
+			}
+			continue
+		}
+		input.observedVersion = r.version
 		found, err := spec.Read(input)
 		if err != nil {
-			res.gaps = append(res.gaps, exe+"-output-unreadable")
+			gap := exe + "-output-unreadable"
+			if errors.Is(err, errTrivyUnexamined) {
+				gap = "trivy-unexamined-inputs"
+			}
+			res.gaps = append(res.gaps, gap)
 			res.reason = truncateReason(err.Error())
-			continue
+			// A reader may return validated findings alongside a coverage gap.
+			// Keep these findings while the check remains incomplete.
+			if len(found) == 0 {
+				continue
+			}
+		}
+		if exe == "tsc" {
+			var coverage []string
+			found, coverage = typescriptCoverage(input, found)
+			if missing := missingTSInputs(input); len(missing) > 0 && inv.RuleName == "" {
+				invs = append(invs, extraTSProject(input, missing))
+				coverage = slices.DeleteFunc(coverage, func(s string) bool { return strings.HasPrefix(s, "tsc-unexamined-files:") })
+			}
+			res.gaps = append(res.gaps, coverage...)
 		}
 		for _, f := range found {
 			f.Check = spec.Check
 			f.Severity = CapSeverity(f.Severity, spec.MaxSeverity)
-			if p := locationPath(f.Location); p != "" && !frozen[p] {
+			if p := locationPath(f.Location); !spec.AnyPath && p != "" && !frozen[p] {
+				if slices.Contains([]string{"semgrep", "opengrep", "ast-grep", "trivy", "detekt"}, exe) {
+					res.gaps = append(res.gaps, exe+"-diagnostic-outside-frozen-inputs")
+				}
 				continue
 			}
 			res.findings = append(res.findings, f)
 		}
 	}
 	res.findings = uniqueFindingIDs(res.findings)
+	return res
+}
+
+// runGoCheck settles a Go-native row and keeps its findings as the row's output, like a tool's.
+func runGoCheck(in toolPlanInput, frozen map[string]bool, spec ToolSpec) specResult {
+	res := specResult{outputs: map[string][]byte{}}
+	in.observed = map[string]any{}
+	in.unread = map[string]string{}
+	found, gaps, ran := spec.Go(in)
+	for file, reason := range in.unread {
+		gaps = append(gaps, reason+":"+file)
+	}
+	sort.Strings(gaps)
+	if !ran && len(gaps) == 0 {
+		return res
+	}
+	res.active, res.gaps = true, gaps
+	for _, f := range found {
+		f.Check = spec.Check
+		f.Severity = CapSeverity(f.Severity, spec.MaxSeverity)
+		if p := locationPath(f.Location); p != "" && !frozen[p] {
+			continue
+		}
+		res.findings = append(res.findings, f)
+	}
+	res.findings = uniqueFindingIDs(res.findings)
+	raw, err := json.MarshalIndent(map[string]any{"check": spec.Check, "findings": res.findings, "gaps": gaps, "observations": in.observed}, "", "  ")
+	if err != nil {
+		return specResult{active: true, gaps: []string{"invalid-check-output"}, reason: err.Error()}
+	}
+	name := "tools/" + spec.Check + "." + spec.Name + ".0.out"
+	exit := 0
+	res.outputs[name] = append(raw, '\n')
+	res.evidence = name
+	record := ToolRecord{Check: spec.Check, Name: "legion", Status: "ran", Version: "built in", Command: []string{"legion", "audit", FolderToken, fmt.Sprintf("<built-in check over %d files>", len(in.Paths))}, ExitCode: &exit, Output: name}
+	if spec.Name == "gate" {
+		record.Name, record.Status, record.Version = "gate", "imported", "stored artifact"
+		record.Command = in.gate.Command
+		if len(gaps) > 0 {
+			record.Status = "incomplete"
+			record.ExitCode = nil
+			res.close = "export audit/" + spec.Check + ".json as a gate artifact for each target, then rerun: legion audit " + FolderToken
+		}
+	}
+	res.records = []ToolRecord{record}
 	return res
 }
 
@@ -563,6 +950,10 @@ func locationPath(loc string) string {
 }
 
 func uniqueFindingIDs(in []ToolFinding) []ToolFinding {
+	slices.SortStableFunc(in, func(a, b ToolFinding) int {
+		return cmp.Or(cmp.Compare(a.Check, b.Check), cmp.Compare(a.ID, b.ID), cmp.Compare(a.Location, b.Location),
+			cmp.Compare(a.Severity, b.Severity), cmp.Compare(a.Title, b.Title), cmp.Compare(a.Message, b.Message))
+	})
 	seen := map[string]int{}
 	for i := range in {
 		seen[in[i].ID]++
@@ -594,32 +985,75 @@ func resolveTool(root, exe string) (string, error) {
 
 type toolRunError struct{ code, detail string }
 
-func invokeTool(ctx context.Context, root, bin string, inv ToolInvocation) ([]byte, ToolReadInput, *toolRunError) {
-	in := ToolReadInput{Root: root, Inv: inv}
+func invokeTool(ctx context.Context, project, root, bin, exe string, inv ToolInvocation) ([]byte, ToolReadInput, *toolRunError) {
+	in := ToolReadInput{Root: root, ProjectRoot: project, Inv: inv}
 	args := append([]string(nil), inv.Args...)
-	var outDir string
+	outDir, err := os.MkdirTemp("", "legion-tool-")
+	if err != nil {
+		return nil, in, &toolRunError{"failed-to-run", err.Error()}
+	}
+	defer os.RemoveAll(outDir)
 	for i, a := range args {
-		if a == toolOutDir {
-			dir, err := os.MkdirTemp("", "legion-tool-")
-			if err != nil {
-				return nil, in, &toolRunError{"failed-to-run", err.Error()}
-			}
-			defer os.RemoveAll(dir)
-			outDir = dir
-			args[i] = dir
+		args[i] = strings.ReplaceAll(a, toolOutDir, outDir)
+		if inv.cargoHome != "" && a == cargoScannerHome+rustSecDatabase {
+			args[i] = filepath.FromSlash(inv.cargoHome + rustSecDatabase)
 		}
 	}
-	args = append(args, inv.Files...)
-	runCtx, cancel := context.WithTimeout(ctx, toolRunTimeout)
+	if inv.Rules != "" {
+		name := inv.RuleName
+		if name == "" {
+			name = "rules.yml"
+		}
+		rules := filepath.Join(outDir, name)
+		if err := os.WriteFile(rules, []byte(inv.Rules), 0o600); err != nil {
+			return nil, in, &toolRunError{"failed-to-run", err.Error()}
+		}
+		for i, a := range args {
+			if a == toolRulesFile {
+				args[i] = rules
+			}
+		}
+	}
+	for _, p := range inv.Files {
+		if !filepath.IsLocal(filepath.FromSlash(p)) || scannerConfig(p) {
+			return nil, in, &toolRunError{"input-rejected", "a requested input is outside the scanner selection"}
+		}
+		if strings.HasPrefix(p, "-") || strings.HasPrefix(p, "@") {
+			p = "./" + p
+		}
+		args = append(args, p)
+	}
+	timeout := toolRunTimeout
+	if exe == "gitleaks" && len(args) > 0 && args[0] == "git" {
+		timeout = 6 * time.Minute
+	}
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Dir = filepath.Join(root, filepath.FromSlash(inv.Dir))
-	cmd.Env = append(os.Environ(), "CI=1", "NO_COLOR=1", "NPM_CONFIG_IGNORE_SCRIPTS=true", "NPM_CONFIG_UPDATE_NOTIFIER=false", "NPM_CONFIG_FUND=false")
+	cmd.Env = scannerEnv(outDir, project)
+	if inv.cargoHome != "" {
+		cmd.Env = append(cmd.Env, "CARGO_HOME="+inv.cargoHome)
+	}
+	switch exe {
+	case "uv", "pip-audit":
+		if inv.Rules != "" {
+			cmd.Dir = outDir
+		}
+	case "pnpm", "npm":
+		if err := packageScannerDir(root, inv.Dir, outDir); err != nil {
+			return nil, in, &toolRunError{"input-rejected", err.Error()}
+		}
+		cmd.Dir = outDir
+	case "license-checker":
+		cmd.Args = append(cmd.Args, "--start", cmd.Dir)
+		cmd.Dir = outDir
+	}
 	cmd.WaitDelay = 2 * time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &boundedBuffer{buf: &stdout, limit: toolOutputLimit}
 	cmd.Stderr = &boundedBuffer{buf: &stderr, limit: toolOutputLimit}
-	err := cmd.Run()
+	err = cmd.Run()
 	if runCtx.Err() != nil {
 		return nil, in, &toolRunError{"timeout", "the tool did not finish in time"}
 	}
@@ -638,15 +1072,31 @@ func invokeTool(ctx context.Context, root, bin string, inv ToolInvocation) ([]by
 	case "stderr":
 		raw = in.Stderr
 	default:
-		file, ferr := os.ReadFile(filepath.Join(outDir, inv.Output))
+		file, ferr := os.OpenInRoot(outDir, filepath.FromSlash(inv.Output))
 		if ferr != nil {
-			in.File = nil
-			raw = nil
-		} else {
-			in.File, raw = file, file
+			return nil, in, &toolRunError{"output-unreadable", "the tool did not produce a private output file"}
 		}
+		defer file.Close()
+		fi, ferr := file.Stat()
+		if ferr != nil || !fi.Mode().IsRegular() || fi.Size() > toolOutputLimit {
+			return nil, in, &toolRunError{"output-unreadable", "the private output is not a regular file within the report limit"}
+		}
+		raw, ferr = io.ReadAll(io.LimitReader(file, toolOutputLimit+1))
+		if ferr != nil || len(raw) > toolOutputLimit || len(raw) == 0 {
+			return nil, in, &toolRunError{"output-unreadable", "the tool produced no readable private output"}
+		}
+		in.File, in.observedTool = raw, exe
 	}
 	return raw, in, nil
+}
+
+// Readers may receive absolute paths to the private copy or original source.
+func (in ToolReadInput) relative(p string) string {
+	rel := relToRoot(in.Root, in.Inv.Dir, p)
+	if rel == "" && in.ProjectRoot != "" && filepath.IsAbs(filepath.FromSlash(p)) {
+		return relToRoot(in.ProjectRoot, in.Inv.Dir, p)
+	}
+	return rel
 }
 
 // relToRoot turns a path a tool printed into a slash path under the root, or "" when it lies outside.

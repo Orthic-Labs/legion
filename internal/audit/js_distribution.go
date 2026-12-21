@@ -15,13 +15,15 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 
 	registrydata "github.com/Orthic-Labs/legion/src/registry"
 )
 
-const jsDistributionMaxBytes = 64 * 1024 * 1024
+// The pinned Biome 2.6.2 arm64 executable alone is over 69 MiB.
+const jsDistributionMaxBytes = 128 << 20
 
 var ErrJSDistribution = errors.New("javascript native distribution rejected")
 
@@ -99,7 +101,10 @@ func resolveJSAsset(linter JSLinter, absoluteAssetPath string, evidence *JSDistr
 	default:
 		return "", "", "", cleanup, ErrJSDistribution
 	}
-	binary, err := extractJSDistributionArchive(data, kind, binaryName)
+	// Some releases retain the platform triple in the executable name.
+	// Only exact names derived from the verified pin are admissible.
+	stem := strings.TrimSuffix(strings.TrimSuffix(asset.Name, ".tar.gz"), ".zip")
+	binary, err := extractJSDistributionArchive(data, kind, binaryName, stem+filepath.Ext(binaryName))
 	if err != nil {
 		return "", "", "", cleanup, fmt.Errorf("%w: archive: %v", ErrJSDistribution, err)
 	}
@@ -138,11 +143,11 @@ func readJSDistributionAsset(path string) ([]byte, error) {
 	return b, nil
 }
 
-func extractJSDistributionArchive(data []byte, kind, binaryName string) ([]byte, error) {
+func extractJSDistributionArchive(data []byte, kind string, binaryNames ...string) ([]byte, error) {
 	var found []byte
 	foundCount := 0
 	accept := func(name string, mode os.FileMode, r io.Reader) error {
-		if filepath.Base(filepath.ToSlash(name)) != binaryName || mode&os.ModeSymlink != 0 || !mode.IsRegular() {
+		if !slices.Contains(binaryNames, filepath.Base(filepath.ToSlash(name))) || mode&os.ModeSymlink != 0 || !mode.IsRegular() {
 			return nil
 		}
 		foundCount++

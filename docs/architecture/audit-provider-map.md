@@ -1,5 +1,7 @@
 # Audit provider migration map
 
+**Audit recovery.** The [Go audit manual](../../skill-library/library/engineering/audit/references/manual.md) describes the ordinary command. See the [coverage ledger](../plans/2026-12-14-audit-recovery/COVERAGE-LEDGER.md) & [measured results](../plans/2026-12-14-audit-recovery/RECOVERY-EVIDENCE.md) for rows K–R & the audit portion of Y. The original targets below remain the comparison criteria.
+
 **Proposed destinations · 12 December 2026 · [Legion #175](https://github.com/Orthic-Labs/legion/issues/175)**
 
 [Audit design](audit-design.md) · [System architecture](legion-system.md)
@@ -34,7 +36,7 @@ An implementation destination never changes the evidence required from a registe
 
 ## What the line counts actually show
 
-Tracked Rust under [native_providers](../../engine/crates/legion-audit/src/native_providers/) totals 85,430 lines. Folder names describe organization. They do not measure replaceable logic.
+At the baseline, Rust under [native_providers](https://github.com/Orthic-Labs/legion/tree/84225098022368b1c45f10cf14c4f19f3aa035dd/engine/crates/legion-audit/src/native_providers/) totaled 85,430 lines. Folder names describe organization. They do not measure replaceable logic.
 
 | Source group | Lines |
 |---|---:|
@@ -48,7 +50,7 @@ Tracked Rust under [native_providers](../../engine/crates/legion-audit/src/nativ
 
 The legacy group is included in those 85,430 lines. Shared modules serve several IDs. Assigning their entire size to each provider would count them repeatedly. Measure unique retired files & surviving shared dependencies after each migration.
 
-Existing examples include [OSV & Gitleaks handling](../../engine/crates/legion-audit/src/native_providers/security/producer.rs#L1109), [source & typed detekt](../../engine/crates/legion-audit/src/native_providers/code/kotlin_detekt.rs) & [scanner result handling](../../engine/crates/legion-audit/src/native_providers/security/scanner_tools.rs#L201). Reuse working integrations first.
+Baseline examples include [OSV & Gitleaks handling](https://github.com/Orthic-Labs/legion/blob/84225098022368b1c45f10cf14c4f19f3aa035dd/engine/crates/legion-audit/src/native_providers/security/producer.rs#L1109), [source & typed detekt](https://github.com/Orthic-Labs/legion/blob/84225098022368b1c45f10cf14c4f19f3aa035dd/engine/crates/legion-audit/src/native_providers/code/kotlin_detekt.rs) & [scanner result handling](https://github.com/Orthic-Labs/legion/blob/84225098022368b1c45f10cf14c4f19f3aa035dd/engine/crates/legion-audit/src/native_providers/security/scanner_tools.rs#L201). Reuse working integrations first.
 
 ## Repository facts & product contracts
 

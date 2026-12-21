@@ -242,3 +242,35 @@ func TestALookupIsRecognisedInAWindowsToolInput(t *testing.T) {
 		t.Error("a POSIX path is not recognised")
 	}
 }
+
+func TestLiveLoopGuardCountsEachSubagentSeparately(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	db := loopGuardDB(t)
+	read := func(agent string) Envelope {
+		body, _ := json.Marshal(map[string]any{"session_id": "s1", "agent_id": agent, "tool_name": "Read",
+			"tool_input": map[string]any{"file_path": "/shared/protocol.md"}, "tool_use_id": "toolu_" + agent, "tool_response": "same text"})
+		env := mustDecode(t, HostClaude, "post_tool", string(body))
+		env.ProjectRoot = root
+		return env
+	}
+	for _, agent := range []string{"a1", "a2", "a3", "a4", "a5", "a6"} {
+		got, err := liveLoopGuard(ctx, db, read(agent))
+		if err != nil || got.Context != "" || got.Decision != "" {
+			t.Fatalf("agent %s reading a shared file was stopped: %+v %v", agent, got, err)
+		}
+	}
+	var stopped bool
+	for i := 0; i < 6; i++ {
+		env := read("a7")
+		env.Tool.ToolUseID = "toolu_a7_" + strconv.Itoa(i)
+		got, err := liveLoopGuard(ctx, db, env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stopped = stopped || got.Context != "" || got.Decision != ""
+	}
+	if !stopped {
+		t.Fatal("one subagent repeating the same read was never stopped")
+	}
+}

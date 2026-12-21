@@ -1,5 +1,7 @@
 # Audit design & migration
 
+**Historical proposal.** The [December recovery plan](../plans/2026-12-14-audit-recovery/AUDIT-RECOVERY-PLAN.md) supersedes the first slice & migration order below. Use the [Go audit manual](../../skill-library/library/engineering/audit/references/manual.md) for commands & [recovery evidence](../plans/2026-12-14-audit-recovery/RECOVERY-EVIDENCE.md) for current results.
+
 **Current direction** — [A–Z Go migration](GO-MIGRATION.md) makes Go the target. Preserve existing evidence & consumers until the Go reader proves parity.
 
 **Proposal · 12 December 2026 · [Legion #175](https://github.com/Orthic-Labs/legion/issues/175)**
@@ -23,7 +25,7 @@
 
 Keep the first three entry points distinct. Reuse one finding format & coverage calculation. Keep Oracle read-only, with its existing response contract. The caller records unanswered requirements as gaps, even if a reviewer returned PASS. No automatic Council or six-model quorum.
 
-The existing [profiles](../../engine/crates/legion-audit/src/profiles.rs) bind repository checks to applicable build & test evidence. [Filtered audits](../../engine/bins/legion/src/commands/audit.rs#L131) cannot meet the full gate. Keep these semantics for legacy consumers. Introduce the proposed static report under a distinct schema. Never feed its PASS to an existing release or full-audit gate.
+The existing [profiles](https://github.com/Orthic-Labs/legion/blob/40289fd54feef4261ee254fbc9d06fac2c578d36/engine/crates/legion-audit/src/profiles.rs) bind repository checks to applicable build & test evidence. [Filtered audits](https://github.com/Orthic-Labs/legion/blob/40289fd54feef4261ee254fbc9d06fac2c578d36/engine/bins/legion/src/commands/audit.rs#L131) cannot meet the full gate. Keep these semantics for legacy consumers. Introduce the proposed static report under a distinct schema. Never feed its PASS to an existing release or full-audit gate.
 
 ## Smallest useful implementation
 
@@ -130,10 +132,10 @@ For GitHub, keep publication in a separate trusted adapter. Recheck both base & 
 
 **Start with a real negative case.** None of the 28 local `.audit/**/plan.json` files examined on 12 December contained ShellCheck. The local `2026-08-27-goal-final-v4/report.json` identifies itself as schema 4, incomplete. Use this historical run to demonstrate that unsupported or missing evidence stays UNKNOWN. Keep the run local. It cannot establish ShellCheck parity.
 
-The first implementation belongs in Legion’s Go module under `internal/audit/` with a thin `cmd/lg-audit-compare/` entry point. Accept a frozen run directory & one requested provider ID, return one comparison on stdout, leave the source untouched. Use the Go standard library. Existing Python parity utilities provide comparison behavior only. Map [the producer's evidence](../../engine/crates/legion-audit/src/native_providers/security/scanner_tools.rs#L279) from `selectedPaths`, `applicablePaths`, `examinedPaths`, `sourceDigests`, `runs`, `gaps` & both ledgers. Never count the last receipt as proof of every batch.
+The first implementation belongs in Legion’s Go module under `internal/audit/` with a thin `cmd/lg-audit-compare/` entry point. Accept a frozen run directory & one requested provider ID, return one comparison on stdout, leave the source untouched. Use the Go standard library. Existing Python parity utilities provide comparison behavior only. Map [the producer's evidence](https://github.com/Orthic-Labs/legion/blob/40289fd54feef4261ee254fbc9d06fac2c578d36/engine/crates/legion-audit/src/native_providers/security/scanner_tools.rs#L279) from `selectedPaths`, `applicablePaths`, `examinedPaths`, `sourceDigests`, `runs`, `gaps` & both ledgers. Never count the last receipt as proof of every batch.
 
 1. Locate an existing authorized run with shell files, a frozen plan, scanner records & report. If unavailable, record the missing baseline. No parity claim until genuine evidence exists.
-2. Derive expected units from the [registry selector](../../src/registry/providers.json#L6914) & frozen inventory. Preserve actual exclusions, per-batch paths, configuration identity, exit status, parser limits & receipt links from [scanner_tools.rs](../../engine/crates/legion-audit/src/native_providers/security/scanner_tools.rs#L201).
+2. Derive expected units from the [registry selector](../../src/registry/providers.json#L6914) & frozen inventory. Preserve actual exclusions, per-batch paths, configuration identity, exit status, parser limits & receipt links from [scanner_tools.rs](https://github.com/Orthic-Labs/legion/blob/40289fd54feef4261ee254fbc9d06fac2c578d36/engine/crates/legion-audit/src/native_providers/security/scanner_tools.rs#L201).
 3. Read the same evidence once through the proposed importer. If existing output lacks file-level proof, extend the producer's export first. Never infer examined paths from a blank diagnostic list.
 4. Compare old & new path sets, findings, locations, unresolved evidence & dispositions side by side. Existing output stays authoritative during comparison. Investigate every disagreement against source.
 5. Accept only after observed cases cover clean input, a real diagnostic, missing tool, invalid or truncated output, partial batch, mismatched revision & justified non-applicability. Missing cases remain unverified. No fabricated scanner receipts.

@@ -49,6 +49,8 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 			return runAuditTools(out)
 		case "units":
 			return runAuditUnits(args[1:], out, errOut)
+		case "candidates", "adjudicate":
+			return runAuditCandidates(args[0], args[1:], out, errOut)
 		case "groups":
 			return runAuditGroups(args[1:], out, errOut)
 		case "challenge":
@@ -67,6 +69,10 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		return code
 	}
 	root = abs(root)
+	if native.visualSpec != "" && (native.set || planPath != "" || reportPath != "" || expectedPath != "" || inventoryPath != "") {
+		fmt.Fprintln(errOut, "legion audit: --visual-spec is only available for an ordinary audit")
+		return 2
+	}
 	if code := native.validateRoute(planPath, reportPath, errOut); code != 0 {
 		return code
 	}
@@ -74,7 +80,7 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		return runNativeAudit(root, reportPath, expectedPath, shellcheck, timeout, assets, native, out, errOut)
 	}
 	if planPath == "" && inventoryPath == "" && expectedPath == "" {
-		return runOrdinaryAudit(root, shellcheck, timeout, assets, out, errOut, jsonOut)
+		return runOrdinaryAudit(root, shellcheck, native.visualSpec, timeout, assets, out, errOut, jsonOut)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -297,7 +303,40 @@ func frozenAuditProviders(path string, plan, inventory []byte) ([]string, string
 }
 
 func runPythonLint(ctx context.Context, root string, inventory []byte, digest string, row map[string]any) {
-	_, selection, missing, err := audit.PlanPythonFromInventory(inventory, digest, audit.PythonConfigFacts{})
+	runPythonLintWithFacts(ctx, root, inventory, digest, row, audit.PythonConfigFacts{})
+}
+
+func runOrdinaryPython(ctx context.Context, env nativeExecEnv, row map[string]any) {
+	inventory, digest := env.plan.Inventory, env.plan.InventoryDigest
+	runPythonLintWithFacts(ctx, env.root, inventory, digest, row, audit.ReadPythonConfigFacts(env.root, inventory, digest))
+	selection, ok := row["selection"].(audit.PythonPlan)
+	if !ok || !selection.Runnable {
+		return
+	}
+	targets := audit.ImportPythonTargets(env.gate, inventory, digest, selection)
+	row["targetEvidence"] = targets
+	gaps := auditStrings(row["coverageGaps"])
+	if !selection.Tools["lint"].Planned {
+		gaps = selection.Gaps
+	}
+	var retained []string
+	for _, g := range gaps {
+		switch g {
+		case "python-compile-result-required", "python-type-result-required", "python-test-result-required", "python-package-result-required":
+			// Recomputed for each phase from verified gate inputs.
+		default:
+			retained = append(retained, g)
+		}
+	}
+	row["coverageGaps"] = append(retained, targets.Gaps...)
+	attempts, _ := row["attempts"].(int)
+	row["attempts"] = attempts + targets.Accepted
+	records, _ := row["findingRecords"].([]audit.ResultFinding)
+	row["findingRecords"] = append(records, targets.Findings...)
+}
+
+func runPythonLintWithFacts(ctx context.Context, root string, inventory []byte, digest string, row map[string]any, facts audit.PythonConfigFacts) {
+	_, selection, missing, err := audit.PlanPythonFromInventory(inventory, digest, facts)
 	if err != nil {
 		row["coverageGaps"] = []string{"python-inventory-rejected"}
 		return
@@ -327,6 +366,20 @@ func runPythonLint(ctx context.Context, root string, inventory []byte, digest st
 	}
 	row["findingRecords"] = records
 	row["findings"] = len(evidence.Findings) + evidence.FindingsTruncated
+	if evidence.LintScopeProven {
+		gaps = nil
+		for _, g := range selection.Gaps {
+			if g != "code.python:lint-scope-unproven" {
+				gaps = append(gaps, g)
+			}
+		}
+		// Lint proves no compilation, type checking, package or test result.
+		for _, id := range []string{"compile", "type", "test", "package"} {
+			if selection.Tools[id].Planned {
+				gaps = append(gaps, "python-"+id+"-result-required")
+			}
+		}
+	}
 	row["coverageGaps"] = append(gaps, evidence.Gaps...)
 	if len(evidence.Findings) > 0 {
 		row["status"] = "candidates"
@@ -438,6 +491,13 @@ func providerAuditArgsWithAssets(args []string, errOut io.Writer, assets map[aud
 
 // Each linter gets a private staging tree. Record results in fixed tool order
 // even when the two workers complete out of order.
+type jsObservations struct {
+	Units    []audit.JSEvidenceResult
+	Gaps     []string
+	Findings int
+	Tool     audit.JSLinter
+}
+
 func runJavaScriptLint(ctx context.Context, root string, inventory []byte, digest string, assets map[audit.JSLinter]string, row map[string]any) {
 	selection, err := audit.SelectJSNativeFromInventory(inventory, digest)
 	if err != nil || !selection.DigestVerified {
@@ -447,13 +507,7 @@ func runJavaScriptLint(ctx context.Context, root string, inventory []byte, diges
 	row["selection"] = selection
 	gaps := append([]string{"javascript-provider-coverage-unverified"}, selection.Gaps...)
 	tools := []audit.JSLinter{audit.JSLinterBiome, audit.JSLinterOxlint}
-	type observations struct {
-		Units    []audit.JSEvidenceResult
-		Gaps     []string
-		Findings int
-		Tool     audit.JSLinter
-	}
-	results := make([]observations, len(tools))
+	results := make([]jsObservations, len(tools))
 	var workers sync.WaitGroup
 	for i, linter := range tools {
 		obs := &results[i]
@@ -472,21 +526,28 @@ func runJavaScriptLint(ctx context.Context, root string, inventory []byte, diges
 				return
 			}
 			defer cleanup()
-			cfg := audit.JSRunConfig{Root: root, Inventory: string(inventory), ExpectedInventoryDigest: digest, Linter: linter, Distribution: distribution, ConfigDigest: audit.JSOwnedConfigDigest(linter), MaxFindings: 200}
+			cfg := audit.JSRunConfig{Root: root, Inventory: string(inventory), ExpectedInventoryDigest: digest, Linter: linter, Distribution: distribution, ConfigDigest: audit.JSOwnedConfigDigest(linter), MaxFindings: 1000}
 			for _, unit := range selection.Units {
 				if ctx.Err() != nil {
 					obs.Gaps = append(obs.Gaps, string(linter)+"-timeout")
 					return
 				}
+				label := unit.Dir
+				if label == "" {
+					label = "."
+				}
 				if unit.ZeroFiles || unit.OverCap || len(unit.Gaps) > 0 {
-					obs.Gaps = append(obs.Gaps, string(linter)+"-unit-unavailable:"+unit.Dir)
+					obs.Gaps = append(obs.Gaps, string(linter)+"-unit-unavailable:"+label)
 					continue
 				}
 				cfg.PackageDir = unit.Dir
 				evidence, runErr := audit.RunJSNative(ctx, cfg)
 				obs.Gaps = append(obs.Gaps, evidence.Gaps...)
 				if runErr != nil {
-					obs.Gaps = append(obs.Gaps, string(linter)+"-execution-unproven:"+unit.Dir)
+					if evidence.ExitCode != nil {
+						obs.Units = append(obs.Units, evidence)
+					}
+					obs.Gaps = append(obs.Gaps, string(linter)+"-execution-unproven:"+label)
 					continue
 				}
 				obs.Units = append(obs.Units, evidence)
@@ -496,16 +557,23 @@ func runJavaScriptLint(ctx context.Context, root string, inventory []byte, diges
 	}
 	workers.Wait()
 	count, attempts := 0, 0
+	complete := len(selection.Units) > 0 && len(selection.Unowned) == 0
 	records := []audit.ResultFinding{}
 	for _, obs := range results {
 		count += obs.Findings
+		complete = complete && len(obs.Units) == len(selection.Units)
 		gaps = append(gaps, obs.Gaps...)
 		for _, unit := range obs.Units {
+			complete = complete && unit.CoverageProven
 			attempts++
 			for _, f := range unit.Findings {
 				records = append(records, toolFinding("code.javascript.native", string(obs.Tool), f.Rule, f.Severity, f.Path, f.Message, f.Line))
 			}
 		}
+	}
+	if complete && len(gaps) == 1 && gaps[0] == "javascript-provider-coverage-unverified" {
+		gaps = nil
+		row["status"] = "pass"
 	}
 	row["findingRecords"], row["attempts"] = records, attempts
 	if count > 0 {

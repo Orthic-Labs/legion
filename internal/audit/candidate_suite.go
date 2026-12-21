@@ -35,9 +35,12 @@ func RunCandidateSuite(root, id string, plan, inventory []byte, digest string) (
 		return nil, err
 	}
 	selected := make([]inventoryEntryDoc, 0, len(paths))
+	var manifests []inventoryEntryDoc
 	for _, entry := range doc.Entries {
 		if paths[entry.Path] {
 			selected = append(selected, entry)
+		} else if id == "legacy.framework.major-suite" && len(entry.Dependencies) > 0 {
+			manifests = append(manifests, entry)
 		}
 	}
 	doc.Entries = selected
@@ -51,7 +54,9 @@ func RunCandidateSuite(root, id string, plan, inventory []byte, digest string) (
 	case "legacy.infrastructure.internal-suite":
 		run = RunInfrastructureSuite
 	case "legacy.framework.major-suite":
-		run = RunFrameworkSuite
+		run = func(root string, raw []byte, hash string) (map[string]any, error) {
+			return frameworkSuite(root, raw, hash, manifests)
+		}
 	case "legacy.accessibility.internal-suite":
 		run = RunAccessibilitySuite
 	case "legacy.data.internal-suite":

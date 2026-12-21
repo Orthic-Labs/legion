@@ -35,3 +35,21 @@ func TestDataSuiteSuppressesBoundRedisExpiration(t *testing.T) {
 		t.Fatalf("missing Redis TTL should produce candidate: %#v", rows)
 	}
 }
+
+func TestRedisChecksTypedClientsAtEachWrite(t *testing.T) {
+	code := `import type { RedisClientType } from "redis";
+ function save(store: RedisClientType) {
+   store.set("session:a", payload);
+   store.set("session:b", payload, { PX: 45_000 });
+   store.set("session:c", payload);
+ }
+ function local(store: Map<string,string>) {
+   store.set("session:a", payload);
+ }
+ `
+	var rows []any
+	dataSuiteRedis(code, "store.ts", &rows)
+	if len(rows) != 2 || rows[0].(map[string]any)["line"] != 3 || rows[1].(map[string]any)["line"] != 5 {
+		t.Fatalf("incorrect write locations: %v", rows)
+	}
+}
