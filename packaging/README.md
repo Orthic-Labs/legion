@@ -130,6 +130,53 @@ does.
 
 ## Publish a release
 
+A release is built, signed and published from the Mac, with the Dell signing the Windows program over
+`ssh win`. That is the default. The `legion-go` workflow publishes the same release in CI and runs only
+when Adrian asks for a CI release; see "Release in CI".
+
+Read `docs/rules/release-signing.md` in the workspace first. It names where the signing sign-ins live and
+what to do when one looks missing.
+
+### Local release (the default)
+
+Before starting: `release/version.json` holds the new version, `docs/CHANGELOG.md` has its entry, the
+commit is on `main` at `origin/main` with a clean tree, and `gate build . --workspace root` passes for
+it. The gate stores `bin/xtask` for that commit; `gate stored . --to build` prints its folder. Below,
+`xtask` is that program, run from the repository root, `$R` is a new empty folder under
+`/Volumes/D/scratch`, and `$V` is the version.
+
+| Step | Where | Command |
+|---|---|---|
+| 1. Build the two programs that are signed | Mac | `xtask build-binaries --static --release --goos darwin --goarch arm64 --out $R/darwin/bin`, then the same with `--goos windows --goarch amd64 --out $R/windows/bin` |
+| 2. Sign and notarize the macOS program | Mac | `sh scripts/ci/sign_macos.sh $R/darwin/bin` |
+| 3. Sign the Windows program | Dell | `sign-windows.mjs` on a copy of `legion.exe`; see "Sign a local build on Windows, over SSH". Copy the signed file back to `$R/windows-signed/bin` |
+| 4. Qualify the Mac | Mac | `xtask qualify-machine --work $R/qm --report $R/qualification/macos-15.md --wait 3m` |
+| 5. Package | Mac | `xtask package-release --out $R/release --signed "darwin/arm64=$R/darwin/bin,windows/amd64=$R/windows-signed/bin" --notarization "darwin/arm64=$R/darwin/notarization.json" --qualification $R/qualification/macos-15.md --compact`, then `xtask package-release --check --out $R/release` |
+| 6. Sign the manifest | Dell | Make `legion-$V.manifest.cat` from `legion-$V.manifest.json` with `New-FileCatalog -CatalogVersion 2.0`, sign the catalog with `sign-windows.mjs`, and copy it back beside the manifest |
+| 7. Verify | Mac | `xtask verify-release --manifest $R/release/legion-$V.manifest.json` exits 0 |
+| 8. Stage | Mac | `sh scripts/ci/publish_release.sh v$V $R/release $R/stage` lists what would be published and publishes nothing |
+| 9. Try the staged release | Mac | Serve `$R/stage` on a loopback address and install it under a scratch root with its `install.sh` |
+| 10. Publish | Mac | `LEGION_RELEASE_TARGET=<full commit id> sh scripts/ci/publish_release.sh v$V $R/release $R/stage --publish` |
+
+Step 2 reads four variables. `APPLE_DEVELOPER_ID` is the name of the Developer ID Application identity
+in the login keychain (team `6KLGD3LLKF`). `APPLE_API_KEY` is the id of the notarization key and
+`APPLE_API_KEY_PATH` its `.p8` file under `~/.apple-keys`; `docs/rules/release-signing.md` names both.
+`APPLE_API_ISSUER` is already exported in the Mac's shell. Never print the issuer or the key file. The
+script writes Apple's answer to `$R/darwin/notarization.json`.
+
+Step 10 makes the tag at the commit it is given and refuses a tag that exists. It publishes nothing
+unless `release/publication-policy.json` and `release/distribution-contract.json` allow it and the
+archives are signed. After it, `gh release view v$V` lists the four archives, `SHA256SUMS`,
+`release-archives.json`, the manifest and its catalog, the SBOM, the provenance, the notices, Apple's
+answer, the qualification report, `install.sh` and `install.ps1`. Then run `legion update` on each
+machine.
+
+Keep `$R`: its logs are the record of the release. `/Volumes/D/scratch/rel-1.0.12` is the 1.0.12 run.
+
+### Release in CI
+
+Only when Adrian asks for a CI release:
+
     gh workflow run go.yml --ref <branch> -f release_tag=v<version>
 
 The tag must be `v<version>` or `v<version>-<suffix>` for the version in `release/version.json`; a tag
@@ -138,11 +185,9 @@ that exists. Push nothing to the branch while it runs. The `legion-go` workflow 
 Windows, signs the macOS programs with the Developer ID and has Apple notarize them, signs the Windows
 programs with Microsoft Artifact Signing, packages the four archives from the signed programs with the
 release's records, checks that the manifest verifies, signs the manifest's catalog and creates the
-GitHub release with the archives, `SHA256SUMS`, `release-archives.json`, the manifest and its
-signature, the SBOM, the provenance, the notices, Apple's answer, the qualification reports,
-`install.sh` and `install.ps1`. It publishes nothing when a check or a signature fails, and nothing
-unless `release/publication-policy.json` and `release/distribution-contract.json` allow it
-(`go run ./cmd/xtask publication-gate`). The signing credentials are the
+GitHub release with the same files as a local release. It publishes nothing when a check or a signature
+fails, and nothing unless `release/publication-policy.json` and `release/distribution-contract.json`
+allow it (`xtask publication-gate`). The signing credentials are the
 secrets and variables of the repository's `release` environment; none is in the repository. A manual
 run of the workflow with `sign_rehearsal` signs and verifies and publishes nothing.
 
