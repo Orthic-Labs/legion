@@ -142,20 +142,22 @@ what to do when one looks missing.
 Before starting: `release/version.json` holds the new version, `docs/CHANGELOG.md` has its entry, the
 commit is on `main` at `origin/main` with a clean tree, and `gate build . --workspace root` passes for
 it. The gate stores `bin/xtask` for that commit; `gate stored . --to build` prints its folder. Below,
-`xtask` is that program, run from the repository root, `$R` is a new empty folder under
-`/Volumes/D/scratch`, and `$V` is the version.
+`xtask` is that program, `$R` is a new empty folder under `/Volumes/D/scratch`, and `$V` is the version.
+Run every step from a clean worktree of the commit (`git worktree add --detach $R/src <commit>`), never
+from the primary checkout: the assembler reads the working tree, and a stale untracked folder under
+`skills/` stops it with "skill name collision".
 
 | Step | Where | Command |
 |---|---|---|
 | 1. Build the two programs that are signed | Mac | `xtask build-binaries --static --release --goos darwin --goarch arm64 --out $R/darwin/bin`, then the same with `--goos windows --goarch amd64 --out $R/windows/bin` |
 | 2. Sign and notarize the macOS program | Mac | `sh scripts/ci/sign_macos.sh $R/darwin/bin` |
-| 3. Sign the Windows program | Dell | `sign-windows.mjs` on a copy of `legion.exe`; see "Sign a local build on Windows, over SSH". Copy the signed file back to `$R/windows-signed/bin` |
+| 3. Sign the Windows program | Dell | Copy `legion.exe` to `D:\scratch\rel-$V\bin` with `scp`, run `sign-windows.mjs --receipt <file> legion.exe` and then `--verify-only` over `ssh win`, and copy the signed file back to `$R/windows-signed/bin`. `xtask signature-status --goos windows` must read it as `signed` |
 | 4. Qualify the Mac | Mac | `xtask qualify-machine --work $R/qm --report $R/qualification/macos-15.md --wait 3m` |
 | 5. Package | Mac | `xtask package-release --out $R/release --signed "darwin/arm64=$R/darwin/bin,windows/amd64=$R/windows-signed/bin" --notarization "darwin/arm64=$R/darwin/notarization.json" --qualification $R/qualification/macos-15.md --compact`, then `xtask package-release --check --out $R/release` |
 | 6. Sign the manifest | Dell | Make `legion-$V.manifest.cat` from `legion-$V.manifest.json` with `New-FileCatalog -CatalogVersion 2.0`, sign the catalog with `sign-windows.mjs`, and copy it back beside the manifest |
 | 7. Verify | Mac | `xtask verify-release --manifest $R/release/legion-$V.manifest.json` exits 0 |
 | 8. Stage | Mac | `sh scripts/ci/publish_release.sh v$V $R/release $R/stage` lists what would be published and publishes nothing |
-| 9. Try the staged release | Mac | Serve `$R/stage` on a loopback address and install it under a scratch root with its `install.sh` |
+| 9. Try the staged release | Mac | Copy `$R/stage` to `$R/smoke-site/download/v$V`, serve `$R/smoke-site` with `python3 -m http.server 8733 --bind 127.0.0.1`, then `LEGION_RELEASE_BASE=http://127.0.0.1:8733 sh $R/stage/install.sh --root $R/smoke-mac/root --no-hosts --non-interactive`. `spctl -a -vv -t install` on the installed `legion` must answer "Notarized Developer ID" |
 | 10. Publish | Mac | `LEGION_RELEASE_TARGET=<full commit id> sh scripts/ci/publish_release.sh v$V $R/release $R/stage --publish` |
 
 Step 2 reads four variables. `APPLE_DEVELOPER_ID` is the name of the Developer ID Application identity
@@ -164,14 +166,21 @@ in the login keychain (team `6KLGD3LLKF`). `APPLE_API_KEY` is the id of the nota
 `APPLE_API_ISSUER` is already exported in the Mac's shell. Never print the issuer or the key file. The
 script writes Apple's answer to `$R/darwin/notarization.json`.
 
+Steps 3 and 6 use the signer in the Dell's RightKit checkout,
+`D:\Claude\rightkit\packages\release\sign-windows.mjs`, brought to `origin/main` first. Node is not on
+the `PATH` of an SSH session there: put the newest folder under `%LOCALAPPDATA%\nvm` first on `PATH`, as
+`rustright/tools/release-dell.ps1` does. The signer runs `signtool` in the desktop session by itself.
+
 Step 10 makes the tag at the commit it is given and refuses a tag that exists. It publishes nothing
 unless `release/publication-policy.json` and `release/distribution-contract.json` allow it and the
 archives are signed. After it, `gh release view v$V` lists the four archives, `SHA256SUMS`,
 `release-archives.json`, the manifest and its catalog, the SBOM, the provenance, the notices, Apple's
 answer, the qualification report, `install.sh` and `install.ps1`. Then run `legion update` on each
-machine.
+machine. In the first minutes after publishing it can still answer "current" for the old release;
+`legion update --release v$V` installs the new one at once.
 
-Keep `$R`: its logs are the record of the release. `/Volumes/D/scratch/rel-1.0.12` is the 1.0.12 run.
+Keep `$R`: its logs are the record of the release. `/Volumes/D/scratch/rel-1.0.13` is the 1.0.13 run,
+with the two PowerShell scripts it ran on the Dell (`dell-sign.ps1`, `dell-catalog.ps1`).
 
 ### Release in CI
 
