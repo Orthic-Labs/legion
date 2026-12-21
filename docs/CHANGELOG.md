@@ -2,6 +2,20 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.12] — 2026-12-21
+
+- `legion update` installs only a published release. It downloads the release, checks it against
+  `SHA256SUMS` and installs it, with no `--confirm`. `--check` only reads and `--rollback` applies
+  directly. `legion update --from`, the installers' `--archive`, `--sha256` and `--from-source`,
+  `cloud-install.sh` and `qualify-machine --install` are removed: nothing installs from a checkout or
+  a local build. On Windows the installed program hands off to a copy of itself, which downloads and
+  installs the release.
+- The ordinary audit runs through step 6 again on an application repository. A lens result with a
+  rejected finding is refused whole, and the agent resubmits it. The loop guard counts each subagent
+  on its own, so parallel reviewers no longer stop each other.
+- The run-halt hook judges a run request on the checkout it runs in, not the session's.
+- Audit: a missing tool is reported missing, not as a timeout on a busy machine.
+
 ## [1.0.11] — 2026-12-19
 
 - Push check: a push needs the stored preflight, plus stored build and tests only for the workspaces the
