@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -246,8 +247,26 @@ func secCredentialFindings(f secFile) []ToolFinding {
 	return out
 }
 
+// secCredentials honors the repository's .gitleaksignore: a line acknowledged there (file:rule:line) is not reported.
 func secCredentials(in toolPlanInput) ([]ToolFinding, []string, bool) {
-	return secRun(in, secAnyPath, secCredentialFindings)
+	found, gaps, active := secRun(in, secAnyPath, secCredentialFindings)
+	known := acknowledgedSecrets(in)
+	return slices.DeleteFunc(found, func(f ToolFinding) bool { return known[f.Location] }), gaps, active
+}
+
+// acknowledgedSecrets lists the file:line places the repository's .gitleaksignore names in the current tree.
+func acknowledgedSecrets(in toolPlanInput) map[string]bool {
+	known := map[string]bool{}
+	if !in.Has[gitleaksIgnoreFile] {
+		return known
+	}
+	text, _ := in.text(gitleaksIgnoreFile)
+	for _, entry := range strings.Split(text, "\n") {
+		if part := strings.Split(strings.TrimSpace(entry), ":"); len(part) == 3 {
+			known[part[0]+":"+part[2]] = true
+		}
+	}
+	return known
 }
 
 // ---------------------------------------------------------------------
@@ -362,11 +381,22 @@ func secTaintedSink(f secFile, rule, severity, message string, sink, sanitizer *
 	return out
 }
 
+var secArgvRe = regexp.MustCompile(`\b(?:process\.|sys\.)?argv\b`)
+
 func secMisuseFindings(f secFile) []ToolFinding {
 	out := secTaintedSink(f, "command-injection", "critical",
 		"request-derived input reaches a process or code-execution sink", secExecSinkRe, secExecSanitizerRe)
 	out = append(out, secTaintedSink(f, "path-traversal", "high",
 		"request-derived path data reaches a filesystem operation", secPathSinkRe, secPathSanitizerRe)...)
+	// Opening a path named on the program's own command line is what a command-line tool does, not traversal.
+	out = slices.DeleteFunc(out, func(x ToolFinding) bool {
+		if x.Title != "path-traversal" {
+			return false
+		}
+		_, n, _ := strings.Cut(x.Location, f.path+":")
+		i, err := strconv.Atoi(n)
+		return err == nil && i <= len(f.lines) && !secRequestTaintRe.MatchString(secArgvRe.ReplaceAllString(f.lines[i-1], ""))
+	})
 	if secDoc(f.path) {
 		return out
 	}

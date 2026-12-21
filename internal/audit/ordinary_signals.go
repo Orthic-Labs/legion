@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -161,16 +162,20 @@ func scanOfflineSignals(in toolPlanInput) []ToolFinding {
 func AppendOfflineSignals(root string, files FrozenFiles, rows []CheckRow, findings []ToolFinding) []ToolFinding {
 	in := toolPlanInput{Root: root, Has: map[string]bool{}, digests: map[string]string{}, unread: map[string]string{}}
 	for _, f := range files.Files {
-		if !f.Judged {
+		if !f.Judged && f.Path != gitleaksIgnoreFile {
 			continue
 		}
 		in.Paths = append(in.Paths, f.Path)
 		in.Has[f.Path] = true
 		in.digests[f.Path] = f.Digest
 	}
-	hits := scanOfflineSignals(in)
+	known := acknowledgedSecrets(in)
+	hits := slices.DeleteFunc(scanOfflineSignals(in), func(f ToolFinding) bool {
+		return f.Check == "security.credentials" && known[f.Location]
+	})
 	count := map[string]int{}
-	for _, f := range hits {
+	for i, f := range hits {
+		hits[i] = capTestFinding(f)
 		count[f.Check]++
 	}
 	for i, r := range rows {

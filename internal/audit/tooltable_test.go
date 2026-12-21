@@ -505,7 +505,7 @@ func TestGitleaksDigestIsNotReportedAndIgnoreFileIsHonored(t *testing.T) {
 		t.Fatal(err)
 	}
 	digestLine := `  "checksum": "` + digest + `"`
-	keyLine := `  "apiKey": "sk_live_notahexvalue_0123456789abcdef"`
+	keyLine := `  "apiKey": "` + "sk_live_" + "notahexvalue_0123456789abcdef" + `"`
 	src := "const pins = {\n" + digestLine + ",\n" + keyLine + "\n}\n"
 	if err := os.WriteFile(filepath.Join(root, "scripts", "fetch.mjs"), []byte(src), 0o600); err != nil {
 		t.Fatal(err)

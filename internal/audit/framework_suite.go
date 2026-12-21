@@ -153,6 +153,9 @@ func frameworkSuite(root string, inventory []byte, digest string, manifests []in
 	examined := 0
 	scopes := map[string][]string{}
 	addScope := func(e inventoryEntryDoc) {
+		if fixturePath(e.Path) {
+			return
+		}
 		dir := path.Dir(strings.ReplaceAll(e.Path, `\`, "/"))
 		if dir == "." {
 			dir = ""

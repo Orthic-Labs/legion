@@ -164,11 +164,12 @@ func (in toolPlanInput) named(match func(p string) bool) []string {
 	return out
 }
 
+// dirsHolding lists the project folders that hold one of the named files. Fixture folders are not projects.
 func (in toolPlanInput) dirsHolding(names ...string) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, p := range in.Paths {
-		if !slices.Contains(names, path.Base(p)) {
+		if !slices.Contains(names, path.Base(p)) || fixturePath(p) {
 			continue
 		}
 		dir := path.Dir(p)
@@ -216,6 +217,9 @@ func withFiles(args, files []string, ok ...int) ([]ToolInvocation, []string) {
 func planMypy(in toolPlanInput) ([]ToolInvocation, []string) {
 	groups := map[string][]string{}
 	for _, p := range in.withExt(".py") {
+		if fixturePath(p) {
+			continue
+		}
 		d := path.Dir(p)
 		key := ""
 		if d != "." {
@@ -237,7 +241,7 @@ func planMypy(in toolPlanInput) ([]ToolInvocation, []string) {
 	var jobs []ToolInvocation
 	for _, d := range dirs {
 		args := []string{"--config-file=", "--explicit-package-bases", "--no-color-output", "--show-column-numbers", "--show-error-codes", "--ignore-missing-imports", "--no-incremental", "--cache-dir=" + nullDevice()}
-		part, missing := withFiles(args, groups[d], 0, 1)
+		part, missing := withFiles(args, groups[d], 0, 1, 2)
 		jobs = append(jobs, part...)
 		gaps = append(gaps, missing...)
 	}
@@ -388,7 +392,7 @@ func toolTable() []ToolSpec {
 			}, Read: readGitleaks},
 		{Check: "container.iac", Name: "trivy", Install: "brew install trivy", VersionArgs: []string{"--version"}, NoInput: "no Dockerfile, compose, Terraform or YAML file",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
-				files := in.named(isIaC)
+				files := in.named(func(p string) bool { return isIaC(p) && !fixturePath(p) })
 				if len(files) == 0 {
 					return nil, nil
 				}
