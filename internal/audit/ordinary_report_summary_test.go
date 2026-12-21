@@ -25,7 +25,7 @@ func TestOrdinaryReportSeparatesOpenReviewsFromRequiredCheckGaps(t *testing.T) {
 			t.Errorf("missing %q in %s", token, report)
 		}
 	}
-	if r.Verdict != VerdictUnknown || len(r.GapIDs) != 2 || strings.Contains(report, "\nNone.\n") || strings.Contains(report, "2 required checks") || !reflect.DeepEqual(original, r.Groups) {
+	if r.Verdict != VerdictUnknown || len(r.GapIDs) != 1 || strings.Contains(report, "\nNone.\n") || strings.Contains(report, "2 required checks") || !reflect.DeepEqual(original, r.Groups) {
 		t.Fatalf("misstated obligations or mutated groups: %s", report)
 	}
 }
@@ -114,5 +114,30 @@ func TestAdditionalCallerLocationSurvivesChallengeAndReport(t *testing.T) {
 	record.Findings[0].Evidence = f.Evidence[:1]
 	if validateRecordedFindings(record, src) == nil {
 		t.Fatal("unbound caller location")
+	}
+}
+
+func TestChallengeSeverityCalibratesBlockersAndGaps(t *testing.T) {
+	if !validChallengeSeverity(ChallengeConfirmed, "") || !validChallengeSeverity(ChallengeUncertain, "low") || validChallengeSeverity(ChallengeRefuted, "low") || validChallengeSeverity(ChallengeConfirmed, "severe") {
+		t.Fatal("severity admitted on a refutation or outside the four levels")
+	}
+	group := func(id, severity, challenge string) GroupStatus {
+		return GroupStatus{FindingGroup: FindingGroup{ID: id, Severity: severity, Path: id + ".go"}, Challenge: challenge}
+	}
+	// A confirmed group calibrated to medium and a medium uncertain one leave a PASS.
+	calibrated := group("g001", "medium", ChallengeConfirmed)
+	calibrated.LensSeverity = "high"
+	r := &OrdinaryRun{Reviewed: 1, Scope: 1, Judged: 1, Groups: []GroupStatus{calibrated, group("g002", "medium", ChallengeUncertain)}}
+	r.Blockers, r.GapIDs = ordinaryBlockers(r)
+	r.Verdict, r.Whole = ordinaryVerdict(r)
+	report := RenderOrdinaryReport(r, "dir", "run")
+	if r.Verdict != VerdictPass || len(r.Blockers) != 0 || len(r.GapIDs) != 0 || !strings.Contains(report, "Severity calibrated from high") || !strings.Contains(report, "g002") {
+		t.Fatalf("%s %v %v %s", r.Verdict, r.Blockers, r.GapIDs, report)
+	}
+	// A high uncertain group still blocks and stays a gap; an unchallenged low one stays a gap.
+	r = &OrdinaryRun{Reviewed: 1, Scope: 1, Judged: 1, Groups: []GroupStatus{group("g003", "high", ChallengeUncertain), group("g004", "low", "unchallenged")}}
+	r.Blockers, r.GapIDs = ordinaryBlockers(r)
+	if len(r.Blockers) != 1 || !reflect.DeepEqual(r.GapIDs, []string{"challenge.g003", "challenge.g004"}) {
+		t.Fatalf("%v %v", r.Blockers, r.GapIDs)
 	}
 }

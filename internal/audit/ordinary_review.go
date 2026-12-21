@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -650,14 +651,24 @@ const (
 
 // ChallengeRecord is the accepted challenge of one group.
 type ChallengeRecord struct {
-	Status        string           `json:"status,omitempty"`
-	SchemaVersion int              `json:"schemaVersion"`
-	Kind          string           `json:"kind"`
-	Group         string           `json:"group"`
-	Digest        string           `json:"digest"`
-	Verdict       string           `json:"verdict"`
-	Reason        string           `json:"reason"`
-	Disproof      *ReasoningAnchor `json:"disproof,omitempty"`
+	Status        string `json:"status,omitempty"`
+	SchemaVersion int    `json:"schemaVersion"`
+	Kind          string `json:"kind"`
+	Group         string `json:"group"`
+	Digest        string `json:"digest"`
+	Verdict       string `json:"verdict"`
+	Reason        string `json:"reason"`
+	// Severity is the challenger's calibrated severity; empty keeps the lens's own.
+	Severity string           `json:"severity,omitempty"`
+	Disproof *ReasoningAnchor `json:"disproof,omitempty"`
+}
+
+// validChallengeSeverity admits a calibrated severity only on a group that stands; a refutation has none to calibrate.
+func validChallengeSeverity(verdict, severity string) bool {
+	if severity == "" {
+		return true
+	}
+	return verdict != ChallengeRefuted && slices.Contains([]string{"critical", "high", "medium", "low"}, severity)
 }
 
 // ChallengeOutcome says which groups of a challenge result were recorded and which were refused.
@@ -675,6 +686,7 @@ type challengeInput struct {
 		Digest   string `json:"digest"`
 		Verdict  string `json:"verdict"`
 		Reason   string `json:"reason"`
+		Severity string `json:"severity,omitempty"`
 		Disproof *struct {
 			Path string `json:"path"`
 			Line uint64 `json:"line"`
@@ -756,13 +768,16 @@ func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 		case strings.TrimSpace(c.Reason) == "":
 			reject("a reason is required")
 			continue
+		case !validChallengeSeverity(c.Verdict, c.Severity):
+			reject("severity must be critical, high, medium or low, on a confirmed or uncertain verdict")
+			continue
 		}
 		target := filepath.Join(run, "challenges", g.ID+".json")
 		if _, err := os.Lstat(target); err == nil {
 			reject("the group was already challenged")
 			continue
 		}
-		record := ChallengeRecord{SchemaVersion: 1, Kind: ordinaryChallengeKind, Group: g.ID, Digest: g.Digest, Status: c.Status, Verdict: c.Verdict, Reason: strings.TrimSpace(c.Reason)}
+		record := ChallengeRecord{SchemaVersion: 1, Kind: ordinaryChallengeKind, Group: g.ID, Digest: g.Digest, Status: c.Status, Verdict: c.Verdict, Reason: strings.TrimSpace(c.Reason), Severity: c.Severity}
 		if c.Verdict == ChallengeRefuted {
 			if c.Disproof == nil {
 				reject("a refutation needs a disproof quote")

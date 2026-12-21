@@ -19,6 +19,8 @@ type GroupStatus struct {
 	FindingGroup
 	Challenge string `json:"challenge"`
 	Reason    string `json:"reason,omitempty"`
+	// LensSeverity is the severity the lenses gave, kept when the challenge calibrated Severity.
+	LensSeverity string `json:"lensSeverity,omitempty"`
 }
 
 // OrdinaryRun is an ordinary run read back: the facts, the review and the verdict derived from them.
@@ -125,6 +127,9 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 		status := GroupStatus{FindingGroup: g, Challenge: "unchallenged"}
 		if rec, ok := challenges[g.ID]; ok && rec.Digest == g.Digest {
 			status.Challenge, status.Reason = rec.Verdict, rec.Reason
+			if rec.Severity != "" && rec.Severity != g.Severity && validChallengeSeverity(rec.Verdict, rec.Severity) {
+				status.LensSeverity, status.Severity = g.Severity, rec.Severity
+			}
 			if validChallengeStatus(g, rec.Verdict, rec.Status) {
 				status.Status = rec.Status
 			}
@@ -247,7 +252,8 @@ func ordinaryBlockers(r *OrdinaryRun) (blockers, gaps []string) {
 		}
 	}
 	for _, g := range r.Groups {
-		if g.Challenge == "unchallenged" || g.Challenge == ChallengeUncertain {
+		// An uncertain group below high stays in the report without holding the verdict at UNKNOWN.
+		if g.Challenge == "unchallenged" || g.Challenge == ChallengeUncertain && blocksVerdict(g.Severity) {
 			gaps = append(gaps, "challenge."+g.ID)
 		}
 		if g.Challenge != ChallengeRefuted && blocksVerdict(g.Severity) {
@@ -411,6 +417,9 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		fmt.Fprintf(&b, "### %s %s in %s\n\nCause: %s. Challenge: %s.", reportText(g.ID), reportText(g.Severity), reportCode(g.Path), reportText(g.Cause), reportText(g.Challenge))
 		if g.Reason != "" {
 			b.WriteString(" " + reportText(g.Reason))
+		}
+		if g.LensSeverity != "" {
+			fmt.Fprintf(&b, " Severity calibrated from %s by the challenge.", reportText(g.LensSeverity))
 		}
 		if len(g.MergedFrom) > 0 {
 			fmt.Fprintf(&b, "\n\nGrouped %d reports of the same cause. %s", len(g.MergedFrom), reportText(g.MergeReason))
