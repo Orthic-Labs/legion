@@ -253,6 +253,11 @@ func nullDevice() string {
 	return "/dev/null"
 }
 
+func isDockerfile(p string) bool {
+	base := path.Base(p)
+	return strings.HasPrefix(base, "Dockerfile") || strings.HasPrefix(base, "Containerfile") || strings.HasSuffix(base, ".dockerfile")
+}
+
 func isWorkflow(p string) bool {
 	ext := path.Ext(p)
 	dir := path.Dir(p)
