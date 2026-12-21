@@ -58,7 +58,7 @@ func TestAnUpdateThatCannotRefreshAGitHookIsDegradedAndNamesTheRepairNeverOk(t *
 		h := newUpdateHarness(t)
 		h.install("1.0.11")
 		v2 := updateRefreshTree(t, h.tree("1.0.12"), "1.0.12", updateGitHooksReport(refreshed, notOwned), 1, updateHostsJSON("claude-code", "current", "1.0.12", true), 0)
-		code, got, errOut := h.run("--from", v2, "--confirm")
+		code, got, errOut := h.run(h.from(v2)...)
 		if code != 0 || got["status"] != "installed-with-unrefreshed-git-hooks" || h.version("current") != "1.0.12" {
 			t.Fatalf("the release stands, and the result says its hooks do not: code=%d status=%v current=%q\n%s", code, got["status"], h.version("current"), errOut)
 		}
@@ -87,7 +87,7 @@ func TestAnUpdateThatCannotRefreshAGitHookIsDegradedAndNamesTheRepairNeverOk(t *
 		h := newUpdateHarness(t)
 		h.install("1.0.11")
 		v2 := updateRefreshTree(t, h.tree("1.0.12"), "1.0.12", "panic: cannot open the install history\n", 3, updateHostsJSON("claude-code", "current", "1.0.12", true), 0)
-		code, got, errOut := h.run("--from", v2, "--confirm")
+		code, got, errOut := h.run(h.from(v2)...)
 		if code != 0 || got["status"] != "installed-with-unrefreshed-git-hooks" {
 			t.Fatalf("an unreadable result is degraded, never ok: code=%d status=%v\n%s", code, got["status"], errOut)
 		}
@@ -103,7 +103,7 @@ func TestAnUpdateThatCannotRefreshAGitHookIsDegradedAndNamesTheRepairNeverOk(t *
 	t.Run("a fresh install with a refresh that failed", func(t *testing.T) {
 		h := newUpdateHarness(t)
 		v1 := updateRefreshTree(t, h.tree("1.0.11"), "1.0.11", "no\n", 2, updateHostsJSON("claude-code", "current", "1.0.11", true), 0)
-		if code, got, _ := h.run("--from", v1, "--confirm"); code != 0 || got["status"] != "installed-with-unrefreshed-git-hooks" {
+		if code, got, _ := h.run(h.from(v1)...); code != 0 || got["status"] != "installed-with-unrefreshed-git-hooks" {
 			t.Fatalf("code=%d status=%v", code, got["status"])
 		}
 	})
@@ -112,7 +112,7 @@ func TestAnUpdateThatCannotRefreshAGitHookIsDegradedAndNamesTheRepairNeverOk(t *
 		h.install("1.0.11")
 		v2 := h.tree("1.0.12")
 		updateRefreshTree(t, v2, "1.0.12", updateGitHooksReport(notOwned), 1, updatePiBroken("1.0.12"), 1)
-		code, got, errOut := h.run("--from", v2, "--confirm")
+		code, got, errOut := h.run(h.from(v2)...)
 		if code != 0 || got["status"] != "installed-degraded" {
 			t.Fatalf("code=%d status=%v\n%s", code, got["status"], errOut)
 		}
@@ -129,7 +129,7 @@ func TestAnUpdateThatCannotRefreshAGitHookIsDegradedAndNamesTheRepairNeverOk(t *
 		quiet := updateGitHooksReport(updateGitHookResult("/work/gone", "skipped-missing", "the repository is not at this path any more", ""),
 			updateGitHookResult("/work/off", "skipped-not-installed", "Legion's git hooks are not installed here (no chain.json)", ""), refreshed)
 		v2 := updateRefreshTree(t, h.tree("1.0.12"), "1.0.12", quiet, 0, updateHostsJSON("claude-code", "current", "1.0.12", true), 0)
-		code, got, errOut := h.run("--from", v2, "--confirm")
+		code, got, errOut := h.run(h.from(v2)...)
 		if code != 0 || got["status"] != "applied" || got["gitHooks"] != nil {
 			t.Fatalf("code=%d status=%v\n%s", code, got["status"], errOut)
 		}
@@ -138,7 +138,7 @@ func TestAnUpdateThatCannotRefreshAGitHookIsDegradedAndNamesTheRepairNeverOk(t *
 
 // updateHooksFixture is a home and a root in which an installed release of the
 // earlier layout stands.
-func updateHooksFixture(t *testing.T) (root, home, base string, run func(args ...string) (int, map[string]any, string)) {
+func updateHooksFixture(t *testing.T) (root, home, base string, run func(args ...string) (int, map[string]any, string), pub func(tree string) []string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("the release programs are stood in for by shell scripts")
@@ -162,22 +162,23 @@ func updateHooksFixture(t *testing.T) (root, home, base string, run func(args ..
 		_ = json.Unmarshal(out.Bytes(), &got)
 		return code, got, errOut.String()
 	}
-	return root, home, base, run
+	pub = updatePublisher(t, base)
+	return root, home, base, run, pub
 }
 
 func TestRollingBackToTheEarlierLayoutSaysHowToUpgradeAgain(t *testing.T) {
 	for _, discard := range []bool{false, true} {
 		t.Run(fmt.Sprintf("discard=%v", discard), func(t *testing.T) {
-			root, _, base, run := updateHooksFixture(t)
+			root, _, base, run, pub := updateHooksFixture(t)
 			old := updateLegacyTreeOf(t, filepath.Join(base, "v1.0.9"), "1.0.9")
 			fresh := updateTree(t, filepath.Join(base, "v1.0.10"), "1.0.10", "1.0.10", false)
-			if code, got, errOut := run("--from", old, "--confirm"); code != 0 || got["status"] != "applied" {
+			if code, got, errOut := run(pub(old)...); code != 0 || got["status"] != "applied" {
 				t.Fatalf("install of the earlier layout: %d %v %s", code, got, errOut)
 			}
-			if code, got, errOut := run("--from", fresh, "--confirm"); code != 0 || got["status"] != "applied" {
+			if code, got, errOut := run(pub(fresh)...); code != 0 || got["status"] != "applied" {
 				t.Fatalf("upgrade: %d %v %s", code, got, errOut)
 			}
-			args := []string{"--rollback", "--confirm"}
+			args := []string{"--rollback"}
 			if discard {
 				args = append(args, "--discard")
 			}
@@ -189,27 +190,21 @@ func TestRollingBackToTheEarlierLayoutSaysHowToUpgradeAgain(t *testing.T) {
 			if advice["version"] != "1.0.10" {
 				t.Fatalf("the result carries the way forward: %v", got["reupgrade"])
 			}
-			commands := fmt.Sprint(advice["commands"])
 			pinned := "releases/download/v1.0.10/install.sh"
 			for _, want := range []string{"cannot install release 1.0.10", "refuses a release of one program", pinned, "releases/download/v1.0.10/install.ps1"} {
 				if !strings.Contains(errOut, want) {
 					t.Fatalf("the rollback does not say %q:\n%s", want, errOut)
 				}
 			}
-			kept := filepath.Join(root, "previous")
+			if strings.Contains(errOut, "update --from") {
+				t.Fatalf("a command names a tree, which no command installs any more:\n%s", errOut)
+			}
 			if discard {
-				if strings.Contains(errOut, "update --from") {
-					t.Fatalf("the tree was deleted, yet a command names it:\n%s", errOut)
-				}
 				return
 			}
-			program := filepath.Join(kept, "bin", "legion")
-			if !strings.Contains(errOut, `'`+program+`' update --from '`+kept+`'`) || !strings.Contains(errOut, `--root '`+root+`' --confirm`) || !strings.Contains(commands, program) {
-				t.Fatalf("the new release's own program is named with its tree and root:\n%s", errOut)
-			}
-			// The command works: run by the new program, from the earlier install state.
-			if code, got, errOut := run("--from", kept, "--confirm"); code != 0 || got["status"] != "applied" {
-				t.Fatalf("rolling forward from the earlier layout with the new program: %d %v %s", code, got, errOut)
+			// The release that was rolled back from is installed again by downloading it.
+			if code, got, errOut := run(pub(fresh)...); code != 0 || got["status"] != "applied" {
+				t.Fatalf("rolling forward from the earlier layout: %d %v %s", code, got, errOut)
 			}
 			if id, err := updateReadIdentity(filepath.Join(root, "current")); err != nil || id.Version != "1.0.10" {
 				t.Fatalf("release 1.0.10 is current again: %+v %v", id, err)
@@ -222,18 +217,18 @@ func TestRollingBackToTheEarlierLayoutSaysHowToUpgradeAgain(t *testing.T) {
 }
 
 func TestAFailedUpgradeRolledBackToTheEarlierLayoutSaysHowToUpgradeAgain(t *testing.T) {
-	root, _, base, run := updateHooksFixture(t)
+	_, _, base, run, pub := updateHooksFixture(t)
 	old := updateLegacyTreeOf(t, filepath.Join(base, "v1.0.9"), "1.0.9")
 	fresh := updateTree(t, filepath.Join(base, "v1.0.10"), "1.0.10", "1.0.10", false)
 	updateScripted(t, fresh, "1.0.10", "case \"$*\" in *refresh*) echo 'cannot refresh' >&2; exit 9;; esac", updateHostsJSON("claude-code", "current", "1.0.10", true))
-	if code, got, errOut := run("--from", old, "--confirm"); code != 0 || got["status"] != "applied" {
+	if code, got, errOut := run(pub(old)...); code != 0 || got["status"] != "applied" {
 		t.Fatalf("install of the earlier layout: %d %v %s", code, got, errOut)
 	}
-	code, got, errOut := run("--from", fresh, "--confirm")
+	code, got, errOut := run(pub(fresh)...)
 	if code != 1 || got["status"] != "rolled-back" {
 		t.Fatalf("the failed upgrade is rolled back: %d %v %s", code, got, errOut)
 	}
-	for _, want := range []string{"cannot install release 1.0.10", `'` + filepath.Join(fresh, "bin", "legion") + `' update --from '` + fresh + `'`, `--root '` + root + `' --confirm`, "releases/download/v1.0.10/install.sh"} {
+	for _, want := range []string{"cannot install release 1.0.10", "releases/download/v1.0.10/install.sh"} {
 		if !strings.Contains(errOut, want) {
 			t.Fatalf("the rolled-back upgrade does not say %q:\n%s", want, errOut)
 		}
@@ -241,31 +236,6 @@ func TestAFailedUpgradeRolledBackToTheEarlierLayoutSaysHowToUpgradeAgain(t *test
 	if advice, _ := got["reupgrade"].(map[string]any); advice["version"] != "1.0.10" {
 		t.Fatalf("result = %v", got)
 	}
-}
-
-func TestTheUpgradeAgainCommandIsInTheFormOfTheShell(t *testing.T) {
-	t.Run("PowerShell on Windows: the call operator and single quotes", func(t *testing.T) {
-		got := updateReupgradeCommand("windows", `C:\Users\Ann Lee\AppData\Local\Orthic Labs\Legion\previous\bin\legion.exe`, `C:\Users\Ann Lee\AppData\Local\Orthic Labs\Legion\previous`, `C:\Users\Ann Lee\AppData\Local\Orthic Labs\Legion`)
-		want := `& 'C:\Users\Ann Lee\AppData\Local\Orthic Labs\Legion\previous\bin\legion.exe' update --from 'C:\Users\Ann Lee\AppData\Local\Orthic Labs\Legion\previous' --root 'C:\Users\Ann Lee\AppData\Local\Orthic Labs\Legion' --confirm`
-		if got != want {
-			t.Fatalf("got  %s\nwant %s", got, want)
-		}
-		if got := updateReupgradeCommand("windows", `C:\Ann's\legion.exe`, `C:\Ann's`, `C:\Ann’s`); got != `& 'C:\Ann''s\legion.exe' update --from 'C:\Ann''s' --root 'C:\Ann’’s' --confirm` {
-			t.Fatalf("a quote in a path is doubled: %s", got)
-		}
-	})
-	t.Run("sh elsewhere: single quotes, no call operator", func(t *testing.T) {
-		for _, goos := range []string{"darwin", "linux"} {
-			got := updateReupgradeCommand(goos, "/opt/Orthic Labs/Legion/previous/bin/legion", "/opt/Orthic Labs/Legion/previous", "/opt/Orthic Labs/Legion")
-			want := `'/opt/Orthic Labs/Legion/previous/bin/legion' update --from '/opt/Orthic Labs/Legion/previous' --root '/opt/Orthic Labs/Legion' --confirm`
-			if got != want {
-				t.Fatalf("%s: got  %s\nwant %s", goos, got, want)
-			}
-		}
-		if got := updateReupgradeCommand("linux", "/a/it's/legion", "/a/it's", "/a"); got != `'/a/it'\''s/legion' update --from '/a/it'\''s' --root '/a' --confirm` {
-			t.Fatalf("a quote in a path is closed, escaped and reopened: %s", got)
-		}
-	})
 }
 
 func TestAReleaseOfOneProgramIsToldFromTheEarlierLayoutByItsIdentity(t *testing.T) {

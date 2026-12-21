@@ -110,31 +110,31 @@ func TestUpdateReadsAPrivateReleaseWithATokenAndAPinnedVersion(t *testing.T) {
 	}
 
 	t.Setenv("GITHUB_TOKEN", "")
-	if code, _, errText := run(); code != 1 || !strings.Contains(errText, "no Legion release could be read") {
+	if code, _, errText := run("--check"); code != 1 || !strings.Contains(errText, "no Legion release could be read") {
 		t.Fatalf("a private release without a token: exit %d, %s", code, errText)
 	}
 	t.Setenv("GITHUB_TOKEN", "wrong")
-	code, got, errText := run()
+	code, got, errText := run("--check")
 	if code != 1 || !strings.Contains(errText, "no Legion release could be read") {
 		t.Fatalf("a token that is refused: exit %d, %v, %s", code, got, errText)
 	}
 
 	t.Setenv("GITHUB_TOKEN", "secret")
-	if code, got, errText = run(); code != 0 || target(got) != "2.0.0" {
+	if code, got, errText = run("--check"); code != 0 || target(got) != "2.0.0" {
 		t.Fatalf("the newest release with the token: exit %d, %v, %s", code, got, errText)
 	}
 	t.Setenv("LEGION_VERSION", "1.0.10")
-	if code, got, errText = run(); code != 0 || target(got) != "1.0.10" {
+	if code, got, errText = run("--check"); code != 0 || target(got) != "1.0.10" {
 		t.Fatalf("LEGION_VERSION pins the release: exit %d, %v, %s", code, got, errText)
 	}
 	t.Setenv("LEGION_VERSION", "v1.0.10")
-	if code, got, errText = run(); code != 0 || target(got) != "1.0.10" {
+	if code, got, errText = run("--check"); code != 0 || target(got) != "1.0.10" {
 		t.Fatalf("LEGION_VERSION with its v: exit %d, %v, %s", code, got, errText)
 	}
-	if code, got, errText = run("--release", "latest"); code != 0 || target(got) != "2.0.0" {
+	if code, got, errText = run("--check", "--release", "latest"); code != 0 || target(got) != "2.0.0" {
 		t.Fatalf("--release wins over LEGION_VERSION: exit %d, %v, %s", code, got, errText)
 	}
-	if code, got, errText = run("--confirm"); code != 0 || got["status"] != "applied" {
+	if code, got, errText = run(); code != 0 || got["status"] != "applied" {
 		t.Fatalf("the pinned install: exit %d, %v, %s", code, got, errText)
 	}
 	id, err := updateReadIdentity(filepath.Join(root, "current"))

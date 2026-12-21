@@ -84,12 +84,12 @@ try {
     if ((Invoke-Installer "pwsh" "secret" "0.0.0-private") -ne 0) { Stop-With "the release for legion update did not install" }
     $installed = Join-Path $root "current\bin\legion.exe"
     Set-Variables "secret" "0.0.0-private"
-    $answer = & $installed update --root $root --no-hosts --no-path --confirm | ConvertFrom-Json
+    $answer = & $installed update --root $root --no-hosts --no-path | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0 -or $answer.status -ne "current") { throw "legion update with the token should find the installed release current, got $($answer.status)" }
     if (-not ($answer.steps | Where-Object { $_.name -eq "sign-in" -and $_.status -eq "ok" })) { throw "legion update did not read the release with the token" }
     Set-Variables "" "0.0.0-private"
     $ErrorActionPreference = "Continue"
-    & $installed update --root $root --no-hosts --no-path --confirm *> $log
+    & $installed update --root $root --no-hosts --no-path *> $log
     $code = $LASTEXITCODE
     $ErrorActionPreference = "Stop"
     if ($code -eq 0) { Stop-With "legion update read a release that is not public without a token" }

@@ -39,12 +39,39 @@ variant() {
 variant upgrade 9.0.1
 variant failing 9.0.2
 
-docker run --rm \
-	-e LEGION_JOURNEY_CLEAN=1 \
+site="$work/site"
+rm -rf "${site:?}"
+publish() {
+	mkdir -p "$site/download/$1"
+	cp -R "$2"/. "$site/download/$1/"
+}
+publish "v$version" "$work/release"
+publish v9.0.1 "$work/upgrade/out"
+publish v9.0.2 "$work/failing/out"
+publish "v$version-wrong-checksum" "$work/release"
+sed 's/^[0-9a-f]\{64\}/0000000000000000000000000000000000000000000000000000000000000000/' "$work/release/SHA256SUMS" >"$site/download/v$version-wrong-checksum/SHA256SUMS"
+python=$(command -v python3 || command -v python)
+"$python" -I -u -m http.server 0 --bind 127.0.0.1 --directory "$site" >"$work/site.log" 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true' EXIT
+port=""
+tries=0
+while [ -z "$port" ]; do
+	port=$(sed -n 's/.*port \([0-9][0-9]*\).*/\1/p' "$work/site.log" | sed -n 1p)
+	tries=$((tries + 1))
+	[ -n "$port" ] || [ "$tries" -lt 60 ] || {
+		echo "release-archives: the stand-in release site did not start" >&2
+		exit 1
+	}
+	[ -n "$port" ] || sleep 1
+done
+
+docker run --rm --network host \
+	-e LEGION_JOURNEY_CLEAN=1 -e LEGION_RELEASE_BASE="http://127.0.0.1:$port" \
 	-v "$work:/work:ro" -v "$repo/packaging:/packaging:ro" -v "$repo/scripts/ci:/ci:ro" \
 	ubuntu:24.04 sh -euc '
 		apt-get update -q >/dev/null
-		apt-get install -y -q git >/dev/null 2>&1
+		apt-get install -y -q git ca-certificates curl >/dev/null 2>&1
 		useradd -m legion
-		su legion -c "LEGION_JOURNEY_CLEAN=1 sh /ci/archive_journey.sh /packaging/install.sh /work/release/legion-'"$version"'-'"$label"'.tar.gz /work/upgrade/out/legion-9.0.1-'"$label"'.tar.gz /work/failing/out/legion-9.0.2-'"$label"'.tar.gz"
+		su legion -c "LEGION_JOURNEY_CLEAN=1 LEGION_RELEASE_BASE=$LEGION_RELEASE_BASE sh /ci/archive_journey.sh /packaging/install.sh v'"$version"' v9.0.1 v9.0.2 v'"$version"'-wrong-checksum"
 	'

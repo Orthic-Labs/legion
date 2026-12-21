@@ -5,14 +5,6 @@
   "policy": "release/publication-policy.json",
   "versionSource": "release/version.json",
   "channels": {
-    "local-archive": {
-      "status": "available",
-      "how": "sh packaging/install.sh --archive FILE, or packaging\\install.ps1 -Archive FILE; the SHA-256 is required"
-    },
-    "source-checkout": {
-      "status": "available",
-      "how": "sh packaging/install.sh --from-source DIR, or packaging\\install.ps1 -FromSource DIR; needs Go"
-    },
     "github-release": {
       "status": "open",
       "how": "a version tag's release run of .github/workflows/go.yml signs and publishes; a tag with a suffix is a pre-release",
@@ -29,7 +21,7 @@
   },
   "updates": {
     "command": "legion update",
-    "rollback": "legion update --rollback --confirm",
+    "rollback": "legion update --rollback",
     "check": "legion update --check; at most once in 24 hours the first session start begins it as a separate program and does not wait (update.check in ~/.legion/config.json, LEGION_UPDATE_CHECK=0 turns it off); the next session start prints one line from the recorded result, and legion setup status shows it",
     "automaticApply": "off by default; update.auto_apply in ~/.legion/config.json lets the daily check install a newer version, read from update.source or this repository and never from an address in the environment, and a repository cannot set it",
     "channels": "update.channel stable (default: the newest full release) or development (the newest release, pre-releases included); update.pin, LEGION_VERSION or --release names one exact release"

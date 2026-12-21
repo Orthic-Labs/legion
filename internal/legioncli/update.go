@@ -857,7 +857,7 @@ func (u *updateRun) restore(hadPrevious bool) error {
 	}
 	if err := os.Rename(u.current, failed); err != nil {
 		u.step("rollback", "failed", err.Error())
-		next := "run legion update --rollback --confirm to return to the release that was installed before"
+		next := "run legion update --rollback to return to the release that was installed before"
 		if !hadPrevious {
 			next = "nothing was installed before; remove " + filepath.ToSlash(u.root) + " to start again"
 		}
@@ -875,7 +875,7 @@ func (u *updateRun) restore(hadPrevious bool) error {
 	if err := os.Rename(u.previous, u.current); err != nil {
 		u.step("rollback", "failed", err.Error())
 		if back := os.Rename(failed, u.current); back == nil {
-			return fmt.Errorf("the previous release could not be made current again (%v), so the failed release is still current and the earlier one is in %s; run legion update --rollback --confirm", err, filepath.ToSlash(u.previous))
+			return fmt.Errorf("the previous release could not be made current again (%v), so the failed release is still current and the earlier one is in %s; run legion update --rollback", err, filepath.ToSlash(u.previous))
 		}
 		return fmt.Errorf("the previous release could not be made current again (%v) and there is no current release: the earlier release is in %s and the failed one in %s; rename %s to %s", err, filepath.ToSlash(u.previous), filepath.ToSlash(failed), filepath.ToSlash(u.previous), filepath.ToSlash(u.current))
 	}
@@ -897,23 +897,21 @@ func (u *updateRun) restore(hadPrevious bool) error {
 func runUpdate(args []string, out, errOut io.Writer) (code int) {
 	fl := flag.NewFlagSet("legion update", flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
-	from := fl.String("from", "", "an unpacked release tree (bin, share, plugin)")
 	rootFlag := fl.String("root", "", "install root that holds current/")
-	confirm := fl.Bool("confirm", false, "apply")
 	rollback := fl.Bool("rollback", false, "make the previous release current again")
 	noHosts := fl.Bool("no-hosts", false, "do not register any harness")
 	noPath := fl.Bool("no-path", false, "do not write the command launchers")
 	discard := fl.Bool("discard", false, "with --rollback: delete the release that is rolled back from")
 	release := fl.String("release", "", "the published release to download (default: the newest)")
-	waitPid := fl.Int("wait-pid", 0, "with --from or --rollback: wait for this process to end before the swap")
+	waitPid := fl.Int("wait-pid", 0, "wait for this process to end before the swap (set by the hand-off to a helper copy)")
 	checkOnly := fl.Bool("check", false, "read the published release, record it and install nothing")
 	channelFlag := fl.String("channel", "", "stable (the newest full release) or development (the newest release, pre-releases included)")
 	background := fl.Bool("background", false, "with --check: the daily check a session start begins; it follows the update settings of ~/.legion/config.json")
 	parseErr := fl.Parse(args)
-	download := *from == "" && !*rollback
+	download := !*rollback
 	channelOK := *channelFlag == "" || (download && (*channelFlag == updatecheck.ChannelStable || *channelFlag == updatecheck.ChannelDevelop))
-	if parseErr != nil || fl.NArg() != 0 || (*from != "" && *rollback) || (*discard && !*rollback) || (*release != "" && !download) || (*waitPid != 0 && *from == "" && !*rollback) || (*checkOnly && (!download || *confirm)) || !channelOK || (*background && !*checkOnly) {
-		fmt.Fprintln(errOut, "Usage: legion update [--release TAG | --channel stable|development] [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --check [--release TAG | --channel stable|development] [--root DIR]\n       legion update --from DIR [--root DIR] [--no-hosts] [--no-path] [--confirm]\n       legion update --rollback [--discard] [--root DIR] [--no-hosts] [--confirm]")
+	if parseErr != nil || fl.NArg() != 0 || (*discard && !*rollback) || (*release != "" && !download) || (*checkOnly && (!download || *waitPid != 0)) || !channelOK || (*background && !*checkOnly) {
+		fmt.Fprintln(errOut, "Usage: legion update [--release TAG | --channel stable|development] [--root DIR] [--no-hosts] [--no-path]\n       legion update --check [--release TAG | --channel stable|development] [--root DIR]\n       legion update --rollback [--discard] [--root DIR] [--no-hosts]")
 		return 2
 	}
 	root, err := updateInstallRoot(*rootFlag)
@@ -927,7 +925,7 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 			u.unlock()
 		}
 	}()
-	if *confirm {
+	if !*checkOnly {
 		if !u.lock(*waitPid != 0) {
 			fmt.Fprintln(errOut, "legion update: another legion update is at work on this installation; nothing was changed")
 			return 1
@@ -953,24 +951,17 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 			return 1
 		}
 		result["target"] = before
-		if !*confirm {
-			return finish(0)
-		}
 		result["effects"] = "applied"
 		// Rolling back from a release of one program to one of the earlier layout:
 		// that release's own `legion update` cannot install this layout again.
 		fromOneProgram := installedErr == nil && !updateLegacyTree(u.current)
-		keptTree := u.previous
-		if *discard {
-			keptTree = ""
-		}
 		if *waitPid == 0 && updateMustHandOff(root) {
 			helper, err := updateStageHelper(root)
 			if err != nil {
 				fmt.Fprintf(errOut, "legion update --rollback: no program outside the installation could be prepared, nothing was changed: %v\n", err)
 				return 1
 			}
-			handoff := []string{"update", "--rollback", "--root", root, "--wait-pid", strconv.Itoa(os.Getpid()), "--confirm"}
+			handoff := []string{"update", "--rollback", "--root", root, "--wait-pid", strconv.Itoa(os.Getpid())}
 			if *discard {
 				handoff = append(handoff, "--discard")
 			}
@@ -1024,194 +1015,199 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 			if *discard {
 				kept = "the release rolled back from was deleted"
 			}
-			fmt.Fprintf(errOut, "legion update --rollback: %v; the swap was done and is not undone: release %s is current, %s; fix the cause and run legion setup refresh --confirm, or run legion update --rollback --confirm again to swap back\n", err, now, kept)
+			fmt.Fprintf(errOut, "legion update --rollback: %v; the swap was done and is not undone: release %s is current, %s; fix the cause and run legion setup refresh --confirm, or run legion update --rollback again to swap back\n", err, now, kept)
 			u.noteGitHooks(result, errOut)
 			if fromOneProgram && updateLegacyTree(u.current) {
-				u.reupgradeAdvice(result, errOut, installed.Version, keptTree)
+				u.reupgradeAdvice(result, errOut, installed.Version)
 			}
 			return finish(1)
 		}
 		updateReportApplied(result, u.current)
 		u.reportUnregistered(result, errOut)
 		if fromOneProgram && updateLegacyTree(u.current) {
-			u.reupgradeAdvice(result, errOut, installed.Version, keptTree)
+			u.reupgradeAdvice(result, errOut, installed.Version)
 		}
 		return finish(0)
 	}
 	var automatic *updatecheck.Automatic
-	if download {
-		home, _ := os.UserHomeDir()
-		settings := updatecheck.ReadSettings(home)
-		if *background {
-			if !settings.Check {
-				result["status"] = "off"
-				return finish(0)
-			}
-			var said strings.Builder
-			errOut = io.MultiWriter(errOut, &said)
-			defer func() {
-				if automatic == nil {
-					if code != 0 {
-						updatecheck.NoteFailure(root, said.String())
-					}
-					return
-				}
-				automatic.Status = updatecheck.AutoFailed
-				switch status, _ := result["status"].(string); {
-				case code == 0 && status == "applied":
-					automatic.Status = updatecheck.AutoApplied
-				case code == 0 && updateIsDegraded(status):
-					automatic.Status = updatecheck.AutoApplied
-					automatic.Detail = u.degradedDetail()
-				case code == 0 && status == "handed-off":
-					automatic.Status = updatecheck.AutoHandedOff
-				default:
-					automatic.Detail = strings.Join(strings.Fields(lastLine(said.String())), " ")
-					if len(automatic.Detail) > 300 {
-						automatic.Detail = automatic.Detail[:300]
-					}
-				}
-				if check, ok := updatecheck.Read(root); ok {
-					check.Automatic = automatic
-					_ = updatecheck.Write(root, check)
-				}
-			}()
-		}
-		origin, err := updateOriginFor(*background, settings)
-		if err != nil {
-			fmt.Fprintf(errOut, "legion update: %v\n", err)
-			return 2
-		}
-		tag, pin := updateTag(*release, *background), ""
-		channel := *channelFlag
-		if channel == "" {
-			channel = settings.Channel
-		}
-		switch {
-		case tag != "":
-			channel = ""
-		case *channelFlag == "" && settings.Pin != "":
-			tag, pin, channel = "v"+settings.Pin, settings.Pin, ""
-		case channel == updatecheck.ChannelDevelop:
-			newest, err := updateNewestTag(origin)
-			if err != nil {
-				fmt.Fprintf(errOut, "legion update: %v\n", err)
-				return 1
-			}
-			tag = newest
-		}
-		src, err := updateOpenSource(origin, tag)
-		if err != nil {
-			fmt.Fprintf(errOut, "legion update: %v\n", err)
-			return 2
-		}
-		base := src.base
-		if src.note != "" {
-			u.step("sign-in", "skipped", src.note)
-		} else if src.assets != nil {
-			u.step("sign-in", "ok", "the release was read with GITHUB_TOKEN")
-		}
-		record, err := updateFetchRecord(src)
-		if err != nil {
-			fmt.Fprintf(errOut, "legion update: no Legion release could be read at %s: %v\n", base, err)
-			return 1
-		}
-		result["source"] = base
-		result["target"] = updateIdentity{Version: record.Version, Revision: record.Revision}
-		if *checkOnly {
-			check, err := updateWriteCheck(root, base, record, time.Now(), channel, pin)
-			if err != nil {
-				fmt.Fprintf(errOut, "legion update --check: %v\n", err)
-				return 1
-			}
-			result["effects"] = "check-recorded"
-			result["checkedAt"] = check.CheckedAt
-			result["status"] = "update-available"
-			if installedErr == nil && updateSameRelease(installed, record) {
-				result["status"] = "current"
-			}
-			worth := installedErr == nil && updatecheck.Worth(updatecheck.Identity{Version: installed.Version, Revision: installed.Revision}, check.Available, pin != "")
-			if !*background || !settings.Auto || !worth || installed.Version == record.Version {
-				return finish(0)
-			}
-			if !u.lock(false) {
-				result["status"] = "busy"
-				return finish(0)
-			}
-			automatic = &updatecheck.Automatic{At: time.Now().UTC().Format(time.RFC3339), Release: record.Version}
-			*confirm = true
-		}
-		if installedErr == nil && updateSameRelease(installed, record) {
-			u.step("check", "ok", fmt.Sprintf("the installed release %s is the published one", installed.Version))
-			result["status"] = "current"
+	home, _ := os.UserHomeDir()
+	settings := updatecheck.ReadSettings(home)
+	if *background {
+		if !settings.Check {
+			result["status"] = "off"
 			return finish(0)
 		}
-		archive, err := updateRecordPick(record)
-		if err != nil {
-			fmt.Fprintf(errOut, "legion update: %v\n", err)
-			return 1
-		}
-		u.step("check", "ok", fmt.Sprintf("release %s is published as %s", record.Version, archive.File))
-		if !*confirm {
-			return finish(0)
-		}
-		work := filepath.Join(root, "download")
-		_ = os.RemoveAll(work)
-		if err := os.MkdirAll(work, 0o755); err != nil {
-			fmt.Fprintf(errOut, "legion update: %v\n", err)
-			return 1
-		}
-		if !updateHandsOff {
-			defer os.RemoveAll(work)
-		}
-		var progress *updateProgress
-		if shown := updateProgressOut(errOut); shown != nil {
-			progress = newUpdateProgress(shown, "Legion "+record.Version, archive.Bytes, time.Now, updatePlainProgress())
-		}
-		file, err := updateDownload(src, archive, work, progress)
-		if err != nil {
-			_ = os.RemoveAll(work)
-			fmt.Fprintf(errOut, "legion update: the download failed, nothing was changed: %v\n", err)
-			return 1
-		}
-		u.step("download", "ok", archive.File+": the SHA-256 is the one the release records")
-		tree, err := updateUnpack(file, filepath.Join(work, "tree"))
-		if err != nil {
-			_ = os.RemoveAll(work)
-			fmt.Fprintf(errOut, "legion update: the archive was not unpacked, nothing was changed: %v\n", err)
-			return 1
-		}
-		_ = os.Remove(file)
-		if got, err := updateReadIdentity(tree); err != nil || !updateSameRelease(got, record) {
-			_ = os.RemoveAll(work)
-			fmt.Fprintf(errOut, "legion update: the archive does not hold release %s (%s), nothing was changed\n", record.Version, record.Revision)
-			return 1
-		}
-		if updateHandsOff {
-			handoff := []string{"update", "--from", tree, "--root", root, "--wait-pid", strconv.Itoa(os.Getpid()), "--confirm"}
-			if *noHosts {
-				handoff = append(handoff, "--no-hosts")
+		var said strings.Builder
+		errOut = io.MultiWriter(errOut, &said)
+		defer func() {
+			if automatic == nil {
+				if code != 0 {
+					updatecheck.NoteFailure(root, said.String())
+				}
+				return
 			}
-			if *noPath {
-				handoff = append(handoff, "--no-path")
+			automatic.Status = updatecheck.AutoFailed
+			switch status, _ := result["status"].(string); {
+			case code == 0 && status == "applied":
+				automatic.Status = updatecheck.AutoApplied
+			case code == 0 && updateIsDegraded(status):
+				automatic.Status = updatecheck.AutoApplied
+				automatic.Detail = u.degradedDetail()
+			case code == 0 && status == "handed-off":
+				automatic.Status = updatecheck.AutoHandedOff
+			default:
+				automatic.Detail = strings.Join(strings.Fields(lastLine(said.String())), " ")
+				if len(automatic.Detail) > 300 {
+					automatic.Detail = automatic.Detail[:300]
+				}
 			}
-			if err := updateStartHandOff(updateExe(tree, "legion"), handoff); err != nil {
-				_ = os.RemoveAll(work)
-				fmt.Fprintf(errOut, "legion update: the downloaded release did not start, nothing was changed: %v\n", err)
-				return 1
+			if check, ok := updatecheck.Read(root); ok {
+				check.Automatic = automatic
+				_ = updatecheck.Write(root, check)
 			}
-			u.step("handoff", "ok", "the downloaded release installs itself once this program has ended; its report follows")
-			result["effects"] = "applied"
-			result["status"] = "handed-off"
-			return finish(0)
-		}
-		*from = tree
+		}()
 	}
-	source, err := filepath.Abs(*from)
+	origin, err := updateOriginFor(*background, settings)
 	if err != nil {
 		fmt.Fprintf(errOut, "legion update: %v\n", err)
 		return 2
 	}
+	tag, pin := updateTag(*release, *background), ""
+	channel := *channelFlag
+	if channel == "" {
+		channel = settings.Channel
+	}
+	switch {
+	case tag != "":
+		channel = ""
+	case *channelFlag == "" && settings.Pin != "":
+		tag, pin, channel = "v"+settings.Pin, settings.Pin, ""
+	case channel == updatecheck.ChannelDevelop:
+		newest, err := updateNewestTag(origin)
+		if err != nil {
+			fmt.Fprintf(errOut, "legion update: %v\n", err)
+			return 1
+		}
+		tag = newest
+	}
+	src, err := updateOpenSource(origin, tag)
+	if err != nil {
+		fmt.Fprintf(errOut, "legion update: %v\n", err)
+		return 2
+	}
+	base := src.base
+	if src.note != "" {
+		u.step("sign-in", "skipped", src.note)
+	} else if src.assets != nil {
+		u.step("sign-in", "ok", "the release was read with GITHUB_TOKEN")
+	}
+	record, err := updateFetchRecord(src)
+	if err != nil {
+		fmt.Fprintf(errOut, "legion update: no Legion release could be read at %s: %v\n", base, err)
+		return 1
+	}
+	result["source"] = base
+	result["target"] = updateIdentity{Version: record.Version, Revision: record.Revision}
+	if *checkOnly {
+		check, err := updateWriteCheck(root, base, record, time.Now(), channel, pin)
+		if err != nil {
+			fmt.Fprintf(errOut, "legion update --check: %v\n", err)
+			return 1
+		}
+		result["effects"] = "check-recorded"
+		result["checkedAt"] = check.CheckedAt
+		result["status"] = "update-available"
+		if installedErr == nil && updateSameRelease(installed, record) {
+			result["status"] = "current"
+		}
+		worth := installedErr == nil && updatecheck.Worth(updatecheck.Identity{Version: installed.Version, Revision: installed.Revision}, check.Available, pin != "")
+		if !*background || !settings.Auto || !worth || installed.Version == record.Version {
+			return finish(0)
+		}
+		if !u.lock(false) {
+			result["status"] = "busy"
+			return finish(0)
+		}
+		automatic = &updatecheck.Automatic{At: time.Now().UTC().Format(time.RFC3339), Release: record.Version}
+	}
+	if installedErr == nil && updateSameRelease(installed, record) {
+		u.step("check", "ok", fmt.Sprintf("the installed release %s is the published one", installed.Version))
+		result["status"] = "current"
+		return finish(0)
+	}
+	archive, err := updateRecordPick(record)
+	if err != nil {
+		fmt.Fprintf(errOut, "legion update: %v\n", err)
+		return 1
+	}
+	u.step("check", "ok", fmt.Sprintf("release %s is published as %s", record.Version, archive.File))
+	if *waitPid == 0 && updateMustHandOff(root) {
+		// This program runs from the installation, which the swap replaces and
+		// Windows will not let it do. A copy of it outside the installation
+		// downloads, verifies and installs the release once this program has ended.
+		helper, err := updateStageHelper(root)
+		if err != nil {
+			fmt.Fprintf(errOut, "legion update: no program outside the installation could be prepared, nothing was changed: %v\n", err)
+			return 1
+		}
+		handoff := []string{"update", "--release", "v" + record.Version, "--root", root, "--wait-pid", strconv.Itoa(os.Getpid())}
+		if *noHosts {
+			handoff = append(handoff, "--no-hosts")
+		}
+		if *noPath {
+			handoff = append(handoff, "--no-path")
+		}
+		if err := updateStartHandOff(helper, handoff); err != nil {
+			_ = os.Remove(helper)
+			fmt.Fprintf(errOut, "legion update: the helper did not start, nothing was changed: %v\n", err)
+			return 1
+		}
+		u.step("handoff", "ok", "a copy of this program outside the installation downloads and installs the release once this program has ended; its report follows")
+		result["effects"] = "applied"
+		result["status"] = "handed-off"
+		return finish(0)
+	}
+	work := filepath.Join(root, "download")
+	_ = os.RemoveAll(work)
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		fmt.Fprintf(errOut, "legion update: %v\n", err)
+		return 1
+	}
+	defer os.RemoveAll(work)
+	var progress *updateProgress
+	if shown := updateProgressOut(errOut); shown != nil {
+		progress = newUpdateProgress(shown, "Legion "+record.Version, archive.Bytes, time.Now, updatePlainProgress())
+	}
+	file, err := updateDownload(src, archive, work, progress)
+	if err != nil {
+		_ = os.RemoveAll(work)
+		fmt.Fprintf(errOut, "legion update: the download failed, nothing was changed: %v\n", err)
+		return 1
+	}
+	u.step("download", "ok", archive.File+": the SHA-256 is the one the release records")
+	tree, err := updateUnpack(file, filepath.Join(work, "tree"))
+	if err != nil {
+		_ = os.RemoveAll(work)
+		fmt.Fprintf(errOut, "legion update: the archive was not unpacked, nothing was changed: %v\n", err)
+		return 1
+	}
+	_ = os.Remove(file)
+	if got, err := updateReadIdentity(tree); err != nil || !updateSameRelease(got, record) {
+		_ = os.RemoveAll(work)
+		reason := ""
+		if err != nil {
+			reason = ": " + err.Error()
+		}
+		fmt.Fprintf(errOut, "legion update: the archive does not hold release %s (%s), nothing was changed%s\n", record.Version, record.Revision, reason)
+		return 1
+	}
+	return u.installTree(tree, *waitPid, result, errOut, finish)
+}
+
+// installTree installs the release tree that the download path has just fetched
+// and verified against the published record. It is the only way a tree reaches
+// the installation, and it is called from nowhere else.
+func (u *updateRun) installTree(source string, waitPid int, result map[string]any, errOut io.Writer, finish func(int) int) int {
 	target, err := updateReadIdentity(source)
 	if err != nil {
 		fmt.Fprintf(errOut, "legion update: %v\n", err)
@@ -1223,27 +1219,8 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 		return 1
 	}
 	u.step("verify", "ok", fmt.Sprintf("release %s (%s): programs and plugin agree, and the hook program starts here", target.Version, target.Revision))
-	if !*confirm {
-		return finish(0)
-	}
 	result["effects"] = "applied"
-	if *waitPid == 0 && updateMustHandOff(root) {
-		handoff := []string{"update", "--from", source, "--root", root, "--wait-pid", strconv.Itoa(os.Getpid()), "--confirm"}
-		if *noHosts {
-			handoff = append(handoff, "--no-hosts")
-		}
-		if *noPath {
-			handoff = append(handoff, "--no-path")
-		}
-		if err := updateStartHandOff(updateExe(source, "legion"), handoff); err != nil {
-			fmt.Fprintf(errOut, "legion update: the program of the new release did not start, nothing was changed: %v\n", err)
-			return 1
-		}
-		u.step("handoff", "ok", "the program of the new release installs it once this program has ended; its report follows")
-		result["status"] = "handed-off"
-		return finish(0)
-	}
-	staged := filepath.Join(root, "staged")
+	staged := filepath.Join(u.root, "staged")
 	_ = os.RemoveAll(staged)
 	if err := updateCopyTree(source, staged); err != nil {
 		_ = os.RemoveAll(staged)
@@ -1251,14 +1228,14 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 		return 1
 	}
 	u.step("stage", "ok", filepath.ToSlash(staged))
-	if *waitPid != 0 {
-		updateWaitFor(*waitPid, time.Minute)
+	if waitPid != 0 {
+		updateWaitFor(waitPid, time.Minute)
 	}
 	hadPrevious := false
 	if _, err := os.Stat(u.current); err == nil {
 		_ = os.RemoveAll(u.older())
 		_ = os.Rename(u.previous, u.older())
-		if err := updateRename(u.current, u.previous, *waitPid != 0); err != nil {
+		if err := updateRename(u.current, u.previous, waitPid != 0); err != nil {
 			_ = os.Rename(u.older(), u.previous)
 			_ = os.RemoveAll(staged)
 			fmt.Fprintf(errOut, "legion update: the installed release could not be moved aside, nothing was changed: %v\n", err)
@@ -1290,11 +1267,7 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 		fmt.Fprintf(errOut, "legion update: %v; the change was rolled back\n", err)
 		u.noteGitHooks(result, errOut)
 		if hadPrevious && updateLegacyTree(u.current) && !updateLegacyTree(source) {
-			kept := source
-			if download {
-				kept = "" // the unpacked download is deleted when this ends
-			}
-			u.reupgradeAdvice(result, errOut, target.Version, kept)
+			u.reupgradeAdvice(result, errOut, target.Version)
 		}
 		return finish(1)
 	}
@@ -1306,44 +1279,15 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 // reupgradeAdvice says, on errOut and in result, how to install release version
 // again after a roll back to a release of the earlier layout. That release's own
 // `legion update` reads a tree by its lg-* programs and refuses one program, so
-// it cannot roll forward. The way forward is the program of the new release
-// itself, from tree when the tree is still on disk, or the installer of that
-// release, pinned to its tag.
-func (u *updateRun) reupgradeAdvice(result map[string]any, errOut io.Writer, version, tree string) {
+// it cannot roll forward. The way forward is the installer of that release,
+// pinned to its tag, which downloads the published release.
+func (u *updateRun) reupgradeAdvice(result map[string]any, errOut io.Writer, version string) {
 	base := "https://github.com/Orthic-Labs/legion/releases/download/v" + version
 	shell := "curl -fsSL " + base + "/install.sh | sh"
 	powershell := `iwr -useb ` + base + `/install.ps1 -OutFile "$env:TEMP\legion-install.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\legion-install.ps1"`
-	var commands []string
-	if tree != "" {
-		commands = append(commands, updateReupgradeCommand(runtime.GOOS, updateExe(tree, "legion"), tree, u.root))
-	}
-	commands = append(commands, shell, powershell)
+	commands := []string{shell, powershell}
 	result["reupgrade"] = map[string]any{"version": version, "commands": commands}
-	fmt.Fprintf(errOut, "legion update: the earlier release that is current again cannot install release %s: its own `legion update` refuses a release of one program. To upgrade again:\n", version)
-	if tree != "" {
-		fmt.Fprintf(errOut, "  with the new release's own program (its tree is kept at %s):\n    %s\n", filepath.ToSlash(tree), commands[0])
-	}
-	fmt.Fprintf(errOut, "  or with the installer pinned to release %s:\n    macOS and Linux: %s\n    Windows PowerShell: %s\n", version, shell, powershell)
-}
-
-// updateReupgradeCommand is the command that runs the new release's own program
-// to install its tree again, in the form of the shell the person is in. A
-// quoted program path is a string in PowerShell, not a command: it needs the
-// call operator, and a path with a quote in it doubles that quote. A POSIX
-// shell takes the same words in single quotes, which expand nothing.
-func updateReupgradeCommand(goos, program, tree, root string) string {
-	if goos == "windows" {
-		quote := func(path string) string {
-			// PowerShell reads the typographic single quotes as quotes too.
-			for _, q := range []string{"'", "\u2018", "\u2019", "\u201a", "\u201b"} {
-				path = strings.ReplaceAll(path, q, q+q)
-			}
-			return "'" + path + "'"
-		}
-		return "& " + quote(program) + " update --from " + quote(tree) + " --root " + quote(root) + " --confirm"
-	}
-	quote := func(path string) string { return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'" }
-	return quote(program) + " update --from " + quote(tree) + " --root " + quote(root) + " --confirm"
+	fmt.Fprintf(errOut, "legion update: the earlier release that is current again cannot install release %s: its own `legion update` refuses a release of one program. To upgrade again, use the installer pinned to release %s:\n    macOS and Linux: %s\n    Windows PowerShell: %s\n", version, version, shell, powershell)
 }
 
 // updateReportApplied marks the run applied and reports the release now in

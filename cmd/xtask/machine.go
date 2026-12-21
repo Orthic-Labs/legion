@@ -12,14 +12,13 @@ func runQualifyMachine(args []string) int {
 	fs := newFlags("qualify-machine")
 	repo := repoRootFlag(fs)
 	work := fs.String("work", "", "scratch folder for the builds and the live session (default: a new temporary folder)")
-	install := fs.Bool("install", false, "install the build as this machine's release; without it everything runs under a scratch home")
 	report := fs.String("report", "", "also write the report as Markdown to this file")
 	wait := fs.Duration("wait", 5*time.Minute, "how long one Claude Code turn may take")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "usage: xtask qualify-machine [--repo DIR] [--work DIR] [--install] [--report FILE] [--wait DURATION]")
+		fmt.Fprintln(os.Stderr, "usage: xtask qualify-machine [--repo DIR] [--work DIR] [--report FILE] [--wait DURATION]")
 		return 2
 	}
-	result, err := xtask.QualifyMachine(xtask.MachineOptions{RepoRoot: *repo, Work: *work, Install: *install, Wait: *wait, Log: os.Stderr}, xtask.RunCommand)
+	result, err := xtask.QualifyMachine(xtask.MachineOptions{RepoRoot: *repo, Work: *work, Wait: *wait, Log: os.Stderr}, xtask.RunCommand)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
