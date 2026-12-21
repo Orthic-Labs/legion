@@ -250,20 +250,23 @@ func secCredentialFindings(f secFile) []ToolFinding {
 // secCredentials honors the repository's .gitleaksignore: a line acknowledged there (file:rule:line) is not reported.
 func secCredentials(in toolPlanInput) ([]ToolFinding, []string, bool) {
 	found, gaps, active := secRun(in, secAnyPath, secCredentialFindings)
-	text, ok := "", false
-	if in.Has[gitleaksIgnoreFile] {
-		text, ok = in.text(gitleaksIgnoreFile)
-	}
-	if !ok {
-		return found, gaps, active
-	}
+	known := acknowledgedSecrets(in)
+	return slices.DeleteFunc(found, func(f ToolFinding) bool { return known[f.Location] }), gaps, active
+}
+
+// acknowledgedSecrets lists the file:line places the repository's .gitleaksignore names in the current tree.
+func acknowledgedSecrets(in toolPlanInput) map[string]bool {
 	known := map[string]bool{}
+	if !in.Has[gitleaksIgnoreFile] {
+		return known
+	}
+	text, _ := in.text(gitleaksIgnoreFile)
 	for _, entry := range strings.Split(text, "\n") {
 		if part := strings.Split(strings.TrimSpace(entry), ":"); len(part) == 3 {
 			known[part[0]+":"+part[2]] = true
 		}
 	}
-	return slices.DeleteFunc(found, func(f ToolFinding) bool { return known[f.Location] }), gaps, active
+	return known
 }
 
 // ---------------------------------------------------------------------

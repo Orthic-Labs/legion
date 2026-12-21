@@ -56,3 +56,4 @@ ff6d0224afe92a5b112f850a65193de7cdeab00d:tests/core/test_guard.py:aws-access-tok
 internal/audit/testdata/legacy/bench/001-hardcoded-secret/app.js:aws-access-token:7
 internal/audit/testdata/legacy/bench/001-hardcoded-secret/app.js:generic-api-key:8
 internal/council/testdata/packet-inline-bad.md:generic-api-key:73
+bench/fixtures/001-hardcoded-secret/app.js:credential-assignment:4

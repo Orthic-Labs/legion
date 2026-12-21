@@ -12,8 +12,8 @@ import (
 
 // fixturePathRe matches a path inside a test-fixture folder; testCodePathRe also matches test source.
 var (
-	fixturePathRe  = regexp.MustCompile(`(?:^|/)(?:fixtures?|testdata|__fixtures__)/`)
-	testCodePathRe = regexp.MustCompile(`(?:^|/)(?:tests?|__tests__)/|(?:_test|\.test|\.spec)\.[A-Za-z0-9]+(?::\d+)?$`)
+	fixturePathRe  = regexp.MustCompile(`(?:^|/)(?:fixtures?|testdata|__fixtures__|corpora|corpus)/`)
+	testCodePathRe = regexp.MustCompile(`(?:^|/)(?:tests?|__tests__)/|(?:_test|\.test|\.spec|(?:^|[-_/.])fixtures?)\.[A-Za-z0-9]+(?::\d+)?$`)
 )
 
 // fixturePath reports a file kept only as test input. A manifest there describes a sample, not a project of this

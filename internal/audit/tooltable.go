@@ -217,6 +217,9 @@ func withFiles(args, files []string, ok ...int) ([]ToolInvocation, []string) {
 func planMypy(in toolPlanInput) ([]ToolInvocation, []string) {
 	groups := map[string][]string{}
 	for _, p := range in.withExt(".py") {
+		if fixturePath(p) {
+			continue
+		}
 		d := path.Dir(p)
 		key := ""
 		if d != "." {

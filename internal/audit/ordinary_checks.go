@@ -168,7 +168,7 @@ func BuildCheckRows(in OrdinaryCheckInput) ([]CheckRow, []ToolFinding, error) {
 }
 
 // notSuppliedOnly reports a GAP whose every cause is an optional outside input nobody supplied: a gate report no
-// step produces, a visual spec, SARIF, policy records, an SBOM or provenance. Such a row stays a visible GAP but
+// step produces, a visual spec, SARIF, policy records, an SBOM or provenance, or a framework the repository does not use. Such a row stays a visible GAP but
 // is not required, so a repository that never asked for that evidence can still reach PASS.
 func notSuppliedOnly(gaps []string) bool {
 	primary := false
@@ -176,7 +176,7 @@ func notSuppliedOnly(gaps []string) bool {
 		switch {
 		case strings.HasPrefix(g, "gate-report-missing:"), strings.HasPrefix(g, "unavailable:artifact-not-produced:"),
 			g == "unavailable:visual-spec-not-supplied", g == "imported-sarif-not-supplied",
-			g == "sbom-evidence-missing", g == "provenance-evidence-missing":
+			g == "sbom-evidence-missing", g == "provenance-evidence-missing", g == "framework-no-family-detected":
 			primary = true
 		case g == "imported-sarif-execution-unverified", g == "policy-denominator-zero",
 			g == "python-compile-result-required", g == "python-test-result-required":
