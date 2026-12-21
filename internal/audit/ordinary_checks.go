@@ -192,8 +192,7 @@ const (
 
 func rowFromTool(p PlannedProvider, kind string, o ToolOutcome) (CheckRow, []ToolFinding) {
 	row := CheckRow{ID: p.ID, Kind: kind, Required: p.Required, Files: p.DenominatorCount, Evidence: o.Evidence, Findings: len(o.Findings)}
-	// A table tool with nothing to read here has no check to run: NA, never a GAP that no command closes.
-	if !o.Active && (o.NoMatch || contains(o.Gaps, GapNoToolInput)) {
+	if !o.Active && o.NoMatch {
 		row.Status, row.Reason, row.Files = CheckNA, o.Reason, 0
 		return row, nil
 	}
@@ -202,6 +201,10 @@ func rowFromTool(p PlannedProvider, kind string, o ToolOutcome) (CheckRow, []Too
 		return row, o.Findings
 	}
 	row.Status, row.Gaps, row.Reason, row.Close = CheckGap, o.Gaps, o.Reason, o.Close
+	if contains(o.Gaps, GapNoToolInput) {
+		// The tool has nothing to read here and no command closes that: shown, but it cannot hold a PASS.
+		row.Required = false
+	}
 	if !contains(o.Gaps, GapToolHeld) && !contains(o.Gaps, GapNoToolInput) {
 		row.Rerun = "legion audit " + FolderToken
 		if row.Close == "" {

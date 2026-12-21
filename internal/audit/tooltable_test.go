@@ -554,9 +554,9 @@ func TestGitleaksDigestMatchesTheReportedSpan(t *testing.T) {
 	if gitleaksDigest(ToolReadInput{Root: root}, leak) {
 		t.Fatal("a line with no digest was dropped")
 	}
-	// A table tool with nothing to read is not applicable, whatever the plan's denominator says.
+	// A table tool with nothing to read stays a visible GAP but is not required, whatever the plan's denominator says.
 	row, _ := rowFromTool(PlannedProvider{ID: "container.iac", Required: true, DenominatorCount: 404}, "script", ToolOutcome{Gaps: []string{GapNoToolInput}, Reason: "nothing to read"})
-	if row.Status != CheckNA || row.Files != 0 || row.Reason == "" {
+	if row.Status != CheckGap || row.Required || row.Reason == "" {
 		t.Fatalf("%+v", row)
 	}
 }
