@@ -86,6 +86,7 @@ type Envelope struct {
 	Event          string
 	Input          InputState
 	Session        string
+	Agent          string // The subagent a hook fired in; empty in the main thread.
 	Cwd            string
 	ProjectRoot    string // Resolved by the host, never taken from the input payload.
 	StopReentry    bool
@@ -246,6 +247,9 @@ func decodeGeneric(env *Envelope, m map[string]json.RawMessage) {
 		sessionID = os.Getenv("MUSE_SESSION_ID")
 	}
 	env.Session = sanitizeSession(sessionID)
+	if agent := orString(m, "agent_id"); agent != "" {
+		env.Agent = sanitizeSession(agent)
+	}
 	event := env.Event
 	if _, ok := m["tool_name"]; ok || event == "pre_tool" || event == "post_tool" {
 		name := orString(m, "tool_name")
