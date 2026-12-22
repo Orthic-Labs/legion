@@ -35,6 +35,10 @@ func Main(m *testing.M, shards int) int {
 	}
 	flag.Parse()
 	directGit()
+	// Commits in throwaway repositories need none of git's background upkeep.
+	_ = os.Setenv("GIT_CONFIG_COUNT", "1")
+	_ = os.Setenv("GIT_CONFIG_KEY_0", "maintenance.auto")
+	_ = os.Setenv("GIT_CONFIG_VALUE_0", "false")
 	defer func() { _ = os.RemoveAll(base) }()
 	if os.Getenv(shardEnv) != "" || set("run") || set("list") || set("v") || set("skip") || set("bench") {
 		return m.Run()

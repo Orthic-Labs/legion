@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/hooks"
+	"github.com/Orthic-Labs/legion/internal/state"
 	"modernc.org/sqlite"
 )
 
@@ -114,9 +114,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// modernc's driver is pure Go and its zero-value driver has no optional
 	// registrations; this keeps one process per request and no global state.
 	if *common == "" && *project != "" {
-		cmd := exec.CommandContext(ctx, "git", "-C", *project, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir")
-		if raw, e := cmd.Output(); e == nil {
-			paths := strings.Split(strings.TrimRight(string(raw), "\r\n"), "\n")
+		if raw, ok := state.RepoFact(ctx, *project, []string{"rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"}); ok {
+			paths := strings.Split(strings.TrimRight(raw, "\r\n"), "\n")
 			if len(paths) == 2 && filepath.IsAbs(paths[0]) && filepath.IsAbs(paths[1]) {
 				*project = filepath.Clean(strings.TrimSuffix(paths[0], "\r"))
 				*common = filepath.Clean(paths[1])

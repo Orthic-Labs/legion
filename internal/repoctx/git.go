@@ -49,6 +49,9 @@ func gitRun(dir string, timeout time.Duration, input []byte, args []string) (str
 // returns "" when git cannot run or exits non-zero (lg._git and store.git_run).
 // A zero timeout means no timeout.
 func Git(dir string, timeout time.Duration, args ...string) string {
+	if out, ok := state.RepoFact(context.Background(), dir, args); ok {
+		return out
+	}
 	out, _, code, started := gitRun(dir, timeout, nil, args)
 	if !started || code != 0 {
 		return ""

@@ -106,6 +106,9 @@ func livePromptIsGit(ctx context.Context, project string) bool {
 }
 
 func livePromptGit(ctx context.Context, project string, args ...string) string {
+	if out, ok := state.RepoFact(ctx, project, args); ok {
+		return strings.TrimRight(out, "\r\n")
+	}
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = project
 	out, err := cmd.Output()

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/delivery"
+	"github.com/Orthic-Labs/legion/internal/state"
 )
 
 // This file ports core/hooks/bash_gate.py's rules (everything except build
@@ -1033,6 +1034,9 @@ func hgGit(ctx context.Context, dir string, timeout time.Duration, args ...strin
 	}
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if out, ok := state.RepoFact(ctx, dir, args); ok {
+		return out
 	}
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
