@@ -441,12 +441,17 @@ func (s *machineSession) close() {
 	}
 	s.closed = true
 	_ = s.stdin.Close()
-	timer := time.AfterFunc(10*time.Second, s.cancel)
-	defer timer.Stop()
-	for range s.turns {
+	// A child of the session may hold its output open; Wait closes this end.
+	limit := time.After(10 * time.Second)
+	for open := true; open; {
+		select {
+		case _, open = <-s.turns:
+		case <-limit:
+			open = false
+		}
 	}
-	_ = s.cmd.Wait()
 	s.cancel()
+	_ = s.cmd.Wait()
 }
 
 func (m *machineRun) read(repo string) []string {
@@ -536,7 +541,7 @@ func machineTree(repo, bin, out string, run CommandRunner) (AssembleResult, erro
 	return AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: bin, Out: out, Force: true})
 }
 
-func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, error) {
+func QualifyMachine(opts MachineOptions, run CommandRunner) (report MachineReport, failure error) {
 	repo, err := filepath.Abs(opts.RepoRoot)
 	if err != nil || opts.RepoRoot == "" {
 		return MachineReport{}, fmt.Errorf("qualify-machine: a repository root is required")
@@ -647,9 +652,20 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 	} else {
 		m.add("a live Claude Code session calls the installed hook", machinePass, strings.Join(lines, " | ")+note)
 	}
+	const pinned = "a running session keeps its release across an upgrade (E14-87)"
+	const reloaded = "an open session moves to the new release on /reload-plugins"
+	defer func() {
+		for _, c := range m.report.Checks {
+			if c.Name == reloaded {
+				return
+			}
+		}
+		m.add(reloaded, machineNotRun, "an earlier step did not finish")
+		report = m.report
+	}()
 	if turnErr != "" {
 		m.add("the skill listing is inside its budget (E14-78)", machineNotRun, "the model turn did not finish")
-		m.add("a running session keeps its release across an upgrade (E14-87)", machineNotRun, "the model turn did not finish")
+		m.add(pinned, machineNotRun, "the model turn did not finish")
 		return m.report, nil
 	}
 	if raw, err := os.ReadFile(debug); err != nil {
@@ -664,7 +680,6 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 		m.add("the skill listing is inside its budget (E14-78)", machinePass, fmt.Sprintf("no \"Skill listing over budget\" line in %d bytes of debug log", len(raw)))
 	}
 
-	const pinned = "a running session keeps its release across an upgrade (E14-87)"
 	next := machineNextVersion(built.ReleaseVersion)
 	variant := filepath.Join(opts.Work, "variant")
 	_ = os.RemoveAll(variant)
@@ -720,7 +735,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 		if turnErr == "" {
 			turnErr = open.ask("Reply with the single word again.")
 		}
-		readFor("an open session moves to the new release on /reload-plugins", turnErr, first.Session, "runtime "+next, "match")
+		readFor(reloaded, turnErr, first.Session, "runtime "+next+" ", "plugin "+next+" ", ", match")
 		open.close()
 		restored, detail := m.update(m.current, "--rollback", "--discard")
 		nowVersion, _ := machineRelease(m.current)

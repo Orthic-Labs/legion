@@ -856,8 +856,7 @@ func assembleClaudeHooks(plugin, version, platform string) error {
 			hook["args"] = append([]any{"/d", "/c", "set", set + "&&", strings.ReplaceAll(launcher, "/", `\`) + ".cmd"}, args[1:]...)
 			return
 		}
-		hook["command"] = "env"
-		hook["args"] = append([]any{set, "sh"}, args...)
+		hook["args"] = append([]any{"-c", set + ` exec sh "$0" "$@"`}, args...)
 	})
 }
 
