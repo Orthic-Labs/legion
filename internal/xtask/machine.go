@@ -100,6 +100,11 @@ func (m *machineRun) add(name, result, detail string) bool {
 }
 
 func (m *machineRun) exec(wait time.Duration, dir, stdin string, argv ...string) (string, string, int) {
+	return m.execUntil(wait, 5*time.Second, dir, stdin, argv...)
+}
+
+// execUntil gives the programs argv leaves running settle to finish writing.
+func (m *machineRun) execUntil(wait, settle time.Duration, dir, stdin string, argv ...string) (string, string, int) {
 	ctx, cancel := context.WithTimeout(context.Background(), wait)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
@@ -109,7 +114,7 @@ func (m *machineRun) exec(wait time.Duration, dir, stdin string, argv ...string)
 	var out, errs bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errs
-	cmd.WaitDelay = 5 * time.Second
+	cmd.WaitDelay = settle
 	err := cmd.Run()
 	if err == nil {
 		return out.String(), errs.String(), 0
@@ -203,9 +208,8 @@ type machineUpdate struct {
 
 func (m *machineRun) update(tree string, args ...string) (machineUpdate, string) {
 	argv := append([]string{machineProgram(tree, "legion"), "update"}, args...)
-	out, errs, code := m.exec(10*time.Minute, m.opts.Work, "", argv...)
-	var got machineUpdate
-	_ = json.Unmarshal([]byte(out), &got)
+	out, errs, code := m.execUntil(10*time.Minute, 10*time.Minute, m.opts.Work, "", argv...)
+	got := machineLastReport(out)
 	var lines []string
 	for _, step := range got.Steps {
 		lines = append(lines, step.Name+" "+step.Status+": "+step.Detail)
@@ -218,6 +222,19 @@ func (m *machineRun) update(tree string, args ...string) (machineUpdate, string)
 		detail += fmt.Sprintf(" | NOT REGISTERED %s: %s; repair: %s", h.ID, h.Observed, h.Repair)
 	}
 	return got, detail
+}
+
+// machineLastReport reads the last report in out. On Windows the installed
+// program reports that it handed over, and its helper then reports the result.
+func machineLastReport(out string) machineUpdate {
+	var last machineUpdate
+	for reports := json.NewDecoder(strings.NewReader(out)); ; {
+		var next machineUpdate
+		if reports.Decode(&next) != nil {
+			return last
+		}
+		last = next
+	}
 }
 
 func (u machineUpdate) stands() bool {

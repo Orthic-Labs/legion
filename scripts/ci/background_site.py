@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import platform
+import shutil
 import sys
 import tarfile
 import zipfile
@@ -66,6 +67,9 @@ record = {
 }
 with open(os.path.join(SITE, "release-archives.json"), "w", encoding="ascii", newline="\n") as handle:
     json.dump(record, handle, indent=2)
+
+if os.path.basename(SITE) == "download" and os.path.basename(os.path.dirname(SITE)) == "latest":
+    shutil.copytree(SITE, os.path.join(SITE, "..", "..", "download", "v" + version))
 
 print(version)
 print(revision)
