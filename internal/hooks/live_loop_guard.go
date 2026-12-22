@@ -32,10 +32,16 @@ type liveLoopCall struct {
 	interrupted               bool
 }
 
-// liveLoopGuard records post-tool calls and returns a nudge or halt when the
-// same call/failure repeats. It only uses caller-owned DB state.
+// liveLoopGuard runs liveLoopGuardCfg with the default configuration.
 func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
-	if db == nil || env.ProjectRoot == "" {
+	return liveLoopGuardCfg(ctx, db, env, DefaultHookConfig())
+}
+
+// liveLoopGuardCfg records post-tool calls and returns a nudge or halt when the
+// same call/failure repeats, in this session or on this task across sessions.
+// It only uses caller-owned DB state.
+func liveLoopGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (HookResult, error) {
+	if db == nil || env.ProjectRoot == "" || !cfgBool(cfg, "loops.enabled", true) {
 		return HookResult{}, nil
 	}
 	if ctx == nil {
@@ -46,10 +52,7 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 		return HookResult{}, nil
 	}
 	now := time.Now().Unix()
-	session := env.Session
-	if session == "" {
-		session = "default"
-	}
+	session := liveLoopSessionOf(env)
 	// One immediate write transaction: the read of the sequence and every update
 	// that follows it are serialized with any other writer. A deferred
 	// transaction that reads first and writes later fails with
@@ -57,6 +60,7 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 	// counter updates would be lost. Contention is bounded by the store's busy
 	// timeout; nothing inside the transaction calls out of the process.
 	readIdentity := liveLoopPrefetchIdentity(ctx, db, env, calls, session)
+	ledger := ledgerKey(ctx, db, env, cfg, calls)
 	// Parallel subagents read the same files; each keeps its own call history.
 	if env.Agent != "" {
 		session += "~" + env.Agent
@@ -64,13 +68,21 @@ func liveLoopGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 	var result HookResult
 	err := withImmediateWrite(ctx, db, func(conn *sql.Conn) error {
 		var runErr error
-		result, runErr = liveLoopGuardTx(ctx, conn, env, calls, session, now, readIdentity)
+		result, runErr = liveLoopGuardTx(ctx, conn, env, cfg, calls, session, ledger, now, readIdentity)
 		return runErr
 	})
 	if err != nil {
 		return HookResult{}, err
 	}
 	return result, nil
+}
+
+// liveLoopSessionOf is the user's session; the subagents of one session share it.
+func liveLoopSessionOf(env Envelope) string {
+	if env.Session == "" {
+		return "default"
+	}
+	return env.Session
 }
 
 // loopTx is the statement surface of the open write transaction. Commit and
@@ -106,7 +118,7 @@ func liveLoopPrefetchIdentity(ctx context.Context, db *sql.DB, env Envelope, cal
 	return func() (liveRunIdentity, error) { return identity, err }
 }
 
-func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, calls []liveLoopCall, session string, now int64, readIdentity func() (liveRunIdentity, error)) (HookResult, error) {
+func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, cfg map[string]any, calls []liveLoopCall, session, ledger string, now int64, readIdentity func() (liveRunIdentity, error)) (HookResult, error) {
 	fingerprint := env.ProjectRoot
 	var err error
 	var seq int64
@@ -117,6 +129,13 @@ func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, calls []liveL
 	seenID := map[string]bool{}
 	recorded := 0
 	var latest *liveLoopCall
+	var onTask HookResult
+	if ledger != "" {
+		ttl := int64(cfgNumber(cfg, "loops.task_ttl_h", 72) * 3600)
+		if _, err = tx.ExecContext(ctx, "DELETE FROM failures WHERE last_ts < ?", now-ttl); err != nil {
+			return HookResult{}, err
+		}
+	}
 	for _, call := range calls {
 		if call.interrupted {
 			continue
@@ -135,13 +154,14 @@ func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, calls []liveL
 			}
 		}
 		base, passed, family := liveLoopSignature(call, fingerprint)
+		infrastructure := false
 		if base != "" && !strings.HasPrefix(base, "refusal-") {
 			class := classifyLoopFailureWith(ctx, tx, session, call, readIdentity)
 			if class == loopFailureExpected || class == loopFailurePending {
 				continue
 			}
 			if class == loopFailureInfrastructure {
-				base = loopInfraPrefix + base
+				base, infrastructure = loopInfraPrefix+base, true
 			}
 		}
 		seq++
@@ -163,6 +183,26 @@ func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, calls []liveL
 		}
 		if _, err = tx.ExecContext(ctx, "INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,err_sig,descr,ts) VALUES(?,?,?,?,?,?,?,?)", session, seq, call.name, inputHash, resultHash, nullString(errSig), descr, now); err != nil {
 			return HookResult{}, err
+		}
+		if entry, ok := ledgerOf(call); ok && ledger != "" && !infrastructure {
+			if entry.passed {
+				if err = ledgerPassed(ctx, tx, ledger, entry.attempt); err != nil {
+					return HookResult{}, err
+				}
+			} else if !seenBatch[entry.sig] {
+				seenBatch[entry.sig] = true
+				row, ledgerErr := ledgerRecord(ctx, tx, ledger, liveLoopSessionOf(env), entry, now)
+				if ledgerErr != nil {
+					return HookResult{}, ledgerErr
+				}
+				got, ledgerErr := ledgerResult(ctx, tx, env, cfg, session, entry, row, now)
+				if ledgerErr != nil {
+					return HookResult{}, ledgerErr
+				}
+				if got.Decision != "" || onTask.Decision == "" && got.Context != "" {
+					onTask = got
+				}
+			}
 		}
 		if passed && family != "" {
 			if _, err = tx.ExecContext(ctx, "UPDATE loop_calls SET err_sig = err_sig || '~resolved' WHERE session = ? AND seq < ? AND err_sig LIKE ?", session, seq, "%~f"+family+"%"); err != nil {
@@ -204,6 +244,9 @@ func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, calls []liveL
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE turns SET turn_calls=turn_calls+? WHERE session=? AND turn=(SELECT MAX(turn) FROM turns WHERE session=?)", recorded, session, session); err != nil {
 		return HookResult{}, err
+	}
+	if onTask.Decision != "" || onTask.Context != "" {
+		return onTask, nil
 	}
 	turnFloor := int64(-1)
 	var turnCalls int64

@@ -157,7 +157,7 @@ from the primary checkout: the assembler reads the working tree, and a stale unt
 | 6. Sign the manifest | Dell | Make `legion-$V.manifest.cat` from `legion-$V.manifest.json` with `New-FileCatalog -CatalogVersion 2.0`, sign the catalog with `sign-windows.mjs`, and copy it back beside the manifest |
 | 7. Verify | Mac | `xtask verify-release --manifest $R/release/legion-$V.manifest.json` exits 0 |
 | 8. Stage | Mac | `sh scripts/ci/publish_release.sh v$V $R/release $R/stage` lists what would be published and publishes nothing |
-| 9. Try the staged release | Mac | Copy `$R/stage` to `$R/smoke-site/download/v$V`, serve `$R/smoke-site` with `python3 -m http.server 8733 --bind 127.0.0.1`, then `LEGION_RELEASE_BASE=http://127.0.0.1:8733 sh $R/stage/install.sh --root $R/smoke-mac/root --no-hosts --non-interactive`. `spctl -a -vv -t install` on the installed `legion` must answer "Notarized Developer ID" |
+| 9. Try the staged release | Mac | Copy `$R/stage` to `$R/smoke-site/download/v$V`, serve `$R/smoke-site` with `python3 -m http.server 8733 --bind 127.0.0.1`, then `mkdir -p $R/smoke-mac/home` and `HOME=$R/smoke-mac/home LEGION_RELEASE_BASE=http://127.0.0.1:8733 sh $R/stage/install.sh --root $R/smoke-mac/root --no-hosts --non-interactive`. `spctl -a -vv -t install` on the installed `legion` must answer "Notarized Developer ID". The scratch `HOME` matters: without it the installer points the real `~/.local/bin/legion` at the scratch copy |
 | 10. Publish | Mac | `LEGION_RELEASE_TARGET=<full commit id> sh scripts/ci/publish_release.sh v$V $R/release $R/stage --publish` |
 
 Step 2 reads four variables. `APPLE_DEVELOPER_ID` is the name of the Developer ID Application identity

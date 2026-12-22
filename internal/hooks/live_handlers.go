@@ -119,7 +119,7 @@ func bindLiveHandlers(deps *DispatchDependencies) {
 			}
 			return HookResult{}, false, nil
 		case "loop_guard":
-			result, err := liveLoopGuard(ctx, db, env)
+			result, err := liveLoopGuardCfg(ctx, db, env, cfg)
 			followRetrieve(ctx, db, env, cfg)
 			if result.Decision == "" {
 				if line := groundFailure(ctx, db, env, cfg); line != "" {
