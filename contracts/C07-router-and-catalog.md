@@ -84,7 +84,7 @@ The router reports and does not run a process. `ARCHITECTURE.md` §7 states the 
 }
 ```
 
-The word lists and the `events` values above are examples only; the tables are L04's, built from `ARCHITECTURE.md` §5, §7 and the C03 triggers. `explicit` maps the commands a user types to a role. There are no `aliases` and no skill names in `rules.json`: the alias stubs are agent commands (C02), and a prompt that names a skill is the `named_skill` module's (C04).
+The word lists and the `events` values above are examples only; the tables are L04's, built from `ARCHITECTURE.md` §5, §7 and the C03 triggers. `explicit` maps the commands a user types to a role. There are no `aliases` and no skill names in `rules.json`: the alias stubs are agent commands (C02), and a prompt that names a skill gets no router entry of its own.
 
 ## Shape: functions
 

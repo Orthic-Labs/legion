@@ -123,14 +123,14 @@
     {
       "id": "legion:guard",
       "kind": "module",
-      "revision": 2,
-      "digest": "598a441e5d6dab22bad2d1f272963d367df2971b51a13af62593d4d398d6a4e1",
+      "revision": 3,
+      "digest": "8e0130fa0038cc3c1d7fdfd5a187588a181c3d9eee5908cbf36f520e98769319",
       "modes": [],
       "files": [
         {
           "role": "agent",
           "path": "roster/guard/agent.yaml",
-          "sha256": "d5a14cf9fb351b0fa84e1add92a51892187a0ff91b9de0fe0099ba955875b6e7",
+          "sha256": "bf2d71a9f489144245514732ba65a34b3893418600670aa1fd89130af2f54a82",
           "size": 916
         },
         {
@@ -142,8 +142,8 @@
         {
           "role": "doctrine",
           "path": "roster/guard/DOCTRINE.md",
-          "sha256": "bf71e1c7ef73f1080b6a5005ef240c698f3c6382572f6164e3d7bf06b802bf4d",
-          "size": 7102
+          "sha256": "502f951ed0c95c39ba5bb94965a3f13d7d3948dc7896cee2443498ace69302b8",
+          "size": 7124
         }
       ]
     },

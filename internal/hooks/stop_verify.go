@@ -250,8 +250,9 @@ func stopDiffFrom(ctx context.Context, proj string, started map[string]string, f
 
 // hgFindings is the result of checks.analyze.
 type hgFindings struct {
-	weakening, freeze, gates, suppressions, cleanup, drift, complexity []string
-	plan, freezeDir                                                    string
+	weakening, freeze, lane, gates, suppressions, cleanup, drift, complexity []string
+	laneScope                                                                []string
+	plan, freezeDir                                                          string
 }
 
 func stopCap(items []string, limit int) []string {
@@ -268,6 +269,10 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 	var f hgFindings
 	limit := int(ladder.GInt(cfg, "checks.max_items", 8))
 	fz := hgGuardValue(ctx, db, "freeze")
+	// The lane is the one the edit guard holds this session's edits to; here it
+	// covers what a shell command or another tool changed.
+	active, haveTask := hgActiveTask(ctx, db)
+	lane, inLane := hgWorkerScope(ctx, db, active, haveTask)
 	planPath := hgGuardValue(ctx, db, "plan")
 	planText := ""
 	if planPath != "" {
@@ -293,6 +298,10 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 		isTest := hgTestPath.MatchString(path)
 		if fz != "" && !(path == fz || strings.HasPrefix(path, strings.TrimRight(fz, "/")+"/")) {
 			f.freeze = append(f.freeze, path)
+		}
+		outOfLane := inLane && !hgEditInScope(path, lane)
+		if outOfLane {
+			f.lane = append(f.lane, path)
 		}
 		ch := fileChanges[path]
 		changes = append(changes, hgPathChange{path, ch})
@@ -357,7 +366,7 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 		if !isTest {
 			f.cleanup = append(f.cleanup, hgCleanup(path, ch.added, ch)...)
 		}
-		if !isTest && !hgLockfile.MatchString(path) {
+		if !isTest && !outOfLane && !hgLockfile.MatchString(path) {
 			if planPath != "" && planText != "" && !hgMentioned(path, planText) {
 				f.drift = append(f.drift, path)
 			} else if len(scope) > 0 && !hgInTaskScope(path, scope) {
@@ -369,6 +378,7 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 		f.complexity = hgComplexity(changes, justify, int(ladder.GInt(cfg, "checks.max_new_files", 3)), proj)
 	}
 	f.weakening, f.freeze, f.gates = stopCap(f.weakening, limit), stopCap(f.freeze, limit), stopCap(f.gates, limit)
+	f.lane, f.laneScope = stopCap(f.lane, limit), stopCap(lane, limit)
 	f.suppressions, f.cleanup = stopCap(f.suppressions, limit), stopCap(f.cleanup, limit)
 	f.drift, f.complexity = stopCap(f.drift, limit), stopCap(f.complexity, limit)
 	f.plan = planPath
@@ -419,6 +429,9 @@ func stopIntegrityItems(f hgFindings, cfg map[string]any, task *lifecycle.Task) 
 	}
 	if cfgBool(cfg, "checks.freeze", true) && len(f.freeze) > 0 {
 		items = append(items, stopItem(fmt.Sprintf("Changed outside the frozen area `%s/`: %s. Revert those, or ask the owner to widen the freeze.", f.freezeDir, strings.Join(f.freeze, ", ")), "integrity", true))
+	}
+	if len(f.lane) > 0 {
+		items = append(items, stopItem(fmt.Sprintf("Changed outside this session's lane (%s): %s. Revert what this session changed there, and report the need to the lead.", strings.Join(f.laneScope, ", "), strings.Join(f.lane, ", ")), "integrity", true))
 	}
 	if cfgBool(cfg, "checks.gates", true) && len(f.gates) > 0 {
 		items = append(items, stopItem(stopSection("Quality gates or expected outputs changed", f.gates, "Say why each change is right, not just convenient."), "integrity", true))
@@ -486,9 +499,9 @@ func stopTouched(before, after map[string]string, proj string) []string {
 }
 
 // liveStopChecksCfg reads the files this turn changed, and nothing when it
-// changed none. A weakened test, a change outside the freeze, a changed quality
-// gate or an added suppression reopens the turn; the rest are notes (C04
-// 22D-3). repo, when set, carries the newer-schema flag of the store.
+// changed none. A weakened test, a change outside the freeze or the session's
+// lane, a changed quality gate or an added suppression reopens the turn; the
+// rest are notes (C04 22D-3). repo, when set, carries the newer-schema flag of the store.
 func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env Envelope, cfg map[string]any) ([]StopResult, error) {
 	if db == nil {
 		return nil, nil

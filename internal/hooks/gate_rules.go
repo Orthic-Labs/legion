@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -53,11 +54,11 @@ func hgSet(names ...string) map[string]bool {
 var hgReadExes = hgSet("cat", "less", "more", "head", "tail", "ls", "stat", "wc", "jq", "grep", "egrep", "fgrep", "rg", "file", "diff", "cmp",
 	"sha256sum", "shasum", "md5sum", "md5", "test", "[", "echo", "printf", "pwd", "which", "type", "awk", "sort", "cut", "tr",
 	"uniq", "column", "bat", "dir", "get-content", "gc", "select-string", "get-childitem", "gci", "get-item", "gi", "test-path",
-	"get-filehash", "findstr", "where", "realpath", "readlink", "basename", "dirname", "true", "false", "cd", "set-location")
+	"gh", "get-filehash", "findstr", "where", "realpath", "readlink", "basename", "dirname", "true", "false", "cd", "set-location")
 var hgGitRead = hgSet("add", "commit", "status", "diff", "log", "show", "ls-files", "blame", "grep", "check-ignore", "cat-file", "rev-parse", "rev-list", "show-ref", "branch", "remote", "fetch", "tag", "describe", "config", "ls-tree", "reflog")
 var hgAllArgs = hgSet("tee", "touch", "truncate", "rm", "rmdir", "unlink", "shred", "chmod", "chown", "del", "erase", "rd", "mkdir", "mv", "move",
-	"set-content", "sc", "add-content", "ac", "out-file", "tee-object", "new-item", "ni", "copy-item", "cpi", "move-item", "mi", "rename-item", "ren", "remove-item", "ri", "clear-content")
-var hgLastArg = hgSet("cp", "install", "ln", "rsync", "copy", "xcopy", "robocopy", "scp")
+	"set-content", "sc", "add-content", "ac", "out-file", "tee-object", "new-item", "ni", "move-item", "mi", "rename-item", "ren", "remove-item", "ri", "clear-content")
+var hgLastArg = hgSet("cp", "install", "ln", "rsync", "copy", "xcopy", "robocopy", "scp", "copy-item", "cpi")
 var hgInterpreters = hgSet("python", "python3", "py", "node", "deno", "bun", "ruby", "perl", "php", "sh", "bash", "zsh")
 
 var hgNotes = []hgGateRule{
@@ -410,17 +411,99 @@ func hgPlainArgs(argv []string) []string {
 	return out
 }
 
-// hgWriteTargets is bash_gate._write_targets.
+// hgTargetFlags name the destination of a copy or a move. -t does, alone or at
+// the end of a cluster (-vt), for the commands of hgShortTarget; to rsync and
+// scp it is something else.
+var (
+	hgTargetFlags = hgSet("--target-directory", "-destination")
+	hgShortTarget = hgSet("cp", "mv", "ln", "install")
+	hgTargetShort = hgRx(`^-[a-zA-Z]*t$`)
+	hgScriptEdit  = hgRx(`^-[pnlwae0]*i`)
+)
+
+// hgOutputFlags name a file a command writes, for commands whose other
+// arguments are not files they write.
+var hgOutputFlags = map[string]map[string]bool{
+	"curl": hgSet("-o", "--output"), "wget": hgSet("-O", "--output-document", "-o", "--output-file"),
+	"sort": hgSet("-o", "--output"), "gh": hgSet("-O", "--output", "-D", "--dir"),
+	"invoke-webrequest": hgSet("-outfile"), "iwr": hgSet("-outfile"),
+}
+
+// hgFlagValues are the values of the flags in names: the next word, or what
+// follows = in the same word. PowerShell's names ignore case.
+func hgFlagValues(argv []string, names map[string]bool) []string {
+	var out []string
+	for i, a := range argv {
+		name, value, joined := strings.Cut(a, "=")
+		if !names[name] && !names[strings.ToLower(name)] {
+			continue
+		}
+		if joined {
+			out = append(out, value)
+		} else if i+1 < len(argv) {
+			out = append(out, argv[i+1])
+		}
+	}
+	return out
+}
+
+// hgCopyTargets are the files a copy or a move writes: its destination, and
+// each source's name in it, since the destination may be a folder.
+func hgCopyTargets(e ShellEntry, plain []string) []string {
+	if e.Exe == "install" {
+		plain = hgDropValues(e.Argv, hgSet("-m", "-o", "-g", "--mode", "--owner", "--group"))
+	}
+	dests, sources := hgFlagValues(e.Argv, hgTargetFlags), plain
+	for i := 0; hgShortTarget[e.Exe] && i+1 < len(e.Argv); i++ {
+		if hgTargetShort.MatchString(e.Argv[i]) {
+			dests = append(dests, e.Argv[i+1])
+		}
+	}
+	if len(dests) == 0 && len(plain) > 0 {
+		dests, sources = plain[len(plain)-1:], plain[:len(plain)-1]
+	}
+	out := append([]string(nil), dests...)
+	for _, dest := range dests {
+		for _, source := range sources {
+			source = strings.TrimRight(hgSlash(source), "/")
+			out = append(out, strings.TrimRight(hgSlash(dest), "/")+"/"+source[strings.LastIndexByte(source, '/')+1:])
+		}
+	}
+	return out
+}
+
+// hgDropValues is hgPlainArgs without the values of the flags in valued.
+func hgDropValues(argv []string, valued map[string]bool) []string {
+	var out []string
+	for i := 0; i < len(argv); i++ {
+		if valued[argv[i]] {
+			i++
+		} else if !strings.HasPrefix(argv[i], "-") {
+			out = append(out, argv[i])
+		}
+	}
+	return out
+}
+
+// hgWriteTargets are the files a known command writes, by its own arguments
+// and its redirections. A program Legion does not know is not in it.
 func hgWriteTargets(e ShellEntry) []string {
 	out := append([]string(nil), e.Redirs...)
 	plain := hgPlainArgs(e.Argv)
 	switch {
 	case hgAllArgs[e.Exe]:
 		out = append(out, plain...)
-	case hgLastArg[e.Exe] && len(plain) > 0:
-		out = append(out, plain[len(plain)-1])
-	case e.Exe == "sed" && hgSedInPlace(e.Argv):
+		if e.Exe == "mv" || e.Exe == "move" || e.Exe == "move-item" || e.Exe == "mi" {
+			out = append(out, hgCopyTargets(e, plain)...)
+		}
+	case hgLastArg[e.Exe]:
+		out = append(out, hgCopyTargets(e, plain)...)
+	case e.Exe == "sed" && hgSedInPlace(e.Argv), (e.Exe == "perl" || e.Exe == "ruby") && slices.ContainsFunc(e.Argv, hgScriptEdit.MatchString):
 		out = append(out, plain...)
+	case e.Exe == "find" && hgArgsWrite(e):
+		out = append(out, plain...)
+	case hgOutputFlags[e.Exe] != nil:
+		out = append(out, hgFlagValues(e.Argv, hgOutputFlags[e.Exe])...)
 	case e.Exe == "dd":
 		for _, a := range e.Argv {
 			if strings.HasPrefix(a, "of=") {
@@ -430,8 +513,8 @@ func hgWriteTargets(e ShellEntry) []string {
 	case e.Exe == "git":
 		if g := hgGitPartsOf(e); g.ok {
 			switch g.sub {
-			case "checkout", "restore", "mv", "rm", "apply":
-				out = append(out, g.args...)
+			case "checkout", "restore", "mv", "rm", "apply", "clean", "stash":
+				out = append(out, hgDropValues(g.args, hgSet("-m", "--message"))...)
 			}
 		}
 	}
@@ -460,10 +543,14 @@ func hgArgsWrite(e ShellEntry) bool {
 	case "sed":
 		return hgSedInPlace(e.Argv)
 	case "find":
-		for _, a := range e.Argv {
+		for i, a := range e.Argv {
 			switch a {
-			case "-delete", "-exec", "-fprint", "-fprintf", "-ok":
+			case "-delete", "-fprint", "-fprintf":
 				return true
+			case "-exec", "-execdir", "-ok", "-okdir":
+				if i+1 >= len(e.Argv) || !hgReadExes[strings.ToLower(hgExeName(e.Argv[i+1]))] {
+					return true
+				}
 			}
 		}
 		return false
@@ -471,61 +558,140 @@ func hgArgsWrite(e ShellEntry) bool {
 	return !hgReadExes[e.Exe]
 }
 
-func hgPolicyHit(token, proj string, cfg map[string]any) bool {
-	t := strings.ReplaceAll(token, "\\", "/")
-	if !strings.Contains(strings.ToLower(t), "legion") {
+// hgPolicyHit reports a word that names Legion's state or policy as a path. A
+// word that is prose, JSON or a web address is data: the same name in it
+// decides nothing.
+func hgPolicyHit(word string, dirs []string, proj string, cfg map[string]any) bool {
+	w := strings.ReplaceAll(word, "\\", "/")
+	if !strings.Contains(strings.ToLower(w), "legion") || strings.Contains(w, "://") {
 		return false
 	}
-	if hgPolicyRx.MatchString(t) {
+	rooted := strings.HasPrefix(w, "/") || strings.HasPrefix(w, "~") || hgDriveStart.MatchString(w)
+	if (rooted || !strings.ContainsAny(w, " \t\"'(){}[];,")) && !strings.Contains(w, "\n") && hgPolicyRx.MatchString(w) {
 		return true
 	}
-	return hgOwnState(t, proj, cfg)
+	return hgOwnState(w, dirs, proj, cfg)
 }
 
 // hgOwnState reports whether a path is Legion's own state or policy, also when
-// a link in the project leads to it from outside.
-func hgOwnState(path, proj string, cfg map[string]any) bool {
-	state, _ := hgPathState(path, proj, cfg)
-	if state != "escape" {
-		return state == "policy"
+// a link in the project leads to it from outside. A relative path is read from
+// each of dirs, the folders the command may stand in.
+func hgOwnState(path string, dirs []string, proj string, cfg map[string]any) bool {
+	if hgIsAbsSlash(path) || strings.HasPrefix(path, "~") {
+		dirs = []string{""}
 	}
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(proj, path)
+	for _, dir := range dirs {
+		p := path
+		if dir != "" {
+			p = filepath.ToSlash(filepath.Join(dir, filepath.FromSlash(path)))
+		}
+		state, rel := hgPathState(p, proj, cfg)
+		switch state {
+		case "policy":
+			return true
+		case "frozen":
+			if hgFrozenRecord(rel) {
+				return true
+			}
+		case "escape":
+			real := filepath.ToSlash(hgRealpath(p))
+			if hgIsUserState(real) || hgUnderGitLegion(real, proj) {
+				return true
+			}
+		}
 	}
-	real := filepath.ToSlash(hgRealpath(path))
-	return hgIsUserState(real) || hgUnderGitLegion(real, proj)
+	return false
 }
+
+// hgTextFlags take a text for a reader or a name to leave out, never a path the
+// command writes.
+var hgTextFlags = hgSet("--body", "--title", "--notes", "--message", "--subject", "--description", "--comment", "--reason", "--prompt",
+	"--exclude", "--exclude-dir", "--ignore", "--ignore-path")
+
+// hgPathWords are the arguments that may name a path: not the value of a text
+// flag, and not the program an interpreter is given. A shell's program is read
+// as commands of its own (gate_exec.go). A program in another language is not
+// read in any form, inline, in a document or in a file: Legion protects its
+// state from commands, and does not police programs.
+func hgPathWords(e ShellEntry) []string {
+	_, program, inline := hgInlineProgram(e)
+	var out []string
+	for i, w := range e.Argv {
+		if i > 0 && (hgTextFlags[e.Argv[i-1]] || e.Exe == "git" && e.Argv[i-1] == "-m") {
+			continue
+		}
+		if name, _, joined := strings.Cut(w, "="); joined && hgTextFlags[name] {
+			continue
+		}
+		if inline && w == program {
+			continue
+		}
+		out = append(out, w)
+	}
+	return out
+}
+
+var hgChangesDir = hgSet("cd", "chdir", "pushd", "set-location", "sl")
 
 // hgProtectedWrite reports whether a command writes Legion's own state or
 // policy. Every other file a command writes is the host's to protect (22D-1);
 // the edit guard keeps its wider list for edits.
-func hgProtectedWrite(entries []ShellEntry, proj string, cfg map[string]any) bool {
-	for _, e := range entries {
-		var tokens []string
-		argsWrite := hgArgsWrite(e)
-		if argsWrite {
-			if len(e.Words) > 1 {
-				tokens = append(tokens, e.Words[1:]...)
+func hgProtectedWrite(entries []ShellEntry, proj, cwd string, cfg map[string]any) bool {
+	if proj == "" {
+		proj = cwd
+	}
+	start := []string{proj}
+	if cwd != "" && cwd != proj && filepath.IsAbs(filepath.FromSlash(cwd)) {
+		start = append(start, cwd)
+	}
+	dirs := start
+	at := func(from []string, to string) []string {
+		out := append([]string(nil), start...)
+		for _, dir := range from {
+			if hgIsAbsSlash(to) {
+				dir = to
+			} else {
+				dir = filepath.Join(dir, filepath.FromSlash(hgSlash(to)))
+			}
+			if !hgIn(out, dir) && len(out) < 8 {
+				out = append(out, dir)
 			}
 		}
-		tokens = append(tokens, e.Redirs...)
-		if argsWrite {
-			for _, t := range hgTokenSplit.Split(e.Text, -1) {
-				if strings.Contains(t, "\\") {
-					tokens = append(tokens, t)
+		return out
+	}
+	for _, e := range entries {
+		if hgChangesDir[e.Exe] {
+			if plain := hgPlainArgs(e.Argv); len(plain) == 1 {
+				dirs = at(dirs, plain[0])
+			}
+		}
+		here := dirs
+		if e.Exe == "git" {
+			for i := 0; i+1 < len(e.Argv) && strings.HasPrefix(e.Argv[i], "-"); i++ {
+				if e.Argv[i] == "-C" {
+					here = at(here, e.Argv[i+1])
+				}
+				if e.Argv[i] == "-C" || e.Argv[i] == "-c" {
+					i++
 				}
 			}
 		}
-		for _, t := range tokens {
-			if hgPolicyHit(t, proj, cfg) {
+		words := append([]string(nil), e.Redirs...)
+		if hgArgsWrite(e) {
+			words = append(words, hgPathWords(e)...)
+			for _, t := range hgTokenSplit.Split(e.Text, -1) {
+				if strings.Contains(t, "\\") {
+					words = append(words, t)
+				}
+			}
+		}
+		for _, w := range words {
+			if hgPolicyHit(w, here, proj, cfg) {
 				return true
 			}
 		}
-		for _, t := range hgWriteTargets(e) {
-			if t == "" || strings.HasPrefix(t, "-") {
-				continue
-			}
-			if hgOwnState(strings.ReplaceAll(t, "\\", "/"), proj, cfg) {
+		for _, w := range hgWriteTargets(e) {
+			if w != "" && !strings.HasPrefix(w, "-") && hgOwnState(hgSlash(w), here, proj, cfg) {
 				return true
 			}
 		}
@@ -753,10 +919,6 @@ func hgGateDeny(ctx context.Context, db *sql.DB, env Envelope, reason, code stri
 // skips its git hooks, loosens its policy, or writes its state or its policy.
 // handled is false for every other command (C04 22D-1).
 func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any, entries []ShellEntry, text string) (result HookResult, handled bool) {
-	proj := env.ProjectRoot
-	if proj == "" {
-		proj = env.Cwd
-	}
 	// The rules read what the command executes, not the data it carries. Code
 	// handed to another shell is part of it.
 	view := hgExecView(text, entries)
@@ -767,7 +929,7 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	if loosening := hgLoosen(code); loosening != "" {
 		return hgGateDeny(ctx, db, env, "`"+loosening+"` loosens a guard or approves a blocked call. Only the owner does that: from their own terminal, or through the enrolled signer (rule changes).", "loosen"), true
 	}
-	if hgProtectedWrite(code, proj, cfg) {
+	if hgProtectedWrite(code, env.ProjectRoot, env.Cwd, cfg) {
 		return hgGateDeny(ctx, db, env, "This command writes Legion's own state or policy. Only Legion's tools write the state; ask the owner to change policy.", "protected"), true
 	}
 	return HookResult{}, false

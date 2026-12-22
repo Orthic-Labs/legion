@@ -119,6 +119,7 @@ type Verdict struct {
 	Reason string
 	Remedy string
 	Notes  []string
+	Passed []string // Commits whose stored gate result was read and passed.
 }
 
 type stored struct {
@@ -179,6 +180,7 @@ func DecidePush(r Runner, repo string, refs []Ref, opt Options) Verdict {
 		var s stored
 		if json.Unmarshal([]byte(out), &s) != nil || s.ClassA == "" {
 			if strings.Contains(out, "no step list in the commit") {
+				v.Notes = append(v.Notes, short(tip)+" has no gate step list, so it was not checked")
 				continue
 			}
 			v.Notes = append(v.Notes, fmt.Sprintf("the gate gave no stored result for %s (exit %d: %s), so it was not checked", short(tip), code, firstLine(out)))
@@ -195,6 +197,7 @@ func DecidePush(r Runner, repo string, refs []Ref, opt Options) Verdict {
 		}
 		problem, remedy, failed := judge(s, to, affected)
 		if problem == "" {
+			v.Passed = append(v.Passed, short(tip))
 			continue
 		}
 		v.Allow, v.Code = false, "not-built"

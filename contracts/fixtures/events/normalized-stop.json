@@ -15,17 +15,17 @@
       "kind": "integrity"
     },
     {
-      "module": "named_skill",
-      "reopen": false,
-      "reason": "The skill legion:writing was named and has no recorded use.",
-      "kind": "named_skill"
-    },
-    {
       "module": "progress",
       "reopen": true,
       "reason": "Recorded: an install command ran this turn; no read-back of the installed version or digest is recorded.",
       "kind": "progress",
       "bp_condition": "bp-cond-install"
+    },
+    {
+      "module": "designer",
+      "reopen": false,
+      "reason": "UI files changed and no rendered capture is recorded.",
+      "kind": "designer"
     }
   ]
 }

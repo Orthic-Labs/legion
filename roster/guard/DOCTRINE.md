@@ -29,7 +29,7 @@ GUARD    may this proceed, and may the agent stop?
 One dispatcher normalizes the payload, runs the modules registered for the event in a fixed order, merges their results by severity and renders the harness's format. It stops at the first deny or halt. Modules are mandatory or optional.
 
 - Mandatory: the shell gate (Legion's own protection only), the edit guard, the stop verifier, the stop arbiter and the loop guard.
-- Optional: the router line, standing orders, the named-skill check, progress, the designer reminder, skill records, output squeeze, the injection screen, the compaction hooks and the status line.
+- Optional: the router line, standing orders, progress, the designer reminder, skill records, output squeeze, the injection screen, the compaction hooks and the status line.
 
 A failing optional module loses only its own feature. A decision is allow or deny, and every deny carries a reason.
 
@@ -61,7 +61,7 @@ Pushes and commits are checked where they happen, by the git hooks. Only the iss
 
 ## What Guard refuses
 
-- Shell commands: only one that writes Legion's own state, loosens its policy or skips its git hooks. Every other command, a build, a push, a delete or a deploy, is the host's to allow, ask or deny.
+- Shell commands: only one that writes Legion's own state or policy (the frozen-path records included), loosens its policy or skips its git hooks. Every other command, a build, a push, a delete or a deploy, is the host's to allow, ask or deny.
 - Edits: Legion's own state, frozen files, weakened tests unless the task names them, and files outside a worker's scope.
 
 No token in a command and no variable waives a refusal.

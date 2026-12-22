@@ -1082,10 +1082,10 @@ func (c *ct) partAArbiter() {
 		hasBP = append(hasBP, has)
 	}
 	R.check("C04-R48", "the stop fixture carries a hand-built stop_results list with reopen true and false items in module order",
-		genSliceEq(modules, []string{"stop_verify", "named_skill", "progress"}) && len(reopens) == 3 && reopens[0] && !reopens[1] && reopens[2])
-	R.check("C04-R50", "one item carries a bp_condition and the others do not", len(hasBP) == 3 && !hasBP[0] && !hasBP[1] && hasBP[2])
-	a, cc := ctStr(ctMap(results[0])["reason"]), ctStr(ctMap(results[2])["reason"])
-	cond := ctStr(ctMap(results[2])["bp_condition"])
+		genSliceEq(modules, []string{"stop_verify", "progress", "designer"}) && len(reopens) == 3 && reopens[0] && reopens[1] && !reopens[2])
+	R.check("C04-R50", "one item carries a bp_condition and the others do not", len(hasBP) == 3 && !hasBP[0] && hasBP[1] && !hasBP[2])
+	a, cc := ctStr(ctMap(results[0])["reason"]), ctStr(ctMap(results[1])["reason"])
+	cond := ctStr(ctMap(results[1])["bp_condition"])
 	arb := func(res jl, kv ...any) jm {
 		reentry, reopened := false, 0
 		var blocked []string
@@ -1118,7 +1118,7 @@ func (c *ct) partAArbiter() {
 	plain := arb(results)
 	R.check("C04-R50", "a bp_condition that is not in blocked_conditions changes nothing, and an absent field changes nothing",
 		DeepEqual(arb(results, "blocked", []string{"other"}), plain) && DeepEqual(plain, arb(stripped)))
-	R.check("C04-R50", "when every reopening reason is dropped the stop is allowed", arb(jl{results[2]}, "blocked", []string{cond})["decision"] == any("allow"))
+	R.check("C04-R50", "when every reopening reason is dropped the stop is allowed", arb(jl{results[1]}, "blocked", []string{cond})["decision"] == any("allow"))
 	R.check("C04-R17", "stop_reentry true and an already used reopen both allow",
 		arb(results, "reentry", true)["decision"] == any("allow") && arb(results, "reopened", 1)["decision"] == any("allow"))
 	R.check("C04-R18", "no final message excuses a reopening reason: a message that reports failure still reopens",

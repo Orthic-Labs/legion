@@ -53,7 +53,7 @@ const (
 	genAgentBudget    = 2048
 	genCardBodyBudget = 1536
 	genSoulBudget     = 1024
-	genLibrarySource  = "bogusyogi/pulse membrane/skill-library"
+	genLibrarySource  = "Orthic-Labs/legion skill-library"
 	genLockRel        = "adapters/plugin/library.lock.json"
 	genCodexReadme    = "# Codex plugin boundary\n\n" +
 		"The Legion plugin for Codex carries the ten agent commands in `skills/` and the hooks in `core/hooks/codex.json`.\n" +
@@ -761,6 +761,9 @@ func genView(root, libraryRoot string) (*genLibraryView, error) {
 		view.version = pkg.Str("version")
 		if libraryRoot == "" {
 			view.manifest = data
+		} else {
+			// A library of its own has its own version; the plugin has the release's.
+			view.version = LibFlavorTools.ReleaseVersion(root)
 		}
 		return view, nil
 	}

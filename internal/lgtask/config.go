@@ -374,9 +374,43 @@ type Problems struct {
 	NoEffect []string
 }
 
-// noEffect are the settings of the shell rules Legion no longer has (C04
+// noEffect are the settings nothing reads, with the reason; most are of the shell rules Legion no longer has (C04
 // 22D-1). They are still accepted, so a configuration that sets one loads.
-var noEffect = []string{"gate.rules", "gate.protected_branches", "gate.raw_build_owner", "run_halt.submit", "run_halt.enforced_by", "run_halt.scope"}
+var noEffect = map[string]string{
+	"gate.rules":                   harnessDecides,
+	"gate.protected_branches":      harnessDecides,
+	"gate.raw_build_owner":         harnessDecides,
+	"gate.use_model":               harnessDecides,
+	"gate.deny_p":                  harnessDecides,
+	"gate.ask_p":                   harnessDecides,
+	"run_halt.submit":              harnessDecides,
+	"run_halt.enforced_by":         harnessDecides,
+	"run_halt.scope":               harnessDecides,
+	"stop_verify.require_full":     stopAsksNoProof,
+	"stop_verify.require_commands": stopAsksNoProof,
+	"budget.dedupe":                noReader,
+	"budget.dedupe_ttl_h":          noReader,
+	"budget.dedupe_inputs":         noReader,
+	"budget.turn_calls":            noReader,
+	"loops.repeat_n":               noReader,
+	"loops.window":                 noReader,
+	"loops.hard_stop_after":        noReader,
+	"ports.orders":                 noReader,
+	"ports.named_skill":            noReader,
+	"ports.progress":               noReader,
+	"ports.designer":               noReader,
+	"ports.skill_records":          noReader,
+	"ports.orders_budget_bytes":    noReader,
+	"screen.flag_p":                noReader,
+	"conditions.source":            noReader,
+	"land.health_cmd":              noReader,
+}
+
+const (
+	harnessDecides  = "Legion decides no shell command. Put the rule in the host's own permission settings."
+	stopAsksNoProof = "the end of a turn asks for no proof; git's own push hook reads the gate's stored result."
+	noReader        = "nothing reads it."
+)
 
 func hasSchemaPrefix(dotted string) bool {
 	for _, k := range schema {
@@ -466,13 +500,11 @@ func (e *Env) LoadConfig(proj string) (map[string]any, Problems) {
 			continue
 		}
 		flat := Sanitize(layer, &problems)
-		for _, key := range noEffect {
-			if _, set := flat[key]; set {
-				problems.NoEffect = append(problems.NoEffect, key+" in "+path+" has no effect: Legion decides no shell command. Put the rule in the host's own permission settings.")
-			}
-		}
 		for _, k := range schema {
 			if v, has := flat[k.Key]; has {
+				if why, inert := noEffect[k.Key]; inert {
+					problems.NoEffect = append(problems.NoEffect, k.Key+" in "+path+" has no effect: "+why)
+				}
 				SetPath(cfg, k.Key, v)
 			}
 		}

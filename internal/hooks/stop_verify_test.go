@@ -204,3 +204,67 @@ func TestFileChangesCostTheSameNumberOfGitCallsForManyFiles(t *testing.T) {
 		t.Fatalf("a new file: %+v", c)
 	}
 }
+
+// A session with a lane reopens once for a file the turn changed outside it.
+// Without a lane, the same change reopens nothing.
+func TestStopHoldsTheTurnToItsLaneOnce(t *testing.T) {
+	const session = "s1"
+	for _, tc := range []struct {
+		name, guard, env string
+		files            []string
+		outside          string
+	}{
+		{"in the lane", `["src/**"]`, "", []string{"src/a.go"}, ""},
+		{"outside the lane", `["src/**"]`, "", []string{"src/a.go", "docs/b.md"}, "docs/b.md"},
+		{"outside the lane of the environment", "", "src/", []string{"docs/b.md"}, "docs/b.md"},
+		{"no lane", "", "", []string{"docs/b.md"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("LEGION_LANE_SCOPE", tc.env)
+			t.Setenv("LEGION_WORKER", "")
+			db := hgGuardDB(t)
+			repo := hgTestRepo(t)
+			ctx := context.Background()
+			head := strings.TrimSpace(hgGitIn(t, repo, "rev-parse", "HEAD"))
+			if _, err := db.Exec("INSERT INTO turns (session, turn, fp, head, files_json, ts) VALUES (?, 1, '', ?, '{}', 1)", session, head); err != nil {
+				t.Fatal(err)
+			}
+			if tc.guard != "" {
+				if _, err := db.Exec("INSERT INTO guards (key, value) VALUES ('lane', ?)", tc.guard); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, name := range tc.files {
+				full := filepath.Join(repo, filepath.FromSlash(name))
+				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(full, []byte("text\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			deps := DispatchDependencies{live: true, DB: db, ProjectRoot: repo, Config: DefaultHookConfig(), Now: 1}
+			bindLiveHandlers(&deps)
+			stop := func() HookResult {
+				got, err := Dispatch(ctx, DispatchRequest{Host: HostClaude, Hook: "stop", Input: []byte(`{"session_id":"s1","hook_event_name":"Stop"}`)}, deps)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return got.Result
+			}
+			first := stop()
+			if tc.outside == "" {
+				if first.Decision == "deny" {
+					t.Fatalf("reopened: %+v", first)
+				}
+				return
+			}
+			if first.Decision != "deny" || !strings.Contains(first.Reason, "outside this session's lane") || !strings.Contains(first.Reason, tc.outside) || strings.Contains(first.Reason, "src/a.go") {
+				t.Fatalf("first stop: %+v", first)
+			}
+			if second := stop(); second.Decision == "deny" {
+				t.Fatalf("a second reopen: %+v", second)
+			}
+		})
+	}
+}

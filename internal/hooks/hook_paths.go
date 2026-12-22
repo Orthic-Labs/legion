@@ -307,7 +307,16 @@ type hgFrozenRule struct {
 const (
 	hgFrozenList = "frozen-paths.json"
 	hgFrozenAuth = "frozen-authorisations.json"
+	hgFrozenLock = "frozen-paths.lock"
 )
+
+// hgFrozenRecord reports the records at the repository root that say what is
+// frozen, what the owner has authorised, and what the frozen files held. They
+// are Legion's policy, whether or not the list names them.
+func hgFrozenRecord(rel string) bool {
+	key := hgFold(rel)
+	return key == hgFrozenList || key == hgFrozenAuth || key == hgFrozenLock
+}
 
 func hgFrozenJSON(path string) (map[string]any, bool, bool) {
 	raw, err := os.ReadFile(path)
@@ -483,8 +492,13 @@ func hgPathState(path, proj string, cfg map[string]any) (state, rel string) {
 		if hgProtectedGlobs(r, cfg) {
 			return "protected", r
 		}
-		if _, frozen := hgFrozenFor(r, proj); frozen && !hgFrozenAuthorised(r, proj, "") {
+		authorised := hgFrozenAuthorised(r, proj, "")
+		if _, frozen := hgFrozenFor(r, proj); frozen && !authorised {
 			return "frozen", r
+		}
+		// An authorisation cannot open the file that holds the authorisations.
+		if hgFrozenRecord(r) && (!authorised || hgFold(r) == hgFrozenAuth) {
+			return "policy", r
 		}
 	}
 	anchored := path

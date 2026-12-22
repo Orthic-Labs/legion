@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 )
 
 const maxHostInputBytes = 1 << 20
@@ -32,7 +33,7 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		raw, err = readHostInput(ctx, stdin)
 		if err != nil {
 			if ctx != nil && ctx.Err() != nil {
-				response := canceledHostResponse(host, hook, nil, ctx.Err())
+				response := canceledHostResponse(host, hook, nil, ctx.Err(), home, project)
 				return emitHostResponse(stdout, stderr, response, ctx.Err())
 			}
 			fmt.Fprintln(stderr, "hooks: cannot read request")
@@ -58,7 +59,7 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	// A cancellation can happen before stores open (or while they close), so
 	// there may be no rendered result to deliver.
 	if response.Output == "" && ctx != nil && ctx.Err() != nil {
-		response = canceledHostResponse(host, hook, raw, ctx.Err())
+		response = canceledHostResponse(host, hook, raw, ctx.Err(), home, project)
 	}
 	return emitHostResponse(stdout, stderr, response, err)
 }
@@ -91,25 +92,67 @@ func readHostInput(ctx context.Context, stdin io.Reader) ([]byte, error) {
 	}
 }
 
-// canceledHostResponse answers for a hook that was cut off. An edit is refused:
-// its guard did not run. Nothing else is, a shell command or the end of a turn
-// included (C04 22D-1, 22D-3); the reason is still shown.
-func canceledHostResponse(host, hook string, raw []byte, cause error) DispatchResponse {
+// canceledHostResponse answers for a hook that was cut off. The protected-edit
+// policy still decides an edit whose path the payload gives: a protected one is
+// refused, an ordinary one goes on. Nothing else is refused, a shell command or
+// the end of a turn included (C04 22D-1, 22D-3). Every answer says that the
+// checks did not run, and a payload that could not be read says that instead of
+// naming a check.
+func canceledHostResponse(host, hook string, raw []byte, cause error, home, project string) DispatchResponse {
 	env, _ := DecodeEnvelope(host, hook, raw)
 	reason, code := "hook canceled", "hook_canceled"
 	if errors.Is(cause, context.DeadlineExceeded) {
 		reason, code = "hook timed out", "hook_timeout"
 	}
 	note := "legion: " + reason + "; its checks did not run."
-	result := HookResult{Decision: "allow", Context: note, Code: code}
-	if hook == "stop" || hook == "subagent_stop" {
-		result = HookResult{Decision: "allow", UserMessage: note, Code: code}
+	if len(raw) == 0 {
+		note = "legion: " + reason + " before it could read the request; nothing was checked, not even whether an edit is to a protected file."
 	}
-	if env.Tool != nil && HookKey(env.Event, env.Tool.Kind) == "pre_tool_edit" {
-		result = HookResult{Decision: "deny", Reason: reason, Code: code}
+	result := HookResult{Decision: "allow", Context: note, Code: code}
+	switch {
+	case hook == "stop" || hook == "subagent_stop":
+		result = HookResult{Decision: "allow", UserMessage: note, Code: code}
+	case env.Tool != nil && HookKey(env.Event, env.Tool.Kind) == "pre_tool_edit":
+		if why := unguardedEdit(env, home, project); why != "" {
+			result = HookResult{Decision: "deny", Reason: "[legion] " + reason + "; " + why, Code: code}
+		}
+	}
+	if result.Decision == "allow" && hook == "pre_tool" {
+		// The context reaches the agent; this line reaches the person.
+		result.UserMessage = note
 	}
 	output, _ := Render(host, hook, result)
 	return DispatchResponse{Envelope: env, Result: result, Output: output}
+}
+
+// unguardedEdit says why an edit is refused when the edit guard did not run, or
+// "" for an ordinary edit. It opens no store and runs no program.
+func unguardedEdit(env Envelope, home, project string) string {
+	project = checkoutRoot(project)
+	op, err := ClassifyOperation(env, project, liveEditPolicy(project, LoadHookConfig(home, project)))
+	switch {
+	case err != nil:
+		return "the edit's path could not be read, so it cannot be told from an edit to a protected file."
+	case op == OpProtectedEdit:
+		return "this edits a protected file, whose guard did not run."
+	}
+	return ""
+}
+
+// checkoutRoot is the checkout that holds dir, found by its .git entry, or dir.
+// The command asks git for it, and a hook can be cut off while git runs.
+func checkoutRoot(dir string) string {
+	for at := dir; at != ""; {
+		if _, err := os.Lstat(filepath.Join(at, ".git")); err == nil {
+			return at
+		}
+		parent := filepath.Dir(at)
+		if parent == at {
+			break
+		}
+		at = parent
+	}
+	return dir
 }
 
 func emitHostResponse(stdout, stderr io.Writer, response DispatchResponse, err error) int {

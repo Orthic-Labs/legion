@@ -49,7 +49,7 @@ flowchart TB
   subgraph Core["Legion core (Go)"]
     RUN --> GUARD[Guard: edit guard, loop guard, stop arbiter]
     RUN --> ARC[Arcane: classify role, intent, risk, conditions; response policy]
-    RUN --> PORTS[Standing orders, named-skill, progress, designer, skill records]
+    RUN --> PORTS[Standing orders, progress, designer, skill records]
     GUARD --> EV[Evidence, lifecycle, verification ladder]
     EV --> SEAM[Seam: affected / diagnostics]
     GUARD --> STORE[(SQLite state store)]
@@ -527,7 +527,6 @@ stateDiagram-v2
 | Port | Behavior |
 | --- | --- |
 | Standing orders | A prompt that opens with "from now on / always / never / standing rule…" (or `/order`), typed by you, is stored and delivered to every new session, newest first. "drop order N" removes one. `legion orders` lists them. Only your typed words count: relays, scheduled tasks, host notices, cross-session messages and Codex's suggestion prompt are never orders. The filters are ported from the hook at `ee742afb`. Orders are never truncated silently: past the 4 KB order budget you get a visible warning to consolidate, and a fresh session gets the full list |
-| Named-skill check | A named skill that wasn't called reopens the turn once (through the stop arbiter) |
 | Progress checks | A stall, open task items, or an install command with no recorded read-back reopen once from the recorded facts (through the stop arbiter). The words "ready" and "installed" never reopen, and no reason names a run |
 | Designer reminder | After edits to UI files, a reminder to use the designer method; the stop states as a fact that no rendered capture is recorded, and names no run (through the stop arbiter) |
 | Skill records | A record when a skill starts; nudges after a failed build and after a commit |

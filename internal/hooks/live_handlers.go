@@ -14,12 +14,23 @@ func LiveDependencies() DispatchDependencies {
 	return DispatchDependencies{live: true, Now: time.Now().Unix()}
 }
 
+// liveEditPolicy is the protected-edit policy that decides an edit when its
+// guard fails or runs out of time: Legion's state and policy, secrets, git's own
+// files, a frozen path, and a link that leads out of the project.
+func liveEditPolicy(project string, cfg map[string]any) ClassificationPolicy {
+	return ClassificationPolicy{ProtectedPath: func(rel string) bool {
+		if liveProtectedPath(rel) {
+			return true
+		}
+		state, _ := hgPathState(rel, project, cfg)
+		return state != ""
+	}}
+}
+
 func bindLiveHandlers(deps *DispatchDependencies) {
 	db := deps.DB
 	cfg := deps.Config
-	deps.Policy.ProtectedPath = func(rel string) bool {
-		return liveProtectedPath(rel) || hgProtectedPolicy(rel) || hgProtectedGlobs(rel, cfg)
-	}
+	deps.Policy = liveEditPolicy(deps.ProjectRoot, cfg)
 	deps.PreTool = func(ctx context.Context, name string, env Envelope) (HookResult, error) {
 		switch name {
 		case "bash_gate":

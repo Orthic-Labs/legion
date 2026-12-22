@@ -76,7 +76,7 @@ func TestShellCommandsLegionStillRefuses(t *testing.T) {
 }
 
 // A hook that fails, panics or runs out of time does not refuse a shell command
-// or hold the end of a turn. An edit it could not check is refused.
+// or hold the end of a turn. An edit to a protected file is refused.
 func TestAFailedHookRefusesNoShellCommand(t *testing.T) {
 	broken := func(context.Context, string, Envelope) (HookResult, error) { return HookResult{}, errors.New("broken") }
 	for name, input := range map[string]string{
@@ -89,13 +89,13 @@ func TestAFailedHookRefusesNoShellCommand(t *testing.T) {
 		}
 	}
 	for _, hook := range []string{"pre_tool", "stop"} {
-		got := canceledHostResponse(HostCodex, hook, []byte(`{"tool_name":"Bash","tool_input":{"command":"ls"}}`), context.DeadlineExceeded)
+		got := canceledHostResponse(HostCodex, hook, []byte(`{"tool_name":"Bash","tool_input":{"command":"ls"}}`), context.DeadlineExceeded, t.TempDir(), t.TempDir())
 		if got.Result.Decision != "allow" || strings.Contains(got.Output, "deny") || strings.Contains(got.Output, "block") {
 			t.Fatalf("%s that timed out: %+v %s", hook, got.Result, got.Output)
 		}
 	}
-	got := canceledHostResponse(HostClaude, "pre_tool", []byte(`{"tool_name":"Write","tool_input":{"file_path":"a.go","content":"x"}}`), context.DeadlineExceeded)
+	got := canceledHostResponse(HostClaude, "pre_tool", []byte(`{"tool_name":"Write","tool_input":{"file_path":".env","content":"x"}}`), context.DeadlineExceeded, t.TempDir(), t.TempDir())
 	if got.Result.Decision != "deny" || got.Result.Code != "hook_timeout" {
-		t.Fatalf("an edit whose guard timed out: %+v", got.Result)
+		t.Fatalf("a protected edit whose guard timed out: %+v", got.Result)
 	}
 }

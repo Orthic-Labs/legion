@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"modernc.org/sqlite"
 
 	"github.com/Orthic-Labs/legion/internal/delivery"
 	"github.com/Orthic-Labs/legion/internal/testkit"
@@ -17,6 +20,28 @@ const (
 	gateBuilt   = `{"class_a":"pass","tests_status":"pass","tree":"t","workspaces":{"root":{"not_stored":[],"stored":[{}]}}}`
 	zeroRef     = "0000000000000000000000000000000000000000"
 )
+
+// Git starts this test program as its hook (TestGitRunsTheChecksItself).
+func init() {
+	check := os.Getenv("LEGION_TEST_GIT_HOOK")
+	if check == "" {
+		return
+	}
+	real := delivery.DefaultRunner()
+	deliveryRunner = func(context.Context) delivery.Runner {
+		return delivery.Runner{Git: real.Git, Gate: func(_ string, args ...string) (string, int, bool) {
+			if args[0] == "preflight" {
+				return `{"workspaces":[{"id":"root","reads":["."]}]}`, 0, true
+			}
+			raw, err := os.ReadFile(os.Getenv("LEGION_TEST_GATE_ANSWER"))
+			return string(raw), 0, err == nil
+		}}
+	}
+	cwd, _ := os.Getwd()
+	home := os.Getenv("LEGION_TEST_HOOK_HOME")
+	os.Exit(RunGuard(&Env{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Getenv: func(string) string { return "" }, Cwd: cwd, Home: home, Driver: &sqlite.Driver{},
+		Terminal: func() bool { return false }, StdinTerminal: func() bool { return false }, Decider: UnavailableDecider{}, Classifier: UnavailableClassifier{}, Now: time.Now}, []string{check}))
+}
 
 func hookGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
@@ -102,8 +127,8 @@ func TestPushCheckJudgesTheRefsGitHandsIt(t *testing.T) {
 	}
 	stored = gateBuilt
 	te.Stdin = strings.NewReader("refs/heads/x " + head + " refs/heads/x " + zeroRef + "\n")
-	if code := RunGuard(te.Env, []string{"push-check"}); code != 0 || te.errOut.Len() != 0 {
-		t.Fatalf("a built commit goes silently: %d %s", code, te.errOut.String())
+	if code := RunGuard(te.Env, []string{"push-check"}); code != 0 || te.errOut.String() != "legion pre-push: "+head[:10]+" has a stored passing gate result.\n" {
+		t.Fatalf("a built commit goes and says so: %d %s", code, te.errOut.String())
 	}
 }
 
@@ -181,5 +206,68 @@ func TestPushCheckSeesCodeThatArrivesInAMerge(t *testing.T) {
 	hookGit(t, te.proj, "merge", "-q", "--no-ff", "--no-edit", "feature")
 	if code := push(); code != 1 || !strings.Contains(te.errOut.String(), "have no stored passing build or tests: root test:1") {
 		t.Fatalf("code that arrives in a merge needs the build: %d %s", code, te.errOut.String())
+	}
+}
+
+// The two checks where they really run: git starts them, with its own index and
+// its own list of refs. The commit check reads what is staged, and a push says
+// whether its commit passed or was not checked.
+func TestGitRunsTheChecksItself(t *testing.T) {
+	stored := gateBuilt
+	te, _ := hookRepoEnv(t, &stored)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hooks := filepath.Join(t.TempDir(), "hooks")
+	if err := os.MkdirAll(hooks, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for hook, check := range map[string]string{"pre-commit": "commit-check", "pre-push": "push-check"} {
+		write(filepath.Join(hooks, hook), "#!/bin/sh\nLEGION_TEST_GIT_HOOK="+check+" exec '"+filepath.ToSlash(self)+"'\n")
+	}
+	answer := filepath.Join(t.TempDir(), "answer")
+	t.Setenv("LEGION_TEST_GATE_ANSWER", answer)
+	t.Setenv("LEGION_TEST_HOOK_HOME", t.TempDir())
+	git := func(args ...string) (string, error) {
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + filepath.ToSlash(hooks)}, args...)...)
+		cmd.Dir = te.proj
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	key := "aws=AKIA" + "ABCDEFGHIJKLMNOP\n"
+	write(filepath.Join(te.proj, "a.txt"), "two\n")
+	hookGit(t, te.proj, "add", "a.txt")
+	write(filepath.Join(te.proj, "a.txt"), key) // changed again, not staged
+	if out, err := git("commit", "-q", "-m", "clean"); err != nil {
+		t.Fatalf("a key that is not staged is not in the commit: %v %s", err, out)
+	}
+	hookGit(t, te.proj, "add", "a.txt")
+	if out, err := git("commit", "-q", "-m", "key"); err == nil || !strings.Contains(out, "legion pre-commit: refused") {
+		t.Fatalf("a staged key: %v %s", err, out)
+	}
+	bare := t.TempDir()
+	hookGit(t, bare, "init", "-q", "--bare")
+	hookGit(t, te.proj, "remote", "add", "origin", bare)
+	push := func(ref string) (string, error) { return git("push", "-q", "origin", "HEAD:refs/heads/"+ref) }
+	write(answer, gateUnbuilt)
+	if out, err := push("a"); err == nil || !strings.Contains(out, "legion pre-push: refused") {
+		t.Fatalf("a commit the gate has no pass for: %v %s", err, out)
+	}
+	os.Remove(answer) // no gate on this machine
+	if out, err := push("a"); err != nil || !strings.Contains(out, "was not checked") || strings.Contains(out, "passing gate result") {
+		t.Fatalf("an unchecked push says so: %v %s", err, out)
+	}
+	hookGit(t, bare, "update-ref", "-d", "refs/heads/a")
+	hookGit(t, te.proj, "update-ref", "-d", "refs/remotes/origin/a")
+	write(answer, gateBuilt)
+	if out, err := push("b"); err != nil || !strings.Contains(out, "has a stored passing gate result") || strings.Contains(out, "not checked") {
+		t.Fatalf("a passed push says so: %v %s", err, out)
 	}
 }

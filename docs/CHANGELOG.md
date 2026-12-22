@@ -10,7 +10,14 @@ All notable changes to Legion are recorded here.
   host's settings. `legion doctor` names each file that sets them.
 - End of turn: nothing works out depth, rungs, criteria or lifecycle. A turn is reopened once, only for a weakened
   test, a changed quality gate, an added suppression or a change outside its scope. The rest are notes.
-- A hook that runs out of time no longer refuses the command; it says that its checks did not run.
+- A hook that runs out of time refuses only an edit to a protected file; anything else goes on, and it says that its
+  checks did not run.
+- The frozen-path records at the repository root are protected as Legion's policy, on edits and in the shell. An
+  agent could write itself an authorisation before.
+- End of turn: a session with a lane is held to it, also for files a command changed.
+- Git push: the check says whether the commit passed or was not checked. A repository without a gate step list
+  went unchecked in silence.
+- `legion doctor` names every setting that nothing reads.
 - `legion verify` can be run again on a failed or blocked task, which reopens it.
 - Skill routing: the same hint is not repeated in a session.
 - End of turn: the checks start a fixed number of `git` programs, where they started up to three for each

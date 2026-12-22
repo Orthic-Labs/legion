@@ -19,8 +19,8 @@ var (
 	ctEditOps    = []string{"edit", "write", "add", "update", "delete"}
 	ctDecisions  = []string{"allow", "ask", "deny", "halt"}
 	ctAskCodes   = []string{"destroys_uncommitted", "rewrites_pushed", "deletes_unpushed_branch", "gate_rule"}
-	ctStopKinds  = []string{"integrity", "verification", "named_skill", "progress", "designer", "cleanup", "drift", "complexity"}
-	ctStopMods   = []string{"stop_verify", "named_skill", "progress", "designer"}
+	ctStopKinds  = []string{"integrity", "verification", "progress", "designer", "cleanup", "drift", "complexity"}
+	ctStopMods   = []string{"stop_verify", "progress", "designer"}
 	ctDomains    = LibDomains
 	ctTiers      = LibTiers
 	ctTopKeys    = libTopKeys

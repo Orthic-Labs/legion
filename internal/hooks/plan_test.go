@@ -21,7 +21,7 @@ func TestPlanPreToolKindAndOptionalFiltering(t *testing.T) {
 }
 
 func TestPlanStopKeepsMandatoryAndMarksArbiter(t *testing.T) {
-	got := PlanFor("stop", "", "stop_verify,named_skill,progress,designer")
+	got := PlanFor("stop", "", "stop_verify,progress,designer")
 	want := []string{"stop_verify"}
 	if !reflect.DeepEqual(got.Handlers, want) || !got.StopArbiter || got.TimeoutSeconds != 20 {
 		t.Fatalf("stop plan: %+v", got)

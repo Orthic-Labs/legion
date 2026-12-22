@@ -209,7 +209,7 @@ func TestRefArbiterAndBlueprintLine(t *testing.T) {
 	results := jl{
 		jm{"module": "stop_verify", "reopen": true, "reason": "A.", "kind": "verification"},
 		jm{"module": "progress", "reopen": true, "reason": "B.", "kind": "progress", "bp_condition": "cond"},
-		jm{"module": "named_skill", "reopen": false, "reason": "C.", "kind": "named_skill"},
+		jm{"module": "designer", "reopen": false, "reason": "C.", "kind": "designer"},
 	}
 	if got := c.refArbiter(results, false, 0, nil); !DeepEqual(got, jm{"decision": "deny", "reason": "A. B."}) {
 		t.Errorf("deny text = %v", got)

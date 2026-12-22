@@ -28,10 +28,50 @@ func TestDoctorReportsAGateRuleThatHasNoEffect(t *testing.T) {
 	if out := te.out.String(); !strings.Contains(out, "gate.rules in ") || strings.Contains(out, "config is valid") {
 		t.Fatalf("doctor lacks the setting:\n%s", out)
 	}
-	if err := os.WriteFile(path, []byte(`{"gate":{"enabled":true}}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"gate":{"enabled":true},"depth":{"critical_paths":["x/**"]},"loops":{"task_halt_n":9},"push":{"qualification":"ci"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, problems = te.LoadConfig(te.proj); len(problems.NoEffect) != 0 {
 		t.Fatalf("a setting that works was reported: %+v", problems.NoEffect)
+	}
+}
+
+// Each setting doctor calls inert is read by no program, and each setting that
+// no program names is called inert: neither list can drift from the code.
+func TestTheInertSettingsAreTheOnesNoCodeReads(t *testing.T) {
+	// These name settings without acting on them: the schemas, the owner-only
+	// rule of `legion guard config`, and the digest of the policy.
+	declares := map[string]bool{"hooks/hook_config.go": true, "lgtask/config.go": true, "gatetools/ct_refs.go": true, "gatetools/ct_parts3.go": true, "lifecycle/signer.go": true, "evidence/record.go": true}
+	// Settings read under another spelling: a whole section, or a joined name.
+	joined := []string{"decide.", "update.", "ladder.R", "interrupt.policy"}
+	var source strings.Builder
+	err := filepath.WalkDir("..", func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		rel, _ := filepath.Rel("..", path)
+		if declares[filepath.ToSlash(rel)] {
+			return nil
+		}
+		raw, err := os.ReadFile(path)
+		source.Write(raw)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := source.String()
+	for _, k := range schema {
+		_, inert := noEffect[k.Key]
+		read := strings.Contains(code, `"`+k.Key+`"`)
+		for _, prefix := range joined {
+			read = read || strings.HasPrefix(k.Key, prefix)
+		}
+		if k.Key == "budget.dedupe_env" { // part of the evidence digest
+			read = true
+		}
+		if inert == read {
+			t.Errorf("%s: read by code %v, reported as inert %v", k.Key, read, inert)
+		}
 	}
 }
