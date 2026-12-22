@@ -220,6 +220,8 @@ func ledgerOf(env Envelope, call liveLoopCall) (ledgerCall, bool) {
 	}
 	if !gate {
 		found = ledgerEvidence(call.output)
+		// A script that runs the gate, or its log shown again: no pass.
+		found.broken = found.broken || ledgerGateFail.MatchString(call.output)
 	}
 	// `build | tail` and `build; true` report a pass for a failed build.
 	if !failed && !(tool && found.certain) {

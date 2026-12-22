@@ -70,6 +70,11 @@ func RunOrdinaryVisual(ctx context.Context, p *NativePlan, path string) (map[str
 		return nil, nil, err
 	}
 	defer os.RemoveAll(tmp)
+	// The system's temporary folder is behind a link on macOS; the reader below
+	// refuses a file whose real path is outside its root.
+	if tmp, err = filepath.EvalSymlinks(tmp); err != nil {
+		return nil, nil, err
+	}
 	ids := map[string]bool{}
 	outputs := map[string][]byte{}
 	total := 0

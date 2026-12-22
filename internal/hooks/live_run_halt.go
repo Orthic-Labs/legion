@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -269,14 +268,9 @@ func readLiveRunIdentity(ctx context.Context, project string) (liveRunIdentity, 
 	if err != nil {
 		return liveRunIdentity{}, err
 	}
-	common, err := git("rev-parse", "--git-common-dir")
-	if err != nil {
-		return liveRunIdentity{}, err
-	}
-	if !filepath.IsAbs(common) {
-		common = filepath.Join(project, common)
-	}
-	repoKey, err := state.RepoKey(state.HostPlatform(), common)
+	// Git resolves links in this path, so a checkout opened through one has the
+	// key its worktrees and `legion task intent` use.
+	repoKey, err := state.RepoKey(state.HostPlatform(), state.GitCommonDir(project))
 	if err != nil {
 		return liveRunIdentity{}, err
 	}
