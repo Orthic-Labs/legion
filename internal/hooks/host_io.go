@@ -73,6 +73,9 @@ func readHostInput(ctx context.Context, stdin io.Reader) ([]byte, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if held, ok := stdin.(interface{ Len() int }); ok && held.Len() <= maxHostInputBytes {
+		return io.ReadAll(stdin) // already in memory: a request that arrived is never lost to a deadline
+	}
 	type result struct {
 		data []byte
 		err  error

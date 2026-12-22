@@ -65,12 +65,12 @@ func TestRunHostAnswersACancelledHook(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 		var out, diag bytes.Buffer
-		// The driver may read the payload before it sees the cancellation, or not:
-		// an edit to a protected file it could read is refused, and nothing else is.
+		// A payload already in memory is read although the hook was cut off: an edit
+		// to a protected file is refused, and nothing else is.
 		if code := RunHost(ctx, []string{HostClaude, "pre_tool"}, strings.NewReader(input), &out, &diag, DispatchDependencies{}, &sqlite.Driver{}, t.TempDir(), t.TempDir(), ""); code != 0 {
 			t.Fatalf("code=%d diag=%s", code, diag.String())
 		}
-		if !strings.Contains(out.String(), "hook canceled") || want == "" && strings.Contains(out.String(), "deny") {
+		if !strings.Contains(out.String(), "hook canceled") || !strings.Contains(out.String(), want) || want == "" && strings.Contains(out.String(), "deny") {
 			t.Fatalf("%s: output=%q", input, out.String())
 		}
 		if got := canceledHostResponse(HostClaude, "pre_tool", []byte(input), ctx.Err(), t.TempDir(), t.TempDir()); !strings.Contains(got.Output, want) || want == "" && strings.Contains(got.Output, "deny") {

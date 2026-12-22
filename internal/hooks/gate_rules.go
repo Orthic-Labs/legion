@@ -746,9 +746,6 @@ func hgHookBypass(entries []ShellEntry, view hgExecText) string {
 		return "Hook bypass."
 	}
 	for _, e := range entries {
-		if e.Exe == "" || strings.HasPrefix(e.Exe, "$") {
-			e.Exe = "git" // a computed program is read as git: $(command -v git)
-		}
 		g := hgGitPartsOf(e)
 		if !g.ok {
 			continue

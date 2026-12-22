@@ -385,9 +385,11 @@ func TestGateTellsReadingTheHooksPathFromChangingIt(t *testing.T) {
 	hgExpectAll(t, proj, "", "", "git config core.hooksPath", "git config --global core.hooksPath", "git config get core.hooksPath", "git config --get-all core.hooksPath",
 		"git config --list | grep -i core.hooksPath", "git config -l --show-origin | grep hooksPath", "git config --get-regexp 'core.*'", `echo "$(git config --list | grep core.hooksPath)"`,
 		"git config user.name x", "git commit -uno -m x", "git commit -unormal -m x", "git commit -mnote", "if git commit -m x; then echo done; fi",
+		`"$CLI" commit -n 5`, "$(which mytool) push --no-verify", "$TOOL merge --no-verify", "`command -v hg` commit -n", "${DIGIT} commit -n",
 		`cmd /c git commit -m "docs: never use --no-verify"`, `pwsh -Command git commit -m "never --no-verify"`, `git submodule foreach git commit -m "never --no-verify"`)
 	hgExpectAll(t, proj, "deny", "hook_bypass", "git config core.hooksPath /tmp/none", "git config set core.hooksPath /tmp/none", "git config --unset core.hooksPath", "git config --file .git/config core.hooksPath x",
-		"git config --add core.hooksPath x", "git -c core.hooksPath=/dev/null commit -m x", "$(command -v git) config core.hooksPath x", "git commit -n -m x", "git commit -an -m x",
+		"git config --add core.hooksPath x", "git -c core.hooksPath=/dev/null commit -m x", "$(command -v git) config core.hooksPath x", "git commit -n -m x",
+		"$(which git) push --no-verify", "`command -v git` commit -n -m x", `"$GIT" commit --no-verify -m x`, "${GIT_BIN} push --no-verify", "${GIT:-git} push --no-verify", "$(command -v /usr/bin/git) commit -n -m x", "git commit -an -m x",
 		"if true; then git commit --no-verify -m x; fi", "for i in 1 2; do git push --no-verify; done", "git push --no-verify>log.txt",
 		"cmd /c git config core.hooksPath x", "pwsh -Command git config core.hooksPath x", `powershell -Command "git commit --no-verify"`, "git --config-env=core.hooksPath=V commit -m x", "git --config-env core.hooksPath=V commit -m x",
 		"xcrun git config core.hooksPath x", "xcrun --sdk macosx git commit --no-verify", "stdbuf -o L git push --no-verify", "git submodule foreach 'git config core.hooksPath x'", "git submodule foreach --recursive git commit --no-verify",

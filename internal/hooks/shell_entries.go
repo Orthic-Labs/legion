@@ -133,16 +133,26 @@ var hgLegionNamed = regexp.MustCompile(`(?i)(^|[^a-z0-9_])legion([^a-z0-9_-]|$)`
 // pair, a ${...}, or a variable called legion): `$HOME/.legion/bin/tool` is a
 // path to a program of its own and is left alone.
 func hgDynamicLegion(w hgWord, exe string) bool {
+	return hgDynamic(w, exe, hgLegionVar, hgLegionNamed)
+}
+
+// hgDynamic is hgDynamicLegion for any program: variable is a variable of its
+// name, and named finds that name in a substitution's text.
+func hgDynamic(w hgWord, exe string, variable, named *regexp.Regexp) bool {
 	v := w.value
 	whole := exe == "" ||
 		strings.HasPrefix(v, "$(") && strings.HasSuffix(v, ")") ||
 		strings.HasPrefix(v, "${") && strings.HasSuffix(v, "}") ||
 		strings.HasPrefix(v, "`") && strings.HasSuffix(v, "`") && len(v) > 1 ||
-		hgLegionVar.MatchString(v)
-	return whole && hgLegionNamed.MatchString(w.dyn+" "+v)
+		variable.MatchString(v)
+	return whole && (variable.MatchString(v) || named.MatchString(w.dyn+" "+v))
 }
 
-var hgLegionVar = regexp.MustCompile(`(?i)^\$\{?legion\}?$`)
+var (
+	hgLegionVar = regexp.MustCompile(`(?i)^\$\{?legion\}?$`)
+	hgGitVar    = regexp.MustCompile(`(?i)^\$\{?git(_?(bin|cmd|exe|path))?\}?$`)
+	hgGitNamed  = regexp.MustCompile(`(?i)(^|[^a-z0-9_])git([^a-z0-9_-]|$)`)
+)
 
 // ParseShellEntries ports checks.parse_shell: heredoc bodies are removed,
 // comments dropped, the text split at command separators, wrappers and
@@ -509,6 +519,8 @@ func hgParseShell(text string, depth int) []ShellEntry {
 			// $(command -v legion), `which legion`, "${LEGION:-legion}": the word is
 			// computed, and what it computes is legion.
 			exe, first = "legion", "legion"
+		} else if hgDynamic(words[i], exe, hgGitVar, hgGitNamed) {
+			exe, first = "git", "git"
 		}
 		parts := []string{hgExeSuffix.ReplaceAllString(first, "")}
 		argv := make([]string, 0, len(rest))

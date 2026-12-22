@@ -101,12 +101,12 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 			return classified, classErr
 		}
 		classCtx := runCtx
-		// runCtx may be expired by the handler budget. Preserve a bounded
-		// reserve for fallback classification, while still honoring caller
-		// cancellation and deadline.
-		if errors.Is(runCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
+		// runCtx may be expired by the handler budget or the caller's deadline.
+		// Take a bounded part of the emit margin for fallback classification: it
+		// tells an ordinary edit from a protected one. A cancellation is honored.
+		if errors.Is(runCtx.Err(), context.DeadlineExceeded) && !errors.Is(ctx.Err(), context.Canceled) {
 			var cancel context.CancelFunc
-			classCtx, cancel = context.WithTimeout(ctx, 100*time.Millisecond)
+			classCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 100*time.Millisecond)
 			defer cancel()
 		}
 		classified, classErr = awaitHandler(classCtx, func() (OperationClass, error) {

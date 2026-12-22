@@ -76,9 +76,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		*common = filepath.Clean(*common)
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	started := time.Now()
+	signals, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	ctx, cancel := context.WithTimeout(ctx, *timeout)
+	ctx, cancel := context.WithDeadline(signals, started.Add(hooks.HostLimit(fs.Arg(0), fs.Arg(1), nil, *timeout)))
 	defer cancel()
 	// A host reports its own working directory (agy runs hooks in the plugin
 	// directory), so the project comes from the payload unless --project says
@@ -87,13 +88,17 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		stdin = nil
 	}
 	projectUnavailable := false
-	if !explicitProject && stdin != nil {
+	if stdin != nil {
 		raw, readErr := hooks.ReadHostInput(ctx, stdin)
 		if readErr != nil {
 			stdin = failedReader{readErr}
 		} else {
 			stdin = bytes.NewReader(raw)
-			if cwd := hooks.PayloadCwd(fs.Arg(0), raw); cwd != "" {
+			// The limit is the one of the call just read, still counted from the start.
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithDeadline(signals, started.Add(hooks.HostLimit(fs.Arg(0), fs.Arg(1), raw, *timeout)))
+			defer cancel()
+			if cwd := hooks.PayloadCwd(fs.Arg(0), raw); !explicitProject && cwd != "" {
 				native := filepath.FromSlash(cwd)
 				if !filepath.IsAbs(native) {
 					// The host named a directory that is not a path on this
