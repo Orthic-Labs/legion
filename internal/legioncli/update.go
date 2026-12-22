@@ -940,9 +940,6 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 			return 1
 		}
 		updateCleanHelpers(root)
-		if home, err := os.UserHomeDir(); err == nil {
-			_ = os.Setenv("PATH", host.PathWithPrograms(home))
-		}
 	}
 	result := map[string]any{"schemaVersion": 1, "kind": "legion-update", "root": filepath.ToSlash(root), "effects": "read-only", "status": "planned"}
 	finish := func(code int) int {
@@ -961,6 +958,29 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 		if err != nil {
 			fmt.Fprintf(errOut, "legion update --rollback: there is no previous release under %s\n", root)
 			return 1
+		}
+		if !*noHosts {
+			if home, err := os.UserHomeDir(); err == nil {
+				path, err := host.PathWithPrograms(home)
+				if err != nil {
+					fmt.Fprintf(errOut, "legion update --rollback: %v; nothing was changed (use --no-hosts to restore only Legion)\n", err)
+					return 1
+				}
+				old, hadPath := os.LookupEnv("PATH")
+				if path != old {
+					if err := os.Setenv("PATH", path); err != nil {
+						fmt.Fprintf(errOut, "legion update --rollback: couldn't prepare host PATH: %v; nothing was changed\n", err)
+						return 1
+					}
+					defer func() {
+						if hadPath {
+							_ = os.Setenv("PATH", old)
+						} else {
+							_ = os.Unsetenv("PATH")
+						}
+					}()
+				}
+			}
 		}
 		result["target"] = before
 		result["effects"] = "applied"

@@ -4,13 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
-	"time"
 )
 
 // HostStatus is the read-only state of one host. Nothing here runs a host CLI.
@@ -29,7 +28,8 @@ type HostStatus struct {
 	Stray            []StrayFinding `json:"stray,omitempty"`
 	Reason           string         `json:"reason,omitempty"`
 	// Notice is what the user has to do before the harness runs the hooks.
-	Notice string `json:"notice,omitempty"`
+	Notice      string `json:"notice,omitempty"`
+	binaryError error
 }
 
 type hostProbeResult struct {
@@ -53,44 +53,152 @@ var hostProbes = map[string]hostProbeFunc{
 	ProbeOwnedFile:     probeOwnedFile,
 }
 
-// newestProgram is the most recently written file under home that pattern names.
-func newestProgram(home, pattern string) (found string) {
-	names, _ := fs.Glob(os.DirFS(home), pattern)
-	var newest time.Time
-	for _, name := range names {
-		p := hostPath(home, name)
-		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() && (found == "" || info.ModTime().After(newest)) {
-			found, newest = p, info.ModTime()
-		}
+// releaseVersion accepts stable release folder names, ordered numerically.
+func releaseVersion(name string) (v [3]uint64, ok bool) {
+	parts := strings.Split(name, ".")
+	if len(parts) != len(v) {
+		return v, false
 	}
-	return found
+	for i, part := range parts {
+		n, err := strconv.ParseUint(part, 10, 64)
+		if err != nil || strconv.FormatUint(n, 10) != part {
+			return v, false
+		}
+		v[i] = n
+	}
+	return v, true
 }
 
-func programOffPath(spec HostSpec, home string) string {
+func laterRelease(a, b [3]uint64) bool {
+	for i := range a {
+		if a[i] != b[i] {
+			return a[i] > b[i]
+		}
+	}
+	return false
+}
+
+func regularProgram(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// packageProgram uses one readable current pointer or one versioned package
+// family. Filesystem timestamps and versions cannot identify the active family.
+func packageProgram(root string) (string, error) {
+	families, err := os.ReadDir(root)
+	if os.IsNotExist(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+
+	var current string
+	for _, family := range families {
+		if !family.IsDir() {
+			continue
+		}
+		p := filepath.Join(root, family.Name(), "current", "bin", "codex.exe")
+		if regularProgram(p) {
+			if current != "" {
+				return "", fmt.Errorf("more than one package family has a usable current executable")
+			}
+			current = p
+		}
+	}
+	if current != "" {
+		return current, nil
+	}
+
+	var fallback string
+	var familyFound bool
+	for _, family := range families {
+		if !family.IsDir() {
+			continue
+		}
+		releaseRoot := filepath.Join(root, family.Name(), "releases")
+		releases, err := os.ReadDir(releaseRoot)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		var bestVersion [3]uint64
+		var foundInFamily bool
+		for _, release := range releases {
+			if !release.IsDir() {
+				continue
+			}
+			p := filepath.Join(releaseRoot, release.Name(), "bin", "codex.exe")
+			info, err := os.Stat(p)
+			if os.IsNotExist(err) {
+				continue
+			}
+			if err != nil {
+				return "", err
+			}
+			if !info.Mode().IsRegular() {
+				continue
+			}
+			if familyFound {
+				return "", fmt.Errorf("more than one package family has release executables but no usable current")
+			}
+			foundInFamily = true
+			if v, ok := releaseVersion(release.Name()); ok && (fallback == "" || laterRelease(v, bestVersion)) {
+				fallback, bestVersion = p, v
+			}
+		}
+		familyFound = familyFound || foundInFamily
+	}
+	if familyFound && fallback == "" {
+		return "", fmt.Errorf("no usable current or stable versioned executable in %s", root)
+	}
+	return fallback, nil
+}
+
+func programOffPath(spec HostSpec, home string) (string, error) {
+	if spec.BinaryPackageRoot != "" {
+		p, err := packageProgram(hostPath(home, spec.BinaryPackageRoot))
+		if err != nil {
+			return "", fmt.Errorf("%s registration cannot select a program: %v; put the intended %s on PATH", spec.DisplayName, err, spec.Binary)
+		}
+		if p != "" {
+			return p, nil
+		}
+	}
 	for _, place := range spec.BinaryPlaces {
-		if p := newestProgram(home, place); p != "" {
-			return p
+		if p := hostPath(home, place); regularProgram(p) {
+			return p, nil
 		}
 	}
-	return ""
+	return "", nil
 }
 
-// PathWithPrograms is PATH and the folder of each harness program found off it,
-// for a release that looks on PATH only: 1.0.18 does, after a rollback to it.
-func PathWithPrograms(home string) string {
+// PathWithPrograms gives a PATH-only release the same off-PATH program
+// selection used by the host probe.
+func PathWithPrograms(home string) (string, error) {
 	path := os.Getenv("PATH")
 	for _, spec := range DefaultHosts() {
-		if len(spec.BinaryPlaces) == 0 {
+		if len(spec.BinaryPlaces) == 0 && spec.BinaryPackageRoot == "" {
 			continue
 		}
 		if _, err := exec.LookPath(spec.Binary); err == nil {
 			continue
 		}
-		if p := programOffPath(spec, home); p != "" {
-			path += string(os.PathListSeparator) + filepath.Dir(p)
+		p, err := programOffPath(spec, home)
+		if err != nil {
+			return "", err
+		}
+		if p != "" {
+			if path != "" {
+				path += string(os.PathListSeparator)
+			}
+			path += filepath.Dir(p)
 		}
 	}
-	return path
+	return path, nil
 }
 
 // ProbeHost reads a host's registration state from its own files.
@@ -102,7 +210,12 @@ func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 		}
 	}
 	if st.Binary == "" {
-		st.Binary = programOffPath(spec, env.Home)
+		st.Binary, st.binaryError = programOffPath(spec, env.Home)
+		if st.binaryError != nil {
+			st.Detected = true
+			st.State, st.Reason = StateUnreadable, st.binaryError.Error()
+			return st
+		}
 	}
 	configPresent := false
 	for _, d := range spec.ConfigDirs {

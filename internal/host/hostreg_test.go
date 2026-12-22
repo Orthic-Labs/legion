@@ -849,27 +849,62 @@ func TestPiStrayLeavesPluginDirectoryEntryAlone(t *testing.T) {
 	}
 }
 
-func TestCodexIsFoundWhereItsDesktopAppPutsItWhenPathLacksIt(t *testing.T) {
-	f := newHostFixture(t)
-	for i, place := range []string{
-		"AppData/Local/OpenAI/Codex/bin/codex.exe",
-		".codex/packages/standalone/releases/0.99.0/bin/codex.exe",
-		".codex/packages/app-server-daemon/releases/0.179.0/bin/codex.exe",
-		".codex/packages/standalone/current/bin/codex.exe",
-	} {
-		exe := filepath.Join(f.home, filepath.FromSlash(place))
-		if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(exe, nil, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		written := time.Now().Add(time.Duration(i-10) * time.Hour)
-		if err := os.Chtimes(exe, written, written); err != nil {
-			t.Fatal(err)
-		}
-		if got := stateOf(t, "codex", f).Binary; got != exe {
-			t.Fatalf("binary = %q, want %q: a leftover of an older Codex hides the current one", got, exe)
-		}
+func TestCodexProgramSelection(t *testing.T) {
+	const (
+		legacy       = "AppData/Local/OpenAI/Codex/bin/codex.exe"
+		stale        = ".codex/packages/standalone/releases/0.99.0/bin/codex.exe"
+		release      = ".codex/packages/standalone/releases/0.179.0/bin/codex.exe"
+		current      = ".codex/packages/standalone/current/bin/codex.exe"
+		otherRelease = ".codex/packages/app-server-daemon/releases/1.0.0/bin/codex.exe"
+		otherCurrent = ".codex/packages/app-server-daemon/current/bin/codex.exe"
+	)
+	tests := []struct {
+		name      string
+		places    []string
+		want      string
+		ambiguity bool
+		onPath    bool
+	}{
+		{name: "legacy without packages", places: []string{legacy}, want: legacy},
+		{name: "version beats stale timestamp", places: []string{legacy, release, stale}, want: release},
+		{name: "current beats archives", places: []string{release, otherRelease, current, stale}, want: current},
+		{name: "competing family releases", places: []string{legacy, release, otherRelease}, ambiguity: true},
+		{name: "competing family currents", places: []string{legacy, current, otherCurrent}, ambiguity: true},
+		{name: "PATH beats ambiguity", places: []string{current, otherCurrent}, onPath: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var bins []string
+			if tc.onPath {
+				bins = []string{"codex"}
+			}
+			f := newHostFixture(t, bins...)
+			for i, place := range tc.places {
+				p := filepath.Join(f.home, filepath.FromSlash(place))
+				writeFixtureFile(t, p, "")
+				when := time.Unix(int64(1000+i), 0)
+				if err := os.Chtimes(p, when, when); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got := stateOf(t, "codex", f)
+			if tc.ambiguity {
+				if got.Binary != "" || got.State != StateUnreadable || !strings.Contains(got.Reason, "put the intended codex on PATH") {
+					t.Fatalf("ambiguous installation did not produce an actionable status: %+v", got)
+				}
+				op, err := RunHostOperation(DefaultHosts(), f.env, OpRefresh, HostOperationOptions{Only: []string{"codex"}, Confirm: true})
+				if err != nil || op.Status != "failed" || len(f.runner.calls) != 0 || len(op.Steps) != 1 || op.Steps[0].Status != "failed" {
+					t.Fatalf("ambiguous refresh: %+v, calls %v, err %v", op, f.runner.calls, err)
+				}
+				return
+			}
+			want := filepath.Join(f.home, filepath.FromSlash(tc.want))
+			if tc.onPath {
+				want = filepath.Join("fakebin", "codex")
+			}
+			if got.Binary != want {
+				t.Fatalf("binary = %q, want %q", got.Binary, want)
+			}
+		})
 	}
 }

@@ -186,6 +186,9 @@ func planHost(spec HostSpec, env HostEnv, op string, before HostStatus, covered 
 	if spec.ManualReason != "" {
 		return skip(spec.ManualReason)
 	}
+	if before.binaryError != nil {
+		return []HostStep{{Host: spec.ID, Kind: "command", Status: "failed", Detail: before.Reason}}
+	}
 	if before.State == StateNotDetected {
 		return skip(before.Reason)
 	}

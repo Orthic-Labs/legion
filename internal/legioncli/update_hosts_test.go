@@ -362,27 +362,59 @@ func TestARollbackOnRequestStandsWhileOneHarnessWillNotRegister(t *testing.T) {
 
 func TestARollbackShowsTheEarlierReleaseACodexThatIsNotOnPath(t *testing.T) {
 	h := newUpdateHarness(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
 	h.install("1.0.11")
 	h.install("1.0.12")
 	seen := filepath.Join(h.base, "codex-seen")
-	updateScripted(t, filepath.Join(h.root, "previous"), "1.0.11", "command -v codex.exe > '"+seen+"'", updateHostsJSON("claude-code", "current", "1.0.11", true))
-	home, err := os.UserHomeDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	exe := filepath.Join(home, ".codex", "packages", "standalone", "releases", "0.179.0", "bin", "codex.exe")
-	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
+	// The old release finds and runs Codex via PATH, not a package probe.
+	updateScripted(t, filepath.Join(h.root, "previous"), "1.0.11", "codex.exe plugin add legion@legion > '"+seen+"' || exit 1", updateHostsJSON("codex", "current", "1.0.11", true))
+	for i, name := range []string{"0.179.0", "0.99.0"} {
+		exe := filepath.Join(home, ".codex", "packages", "standalone", "releases", name, "bin", "codex.exe")
+		if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(exe, []byte("#!/bin/sh\nprintf '%s %s' '"+name+"' \"$*\"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		when := time.Unix(int64(1000+i), 0)
+		if err := os.Chtimes(exe, when, when); err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Setenv("PATH", "/usr/bin:/bin")
 	if code, got, errOut := h.run("--rollback"); code != 0 || got["status"] != "applied" {
 		t.Fatalf("rollback: %d %v %s", code, got, errOut)
 	}
-	if raw, _ := os.ReadFile(seen); strings.TrimSpace(string(raw)) != exe {
-		t.Fatalf("the earlier release finds codex at %q, want %q", raw, exe)
+	if raw, err := os.ReadFile(seen); err != nil || string(raw) != "0.179.0 plugin add legion@legion" {
+		t.Fatalf("rollback ran %q, want selected Codex registration; read error %v", raw, err)
+	}
+	if got := os.Getenv("PATH"); got != "/usr/bin:/bin" {
+		t.Fatalf("rollback modified caller PATH: %q", got)
+	}
+}
+
+func TestRollbackStopsBeforeSwapIfCodexPackageSelectionIsAmbiguous(t *testing.T) {
+	h := newUpdateHarness(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	h.install("1.0.11")
+	h.install("1.0.12")
+	t.Setenv("PATH", "/usr/bin:/bin")
+	for _, family := range []string{"standalone", "app-server-daemon"} {
+		exe := filepath.Join(home, ".codex", "packages", family, "releases", "0.179.0", "bin", "codex.exe")
+		if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(exe, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, got, errOut := h.run("--rollback"); code != 1 || got["status"] == "applied" || !strings.Contains(errOut, "nothing was changed") || !strings.Contains(errOut, "--no-hosts") {
+		t.Fatalf("ambiguous rollback: %d %v %s", code, got, errOut)
+	}
+	if h.version("current") != "1.0.12" || h.version("previous") != "1.0.11" {
+		t.Fatal("ambiguous rollback swapped the releases")
 	}
 }
 
