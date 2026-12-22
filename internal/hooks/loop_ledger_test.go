@@ -161,6 +161,8 @@ func TestTheTaskCountIgnoresWhatIsNoAttempt(t *testing.T) {
 		{"./report.sh", "error: 3 rows skipped\na.go:12: note"},
 		{"cargo build 2>&1 | tail -5", "error[E0308]: mismatched types"},
 		{"cargo build", "Command running in background with ID: b1"},
+		{"cargo test", "Exit code 101\ntest result: FAILED. 3 passed; 1 failed; 0 ignored"},
+		{"cargo build", "Exit code 143\nCommand timed out after 2m 0s"},
 	} {
 		ledgerTry(t, db, cfg, root, "s", "", c.command, c.text)
 		if n := ledgerCount(t, db); n != 0 {
@@ -214,5 +216,59 @@ func TestTheTaskCountReadsHowEachHarnessReportsTheEnd(t *testing.T) {
 		if failed, known := ledgerExit(c.host, c.event, c.call); failed != c.failed || known != c.known {
 			t.Errorf("%s: failed %v, known %v", name, failed, known)
 		}
+	}
+}
+
+// Failures that differ are separate, and the same one is the same whatever
+// moves around it.
+func TestTheTaskCountTellsRustFailuresApart(t *testing.T) {
+	sig := func(text string) string {
+		t.Helper()
+		entry, ok := ledgerOf(ledgerBatch(t, "/r", "s", "u", "cargo test", text), liveLoopCall{kind: "shell", input: `{"command":"cargo test"}`, output: text, exitCode: exitCodeFromText(text)})
+		if !ok || entry.passed || entry.sig == "" {
+			t.Fatalf("not counted: %q", text)
+		}
+		return entry.sig
+	}
+	failing := func(name, took string) string {
+		return "Exit code 101\ntest " + name + " ... FAILED\n\nthread '" + name + "' panicked\ntest result: FAILED. 3 passed; 1 failed; finished in " + took + "\nerror: test failed, to rerun pass `--lib`"
+	}
+	if sig(failing("tests::parses_v1", "0.1s")) == sig(failing("tests::parses_v2", "0.1s")) {
+		t.Fatal("two failing tests are one failure")
+	}
+	if sig(failing("tests::parses_v1", "0.1s")) != sig(failing("tests::parses_v1", "7.4s")) {
+		t.Fatal("one failing test is two failures")
+	}
+	link := func(symbol string) string {
+		return "Exit code 101\nerror: linking with `cc` failed: exit status: 1\n  |\n  = note: Undefined symbols for architecture arm64:\n            \"_" + symbol + "\", referenced from:\n          ld: symbol(s) not found for architecture arm64\n          clang: error: linker command failed with exit code 1 (use -v to see invocation)\n\nerror: could not compile `app` (bin \"app\") due to 1 previous error"
+	}
+	if sig(link("open_db")) == sig(link("close_db")) {
+		t.Fatal("two missing symbols are one failure")
+	}
+	if sig("Exit code 1\nFAILED tests/a.py::test_a - assert 1 == 2") == sig("Exit code 1\nFAILED tests/a.py::test_b - assert 1 == 2") {
+		t.Fatal("two failing Python tests are one failure")
+	}
+}
+
+// Only a command that ran to its end and shows no failure clears the count.
+func TestOnlyARealPassClearsTheTaskCount(t *testing.T) {
+	root, db, cfg := t.TempDir(), ledgerDB(t), DefaultHookConfig()
+	long := strings.Repeat("compiling a crate\n", 60)
+	for _, text := range []string{
+		"Command was manually backgrounded by user with ID: b1",
+		long + "The command was moved to the background with ID b2.",
+		"error: could not compile `app` (lib) due to 2 previous errors",
+		"FAIL\texample.test/app\t0.3s",
+	} {
+		ledgerTry(t, db, cfg, root, "s", "", "cargo build", ledgerCompileError)
+		before := ledgerCount(t, db)
+		ledgerPass(t, db, root, "s", "cargo build", text)
+		if n := ledgerCount(t, db); n != before {
+			t.Fatalf("%q changed the count from %d to %d", text[max(0, len(text)-60):], before, n)
+		}
+	}
+	ledgerPass(t, db, root, "s", "cargo build", long+"src/a.c:3:1: warning: unused variable\nld: warning: object file built for a newer version\ntest result: ok. 4 passed; 0 failed\nserver interrupted a request that timed out; exited with code 0")
+	if n := ledgerCount(t, db); n != 0 {
+		t.Fatalf("a pass left %d", n)
 	}
 }

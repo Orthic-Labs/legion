@@ -23,9 +23,19 @@ const (
 var (
 	// Lines that only sum up a failure: an exit code, or a build tool's closing
 	// line. Unrelated failures share them, so they name none.
-	ledgerSummary = regexp.MustCompile(`(?i)\bexit(?:ed)?\s+(?:with\s+)?(?:code|status)\b|\bcould not compile\b|\baborting due to\b|\btest failed, to rerun\b|^\s*\S*make(?:\.exe)?(?:\[\d+\])?: \*\*\*`)
+	ledgerSummary = regexp.MustCompile(`(?i)\bexit(?:ed)?\s+(?:with\s+)?(?:code|status):?\s+[1-9]|\bcould not compile\b|\baborting due to\b|\btest failed, to rerun\b|^\s*test result: FAILED\b|^\s*command timed out\b|^\s*\S*make(?:\.exe)?(?:\[\d+\])?: \*\*\*`)
+	// rustc's link error ends in the linker's exit status and is no summary; the
+	// linker's own lines name what is missing.
+	ledgerLinking = regexp.MustCompile(`\blinking with\b`)
+	ledgerLinker  = regexp.MustCompile(`^\s*(?:= note: )?(?:(?:ld|ld64|ld64\.lld|ld\.lld|rust-lld|lld-link|collect2)(?:\.exe)?: \S|Undefined symbols\b|"[^"]+", referenced from:)`)
+	// One failing test, by name: cargo test and pytest.
+	ledgerTest = regexp.MustCompile(`^\s*(?:test (\S+)(?: - .*)? \.\.\. FAILED|FAILED (\S+::\S+))`)
 	// A compiler diagnostic: file.ext:line[:column]: text.
 	ledgerDiagnostic = regexp.MustCompile(`^\s*[^\s:]+\.\w+:\d+(?::\d+)?:\s+\S`)
+	ledgerRemark     = regexp.MustCompile(`(?i)^\s*[^\s:]+\.\w+:\d+(?::\d+)?:\s+(?:warning|note|info|remark|hint)\b`)
+	// A line that opens with an error: in a call reported as passed it means a
+	// pipe hid the failure. A log that mentions one elsewhere does not.
+	ledgerOpensError = regexp.MustCompile(`(?i)^\s*(?:error|fatal|panic)\b`)
 	// Rust prints the place on its own line and a code that masking would blur.
 	ledgerRustPlace = regexp.MustCompile(`^\s*-->\s+\S+:\d+:\d+\s*$`)
 	ledgerRustCode  = regexp.MustCompile(`\bE\d{4}\b`)
@@ -33,7 +43,7 @@ var (
 	ledgerExitLine = regexp.MustCompile(`(?m)^(?:Exit code:|Process exited with code) (-?\d+)\s*$`)
 	// Claude Code gives a batch call no exit code when it did not fail, and also
 	// when it did not finish or was not run.
-	ledgerUnfinished = regexp.MustCompile(`(?i)timed out|running in (?:the )?background|moved to the background|want to proceed|was rejected|interrupted`)
+	ledgerUnfinished = regexp.MustCompile(`Command timed out after|Command running in background with ID|Command was manually backgrounded|was moved to the background|doesn't want to proceed with this tool use|\[Request interrupted by user`)
 )
 
 // ledgerCall is one call's part in the ledger: a failure (sig set) or a pass of
@@ -46,7 +56,9 @@ type ledgerCall struct {
 // ledgerEvidence is the lines that name a failure, normalized, and the first of
 // them as printed. An exit code or a bare package summary is no evidence: every
 // failing command has one, and unrelated failures would count as one.
-func ledgerEvidence(output string) (lines []string, sample string) {
+// broken is true when the text reads as a failed build or test, whatever the
+// harness said about the call.
+func ledgerEvidence(output string) (lines []string, sample string, broken bool) {
 	text := output
 	if r := []rune(text); len(r) > 2*goSignatureTextCap {
 		text = string(r[:goSignatureTextCap]) + "\n" + string(r[len(r)-goSignatureTextCap:])
@@ -64,6 +76,7 @@ func ledgerEvidence(output string) (lines []string, sample string) {
 	}
 	for _, line := range GoFailureSignatures(output) {
 		if !strings.HasPrefix(line, "go-package ") {
+			broken = true
 			add(line, line)
 		}
 	}
@@ -74,15 +87,39 @@ func ledgerEvidence(output string) (lines []string, sample string) {
 			add(line, loopNorm(line))
 		}
 		place = false
-		if ledgerSummary.MatchString(line) || loopEntSummary.MatchString(line) || loopGoFail.MatchString(line) {
+		if m := ledgerTest.FindStringSubmatch(line); m != nil {
+			broken = true
+			add(line, "test "+m[1]+m[2])
 			continue
 		}
-		if loopEntErrLine.MatchString(line) || ledgerDiagnostic.MatchString(line) {
+		if ledgerSummary.MatchString(line) && !ledgerLinking.MatchString(line) || loopGoBare.MatchString(line) {
+			broken = true
+			continue
+		}
+		if loopEntSummary.MatchString(line) || loopGoFail.MatchString(line) {
+			continue
+		}
+		diagnostic := ledgerDiagnostic.MatchString(line)
+		if diagnostic && ledgerRemark.MatchString(line) {
+			continue
+		}
+		linker := ledgerLinker.MatchString(line) && !strings.Contains(line, ": warning: ")
+		if linker || diagnostic || loopEntErrLine.MatchString(line) {
+			broken = broken || linker || diagnostic || ledgerOpensError.MatchString(line)
 			add(line, strings.TrimSpace(ledgerRustCode.FindString(line)+" "+loopNorm(line)))
 			place = true
 		}
 	}
-	return lines, sample
+	return lines, sample, broken
+}
+
+// ledgerEnds is the start and the end of a text, where a harness puts its own
+// words about a call.
+func ledgerEnds(text string) string {
+	if len(text) <= 1000 {
+		return text
+	}
+	return text[:500] + "\n" + text[len(text)-500:]
 }
 
 // ledgerExit says how a call ended. known is false when the harness does not
@@ -98,7 +135,7 @@ func ledgerExit(host, event string, call liveLoopCall) (failed, known bool) {
 		return m[1] != "0", true
 	}
 	if host == HostClaude && event == "post_tool_batch" {
-		return false, !ledgerUnfinished.MatchString(liveLoopSample(call.output))
+		return false, !ledgerUnfinished.MatchString(ledgerEnds(call.output))
 	}
 	return false, false
 }
@@ -124,10 +161,10 @@ func ledgerOf(env Envelope, call liveLoopCall) (ledgerCall, bool) {
 	if !known {
 		return ledgerCall{}, false
 	}
-	lines, sample := ledgerEvidence(call.output)
+	lines, sample, broken := ledgerEvidence(call.output)
 	if !failed {
 		// `build | tail` exits 0 for a failed build: neither a pass nor a failure.
-		return ledgerCall{attempt: command, passed: true}, len(lines) == 0
+		return ledgerCall{attempt: command, passed: true}, !broken
 	}
 	if len(lines) == 0 {
 		return ledgerCall{}, false
