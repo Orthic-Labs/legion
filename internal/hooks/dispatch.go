@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/state"
@@ -32,6 +33,7 @@ type DispatchDependencies struct {
 	Failures    *FailureRecorder // Separate user database, never the repository store.
 	ProjectRoot string
 	Home        string // The user's home; its .legion folder holds user-level logs.
+	Updated     string // Context for the first prompt a session sends after an update.
 	Notice      string // One visible message added to this dispatch's result.
 	Now         int64
 	Config      map[string]any
@@ -144,6 +146,9 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 		result, runErr = RunGeneric(runCtx, env, deps.Disabled, handler)
 	}
 
+	if deps.Updated != "" {
+		result.Context = strings.TrimPrefix(result.Context+"\n"+deps.Updated, "\n")
+	}
 	if deps.Notice != "" {
 		if result.UserMessage != "" {
 			result.UserMessage += "\n"

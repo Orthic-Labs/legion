@@ -10,7 +10,7 @@ import (
 // HostStep is one planned or executed action.
 type HostStep struct {
 	Host     string   `json:"host"`
-	Kind     string   `json:"kind"` // command | edit | skip
+	Kind     string   `json:"kind"` // command | edit | write | remove | skip
 	Argv     []string `json:"argv,omitempty"`
 	File     string   `json:"file,omitempty"`
 	Status   string   `json:"status"` // planned | ok | tolerated | failed | skipped
@@ -70,7 +70,16 @@ func RunHostOperation(specs []HostSpec, env HostEnv, op string, opts HostOperati
 		steps := planHost(spec, env, op, before, covered)
 		bad := false
 		if opts.Confirm {
+			var codexBefore []string
+			if spec.Probe.Kind == ProbeCodexConfig {
+				codexBefore = subdirectoryNames(env.ConfigPath(spec.Probe.Directory))
+			}
 			steps, bad = applyHostSteps(spec, env, steps)
+			if len(codexBefore) > 0 && !bad && op != OpUninstall {
+				if err := forwardOpenCodexSessions(spec, env, codexBefore); err != nil {
+					result.Problems = append(result.Problems, "codex: open sessions of an earlier release lose their hooks: "+err.Error())
+				}
+			}
 			failed = failed || bad
 		}
 		result.Steps = append(result.Steps, steps...)
@@ -87,7 +96,9 @@ func RunHostOperation(specs []HostSpec, env HostEnv, op string, opts HostOperati
 	}
 	result.Hosts = HostStatuses(selected, env)
 	if opts.Confirm && op != OpUninstall {
-		if result.Problems = unconfirmedHosts(result.Steps, result.Hosts); len(result.Problems) > 0 {
+		unconfirmed := unconfirmedHosts(result.Steps, result.Hosts)
+		result.Problems = append(result.Problems, unconfirmed...)
+		if len(unconfirmed) > 0 {
 			result.Status = "failed"
 		}
 	}
@@ -107,7 +118,7 @@ func recordedVersionStale(h HostStatus) bool {
 func unconfirmedHosts(steps []HostStep, after []HostStatus) []string {
 	ran := map[string]bool{}
 	for _, s := range steps {
-		if s.Kind == "command" && s.Status == "ok" {
+		if (s.Kind == "command" || s.Kind == "write") && s.Status == "ok" {
 			ran[s.Host] = true
 		}
 	}
@@ -183,6 +194,15 @@ func planHost(spec HostSpec, env HostEnv, op string, before HostStatus, covered 
 			return skip("registration is shared with " + spec.SharesStoreWith + ", which this run already handled")
 		}
 		return skip("reads the plugin store of " + spec.SharesStoreWith + " and has no registration command of its own; register " + spec.SharesStoreWith)
+	}
+	if spec.OwnedFile != nil {
+		switch {
+		case op == OpUninstall && before.State == StateAbsent, op != OpUninstall && before.State == StateCurrent:
+			return skip("nothing to do in state " + before.State)
+		case op == OpUninstall:
+			return []HostStep{{Host: spec.ID, Kind: "remove", File: spec.OwnedFile.Rel, Status: "planned"}}
+		}
+		return []HostStep{{Host: spec.ID, Kind: "write", File: spec.OwnedFile.Rel, Status: "planned", Detail: "start Legion's hooks from the stable current"}}
 	}
 	var wanted []HostCommand
 	switch op {
@@ -283,6 +303,16 @@ func applyHostSteps(spec HostSpec, env HostEnv, steps []HostStep) ([]HostStep, b
 						s.Detail = strings.TrimSpace(s.Detail + " " + res.Err.Error())
 					}
 				}
+			}
+		case "write", "remove":
+			apply := removeOwnedFile
+			if s.Kind == "write" {
+				apply = writeOwnedFile
+			}
+			err := apply(spec, env)
+			s.Status = "ok"
+			if err != nil {
+				s.Status, s.Detail, failed = "failed", err.Error(), true
 			}
 		case "edit":
 			if strayDone {

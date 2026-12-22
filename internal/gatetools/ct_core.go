@@ -13,7 +13,7 @@ import (
 
 // Contract-runner constants (contracts/tools/contract_tests.py).
 var (
-	ctHarnesses  = []string{"claude", "codex", "agy", "muse", "coderight"}
+	ctHarnesses  = []string{"claude", "codex", "agy", "muse", "coderight", "grok"}
 	ctEvents     = []string{"session_start", "prompt", "pre_tool", "post_tool", "post_tool_batch", "stop", "pre_compact", "post_compact", "subagent_start", "model_switch"}
 	ctToolKinds  = []string{"shell", "edit", "write", "patch", "web", "mcp", "other", "none"}
 	ctEditOps    = []string{"edit", "write", "add", "update", "delete"}

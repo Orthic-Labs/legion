@@ -19,9 +19,10 @@ const (
 	HostAgy       = "agy"
 	HostMuse      = "muse"
 	HostCodeRight = "coderight"
+	HostGrok      = "grok"
 )
 
-var knownHosts = []string{HostClaude, HostCodex, HostAgy, HostMuse, HostCodeRight}
+var knownHosts = []string{HostClaude, HostCodex, HostAgy, HostMuse, HostCodeRight, HostGrok}
 
 var hookNames = []string{
 	"session_start", "prompt", "pre_invocation", "pre_tool", "post_tool", "post_web", "post_tool_batch", "post_batch", "stop",
@@ -35,8 +36,8 @@ var eventAliases = map[string]string{
 }
 
 var (
-	shellTools = map[string]bool{"bash": true, "shell": true, "run_command": true, "exec_command": true, "local_shell": true, "run_shell_command": true, "powershell": true, "shell_command": true}
-	editTools  = map[string]bool{"edit": true, "multiedit": true, "edit_file": true, "notebookedit": true, "replace": true, "str_replace": true}
+	shellTools = map[string]bool{"bash": true, "shell": true, "run_command": true, "exec_command": true, "local_shell": true, "run_shell_command": true, "powershell": true, "shell_command": true, "run_terminal_command": true}
+	editTools  = map[string]bool{"edit": true, "multiedit": true, "edit_file": true, "notebookedit": true, "replace": true, "str_replace": true, "search_replace": true}
 	writeTools = map[string]bool{"write": true, "write_file": true, "create_file": true}
 	webTools   = map[string]bool{"webfetch": true, "websearch": true, "web_fetch": true, "web_search": true, "search_web": true}
 )
@@ -168,9 +169,15 @@ func DecodeEnvelope(host, hook string, input []byte) (Envelope, error) {
 	}
 	switch host {
 	case HostCodeRight:
-		decodeNative(&env, m)
+		if state == InputEmpty && codeRightByEnv() {
+			decodeCodeRightEnv(&env)
+		} else {
+			decodeNative(&env, m)
+		}
 	case HostAgy:
 		decodeAgy(&env, m)
+	case HostGrok:
+		decodeGeneric(&env, snakeKeys(m))
 	default:
 		decodeGeneric(&env, m)
 	}
@@ -193,6 +200,24 @@ func decodeObject(input []byte) (map[string]json.RawMessage, InputState) {
 		return empty, InputNotObject
 	}
 	return m, InputObject
+}
+
+// snakeKeys renames the camelCase keys Grok Build sends (sessionId, toolName) to
+// the names the other harnesses use.
+func snakeKeys(m map[string]json.RawMessage) map[string]json.RawMessage {
+	out := make(map[string]json.RawMessage, len(m))
+	for key, value := range m {
+		var name strings.Builder
+		for _, r := range key {
+			if r >= 'A' && r <= 'Z' {
+				name.WriteByte('_')
+				r += 'a' - 'A'
+			}
+			name.WriteRune(r)
+		}
+		out[name.String()] = value
+	}
+	return out
 }
 
 func decodeNative(env *Envelope, m map[string]json.RawMessage) {
@@ -260,7 +285,7 @@ func decodeGeneric(env *Envelope, m map[string]json.RawMessage) {
 			command := shellCommand(input)
 			tool.Command = &command
 		}
-		if event == "post_tool" && orString(m, "hook_event_name") == "PostToolUseFailure" {
+		if event == "post_tool" && (orString(m, "hook_event_name") == "PostToolUseFailure" || orString(m, "hook_event_name") == "post_tool_use_failure") {
 			text := orString(m, "error")
 			isError := true
 			tool.Failure = true

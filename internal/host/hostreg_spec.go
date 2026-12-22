@@ -34,10 +34,12 @@ const (
 	ProbeCodexConfig   = "codex-config"
 	ProbePluginCopy    = "plugin-copy"
 	ProbePiPackages    = "pi-packages"
+	ProbeOwnedFile     = "owned-file"
 
 	StrayClaudeNonUserScope = "claude-nonuser-scope"
 	StrayJSONDeadMCP        = "json-dead-mcp"
 	StrayPiLegacyPackage    = "pi-legacy-package"
+	StrayCodexDeadHook      = "codex-dead-hook"
 )
 
 // HostCommand is one argv template. {current}, {plugin} and {home} are
@@ -104,6 +106,8 @@ type HostSpec struct {
 	Uninstall []HostCommand
 	Probe     HostProbe
 	Stray     []HostStray
+	// OwnedFile replaces the commands for a harness that is registered by a file.
+	OwnedFile *HostFile
 }
 
 const (
@@ -149,6 +153,7 @@ func DefaultHosts() []HostSpec {
 		},
 		Probe: HostProbe{Kind: ProbeCodexConfig, File: ".codex/config.toml", Key: codexPluginKey, Marketplace: codexMarketplaceName,
 			Directory: ".codex/plugins/cache/" + codexMarketplaceName + "/legion", Fingerprint: []string{".codex-plugin/plugin.json", "core/hooks/codex.json", "hooks.json"}},
+		Stray: []HostStray{{Kind: StrayCodexDeadHook, File: ".codex/hooks.json"}},
 	}
 
 	agy := HostSpec{
@@ -199,7 +204,19 @@ func DefaultHosts() []HostSpec {
 		ManualReason: "Devin has no verified plugin registration command; Legion does not guess one",
 	}
 
-	return []HostSpec{claude, codex, cursor, pi, agy, devin, muse}
+	grok := HostSpec{
+		ID: "grok", DisplayName: "Grok Build", Mechanism: "grok-user-hooks", Aliases: []string{"grok-build"},
+		Binary: "grok", ConfigDirs: []string{".grok"},
+		OwnedFile: &HostFile{Rel: ".grok/hooks/legion.json", Content: grokHooks},
+		Probe:     HostProbe{Kind: ProbeOwnedFile, File: ".grok/hooks/legion.json"},
+	}
+	coderight := HostSpec{
+		ID: "coderight", DisplayName: "CodeRight", Mechanism: "coderight-user-config",
+		Binary: "coderight", ConfigDirs: []string{".coderight"},
+		OwnedFile: &HostFile{Rel: ".coderight/config.toml", Content: codeRightHooks, Without: codeRightWithout, Same: codeRightSame},
+		Probe:     HostProbe{Kind: ProbeOwnedFile, File: ".coderight/config.toml"},
+	}
+	return []HostSpec{claude, codex, cursor, pi, agy, devin, muse, grok, coderight}
 }
 
 // claudeStoreHost describes a harness that uses Claude Code's plugin store

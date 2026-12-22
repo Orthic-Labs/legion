@@ -46,7 +46,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	project := fs.String("project", "", "project root (defaults to current directory)")
 	common := fs.String("common-dir", "", "optional shared repository state directory")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 2 {
-		fmt.Fprintln(stderr, "usage: legion hook [--timeout duration] [--home path] [--project path] [--common-dir path] <claude|codex|agy|muse|coderight> <event>\n       legion hook identity")
+		fmt.Fprintln(stderr, "usage: legion hook [--timeout duration] [--home path] [--project path] [--common-dir path] <claude|codex|agy|muse|coderight|grok> <event>\n       legion hook identity")
 		return 2
 	}
 	if *timeout <= 0 {
@@ -83,6 +83,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// A host reports its own working directory (agy runs hooks in the plugin
 	// directory), so the project comes from the payload unless --project says
 	// otherwise. The payload is read once here and handed on unchanged.
+	if hooks.EventInEnvironment(fs.Arg(0)) {
+		stdin = nil
+	}
 	projectUnavailable := false
 	if !explicitProject && stdin != nil {
 		raw, readErr := hooks.ReadHostInput(ctx, stdin)

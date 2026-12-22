@@ -17,7 +17,7 @@ func NormalizedEditPaths(env Envelope, projectRoot string) ([]string, error) {
 	if strings.TrimSpace(projectRoot) == "" {
 		return nil, errors.New("hooks: empty project root")
 	}
-	if env.Host == HostCodeRight {
+	if env.Host == HostCodeRight && env.Native != nil {
 		if env.Tool != nil && env.Tool.Kind == "shell" {
 			return nil, nil
 		}

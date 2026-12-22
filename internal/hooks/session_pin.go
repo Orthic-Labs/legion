@@ -154,7 +154,10 @@ func ResolveSessionPin(ctx context.Context, db *sql.DB, env Envelope, exe string
 	if db == nil || env.Session == "" || env.Session == "default" {
 		return SessionPin{}, false
 	}
-	if env.Event == "session_start" && env.Source != "resume" && env.Source != "compact" {
+	// A session start and a prompt carry this release's rules to the session, so
+	// from there on this release decides. Only the rest of a turn that began
+	// under older rules is answered by the release that gave them.
+	if env.Event == "session_start" || env.Event == "prompt" {
 		return SessionPin{}, false
 	}
 	self, pins := sessionPinCandidates(exe)

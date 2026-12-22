@@ -65,6 +65,9 @@ func updatePublisher(t *testing.T, base string) func(tree string) []string {
 	server := httptest.NewServer(http.FileServer(http.Dir(site)))
 	t.Cleanup(server.Close)
 	t.Setenv("LEGION_RELEASE_BASE", server.URL)
+	// An update looks for Claude Code profiles under the home folder.
+	t.Setenv("HOME", filepath.Join(base, "home"))
+	t.Setenv("USERPROFILE", filepath.Join(base, "home"))
 	t.Setenv("LEGION_RELEASE", "")
 	t.Setenv("LEGION_VERSION", "")
 	return func(tree string) []string {

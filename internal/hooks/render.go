@@ -13,9 +13,14 @@ func Render(host, event string, decision HookResult) (string, error) {
 	event = CanonicalEvent(event)
 	switch host {
 	case HostCodeRight:
+		if codeRightByEnv() {
+			return renderCodeRightEnv(d)
+		}
 		return dumpHook(d)
 	case HostClaude:
 		return renderClaude(event, d)
+	case HostGrok:
+		return renderGrok(event, d)
 	case HostAgy:
 		return renderAgy(event, d)
 	default:

@@ -89,11 +89,7 @@ func liveSessionStartCfg(ctx context.Context, stores liveSessionStores, env Enve
 	if env.Host == HostCodex || env.Host == HostAgy {
 		lines = append(lines, "gate.rules: a command that matches this repository's gate.rules needs the user's OK; the user runs `legion guard approve <key>` in their own terminal, then you retry.")
 	}
-	rules := make([]string, len(sessionRules))
-	for i, r := range sessionRules {
-		rules[i] = fmt.Sprintf("(%d) %s", i+1, r)
-	}
-	text := strings.Join(append(lines, "rules: "+strings.Join(rules, " ")), "\n")
+	text := strings.Join(append(lines, sessionRulesLine()), "\n")
 	if lifecycle.SignerMode(cfg) == "unsigned" {
 		text += "\n" + lifecycle.UnsignedNotice
 	}

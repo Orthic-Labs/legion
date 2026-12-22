@@ -449,7 +449,7 @@ func liveEditGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 	// Structure and ambiguity checks stay fail-closed: a malformed edit call is
 	// an error, never an allow.
 	var edits []hgEdit
-	if env.Host == HostCodeRight {
+	if env.Host == HostCodeRight && env.Native != nil {
 		if env.Tool != nil && env.Tool.Kind == "shell" {
 			return HookResult{}, nil
 		}

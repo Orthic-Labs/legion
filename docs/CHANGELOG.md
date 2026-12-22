@@ -2,6 +2,23 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.17] — 2026-12-22
+
+- Update: an open session moves to the installed Legion at its next message, in every harness; no restart and
+  no command. That message carries the new rules. The turn that was running during the update finishes on the
+  release it began with.
+- Update: every Claude Code profile under the home folder is found and registered, not only the ones Legion
+  was set up in. A profile Legion was uninstalled from stays without it.
+- Codex: an open session keeps its hooks after an update; before, Codex deleted the folder they ran from.
+  Setup also empties the hook entries an early Legion wrote to `~/.codex/hooks.json`, whose program is gone,
+  and leaves the approvals of other hooks as they are. It says when Codex is holding Legion's hooks back until they are approved in `/hooks`.
+- CodeRight: setup registers Legion's hooks in the user's `config.toml`, and Legion reads the events CodeRight
+  gives a hook. It checks shell commands there, not file edits: CodeRight refuses an edit too large to hand to
+  a hook.
+- Grok Build: setup registers Legion's hooks. Grok can refuse a tool call; it gives a hook no way to send rules.
+- Run records: a build started from one repository's session in another repository's checkout is judged on the
+  intent recorded in that checkout. Before, it was always refused.
+
 ## [1.0.16] — 2026-12-22
 
 - Audit: `legion audit tools fetch` downloads the pinned Biome and Oxlint, checks them against their pins and

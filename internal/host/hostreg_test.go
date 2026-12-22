@@ -736,7 +736,7 @@ func TestDefaultHostsListIsConsistent(t *testing.T) {
 		}
 		seen[s.ID] = true
 		if s.ManualReason == "" {
-			if s.Binary == "" || len(s.Install) == 0 || len(s.Refresh) == 0 || len(s.Uninstall) == 0 {
+			if s.Binary == "" || s.OwnedFile == nil && (len(s.Install) == 0 || len(s.Refresh) == 0 || len(s.Uninstall) == 0) {
 				t.Errorf("%s lacks a binary or an install, refresh or uninstall step", s.ID)
 			}
 			if _, ok := hostProbes[s.Probe.Kind]; !ok {

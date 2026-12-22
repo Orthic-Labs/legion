@@ -45,28 +45,31 @@ func TestResolveSessionPin(t *testing.T) {
 	started("on-unknown", "dddd", "assets-1")
 	started("no-digest", "", "")
 
-	prompt := func(session string) Envelope { return Envelope{Session: session, Host: "claude", Event: "prompt"} }
-	if pin, ok := ResolveSessionPin(ctx, db, prompt("on-older"), exe); !ok || pin.Slot != "older" || pin.Program != older || pin.Version != "1.0.1" || pin.Current != "1.0.3" || pin.PluginRoot != filepath.Join(root, "older", "plugin") {
+	tool := func(session string) Envelope { return Envelope{Session: session, Host: "claude", Event: "pre_tool"} }
+	if pin, ok := ResolveSessionPin(ctx, db, tool("on-older"), exe); !ok || pin.Slot != "older" || pin.Program != older || pin.Version != "1.0.1" || pin.Current != "1.0.3" || pin.PluginRoot != filepath.Join(root, "older", "plugin") {
 		t.Fatalf("a session two releases back: %+v %v", pin, ok)
 	}
-	if pin, ok := ResolveSessionPin(ctx, db, prompt("on-previous"), exe); !ok || pin.Slot != "previous" {
+	if pin, ok := ResolveSessionPin(ctx, db, tool("on-previous"), exe); !ok || pin.Slot != "previous" {
 		t.Fatalf("a session one release back: %+v %v", pin, ok)
 	}
 	for _, session := range []string{"on-current", "on-unknown", "no-digest", "never-started", "default", ""} {
-		if pin, ok := ResolveSessionPin(ctx, db, prompt(session), exe); ok {
+		if pin, ok := ResolveSessionPin(ctx, db, tool(session), exe); ok {
 			t.Fatalf("session %q must run the current release, got %+v", session, pin)
 		}
 	}
-	if _, ok := ResolveSessionPin(ctx, db, Envelope{Session: "on-older", Event: "session_start", Source: "startup"}, exe); ok {
-		t.Fatal("a session start is answered by the current release")
+	for _, env := range []Envelope{
+		{Session: "on-older", Event: "session_start", Source: "startup"},
+		{Session: "on-older", Event: "session_start", Source: "resume"},
+		{Session: "on-older", Event: "prompt"},
+	} {
+		if pin, ok := ResolveSessionPin(ctx, db, env, exe); ok {
+			t.Fatalf("%s %s is answered by the installed release, got %+v", env.Event, env.Source, pin)
+		}
 	}
-	if _, ok := ResolveSessionPin(ctx, db, Envelope{Session: "on-older", Event: "session_start", Source: "resume"}, exe); !ok {
-		t.Fatal("a resumed session stays on its release")
-	}
-	if _, ok := ResolveSessionPin(ctx, db, prompt("on-older"), filepath.Join(root, "checkout", "dist", "lg-hook")); ok {
+	if _, ok := ResolveSessionPin(ctx, db, tool("on-older"), filepath.Join(root, "checkout", "dist", "lg-hook")); ok {
 		t.Fatal("a program outside current/bin never hands a session on")
 	}
-	if _, ok := ResolveSessionPin(ctx, nil, prompt("on-older"), exe); ok {
+	if _, ok := ResolveSessionPin(ctx, nil, tool("on-older"), exe); ok {
 		t.Fatal("no database, no pin")
 	}
 	var rows int
@@ -76,7 +79,7 @@ func TestResolveSessionPin(t *testing.T) {
 	if err := os.Remove(older); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := ResolveSessionPin(ctx, db, prompt("on-older"), exe); ok {
+	if _, ok := ResolveSessionPin(ctx, db, tool("on-older"), exe); ok {
 		t.Fatal("a release whose program is gone is not started")
 	}
 }
@@ -111,12 +114,12 @@ func TestSessionPinRunsTheHookSubcommandOfAOneProgramReleaseAndTheHookProgramOfA
 			t.Fatal(err)
 		}
 	}
-	prompt := func(session string) Envelope { return Envelope{Session: session, Host: "claude", Event: "prompt"} }
-	pin, ok := ResolveSessionPin(ctx, db, prompt("on-previous"), exe)
+	tool := func(session string) Envelope { return Envelope{Session: session, Host: "claude", Event: "pre_tool"} }
+	pin, ok := ResolveSessionPin(ctx, db, tool("on-previous"), exe)
 	if !ok || pin.Program != one || len(pin.Lead) != 1 || pin.Lead[0] != "hook" {
 		t.Fatalf("a release that is one program runs through its hook subcommand: %+v %v", pin, ok)
 	}
-	pin, ok = ResolveSessionPin(ctx, db, prompt("on-older"), exe)
+	pin, ok = ResolveSessionPin(ctx, db, tool("on-older"), exe)
 	if !ok || pin.Program != earlier || len(pin.Lead) != 0 {
 		t.Fatalf("a release with a hook program of its own runs that program as it did: %+v %v", pin, ok)
 	}

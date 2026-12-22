@@ -362,6 +362,101 @@ func (m *machineRun) turn(claude, repo, prompt string, extra ...string) (machine
 	return got, ""
 }
 
+// machineSession is one Claude Code process that stays open across an upgrade.
+type machineSession struct {
+	cmd    *exec.Cmd
+	cancel context.CancelFunc
+	stdin  io.WriteCloser
+	turns  chan machineTurn
+	wait   time.Duration
+	closed bool
+	// session is the id Claude Code gave the session with its first result.
+	session string
+}
+
+func (m *machineRun) open(claude, repo string) (*machineSession, error) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cmd := exec.CommandContext(ctx, claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose")
+	cmd.Dir = repo
+	cmd.Env = m.env
+	cmd.WaitDelay = 5 * time.Second
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		cancel()
+		return nil, err
+	}
+	s := &machineSession{cmd: cmd, cancel: cancel, stdin: stdin, turns: make(chan machineTurn, 16), wait: m.opts.Wait}
+	go func() {
+		defer close(s.turns)
+		lines := json.NewDecoder(stdout)
+		for {
+			var line struct {
+				Type string `json:"type"`
+				machineTurn
+			}
+			if lines.Decode(&line) != nil {
+				return
+			}
+			if line.Type == "result" {
+				s.turns <- line.machineTurn
+			}
+		}
+	}()
+	return s, nil
+}
+
+// ask sends one prompt and waits for its result. A result that reports an error
+// is still a result: the session is open and its hooks have run.
+func (s *machineSession) ask(prompt string) error {
+	raw, err := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": prompt}})
+	if err != nil {
+		return err
+	}
+	if _, err := s.stdin.Write(append(raw, '\n')); err != nil {
+		return err
+	}
+	select {
+	case turn, ok := <-s.turns:
+		if !ok {
+			return errors.New("the session ended")
+		}
+		if s.session == "" {
+			s.session = turn.Session
+		}
+		return nil
+	case <-time.After(s.wait):
+		return fmt.Errorf("no result after %s", s.wait)
+	}
+}
+
+func (s *machineSession) close() {
+	if s.closed {
+		return
+	}
+	s.closed = true
+	_ = s.stdin.Close()
+	// A child of the session may hold its output open; Wait closes this end.
+	limit := time.After(10 * time.Second)
+	for open := true; open; {
+		select {
+		case _, open = <-s.turns:
+		case <-limit:
+			open = false
+		}
+	}
+	s.cancel()
+	_ = s.cmd.Wait()
+}
+
 func (m *machineRun) read(repo string) []string {
 	out, _, _ := m.exec(time.Minute, m.opts.Work, "", machineProgram(m.current, "legion"), "doctor", "qualify", "--read", repo)
 	var lines []string
@@ -449,7 +544,7 @@ func machineTree(repo, bin, out string, run CommandRunner) (AssembleResult, erro
 	return AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: bin, Out: out, Force: true})
 }
 
-func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, error) {
+func QualifyMachine(opts MachineOptions, run CommandRunner) (report MachineReport, failure error) {
 	repo, err := filepath.Abs(opts.RepoRoot)
 	if err != nil || opts.RepoRoot == "" {
 		return MachineReport{}, fmt.Errorf("qualify-machine: a repository root is required")
@@ -513,7 +608,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 
 	claude, err := exec.LookPath("claude")
 	if err != nil {
-		for _, name := range []string{"Claude Code reads the plugin in place", "a live Claude Code session calls the installed hook", "the skill listing is inside its budget (E14-78)", "a running session keeps its release across an upgrade (E14-87)"} {
+		for _, name := range []string{"Claude Code reads the plugin in place", "a live Claude Code session calls the installed hook", "the skill listing is inside its budget (E14-78)", "an open session moves to the new release at its next prompt (E14-87)"} {
 			m.add(name, machineNotRun, "claude is not on PATH")
 		}
 		return m.report, nil
@@ -560,12 +655,19 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 	} else {
 		m.add("a live Claude Code session calls the installed hook", machinePass, strings.Join(lines, " | ")+note)
 	}
+	const moved = "an open session moves to the new release at its next prompt (E14-87)"
+	defer func() {
+		for _, c := range m.report.Checks {
+			if c.Name == moved {
+				return
+			}
+		}
+		m.add(moved, machineNotRun, "an earlier step did not finish")
+		report = m.report
+	}()
 	if turnErr != "" {
 		m.add("the skill listing is inside its budget (E14-78)", machineNotRun, "the model turn did not finish")
-		m.add("a running session keeps its release across an upgrade (E14-87)", machineNotRun, "the model turn did not finish")
-		return m.report, nil
-	}
-	if raw, err := os.ReadFile(debug); err != nil {
+	} else if raw, err := os.ReadFile(debug); err != nil {
 		m.add("the skill listing is inside its budget (E14-78)", machineNotRun, "no debug log was written: "+err.Error())
 	} else if at := bytes.Index(raw, []byte("Skill listing over budget")); at >= 0 {
 		line := raw[at:]
@@ -577,51 +679,57 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 		m.add("the skill listing is inside its budget (E14-78)", machinePass, fmt.Sprintf("no \"Skill listing over budget\" line in %d bytes of debug log", len(raw)))
 	}
 
-	const pinned = "a running session keeps its release across an upgrade (E14-87)"
 	next := machineNextVersion(built.ReleaseVersion)
 	variant := filepath.Join(opts.Work, "variant")
 	_ = os.RemoveAll(variant)
 	variantTree := filepath.Join(variant, "Orthic Labs", "Legion", "current")
 	if err := machineVariantSource(repo, filepath.Join(variant, "src"), built.ReleaseVersion, next, run); err != nil {
-		m.add(pinned, machineFail, "the second build's source: "+err.Error())
+		m.add(moved, machineFail, "the second build's source: "+err.Error())
 		return m.report, nil
 	}
 	if err := machineRegenerate(filepath.Join(variant, "src")); err != nil {
-		m.add(pinned, machineNotRun, err.Error())
+		m.add(moved, machineNotRun, err.Error())
 		return m.report, nil
 	}
 	if _, err := machineTree(filepath.Join(variant, "src"), filepath.Join(variant, "bin"), variantTree, run); err != nil {
-		m.add(pinned, machineFail, "the second build: "+err.Error())
+		m.add(moved, machineFail, "the second build: "+err.Error())
 		return m.report, nil
 	}
 	variantTag, err := machinePublish(site, variantTree)
 	if err != nil {
-		m.add(pinned, machineFail, "the second build could not be published: "+err.Error())
+		m.add(moved, machineFail, "the second build could not be published: "+err.Error())
+		return m.report, nil
+	}
+	open, err := m.open(claude, live)
+	if err != nil {
+		m.add(moved, machineFail, "the open session: "+err.Error())
+		return m.report, nil
+	}
+	defer open.close()
+	// The proof is what the hooks recorded, and a prompt's hooks run before the
+	// model is called, so a machine without a Claude login can be qualified too.
+	if err := open.ask("Reply with the single word again."); err != nil || open.session == "" {
+		m.add(moved, machineNotRun, fmt.Sprintf("the open session gave no result: %v", err))
 		return m.report, nil
 	}
 	upgraded, detail := m.update(variantTree, "--release", variantTag)
 	if !upgraded.registered() {
-		m.add(pinned, machineFail, "the upgrade to "+next+": "+detail)
+		m.add(moved, machineFail, "the upgrade to "+next+": "+detail)
 	} else {
-		second, turnErr := m.turn(claude, live, "Reply with the single word again.", "--resume", first.Session)
-		want := fmt.Sprintf("session %s: kept on release %s (previous) after the upgrade to %s", first.Session, built.ReleaseVersion, next)
-		var kept string
-		lines = m.read(live)
+		turnErr := open.ask("Reply with the single word again.")
+		lines := m.read(live)
+		var proof string
 		for _, line := range lines {
-			if strings.Contains(line, want) {
-				kept = line
+			if strings.Contains(line, open.session) && strings.Contains(line, "runtime "+next+" ") && strings.Contains(line, "plugin "+next+" ") && strings.HasSuffix(line, ", match") {
+				proof = line
 			}
 		}
-		switch {
-		case turnErr != "":
-			m.add(pinned, machineFail, "the resumed turn did not finish: "+turnErr)
-		case second.Session != first.Session:
-			m.add(pinned, machineFail, fmt.Sprintf("the resumed turn ran as session %s, not %s", second.Session, first.Session))
-		case kept == "":
-			m.add(pinned, machineFail, "no line \""+want+"\". Read back: "+strings.Join(lines, " | "))
-		default:
-			m.add(pinned, machinePass, kept)
+		if turnErr != nil || proof == "" {
+			m.add(moved, machineFail, fmt.Sprintf("turn: %v. No line of session %s on %s. Read back: %s", turnErr, open.session, next, strings.Join(lines, " | ")))
+		} else {
+			m.add(moved, machinePass, proof)
 		}
+		open.close()
 		restored, detail := m.update(m.current, "--rollback", "--discard")
 		nowVersion, _ := machineRelease(m.current)
 		_, afterID := machineRelease(filepath.Join(filepath.Dir(m.current), "previous"))

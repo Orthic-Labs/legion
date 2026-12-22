@@ -25,6 +25,8 @@ type HostStatus struct {
 	Evidence         []string       `json:"evidence,omitempty"`
 	Stray            []StrayFinding `json:"stray,omitempty"`
 	Reason           string         `json:"reason,omitempty"`
+	// Notice is what the user has to do before the harness runs the hooks.
+	Notice string `json:"notice,omitempty"`
 }
 
 type hostProbeResult struct {
@@ -34,6 +36,7 @@ type hostProbeResult struct {
 	RecordedVersion string
 	Stale           bool
 	Evidence        []string
+	Notice          string
 	Err             error
 }
 
@@ -44,6 +47,7 @@ var hostProbes = map[string]hostProbeFunc{
 	ProbeCodexConfig:   probeCodexConfig,
 	ProbePluginCopy:    probePluginCopy,
 	ProbePiPackages:    probePiPackages,
+	ProbeOwnedFile:     probeOwnedFile,
 }
 
 // ProbeHost reads a host's registration state from its own files.
@@ -80,7 +84,7 @@ func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 	}
 	res := probe(spec, env)
 	st.Scope, st.InstalledVersion, st.RecordedVersion = res.Scope, res.Version, res.RecordedVersion
-	st.RecordsVersion = spec.Probe.RecordsVersion
+	st.RecordsVersion, st.Notice = spec.Probe.RecordsVersion, res.Notice
 	st.Evidence = append(st.Evidence, res.Evidence...)
 	switch {
 	case res.Err != nil:
@@ -209,7 +213,7 @@ func probeCodexConfig(spec HostSpec, env HostEnv) hostProbeResult {
 		r.Evidence = append(r.Evidence, spec.Probe.Key+" is installed but disabled")
 		return r
 	}
-	r.Registered, r.Scope = true, "user"
+	r.Registered, r.Scope, r.Notice = true, "user", codexHookNotice(text)
 	if mp, ok := tomlTableScan(text, "marketplaces", spec.Probe.Marketplace); !ok {
 		r.Stale = true
 		r.Evidence = append(r.Evidence, "marketplace "+spec.Probe.Marketplace+" is not configured")

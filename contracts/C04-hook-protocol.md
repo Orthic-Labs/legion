@@ -12,7 +12,7 @@ Every harness payload becomes one event (`DecodeEnvelope` in `internal/hooks/env
 | Field | Type | Rule |
 | --- | --- | --- |
 | `v` | integer | Required. `1`. |
-| `harness` | enum | Required. `claude`, `codex`, `agy`, `muse`, `coderight`. |
+| `harness` | enum | Required. `claude`, `codex`, `agy`, `muse`, `coderight`, `grok`. |
 | `event` | enum | Required. One of the names in the next table. |
 | `session` | string | Required. Matches `[A-Za-z0-9_-]{1,40}` after stripping other characters; `default` when the payload has none (`tl.session_id`). |
 | `cwd` | string | Required. The payload's `cwd`, with `/` separators. Never the process cwd (agy runs hooks in the plugin directory). |
@@ -116,7 +116,7 @@ The Python `harness.render(harness, event, decision) -> (stdout_text, exit_code)
 | `muse` | as Codex, `ask` works | as Codex | as Codex | as Codex |
 | `coderight` | the decision object itself, as JSON | the decision object | the decision object | the decision object |
 
-`coderight` sends the normalized event itself and `normalize` is the identity for it.
+`coderight` may send the normalized event itself on stdin, and `normalize` is the identity for it; CodeRight as built gives the event in variables (22R-4).
 
 ## Shape: module interface
 
@@ -277,7 +277,7 @@ At `pre_tool`, for a submission of kind `K` in repository `R`:
 3. A failure is a result whose `result` is `fail`: a refusal (`code` present, `status` `refused`), a signal, or an exit not `0`, whatever the error. A cancelled result is `unknown`, not a failure (defined here). A broker status `TIMED_OUT` is a failure (defined here).
 4. If the latest result for `(R, K)` is a failure, no `run_records` row of type `after_failure` has `status` `accepted` for that run, and no `run_halt_reset` event (written by the owner's `guard.reset_failures`, C08) has a `last_run_id` at or above that run, return `deny`, code `run_halt`, with the missing items named. The scope is `(R, K)` only: a failure of kind `compile` does not halt kind `check`.
 5. Every accepted static-class after-failure record for `(R, K)` names a scan that joins every later request: the current commit's R0 verdict must list each such scan as `pass`. Otherwise `deny`, code `run_halt` (defined here).
-6. R1: the submission must match an unconsumed `run_records` row of type `intent` for `(R, K)` and the current commit, with a purpose from `compile`, `package`, `install`, `app-behaviour`, `cache`. Otherwise `deny`, code `run_halt`. The intent is consumed by the submission.
+6. R1: the submission must match an unconsumed `run_records` row of type `intent` for `(R, K)` and the current commit, with a purpose from `compile`, `package`, `install`, `app-behaviour`, `cache`. Otherwise `deny`, code `run_halt`. The intent is consumed by the submission. `R` is the repository of the checkout the command runs in after any leading `cd`, and its own store is read and written, not the session's; a store that does not open is a `deny`.
 7. On `allow`, in one transaction insert the `runs` row (C14) with `status` `submitted`, `source` `submission`, the kind, `repo_key`, `commit_sha` (`HEAD`), `tree` (`worktree_tree`), `request_digest` (sha256 of the command text, a NUL and `commit_sha`, hex), `nonce` (the value after `--nonce` when the command line has one, otherwise null until the receipt supplies it), `dedupe_key`, `session` and `submitted_at`. `job_id` stays null until the broker's `requestId` is seen. A denial writes no `runs` row, only an `events` row of kind `run_halt_deny` (C14).
 
 The `run_halt` and `dedupe` denials are Legion's own. They are `events` rows. `runs.status` `refused` is only a broker or check-app refusal that printed a code.
@@ -415,7 +415,7 @@ Wiring, taken from tightloop's `hooks/hooks.json`, `hooks/codex.json` and `hooks
 | | `PreToolUse`, `PostToolUse` | `run_command\|write_file\|edit_file` | `pre_tool`, `post_tool` | 8 |
 | | `Stop` | none | `stop` | 20 |
 | Muse, `.muse-plugin/plugin.json` | one `sh core/hooks/legion-hook muse <event>` entry per event, no matchers; the hook filters by tool (the Python shims `core/hooks/muse/*.py` were retired on 18 December 2026) | | | |
-| CodeRight | native: calls `legion hook coderight <event>` (`core/hooks/run.py` and the import of `core` were retired on 18 December 2026, C13) | | | |
+| CodeRight | calls `legion hook coderight <event>` from the hooks setup writes (22R-4) (`core/hooks/run.py` and the import of `core` were retired on 18 December 2026, C13) | | | |
 
 ## Shape: one owner per rule
 
@@ -775,3 +775,16 @@ Review of `main` found that every hook of `core/hooks/codex.json` was registered
 - 21U-1 (amends 15P-20 of C10 as far as it reached the hooks; owner's ruling of 21 December 2026). `legion update` installs only a published release, so the shell rule that held `legion update --from` and `legion update --confirm` to the owner now holds `legion update --rollback` alone: `--from` and `--confirm` no longer exist as options. A plain `legion update` is treated exactly as the rule set treated it before: it is not an owner-only command and no refusal or bypass is added for it. The session-start line names `legion update` (not `legion update --confirm`) as the command the user runs.
   - On Windows `legion update` hands off to a helper copy of the running program outside the installation, which downloads and installs the release (C10, 15R-39). No hook, installer or journey starts an install from a folder.
   - Adrian, 21 December 2026: "nah, remove ther side door, it was invented by a fucking agent and i dind't pay attention. wtf are these retarded fucking bypasses for?" "and why update confirm, just legion update should work" "don't worry, we will install it fresh on both machines, do what i ask. no exceptions" "we must never install from the workspace, i worked really hard on the separation between installed app and workspace".
+
+## Amendment of 22 December 2026: an open Claude session takes an update on reload
+- 22R-1 (by the owner's request of 22 December 2026; amends 15P-12, the last item of 15P-13 and E14-54). An open session moves to the installed release at its next prompt, in every harness and with no command. Every harness starts Legion's program for each event, so nothing has to be reloaded for the hooks to change.
+  - `prompt` and every `session_start`, a resume included, run the installed release. That prompt records a new `hook_identity` row and carries one line naming both releases and the rules of the new one, because no session start follows.
+  - The rest of a turn that began before the update stays on the release it began with, as 15P-12 says.
+  - Skills, agents and hook registrations are read by the harness itself. In Claude Code `/reload-plugins` loads new ones into an open session; other harnesses load them in the next session.
+  - Codex keeps its plugin copy in a folder named by the version and deletes the others on an install. Registration puts the launcher back in the folders of the five newest earlier releases, so an open Codex session still finds its hook program. None above the installed release is made, because Codex loads the highest; after a rollback an open Codex session needs a restart.
+  - Setup empties, in place, the entries of `~/.codex/hooks.json` that start `<current>/core/hooks/`, where no release keeps a program. The empty group stays, because Codex keys its approvals by position; measured with `hooks/list`.
+  - `xtask qualify-machine` upgrades the real build under an open Claude Code session and reads the move back.
+  - The identity is kept per repository. A session that changes repository in the middle of a turn that began after the update can run the older release there until its next prompt.
+- 22R-2. Grok Build (`grok`) reads Legion's skills through Claude Code's plugin folder and does not load its hooks. Setup writes `~/.grok/hooks/legion.json`, a file Legion owns whole. Grok sends camelCase keys and reads an answer for `pre_tool` only: `{"decision":"deny","reason":…}`. `ask` and `halt` are therefore given as `deny`, and no context, rules or output replacement reaches the model.
+- 22R-4. CodeRight runs a command hook with no input and gives the event in `CODERIGHT_HOOK_*` (`EVENT`, `SESSION`, `TOOL`, `ARGS_JSON`, `PROMPT`, `CONSECUTIVE_BLOCKS`). With `CODERIGHT_HOOK_EVENT` set and empty input, `legion hook coderight <event>` builds the event from them and answers with `decision` (`deny` or `ask` only; an `allow` would answer CodeRight's own approval), `reason`, `additionalContext`, `updatedOutput`, or `continue: false` with `stopReason`. Setup writes one marked block of `[[hooks.<Event>]]` tables into the user's `config.toml`, checks the result with a TOML parser and keeps a backup. CodeRight drops the marks when it saves a setting; the hooks are then found by their command. Only `shell` and `powershell` get a `pre_tool`, because CodeRight refuses a call whose arguments do not fit in the variable; edits are not checked. `PostToolUse` brings neither arguments nor result and is not registered. CodeRight reads the block when a session is made, so the first registration reaches new sessions.
+- 22R-3. An update refreshes every Claude Code profile it finds under the home folder (a folder with `sessions` or `projects` and a `.claude.json` in it or, for a `.claude` folder, beside it), and the recorded ones. A profile Legion was uninstalled from is not added again until `legion setup install` runs there.
