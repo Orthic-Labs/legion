@@ -116,7 +116,7 @@ The Python `harness.render(harness, event, decision) -> (stdout_text, exit_code)
 | `muse` | as Codex, `ask` works | as Codex | as Codex | as Codex |
 | `coderight` | the decision object itself, as JSON | the decision object | the decision object | the decision object |
 
-`coderight` sends the normalized event itself and `normalize` is the identity for it.
+`coderight` may send the normalized event itself on stdin, and `normalize` is the identity for it; CodeRight as built gives the event in variables (22R-4).
 
 ## Shape: module interface
 
@@ -415,7 +415,7 @@ Wiring, taken from tightloop's `hooks/hooks.json`, `hooks/codex.json` and `hooks
 | | `PreToolUse`, `PostToolUse` | `run_command\|write_file\|edit_file` | `pre_tool`, `post_tool` | 8 |
 | | `Stop` | none | `stop` | 20 |
 | Muse, `.muse-plugin/plugin.json` | one `sh core/hooks/legion-hook muse <event>` entry per event, no matchers; the hook filters by tool (the Python shims `core/hooks/muse/*.py` were retired on 18 December 2026) | | | |
-| CodeRight | native: calls `legion hook coderight <event>` (`core/hooks/run.py` and the import of `core` were retired on 18 December 2026, C13) | | | |
+| CodeRight | calls `legion hook coderight <event>` from the hooks setup writes (22R-4) (`core/hooks/run.py` and the import of `core` were retired on 18 December 2026, C13) | | | |
 
 ## Shape: one owner per rule
 
@@ -786,4 +786,5 @@ Review of `main` found that every hook of `core/hooks/codex.json` was registered
   - `xtask qualify-machine` upgrades the real build under an open Claude Code session and reads the move back.
   - The identity is kept per repository. A session that changes repository in the middle of a turn that began after the update can run the older release there until its next prompt.
 - 22R-2. Grok Build (`grok`) reads Legion's skills through Claude Code's plugin folder and does not load its hooks. Setup writes `~/.grok/hooks/legion.json`, a file Legion owns whole. Grok sends camelCase keys and reads an answer for `pre_tool` only: `{"decision":"deny","reason":…}`. `ask` and `halt` are therefore given as `deny`, and no context, rules or output replacement reaches the model.
+- 22R-4. CodeRight runs a command hook with no input and gives the event in `CODERIGHT_HOOK_*` (`EVENT`, `SESSION`, `TOOL`, `ARGS_JSON`, `PROMPT`, `RESULT`, `IS_ERROR`, `CONSECUTIVE_BLOCKS`). With `CODERIGHT_HOOK_EVENT` set and empty input, `legion hook coderight <event>` builds the event from them and answers with `decision` (`deny` or `ask` only; an `allow` would answer CodeRight's own approval), `reason`, `additionalContext`, `updatedOutput`, or `continue: false` with `stopReason`. Setup writes one marked block of `[[hooks.<Event>]]` tables into the user's `config.toml`, checks the result with a TOML parser and keeps a backup. `write_file` gets no `pre_tool`, because CodeRight refuses a call whose arguments do not fit in the variable. CodeRight reads the block when a session is made, so the first registration reaches new sessions.
 - 22R-3. An update refreshes every Claude Code profile it finds under the home folder (a folder with `sessions` or `projects` and a `.claude.json` in it or, for a `.claude` folder, beside it), and the recorded ones. A profile Legion was uninstalled from is not added again until `legion setup install` runs there.

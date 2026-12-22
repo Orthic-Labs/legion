@@ -210,7 +210,13 @@ func DefaultHosts() []HostSpec {
 		OwnedFile: &HostFile{Rel: ".grok/hooks/legion.json", Content: grokHooks},
 		Probe:     HostProbe{Kind: ProbeOwnedFile, File: ".grok/hooks/legion.json"},
 	}
-	return []HostSpec{claude, codex, cursor, pi, agy, devin, muse, grok}
+	coderight := HostSpec{
+		ID: "coderight", DisplayName: "CodeRight", Mechanism: "coderight-user-config",
+		Binary: "coderight", ConfigDirs: []string{".coderight"},
+		OwnedFile: &HostFile{Rel: ".coderight/config.toml", Content: codeRightHooks, Without: codeRightWithout},
+		Probe:     HostProbe{Kind: ProbeOwnedFile, File: ".coderight/config.toml"},
+	}
+	return []HostSpec{claude, codex, cursor, pi, agy, devin, muse, grok, coderight}
 }
 
 // claudeStoreHost describes a harness that uses Claude Code's plugin store

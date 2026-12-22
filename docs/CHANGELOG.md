@@ -12,6 +12,8 @@ All notable changes to Legion are recorded here.
 - Codex: an open session keeps its hooks after an update; before, Codex deleted the folder they ran from.
   Setup also empties the hook entries an early Legion wrote to `~/.codex/hooks.json`, whose program is gone,
   and leaves the approvals of other hooks as they are. It says when Codex is holding Legion's hooks back until they are approved in `/hooks`.
+- CodeRight: setup registers Legion's hooks in the user's `config.toml`, and Legion reads the events CodeRight
+  gives a hook.
 - Grok Build: setup registers Legion's hooks. Grok can refuse a tool call; it gives a hook no way to send rules.
 
 ## [1.0.16] — 2026-12-22

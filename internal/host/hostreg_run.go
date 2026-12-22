@@ -305,10 +305,11 @@ func applyHostSteps(spec HostSpec, env HostEnv, steps []HostStep) ([]HostStep, b
 				}
 			}
 		case "write", "remove":
-			err := os.Remove(env.ConfigPath(spec.OwnedFile.Rel))
+			apply := removeOwnedFile
 			if s.Kind == "write" {
-				err = writeOwnedFile(spec, env)
+				apply = writeOwnedFile
 			}
+			err := apply(spec, env)
 			s.Status = "ok"
 			if err != nil {
 				s.Status, s.Detail, failed = "failed", err.Error(), true
