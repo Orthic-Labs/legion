@@ -98,6 +98,22 @@ func TestStaleToolCopyDoesNotHideAWorkingOne(t *testing.T) {
 	}
 }
 
+func TestSQLiteTimeoutRuleReadsCallsNotProse(t *testing.T) {
+	for text, want := range map[string]int{
+		"dispatch(sqlite)\n// before stores open (or while they close)": 0,
+		"db = sqlite3.connect('app.db')":                                1,
+		"sql.Open(\"sqlite\", path)":                                    1,
+		"sql.Open(\"sqlite\", \":memory:\")":                            0,
+		"sqlite3.connect('app.db', timeout=5)":                          0,
+	} {
+		var out []any
+		dataSuiteSQLiteTimeout(text, "a.py", &out)
+		if len(out) != want {
+			t.Errorf("%q: %d candidates, want %d", text, len(out), want)
+		}
+	}
+}
+
 type fakeDownload string
 
 func (f fakeDownload) RoundTrip(*http.Request) (*http.Response, error) {

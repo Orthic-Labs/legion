@@ -515,7 +515,7 @@ func semgrepPlan(flags ...string) func(toolPlanInput) ([]ToolInvocation, []strin
 			return nil, []string{"rule-pack-unreadable"}
 		}
 		args := append(append([]string(nil), flags...), "--config", toolRulesFile, "--json", "--quiet", "--timeout", "45")
-		inv, gaps := withFiles(args, in.withExt(".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"), 0)
+		inv, gaps := withFiles(args, slices.DeleteFunc(in.withExt(".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"), sampleOrBundle), 0)
 		for i := range inv {
 			inv[i].Rules = string(rules)
 		}

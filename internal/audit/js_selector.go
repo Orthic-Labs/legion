@@ -102,6 +102,9 @@ func jsExcludedSegment(path string) (string, bool) {
 			return seg, true
 		}
 	}
+	if sampleOrBundle(path) {
+		return "sample", true
+	}
 	return "", false
 }
 

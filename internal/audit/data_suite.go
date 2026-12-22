@@ -110,8 +110,9 @@ func dataSuiteAssignInstances(candidates []any) {
 var (
 	sqlStatementRe   = regexp.MustCompile(`(?i)\b(?:SELECT\s|INSERT\s+INTO\b|UPDATE\s+\S+\s+SET\b|DELETE\s+FROM\b|(?:ALTER|DROP)\s+(?:TABLE|COLUMN|DATABASE|INDEX|VIEW|SCHEMA)\b)[^\n;]*`)
 	sqlFromRe        = regexp.MustCompile(`(?i)\bFROM\b`)
-	sqlInterpolateRe = regexp.MustCompile(`(?i)\$\{|\+\s*(?:req|request|input|user|params|query)|\bformat!?\s*\(|\bf['"]`)
+	sqlInterpolateRe = regexp.MustCompile(`(?i)\$\{|\+\s*(?:req|request|input|user|params|query)|\bformat!?\s*\(|(?:^|[\s(,+])f['"]`)
 	sqlFStringRe     = regexp.MustCompile(`(?i)\bf(?:"""|'''|"|')[^"'\n]*$`)
+	sqliteOpenRe     = regexp.MustCompile(`(?i)\bsqlite\w*(?:\.|::)(?:\w+(?:\.|::))?(?:connect|open)\w*\s*\(|\b(?:connect|open)\s*\(\s*(?:['"]sqlite|\{[^}]{0,200}sqlite)`)
 	redisTextRe      = regexp.MustCompile(`(?i)redis`)
 )
 
@@ -130,8 +131,11 @@ func dataSuiteSQL(text, file string, out *[]any) {
 	}
 }
 
-// suiteSample reports a file the candidate suites do not judge: a test fixture or a minified third-party bundle.
-func suiteSample(p string) bool { return fixturePath(p) || strings.Contains(path.Base(p), ".min.") }
+// sampleOrBundle reports a file nobody here wrote as source: a test fixture or a minified third-party bundle.
+func sampleOrBundle(p string) bool { return fixturePath(p) || strings.Contains(path.Base(p), ".min.") }
+
+// suiteSample adds test code. The candidate suites ask about shipped queries, pages and releases; a test only quotes them.
+func suiteSample(p string) bool { return sampleOrBundle(p) || testCodePathRe.MatchString(p) }
 
 func dataSuiteNotNull(text, file string, out *[]any) {
 	re := regexp.MustCompile(`(?i)\bADD\s+(COLUMN\s+)?[A-Za-z0-9_"` + "`" + `]+[^;\n]*\bNOT\s+NULL\b`)
@@ -150,13 +154,13 @@ func dataSuiteNotNull(text, file string, out *[]any) {
 }
 
 func dataSuiteSQLiteTimeout(text, file string, out *[]any) {
-	re := regexp.MustCompile(`(?is)sqlite3?[\s\S]{0,200}(connect|open)\s*\(`)
-	for _, m := range re.FindAllStringIndex(text, -1) {
+	for _, m := range sqliteOpenRe.FindAllStringIndex(text, -1) {
 		end := m[1] + 300
 		if end > len(text) {
 			end = len(text)
 		}
-		if !regexp.MustCompile(`(?i)busy_timeout|timeout`).MatchString(text[m[1]:end]) {
+		// Nothing else can open a private in-memory database, so it never waits for a lock.
+		if !regexp.MustCompile(`(?i)busy_timeout|timeout|:memory:`).MatchString(text[m[1]:end]) {
 			*out = append(*out, dataSuiteCandidate("data.sqlite-no-busy-timeout", "note", "SQLite connection is configured without a visible busy timeout; assess lock contention.", file, dataSuiteLine(text, m[0])))
 		}
 	}

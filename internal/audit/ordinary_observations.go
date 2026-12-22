@@ -285,6 +285,8 @@ func PrepareObservations(plan *NativePlan, files FrozenFiles, rows []CheckRow, o
 			if len(gaps) > 0 || len(inputs) > 0 {
 				requireReview(r, "model-or-relationship-evidence-incomplete")
 				r.Close = "restore missing model inputs and rerun legion audit " + FolderToken
+			} else if count == 0 {
+				reviewNotApplicable(r, "the completed source suites supplied no policy observations to relate")
 			} else if len(links) == 0 {
 				requireReview(r, "verify-empty-relationship-evidence")
 			} else {

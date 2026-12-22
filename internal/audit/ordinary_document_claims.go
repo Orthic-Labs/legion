@@ -54,6 +54,25 @@ func deadCitations(items []any) []ToolFinding {
 	return out
 }
 
+// DocsOutcome settles the document check from the citation scan alone.
+func DocsOutcome(p PlannedProvider, citations any, gaps []string, expected, examined any) ProviderOutcome {
+	items := anySlice(citations)
+	status := "partial"
+	if len(gaps) == 0 {
+		status = "complete"
+	}
+	result := NewProviderResult(p.ID, p.Required, status, len(gaps) == 0, gaps, nil, map[string]any{
+		"deadCitations": items, "deadCitationCount": len(items), "expected": expected, "examined": examined})
+	var records []ResultFinding
+	for _, f := range deadCitations(items) {
+		records = append(records, ResultFinding{ID: f.ID, Title: f.Title, Message: f.Message, Severity: f.Severity, Location: f.Location, Evidence: map[string]any{"check": p.ID, "location": f.Location}})
+	}
+	if len(records) > 0 {
+		AttachFindings(result, records)
+	}
+	return ProviderOutcome{ID: p.ID, Outcome: "finished", Attempts: 1, Result: result}
+}
+
 func reconcileDocumentClaims(in toolPlanInput, plan *NativePlan, expected []string, details map[string]any, results []targetResult) ([]ToolFinding, []string) {
 	scan, err := RunOrdinaryDocsContract(in.Root, plan.Inventory, plan.InventoryDigest)
 	if err != nil {
