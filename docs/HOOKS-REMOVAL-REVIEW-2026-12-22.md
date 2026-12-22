@@ -4,27 +4,23 @@ The code for owner decisions L6 to L9 (contract C04 22D). Branch `fix/audit-1.0.
 
 ## State of the checks
 
-| Check | Result |
-| --- | --- |
-| Go type-check of all 49 packages, tests included, for macOS and Windows | pass, with a scratch checker that reads the source and builds no Legion program |
-| Gate preflight, build and tests on the Mac | see the pull request: the push needs the stored pass of its commit |
-| Tests on the Dell | not run |
-| Hook speed on the Dell | not run |
-| Independent review | not run |
+A file cannot name the commit that contains it, so the results (Mac, Dell, CI, independent review, hook times) are in the pull request, each with its commit.
 
 ## Size
 
-Go code: 361 lines added, 4,144 removed. Go tests: 341 added, 2,987 removed.
+Against `main`, the whole branch: Go code 1,553 lines added, 6,027 removed; Go tests about 1,200 added, 3,550 removed.
 
 ## What Legion does now
 
 | Moment | Before | Now |
 | --- | --- | --- |
-| Shell command | Refused builds, pushes, deletes, links, secrets in commits and runs after a failure | Refuses only a command that writes Legion's own state, loosens its policy or skips its git hooks |
+| Shell command | Refused builds, pushes, deletes, links, secrets in commits and runs after a failure | Refuses only a command that writes Legion's own state or policy (the frozen-path records at the repository root included), loosens its policy or skips its git hooks |
 | Each message | Worked out a fingerprint of the working tree, a task and its lifecycle | One `git status`; no task, no lifecycle |
 | Edit | Raised the task's depth, moved its lifecycle | Protects Legion's state, frozen files, tests and worker scope |
 | End of turn | Rungs, criteria, lifecycle, churn, supervision, install read-back | Reopens once for a weakened test, changed quality gate, added suppression or a change outside the freeze or lane; the rest are notes |
-| Hook out of time | Refused the command | Says its checks did not run; refuses only an edit |
+| Hook out of time | Refused the command | An ordinary edit goes on and says its checks did not run; an edit to a protected file is refused; a request it could not read is reported as not checked |
+| Git push | Silent when the repository has no gate step list | Says whether the commit passed or was not checked |
+| `legion doctor` | Named 6 settings that do nothing | Names all 27, and a test compares the list with the code |
 
 `TestHooksDecideNoShellCommand` fails if a hook ever refuses or asks about a listed command (rm, force push, cargo, publish and others) again.
 
@@ -39,16 +35,18 @@ These follow from the decisions but are an agent's reading, not Adrian's words.
 5. `legion guard careful on` only records a word. It decided nothing in 1.0.18 either, although its help said so.
 6. `legion task intent`, `legion task after-failure` and the approval queue still exist but no hook reads them. They can go in a later change.
 
-7. A shell command that writes `.env`, a key file or a frozen path is no longer refused; the edit guard still protects them on edits. Your host settings decide the shell side.
+7. A shell command that writes `.env`, a key file or a file listed as frozen is no longer refused; the edit guard still protects them on edits. The list itself, its authorisations and its lock are protected in both. Your host settings decide the shell side.
+8. A program in another language (`python -c`, a script fed to `node`) is not read, so one that writes Legion's state is not refused. The shell protection stops a mistaken command, not a program.
+9. A session is held to a lane only when it has one: `legion guard lane`, `LEGION_LANE_SCOPE`, or the task scope of a `LEGION_WORKER`.
+10. `generate-adapters --library skill-library` pins the lock to this repository's library. It also set the plugin version to the library's own 1.0.1; that is fixed, with a test.
 
 ## Still to do before a release
 
-1. The Dell run under 3 minutes; independent review.
-2. Sections 8 and 9 of `ARCHITECTURE.md` keep the old text under a note that C04 22D governs.
+1. Sections 8 and 9 of `ARCHITECTURE.md` keep the old text under a note that C04 22D governs.
 
 ## Removed tests
 
-112 test functions, by file. Most tested a rule that is gone. Where a test also covered something that stays, it was rewritten under a new name; 15 are new or renamed.
+131 test functions, by file, counted by name between `main` and this branch. Most tested a rule that is gone. Where a test also covered something that stays, it was rewritten under a new name; 32 names are new.
 
 - `internal/evidence/evidence_test.go`: `TestRelevantEdit`, `TestInvalidateOnEdit`
 - `internal/hookcli/cognition_journey_test.go`: `TestFailingSubmissionIsRecordedAsFailed`
@@ -75,5 +73,13 @@ These follow from the decisions but are an agent's reading, not Adrian's words.
 - `internal/hooks/live_shell_gate_test.go`: `TestLiveShellGateAllowsClassAAndGoVet`, `TestLiveShellGateRefusesCatastrophicCommand`, `TestLiveShellGateRunsGoDirectly`, `TestLiveShellGateDoesNotLetGoHideARustBuild`, `TestLiveShellGateRefusesGoThroughAnotherProgram`
 - `internal/hooks/meta_churn_test.go`: `TestMetaChurnWarnsOnlyAbove300LinesOutsideTheScope`, `TestMetaChurnLeavesOutGeneratedFiles`, `TestMetaChurnLeavesOutEditsThatPredateTheTask`, `TestMetaChurnCountsCommitsSinceFreshEvidence`, `TestMetaChurnFreshEvidenceResetsTheLineCount`, `TestMetaChurnIsSilentWhenTheTaskCannotBeMeasured`, `TestStopChecksCarryMetaChurnAsAWarningThatNeverBlocks`
 - `internal/hooks/push_slow_gate_test.go`: `TestASlowGateEndsAsAVisibleNotCheckedThroughTheHostEntry`
+- `internal/host/projection_*_test.go`: 18 tests of `clientProjections`, which made `legion setup status` contradict itself (audit fault 4) and are removed with that code: `TestDecodeProjectionLedgerAndCompareFiles`, `TestDecodeProjectionLedgerFailsClosed`, `TestDevelopmentProjectionRejectsGlobalRoots`, `TestInspectPiProjectionBindsOwnershipScopeAndGeneration`, `TestInstalledProjectionInputsKeepSharedSkillAliasesOffPluginHosts`, `TestInstalledProjectionInputsMapsAllClients`, `TestInstalledProjectionInputsRejectsDevelopmentExecutable`, `TestProjectionLedgerRejectsAmbiguousAuthority`, `TestProjectionRegistrationAbsentDevinRequiresALegionHook`, `TestProjectionRegistrationAbsentReadsTheNativeClaudePluginRecord`, `TestProjectionRegistrationAbsentReadsTheNativeCodexPluginRecord`, `TestProjectionRegistrationAgreesWithTheHostProbe`, `TestProjectionReleaseRefusesEscapingCurrentBeforeReadingManifest`, `TestProjectionSourceAliasesAndDigest`, `TestProjectionSourceDevinPrefixesSubtrees`, `TestProjectionSourceRejectsSymlink`, `TestValidateProjectionInputInstalledStableBinding`, `TestValidateProjectionInputOrigins`
 - `internal/lgtask/doctor_rules_test.go`: `TestDoctorReportsAnInvalidGateRulePattern`
 - `internal/lgtask/meta_churn_criteria_test.go`: `TestTaskNewRecordsTheTreeAndHeadItStartedFrom`
+
+## Tests that stayed with a changed expectation
+
+- `internal/hooks/host_io_test.go` and `live_shell_gate_test.go`: a hook out of time refuses `.env`, no longer an ordinary file.
+- `internal/hookcli/main_test.go`, `payload_project_test.go` and `coderight_stdin_test.go`: they used a refused build or delete as the sample refusal; they now use `legion guard unfreeze`, and `main_test.go` also checks that the old samples go through.
+- `internal/lgtask/delivery_test.go`: a push of a built commit says it passed; it was silent.
+- `internal/gatetools/contracts_test.go` and the stop fixture: `designer` takes the place of the removed `named_skill`.
