@@ -39,7 +39,7 @@ tests = [
   # The journey tests start many programs, and Windows scans each start. One
   # package per core makes hooks miss their own time limits, and a package can
   # need more than Go's default of 10 minutes.
-  { systems = ["windows"], cmd = "go test -p 4 -timeout 30m ./cmd/... ./internal/..." },
+  { systems = ["windows"], cmd = "go test -p 8 -timeout 30m ./cmd/... ./internal/..." },
   "go test -count=1 ./internal/gatetools ./internal/devcli",
   "go test -count=1 -run TestNoTrackedFileNamesTheOldLauncher ./internal/hookcli",
 ]

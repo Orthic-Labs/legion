@@ -78,7 +78,10 @@ func CheckRetirements(root string, out, errOut io.Writer) int {
 		return retirementRetirementSkip(root, out, errOut)
 	}
 	rangeArg := retirementBaseline + "..HEAD"
-	log, ok := retirementGit(root, "log", "-M", "--diff-filter=D", "--name-only", "--format=", rangeArg)
+	// Every deletion, a rename's old path included. Telling a rename from a
+	// deletion makes git compare file contents, so only paths without a row
+	// are asked about, and only in the commits that removed them.
+	log, ok := retirementGit(root, "log", "--no-renames", "--diff-filter=D", "--name-only", "--format=", rangeArg)
 	if !ok {
 		fmt.Fprintf(errOut, "check-retirements: git log %s failed\n", rangeArg)
 		return 1
@@ -95,8 +98,14 @@ func CheckRetirements(root string, out, errOut io.Writer) int {
 			missing = append(missing, p)
 		}
 	}
+	if len(missing) > 0 {
+		if missing, ok = retirementNotRenamed(root, rangeArg, missing); !ok {
+			fmt.Fprintf(errOut, "check-retirements: git log %s failed\n", rangeArg)
+			return 1
+		}
+	}
 	if len(missing) == 0 {
-		fmt.Fprintf(out, "retirements ok: %d deleted path(s) since %s accounted for in docs/provenance/retirements.md\n", len(deleted), retirementBaseline)
+		fmt.Fprintf(out, "retirements ok: %d deleted or renamed path(s) since %s accounted for in docs/provenance/retirements.md\n", len(deleted), retirementBaseline)
 		return 0
 	}
 	for _, p := range missing {
@@ -104,6 +113,46 @@ func CheckRetirements(root string, out, errOut io.Writer) int {
 	}
 	fmt.Fprintf(errOut, "\ncheck-retirements failed: %d deleted path(s) lack a ledger row\n", len(missing))
 	return 1
+}
+
+// retirementNotRenamed keeps the paths that some commit deleted and did not rename.
+func retirementNotRenamed(root, rangeArg string, paths []string) ([]string, bool) {
+	removed, ok := retirementGit(root, "log", "--no-renames", "--diff-filter=D", "--name-only", "--format=commit %H", rangeArg)
+	if !ok {
+		return nil, false
+	}
+	asked := map[string]bool{}
+	for _, p := range paths {
+		asked[p] = true
+	}
+	var commits []string
+	commit := ""
+	for _, line := range strings.Split(removed, "\n") {
+		if id, is := strings.CutPrefix(line, "commit "); is {
+			commit = id
+		} else if asked[strings.TrimSpace(line)] && commit != "" {
+			commits, commit = append(commits, commit), ""
+		}
+	}
+	deleted := map[string]bool{}
+	for len(commits) > 0 {
+		n := min(len(commits), 200)
+		out, ok := retirementGit(root, append([]string{"log", "--no-walk", "-M", "--diff-filter=D", "--name-only", "--format="}, commits[:n]...)...)
+		if !ok {
+			return nil, false
+		}
+		for _, line := range strings.Split(out, "\n") {
+			deleted[strings.TrimSpace(line)] = true
+		}
+		commits = commits[n:]
+	}
+	var left []string
+	for _, p := range paths {
+		if deleted[p] {
+			left = append(left, p)
+		}
+	}
+	return left, true
 }
 
 func retirementRetirementSkip(root string, out, errOut io.Writer) int {
