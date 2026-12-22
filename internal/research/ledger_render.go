@@ -16,36 +16,17 @@ func renderLedger(evidence, claims []map[string]any, title string) (string, erro
 	if checked["overall_ok"] != true {
 		return "", errors.New("ledger contains blocking violations")
 	}
-	for _, claim := range claims {
-		ctype, _ := claim["claim_type"].(string)
-		if !validLedgerClaimTypes[ctype] {
-			return "", fmt.Errorf("unknown claim_type: %q", ctype)
-		}
-		text, _ := claim["text"].(string)
-		if strings.TrimSpace(text) == "" {
-			return "", errors.New("missing claim text")
-		}
-		confidence, _ := claim["confidence"].(string)
-		if confidence == "" {
-			confidence = "low"
-		} else if confidence != "low" && confidence != "medium" && confidence != "high" {
-			return "", errors.New("invalid confidence")
-		}
-		status, _ := claim["status"].(string)
-		if status == "" {
-			status = "supported"
-		}
-		if !validLedgerStatuses[status] {
-			return "", errors.New("invalid status")
-		}
-		asOf, _ := claim["as_of"].(string)
-		if asOf == "" {
-			asOf, _ = claim["as_of_date"].(string)
-		}
-		if _, err := time.Parse("2006-01-02", asOf); err != nil {
-			return "", errors.New("missing or invalid as_of date")
+	effective := map[string]string{}
+	if rows, isList := checked["verdicts"].([]any); isList {
+		for _, v := range rows {
+			if row, isMap := v.(map[string]any); isMap {
+				if id, _ := row["id"].(string); id != "" {
+					effective[id], _ = row["confidence_effective"].(string)
+				}
+			}
 		}
 	}
+	clusterOf, _ := ledgerClusters(evidence)
 	if title == "" {
 		title = "Research brief"
 	}
@@ -89,7 +70,7 @@ func renderLedger(evidence, claims []map[string]any, title string) (string, erro
 			}
 		}
 		text, _ := claim["text"].(string)
-		confidence, _ := claim["confidence"].(string)
+		confidence := effective[id]
 		if confidence == "" {
 			confidence = "low"
 		}
@@ -111,10 +92,7 @@ func renderLedger(evidence, claims []map[string]any, title string) (string, erro
 		retrieved, _ := row["retrieved_at"].(string)
 		locator, _ := row["locator"].(string)
 		suggested, _ := row["suggested_by"].(string)
-		cluster, _ := row["independence_cluster"].(string)
-		if cluster == "" {
-			cluster = ""
-		}
+		cluster := clusterOf[id]
 		disclosure := ""
 		if truthyValue(row["body_is_not_from_source"]) {
 			sub, _ := row["body_substitution"].(string)

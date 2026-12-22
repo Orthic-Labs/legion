@@ -1,15 +1,19 @@
 package research
 
-// Package research implements Legion's offline, host-injected research boundary.
-// It never discovers providers or performs network I/O.
+// Package research implements Legion's host-injected research boundary.
+// Source intake is offline; only the retraction step may open a connection.
 import (
 	"bufio"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
-	"regexp"
+	"sort"
 	"strings"
+	"time"
 )
 
 type Options struct {
@@ -18,8 +22,10 @@ type Options struct {
 	Step                                                                                   string
 	SourceRecords                                                                          []string
 	Units                                                                                  uint64
-	Domain, Sensitivity                                                                    string
-	AllowUnknown, Offline                                                                  bool
+	Domain, Sensitivity, Provider                                                          string
+	MaxHits, MinIndependent                                                                int
+	AllowUnknown, Offline, AllowSelfDeclared                                               bool
+	transport                                                                              http.RoundTripper
 }
 type Error struct {
 	Code    int
@@ -42,6 +48,7 @@ func jsonl(path string) ([]map[string]any, error) {
 	}
 	var out []map[string]any
 	s := bufio.NewScanner(strings.NewReader(string(b)))
+	s.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
 	line := 0
 	for s.Scan() {
 		line++
@@ -57,100 +64,31 @@ func jsonl(path string) ([]map[string]any, error) {
 	return out, s.Err()
 }
 func envelope(step, status string, result any) map[string]any {
-	return map[string]any{"schemaVersion": 1, "kind": "rightkit-research-step", "step": step, "status": status, "incomplete": status != "ok", "result": result}
+	return map[string]any{"schemaVersion": 1, "kind": "legion-research-step", "step": step, "status": status, "incomplete": status != "ok", "result": result}
 }
 
-func CheckLedger(evidence, claims []map[string]any) map[string]any {
-	ids := map[string]bool{}
-	ev := make([]any, 0, len(evidence))
-	ok := true
-	for _, r := range evidence {
-		id, _ := r["id"].(string)
-		reasons := []string{}
-		if id == "" || ids[id] {
-			reasons = append(reasons, "missing or duplicate id")
+func contains(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
 		}
-		if id != "" {
-			ids[id] = true
-		}
-		for _, k := range []string{"url", "publisher", "retrieved_at", "locator", "suggested_by", "seed_chain"} {
-			if r[k] == nil || r[k] == "" {
-				reasons = append(reasons, "missing "+k)
-			}
-		}
-		if r["instructionPolicy"] != "data_only" {
-			reasons = append(reasons, "instructionPolicy must be data_only")
-		}
-		passage := false
-		for _, k := range []string{"quote_or_paraphrase", "evidence_text", "body_plain", "located_text"} {
-			if s, _ := r[k].(string); strings.TrimSpace(s) != "" {
-				passage = true
-			}
-		}
-		if !passage {
-			reasons = append(reasons, "missing opened passage text")
-		}
-		status := "ok"
-		if len(reasons) > 0 {
-			status = "block"
-			ok = false
-		}
-		ev = append(ev, map[string]any{"id": id, "verdict": status, "reasons": reasons})
 	}
-	cls := make([]any, 0, len(claims))
-	for _, r := range claims {
-		id, _ := r["id"].(string)
-		reasons := []string{}
-		if id == "" {
-			reasons = append(reasons, "missing id")
-		}
-		refs := []any{}
-		switch raw := r["source_ids"].(type) {
-		case []any:
-			refs = raw
-		case []string:
-			for _, value := range raw {
-				refs = append(refs, value)
-			}
-		}
-		if len(refs) == 0 {
-			reasons = append(reasons, "missing source_ids")
-		}
-		for _, ref := range refs {
-			sourceID, _ := ref.(string)
-			if !ids[sourceID] {
-				reasons = append(reasons, "source id not found: "+sourceID)
-			}
-		}
-		status := "ok"
-		if len(reasons) > 0 {
-			status = "block"
-			ok = false
-		}
-		cls = append(cls, map[string]any{"id": id, "verdict": status, "reasons": reasons})
-	}
-	return map[string]any{"overall_ok": ok, "evidence": ev, "claims": cls, "clusters": []any{}, "evidence_verdicts": ev, "verdicts": cls, "views": map[string]any{}}
+	return false
 }
 
-func citecheck(draft string, evidence []map[string]any) map[string]any {
-	missing := []string{}
-	known := map[string]bool{}
-	for _, r := range evidence {
-		id, _ := r["id"].(string)
-		if id != "" {
-			known[id] = true
-		}
-		if id != "" && !strings.Contains(draft, "["+id+"]") && !strings.Contains(draft, "[+"+id+"]") {
-			missing = append(missing, id)
-		}
+func sortedKeys(m map[string]any) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
 	}
-	unknown := []string{}
-	for _, match := range regexp.MustCompile(`\[\+?([A-Za-z0-9_.:-]+)\]`).FindAllStringSubmatch(draft, -1) {
-		if !known[match[1]] {
-			unknown = append(unknown, match[1])
-		}
-	}
-	return map[string]any{"ok": len(missing) == 0 && len(unknown) == 0, "missing": missing, "unknown": unknown}
+	sort.Strings(out)
+	return out
+}
+
+func newRunID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return "run-" + time.Now().UTC().Format("20060102T150405Z") + "-" + hex.EncodeToString(b)
 }
 
 func Run(o Options) (map[string]any, *Error) {
@@ -221,65 +159,111 @@ func Run(o Options) (map[string]any, *Error) {
 	if o.Query == "" {
 		return nil, usage("--query is required unless --step is present")
 	}
-	route := map[string]any{"route_version": 2, "domain": "general", "operation": "discover", "methods": []string{"web"}, "provider": "local-corpus", "assurance": "standard", "scale": "focused", "subject": map[string]any{"query": o.Query}, "sensitivity": "public", "decision": "", "output": "", "allowed_effects": []string{"read-local", "extract", "synthesize", "citecheck"}, "human_gates": []string{}, "forbidden_resources": []string{"network", "secrets"}}
-	if o.RouteJSON != "" {
-		b, x := read(o.RouteJSON)
-		if x != nil {
-			return nil, usage(x.Error())
-		}
-		if x = json.Unmarshal(b, &route); x != nil {
-			return nil, usage("invalid route JSON")
-		}
-		subject, _ := route["subject"].(map[string]any)
-		q, _ := subject["query"].(string)
-		if q != o.Query {
-			return nil, usage("route subject.query must equal --query")
-		}
-		provider, _ := route["provider"].(string)
-		if provider != "local-corpus" && provider != "browser" {
-			return nil, usage("route provider is unavailable to host-injected research")
-		}
-		if effects, _ := route["allowed_effects"].([]any); len(effects) > 0 {
-			for _, effect := range effects {
-				name, _ := effect.(string)
-				if name == "upload-notebooklm" || name == "create-artifact" || name == "patch-sourced-draft" || name == "spawn-worker" {
-					return nil, usage("route requests denied effect: " + name)
-				}
-			}
-		}
+	return runQuery(o)
+}
+
+func runQuery(o Options) (map[string]any, *Error) {
+	route, e := buildRoute(o)
+	if e != nil {
+		return nil, e
 	}
-	var evidence, claims []any
-	providers := map[string]bool{}
+	runID := newRunID()
+	routeDigest := "sha256:" + digest(mustJSON(route))
+	result := map[string]any{"schemaVersion": 1, "kind": "legion-research", "runId": runID, "query": o.Query, "domain": route["domain"], "sensitivity": route["sensitivity"], "route": route, "externalRequests": 0, "evidence": []any{}, "claims": []any{}, "failures": []any{}}
+	stages := func(last string) []any {
+		return []any{map[string]any{"stage": "created", "completed": true, "detail": "approval_receipts:not-required"}, map[string]any{"stage": last, "completed": true}}
+	}
+	if why := unavailableReasons(route); len(why) > 0 {
+		reason := strings.Join(why, "; ")
+		result["status"], result["verdict"], result["incomplete"] = "unavailable", "UNAVAILABLE", true
+		result["reason"], result["unavailable"] = reason, why
+		result["receipt"] = map[string]any{"status": "unavailable", "run_id": runID, "route_digest": routeDigest, "approval_receipt_ids": []any{}, "stages": stages("unavailable")}
+		return result, &Error{2, reason}
+	}
+
+	var recs []*srcRec
+	failures := []any{}
+	seen := map[string]bool{}
 	for _, p := range o.SourceRecords {
-		b, x := read(p)
-		if x != nil {
-			return nil, &Error{3, x.Error()}
+		if o.MaxHits > 0 && len(recs) >= o.MaxHits {
+			failures = append(failures, map[string]any{"source_record": p, "reason": "max_hits_exceeded"})
+			continue
 		}
-		var r map[string]any
-		if x = json.Unmarshal(b, &r); x != nil {
-			return nil, usage("invalid source record")
+		r, why := parseRecord(p)
+		if why == "" && seen[r.id] {
+			why = "invalid source record: duplicate source_id " + r.id
 		}
-		text, textOK := r["text"].(string)
-		uri, uriOK := r["uri"].(string)
-		if !textOK || strings.TrimSpace(text) == "" || !uriOK || strings.TrimSpace(uri) == "" {
-			return nil, usage("source record requires text and uri")
+		if why != "" {
+			failures = append(failures, map[string]any{"source_record": p, "reason": why})
+			continue
 		}
-		id, _ := r["source_id"].(string)
-		if id == "" {
-			return nil, usage("source record requires source_id")
-		}
-		provider, providerOK := r["provider"].(string)
-		if !providerOK || strings.TrimSpace(provider) == "" {
-			return nil, usage("source record requires provider")
-		}
-		providers[provider] = true
-		evidence = append(evidence, map[string]any{"id": id, "url": uri, "publisher": provider, "retrieved_at": r["retrieved_at"], "locator": "source record", "suggested_by": "host", "seed_chain": []string{"host"}, "instructionPolicy": "data_only", "body_plain": text, "source_type": "web"})
-		claims = append(claims, map[string]any{"id": "claim-" + id, "claim_type": "observation", "text": text, "confidence": "low", "source_ids": []string{id}})
+		seen[r.id] = true
+		recs = append(recs, r)
 	}
-	if len(o.SourceRecords) == 0 {
-		return map[string]any{"schemaVersion": 1, "kind": "rightkit-research", "status": "unproven", "verdict": "UNPROVEN", "incomplete": true, "query": o.Query, "route": route, "availableSourceRecords": 0, "independentProviders": 0, "requiredIndependentProviders": 2, "externalRequests": 0, "evidence": []any{}, "claims": []any{}, "receipt": map[string]any{"status": "unproven", "source_successes": 0, "selected_provider_denominator": 1, "stages": []any{map[string]any{"stage": "created", "completed": true, "detail": "approval_receipts:not-required"}, map[string]any{"stage": "unproven", "completed": true}}}}, &Error{2, "required host evidence unavailable"}
+	required, basis := requiredOrigins(o, route, recs)
+	count, ind, labels := assessOrigins(recs, o.AllowSelfDeclared)
+
+	evidence := make([]any, 0, len(recs))
+	claims := make([]any, 0, len(recs))
+	computed := []string{}
+	unverifiedReceipts := 0
+	for i, r := range recs {
+		role := "unclassified"
+		if r.authority != "" {
+			role = "primary"
+		}
+		locator := r.locator
+		if locator == "" {
+			locator = "source record"
+		}
+		evidence = append(evidence, map[string]any{"id": r.id, "url": r.uri, "title": r.title, "publisher": r.provider, "retrieved_at": r.retrieved, "locator": locator, "suggested_by": "host", "seed_chain": []string{"host"}, "instructionPolicy": "data_only", "body_plain": r.text, "source_type": "web", "source_sha256": r.sha, "byte_length": r.size, "independence_cluster": labels[i], "selfDeclared": r.self, "source_role": role, "host_request_receipt": r.receipt, "host_request_receipt_verified": false})
+		claims = append(claims, map[string]any{"id": "claim-" + r.id, "claim_type": "observation", "text": r.text, "confidence": "low", "as_of": r.retrieved[:10], "source_ids": []string{r.id}})
+		if r.computed {
+			computed = append(computed, r.id)
+		}
+		if r.receipt != "" {
+			unverifiedReceipts++
+		}
 	}
-	// Host-injected records are useful evidence, but this boundary cannot verify
-	// provider independence or bind host request receipts. Keep result explicit.
-	return map[string]any{"schemaVersion": 1, "kind": "rightkit-research", "status": "unproven", "verdict": "UNPROVEN", "incomplete": true, "query": o.Query, "route": route, "availableSourceRecords": len(o.SourceRecords), "independentProviders": len(providers), "requiredIndependentProviders": 2, "externalRequests": 0, "evidence": evidence, "claims": claims, "reason": "offline host evidence lacks independently verified provider receipts", "receipt": map[string]any{"status": "unproven", "source_successes": len(o.SourceRecords), "selected_provider_denominator": len(providers), "approval_receipt_ids": []any{}, "stages": []any{map[string]any{"stage": "created", "completed": true, "detail": "approval_receipts:not-required"}, map[string]any{"stage": "unproven", "completed": true}}}}, &Error{2, "independently verified provider receipts unavailable"}
+
+	status, verdict, reason := "unproven", "UNPROVEN", ""
+	switch {
+	case len(o.SourceRecords) == 0:
+		reason = "required host evidence unavailable"
+	case len(recs) == 0:
+		reason = "no source record was accepted"
+	case count < required:
+		reason = fmt.Sprintf("%d independent origin(s) of %d required", count, required)
+	case len(failures) > 0:
+		status, verdict = "partial", "PARTIAL"
+		reason = fmt.Sprintf("%d source record(s) rejected", len(failures))
+	default:
+		status, verdict = "ok", "OK"
+	}
+	if status == "unproven" && len(failures) > 0 {
+		reason += fmt.Sprintf("; %d source record(s) rejected", len(failures))
+	}
+	result["status"], result["verdict"], result["incomplete"] = status, verdict, status != "ok"
+	if reason != "" {
+		result["reason"] = reason
+	}
+	result["availableSourceRecords"] = len(recs)
+	result["independentProviders"] = count
+	result["requiredIndependentProviders"] = required
+	result["requiredBasis"] = basis
+	result["independence"] = ind
+	result["evidence"], result["claims"], result["failures"] = evidence, claims, failures
+	result["digestComputedByRoute"] = len(computed) > 0
+	result["digestComputedSourceIds"] = computed
+	result["receipt"] = map[string]any{
+		"status": status, "run_id": runID, "route_digest": routeDigest, "source_successes": len(recs), "source_failures": len(failures),
+		"selected_provider_denominator": count, "approval_receipt_ids": []any{}, "unverified_host_receipts": unverifiedReceipts,
+		"checked":    []string{"source record structure", "content digests", "origin clustering before domain counting"},
+		"unverified": []string{"that each claim is supported by its passage (host semantic review)", "that host-opened text matches the live page", "DOI retraction status (run --step retraction)"},
+		"stages":     stages(status),
+	}
+	if status != "ok" {
+		return result, &Error{2, reason}
+	}
+	return result, nil
 }
