@@ -94,6 +94,21 @@ func TestEuropePMCDoesNotCollapseDifferentPapers(t *testing.T) {
 	}
 }
 
+func TestTwoPapersOnOneIndexAreTwoOrigins(t *testing.T) {
+	dir := t.TempDir()
+	a := recordFile(t, dir, "a", "https://pubmed.ncbi.nlm.nih.gov/44444444/", textPMC, nil)
+	b := recordFile(t, dir, "b", "https://pubmed.ncbi.nlm.nih.gov/55555555/", textEPMC, nil)
+	code, v := runCLI(t, "--query", "q", "--source-record", a, "--source-record", b)
+	if code != 0 || v["independentProviders"] != float64(2) {
+		t.Fatalf("two papers on PubMed are two origins: exit %d %v", code, v["independentProviders"])
+	}
+	c := recordFile(t, dir, "c", "https://www.nih.gov/news/one", textNHS, nil)
+	d := recordFile(t, dir, "d", "https://www.nih.gov/news/two", textPMC, nil)
+	if _, v = runCLI(t, "--query", "q", "--source-record", c, "--source-record", d); v["independentProviders"] != float64(1) {
+		t.Fatalf("control: two ordinary pages of one publisher stay one origin: %v", v["independentProviders"])
+	}
+}
+
 func uriKeysFor(t *testing.T, raw string) ([]string, string) {
 	t.Helper()
 	u, self, why := classifyURI(raw)

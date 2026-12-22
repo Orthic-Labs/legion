@@ -95,7 +95,8 @@ makes no request for records.
 
 Records are clustered into origins before domains are counted. Two records are the same origin if
 they share a normalised DOI, PMID, PMCID or canonical URL, share a registrable domain (eTLD+1),
-or have near-duplicate bodies. A paper opened at PubMed, PMC and Europe PMC is therefore one
+or have near-duplicate bodies. A paper opened at doi.org, PubMed, PMC or Europe PMC counts by
+its identifier and not by the index's domain, so two papers on PubMed are two origins. A paper opened at PubMed, PMC and Europe PMC is therefore one
 origin when the records carry the same DOI (or PMID or PMCID, in the URL or in `metadata`), and two
 syndicated copies of one wire story are one origin. Give each record of one paper its `metadata.doi`.
 `independence` lists `originKeys`, `sourceIdentityKeys`, `selfDeclaredKeys` and each cluster. A

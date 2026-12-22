@@ -207,6 +207,8 @@ func pmcid(id string) string {
 }
 
 // uriKeys returns the identity keys of a page and its registrable domain (eTLD+1).
+// A paper found through an index (doi.org, PubMed, PMC, Europe PMC) has no domain:
+// the index did not publish it, so two papers on PubMed are two origins.
 func uriKeys(u *url.URL) ([]string, string) {
 	host := strings.ToLower(u.Hostname())
 	bare := strings.TrimPrefix(host, "www.")
@@ -215,6 +217,7 @@ func uriKeys(u *url.URL) ([]string, string) {
 		domain = d
 	}
 	keys := []string{"url:" + bare + strings.TrimRight(u.Path, "/") + canonQuery(u)}
+	pageKeys := len(keys)
 	switch host {
 	case "doi.org", "dx.doi.org":
 		if d := normDOI(strings.TrimPrefix(u.Path, "/")); validDOI(d) {
@@ -236,6 +239,9 @@ func uriKeys(u *url.URL) ([]string, string) {
 				keys = append(keys, k)
 			}
 		}
+	}
+	if len(keys) > pageKeys {
+		domain = ""
 	}
 	return keys, domain
 }
