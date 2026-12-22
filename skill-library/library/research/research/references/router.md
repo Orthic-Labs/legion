@@ -55,6 +55,17 @@ with `--route-json` are refused (exit 4). The route file must match `references/
 `route_version` 2, no unknown keys, every enum valid, `browser` needs `fetch` in
 `allowed_effects`, and its `subject.query` must equal `--query`.
 
+How each assurance level is reached:
+
+| Level | Route | What the command checks | What the host still does |
+|---|---|---|---|
+| `standard` | the flags | two origins | contrary search, disagreements |
+| `quick` | `--route-json` with `"assurance": "quick"` | one origin | open the source |
+| `verified` | `--route-json` with `"assurance": "verified"` | two origins | `semantic_review` per claim, then `--step ledger-check` and `--step citecheck`, and `--step retraction` for each cited DOI |
+
+The `route` that a `standard` run prints is a valid route file: save it and change `assurance`. An
+`ok` run on a `verified` route means only that the intake passed; the later steps are not implied.
+
 ### Result and exit codes
 
 Every run prints JSON with a generated `runId` and a `receipt` (`route_digest`, `source_successes`,

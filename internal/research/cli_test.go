@@ -332,6 +332,24 @@ func TestQuickAssuranceNeedsOneOrigin(t *testing.T) {
 	}
 }
 
+// A printed route is a valid route file, and assurance is the only thing the host has to change in it.
+func TestAPrintedRouteCarriesEachAssuranceLevel(t *testing.T) {
+	dir := t.TempDir()
+	one := recordFile(t, dir, "b", "https://www.example.org/blog", textNHS, nil)
+	_, v := runCLI(t, "--query", "q", "--source-record", one)
+	route, _ := v["route"].(map[string]any)
+	if route["assurance"] != "standard" {
+		t.Fatalf("the flags must build a standard route: %v", route)
+	}
+	for level, want := range map[string]float64{"quick": 1, "standard": 2, "verified": 2} {
+		route["assurance"] = level
+		_, v = runCLI(t, "--query", "q", "--route-json", writeJSON(t, dir, level+".json", route), "--source-record", one)
+		if dig(v, "route", "assurance") != level || v["requiredIndependentProviders"] != want {
+			t.Errorf("%s: route %v needs %v origins, want %v", level, v["route"], v["requiredIndependentProviders"], want)
+		}
+	}
+}
+
 func TestSelfDeclaredRecordsCountOnlyWhenAllowed(t *testing.T) {
 	dir := t.TempDir()
 	one := recordFile(t, dir, "l1", "corpus/doc-1.txt", textNHS, nil)
