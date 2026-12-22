@@ -213,7 +213,7 @@ func DefaultHosts() []HostSpec {
 	coderight := HostSpec{
 		ID: "coderight", DisplayName: "CodeRight", Mechanism: "coderight-user-config",
 		Binary: "coderight", ConfigDirs: []string{".coderight"},
-		OwnedFile: &HostFile{Rel: ".coderight/config.toml", Content: codeRightHooks, Without: codeRightWithout},
+		OwnedFile: &HostFile{Rel: ".coderight/config.toml", Content: codeRightHooks, Without: codeRightWithout, Same: codeRightSame},
 		Probe:     HostProbe{Kind: ProbeOwnedFile, File: ".coderight/config.toml"},
 	}
 	return []HostSpec{claude, codex, cursor, pi, agy, devin, muse, grok, coderight}

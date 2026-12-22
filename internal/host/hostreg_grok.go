@@ -19,6 +19,8 @@ type HostFile struct {
 	Content func(env HostEnv, existing []byte) ([]byte, error) `json:"-"`
 	// Without returns the file without it. Nil: Legion owns the whole file.
 	Without func(existing []byte) ([]byte, error) `json:"-"`
+	// Same compares two states of the file. Nil: byte for byte.
+	Same func(a, b []byte) bool `json:"-"`
 }
 
 // grokHooks is Grok Build's user hook file. Grok reads Claude Code's plugins and
@@ -52,6 +54,10 @@ func grokHooks(env HostEnv, _ []byte) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
+func (f *HostFile) same(a, b []byte) bool {
+	return bytes.Equal(a, b) || f.Same != nil && f.Same(a, b)
+}
+
 func probeOwnedFile(spec HostSpec, env HostEnv) hostProbeResult {
 	var r hostProbeResult
 	got, err := os.ReadFile(env.ConfigPath(spec.OwnedFile.Rel))
@@ -72,7 +78,7 @@ func probeOwnedFile(spec HostSpec, env HostEnv) hostProbeResult {
 		return r
 	}
 	r.Registered, r.Scope, r.Version = true, "user", env.SourceVersion()
-	if !bytes.Equal(got, want) {
+	if !spec.OwnedFile.same(got, want) {
 		r.Stale = true
 		r.Evidence = append(r.Evidence, spec.OwnedFile.Rel+" does not start the hooks of "+env.pluginDir())
 	}
@@ -87,7 +93,7 @@ func writeOwnedFile(spec HostSpec, env HostEnv) error {
 		return err
 	}
 	next, err := spec.OwnedFile.Content(env, existing)
-	if err != nil || bytes.Equal(next, existing) {
+	if err != nil || !missing && spec.OwnedFile.same(next, existing) {
 		return err
 	}
 	if !missing && spec.OwnedFile.Without != nil {
