@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Orthic-Labs/legion/internal/hooks"
 	"github.com/Orthic-Labs/legion/internal/productstatus"
 )
 
@@ -817,8 +818,8 @@ func assembleEditClaudeHooks(plugin string, edit func(hook map[string]any, launc
 		list, _ := groups.([]any)
 		for _, group := range list {
 			entry, _ := group.(map[string]any)
-			hooks, _ := entry["hooks"].([]any)
-			for _, h := range hooks {
+			registered, _ := entry["hooks"].([]any)
+			for _, h := range registered {
 				hook, _ := h.(map[string]any)
 				args, _ := hook["args"].([]any)
 				if hook["command"] != "sh" || len(args) == 0 {
@@ -839,23 +840,24 @@ func assembleEditClaudeHooks(plugin string, edit func(hook map[string]any, launc
 	return assembleWriteJSON(path, doc)
 }
 
-// assembleStampClaudeHooks puts the release after the event of each Legion hook.
-// Claude Code keeps its hook commands until a reload or a new process, so the
-// stamp a hook arrives with names the release the session has loaded.
-func assembleStampClaudeHooks(plugin, version string) error {
-	return assembleEditClaudeHooks(plugin, func(hook map[string]any, _ string, args []any) {
-		hook["args"] = append(args, version)
-	})
-}
-
-// assembleWindowsClaudeHooks rewrites Claude Code's hook registration for a
-// Windows tree. The source registers `sh <launcher> <host> <event>`, and
-// Claude Code starts a hook command without a shell, so on Windows that needs
-// sh.exe on PATH. cmd.exe always is, and legion-hook.cmd is the same launcher.
-func assembleWindowsClaudeHooks(plugin string) error {
+// assembleClaudeHooks makes each Legion hook command of Claude Code set the
+// release it belongs to. Claude Code keeps its hook commands until a reload or a
+// new process, so that release is the one the session has loaded.
+//
+// The source registers `sh <launcher> <host> <event>`, and Claude Code starts a
+// hook command without a shell. On Windows that would need sh.exe on PATH;
+// cmd.exe always is, and legion-hook.cmd is the same launcher. The `&&` joins the
+// value directly, because cmd would keep a space before it as part of the value.
+func assembleClaudeHooks(plugin, version, platform string) error {
+	set := hooks.LoadedEnv + "=" + version
 	return assembleEditClaudeHooks(plugin, func(hook map[string]any, launcher string, args []any) {
-		hook["command"] = "cmd"
-		hook["args"] = append([]any{"/d", "/c", strings.ReplaceAll(launcher, "/", `\`) + ".cmd"}, args[1:]...)
+		if platform == "windows" {
+			hook["command"] = "cmd"
+			hook["args"] = append([]any{"/d", "/c", "set", set + "&&", strings.ReplaceAll(launcher, "/", `\`) + ".cmd"}, args[1:]...)
+			return
+		}
+		hook["command"] = "env"
+		hook["args"] = append([]any{set, "sh"}, args...)
 	})
 }
 
@@ -1050,13 +1052,10 @@ func assemblePlugin(repo, out, version, platform string) error {
 	if revision := assembleGitHead(repo); revision != "" {
 		identity["sourceRevision"] = revision
 	}
-	if err := assembleStampClaudeHooks(plugin, version); err != nil {
+	if err := assembleClaudeHooks(plugin, version, platform); err != nil {
 		return err
 	}
 	if platform == "windows" {
-		if err := assembleWindowsClaudeHooks(plugin); err != nil {
-			return err
-		}
 		if err := assembleCheckWindowsCodexHooks(plugin); err != nil {
 			return err
 		}

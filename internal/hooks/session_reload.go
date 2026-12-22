@@ -9,6 +9,12 @@ import (
 	"strings"
 )
 
+// LoadedEnv is set by Claude's hook commands to the release they were written
+// for. It is not an argument: a release before 1.0.17 refuses an extra argument
+// with exit 2, which Claude Code takes as a block, so after a rollback every
+// tool call of an open session would be refused.
+const LoadedEnv = "LEGION_HOOK_LOADED"
+
 // updateWaitingNotice tells a Claude session that still runs an older release
 // how to take the installed one. It is given once per session and release.
 func updateWaitingNotice(ctx context.Context, db *sql.DB, env Envelope, pin SessionPin) string {

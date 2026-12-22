@@ -123,6 +123,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	deps := hooks.LiveDependencies()
 	deps.Disabled = os.Getenv("LEGION_HOOK_OFF")
 	deps.SessionPin = hooks.LiveSessionPin
+	deps.Loaded = os.Getenv(hooks.LoadedEnv)
 	return hooks.RunHost(ctx, fs.Args(), stdin, stdout, stderr, deps, &sqlite.Driver{}, *home, *project, *common)
 }
 

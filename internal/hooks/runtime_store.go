@@ -194,7 +194,7 @@ func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps Dispatch
 	}
 	// Only the validated runtime root can identify the repository in persisted rows.
 	env.ProjectRoot = deps.ProjectRoot
-	env.LoadedRelease = req.Loaded
+	env.LoadedRelease = deps.Loaded
 	if deps.SessionPin != nil && stores.Repo != nil && !stores.Repo.Newer && stores.Repo.DB != nil {
 		if pin, ok := deps.SessionPin(ctx, stores.Repo.DB, env); ok {
 			return DispatchResponse{Envelope: env, Pin: &pin}, nil

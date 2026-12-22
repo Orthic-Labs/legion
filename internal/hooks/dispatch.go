@@ -21,8 +21,6 @@ type DispatchRequest struct {
 	Host  string
 	Hook  string
 	Input []byte
-	// Loaded is the release stamp after the hook name, if there is one.
-	Loaded string
 }
 
 // DispatchDependencies contains all effect and policy seams for one request.
@@ -35,6 +33,7 @@ type DispatchDependencies struct {
 	Failures    *FailureRecorder // Separate user database, never the repository store.
 	ProjectRoot string
 	Home        string // The user's home; its .legion folder holds user-level logs.
+	Loaded      string // The release whose hook commands the host has loaded, from LoadedEnv.
 	Reloaded    string // Context for the first prompt after a session loads this release.
 	Notice      string // One visible message added to this dispatch's result.
 	Now         int64
