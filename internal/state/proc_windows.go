@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
+	"unsafe"
 )
 
 // hideWindow keeps a child process from opening a console window.
@@ -32,4 +33,20 @@ func ShellCommand(ctx context.Context, dir, line string) *exec.Cmd {
 		CmdLine: `"` + comspec + `" /c "` + line + `"`,
 	}
 	return cmd
+}
+
+// FullSpeed asks Windows not to slow this process down to save power. Windows
+// does that to a program without a window, which every hook is: the same work
+// then takes two to three times as long. It is best effort.
+func FullSpeed() {
+	const powerThrottling, executionSpeed = 4, 1
+	request := struct{ version, control, state uint32 }{1, executionSpeed, 0}
+	self, err := syscall.GetCurrentProcess()
+	if err != nil {
+		return
+	}
+	set := syscall.NewLazyDLL("kernel32.dll").NewProc("SetProcessInformation")
+	if set.Find() == nil {
+		_, _, _ = set.Call(uintptr(self), powerThrottling, uintptr(unsafe.Pointer(&request)), unsafe.Sizeof(request))
+	}
 }

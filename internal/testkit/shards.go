@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/Orthic-Labs/legion/internal/state"
 )
 
 // InputsTest is the test a package that calls Main must have; it calls Inputs.
@@ -34,6 +36,7 @@ func Main(m *testing.M, shards int) int {
 		return f != nil && f.Value.String() != f.DefValue && f.Value.String() != "test2json"
 	}
 	flag.Parse()
+	state.FullSpeed()
 	directGit()
 	// Commits in throwaway repositories need none of git's background upkeep.
 	_ = os.Setenv("GIT_CONFIG_COUNT", "1")
