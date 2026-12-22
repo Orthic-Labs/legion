@@ -289,10 +289,17 @@ func TestAMergeInTheTurnIsNotALaneFinding(t *testing.T) {
 		hgGitIn(t, repo, "add", "-A")
 		hgGitIn(t, repo, "commit", "-q", "-m", name)
 	}
-	base := strings.TrimSpace(hgGitIn(t, repo, "rev-parse", "HEAD"))
+	// turn starts a turn whose log of HEAD holds nothing earlier: what the side
+	// branches carry by then was committed by someone else.
+	turn := func() string {
+		hgGitIn(t, repo, "reflog", "expire", "--expire=now", "--all")
+		hgGitIn(t, repo, "reset", "-q", "--soft", "HEAD")
+		return strings.TrimSpace(hgGitIn(t, repo, "rev-parse", "HEAD"))
+	}
 	hgGitIn(t, repo, "checkout", "-q", "-b", "other")
 	commit("docs/theirs.md")
 	hgGitIn(t, repo, "checkout", "-q", "-")
+	base := turn()
 	commit("docs/committed.md")
 	all := []string{"docs/committed.md", "docs/theirs.md", "docs/untracked.md"}
 	files := func() string {
@@ -310,10 +317,20 @@ func TestAMergeInTheTurnIsNotALaneFinding(t *testing.T) {
 	hgGitIn(t, repo, "checkout", "-q", "-b", "ahead")
 	commit("docs/ahead.md")
 	hgGitIn(t, repo, "checkout", "-q", "-")
-	base = strings.TrimSpace(hgGitIn(t, repo, "rev-parse", "HEAD"))
+	base = turn()
 	hgGitIn(t, repo, "merge", "-q", "--ff-only", "ahead")
 	all = []string{"docs/ahead.md"}
 	if got := files(); got != "" {
 		t.Fatalf("after a fast-forward: %s", got)
+	}
+	// A commit made here on a side branch is this session's, however it came back.
+	base = turn()
+	hgGitIn(t, repo, "checkout", "-q", "-b", "side")
+	commit("docs/side.md")
+	hgGitIn(t, repo, "checkout", "-q", "-")
+	hgGitIn(t, repo, "merge", "-q", "--ff-only", "side")
+	all = []string{"docs/side.md"}
+	if got := files(); got != "docs/side.md" {
+		t.Fatalf("a commit of this session: %q", got)
 	}
 }

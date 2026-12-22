@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 const maxHostInputBytes = 1 << 20
@@ -104,7 +105,7 @@ func canceledHostResponse(host, hook string, raw []byte, cause error, home, proj
 	if errors.Is(cause, context.DeadlineExceeded) {
 		reason, code = "hook timed out", "hook_timeout"
 	}
-	note := "legion: " + reason + "; its checks did not run."
+	note := "legion: " + reason + "; " + checksDidNotRun + "."
 	if len(raw) == 0 {
 		note = "legion: " + reason + " before it could read the request; nothing was checked, not even whether an edit is to a protected file."
 	}
@@ -167,7 +168,7 @@ func emitHostResponse(stdout, stderr io.Writer, response DispatchResponse, err e
 			return 1
 		}
 	}
-	if code := response.Result.Code; (code == "hook_timeout" || code == "hook_canceled" || code == "hook_failure") && response.Result.UserMessage != "" {
+	if said := response.Result.UserMessage; strings.Contains(said, checksDidNotRun) || strings.Contains(said, "nothing was checked") {
 		// Grok shows nothing with an allow; the line is in its hook log.
 		fmt.Fprintln(stderr, response.Result.UserMessage)
 	}

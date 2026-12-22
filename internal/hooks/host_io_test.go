@@ -197,7 +197,7 @@ func TestATimedOutHookSaysSoOnEachHost(t *testing.T) {
 // The same when the guard spent its own time and the program did not.
 func TestAGuardThatDidNotRunSaysSoOnEachHost(t *testing.T) {
 	for _, host := range []string{HostClaude, HostAgy, HostGrok} {
-		result := preToolFallback(OpEdit)
+		result := MergeResults([]HookResult{{Context: "another module"}, preToolFallback(OpEdit)})
 		output, err := Render(host, "pre_tool", result)
 		if err != nil {
 			t.Fatal(err)

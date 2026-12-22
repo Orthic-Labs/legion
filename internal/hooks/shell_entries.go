@@ -253,10 +253,10 @@ func hgLex(text string) hgLexed {
 	i := 0
 	for i < n {
 		c := text[i]
-		if in && !skip && (c == '>' && rebuilt.String() != "=" || c == '&' && i+1 < n && text[i+1] == '>') && !hgRedirSource.MatchString(rebuilt.String()) {
+		if in && (c == '>' && rebuilt.String() != "=" || c == '&' && i+1 < n && text[i+1] == '>') && !hgRedirSource.MatchString(rebuilt.String()) {
 			endWord()
 		}
-		if in && !skip && c == '<' && !hgInputSource.MatchString(rebuilt.String()) {
+		if in && c == '<' && !hgInputSource.MatchString(rebuilt.String()) {
 			endWord()
 		}
 		switch {

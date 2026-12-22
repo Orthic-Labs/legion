@@ -235,7 +235,7 @@ func (v *hgExecText) code(e ShellEntry, depth int) {
 				for len(words) > 0 && strings.HasPrefix(words[0], "-") {
 					words = words[1:]
 				}
-				v.payload(strings.Join(words, " "), depth)
+				v.payload(hgCommandLine(words), depth)
 			}
 		}
 	case "xcrun":
@@ -249,6 +249,15 @@ func (v *hgExecText) code(e ShellEntry, depth int) {
 			}
 		}
 	}
+}
+
+// hgCommandLine is the command a shell is given as its last words: one word is
+// the text itself, and several keep the bounds the quotes gave them.
+func hgCommandLine(words []string) string {
+	if len(words) == 1 {
+		return words[0]
+	}
+	return hgQuoteJoin(words)
 }
 
 func hgQuoteJoin(words []string) string {
@@ -381,7 +390,7 @@ func hgInlineProgram(e ShellEntry) (lang, program string, ok bool) {
 		case hgInlineFlag(lang, a):
 			if i+1 < len(e.Argv) {
 				if hgTakesRest(lang) {
-					return lang, strings.Join(e.Argv[i+1:], " "), true
+					return lang, hgCommandLine(e.Argv[i+1:]), true
 				}
 				return lang, e.Argv[i+1], true
 			}

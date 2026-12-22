@@ -284,17 +284,22 @@ func hgWithoutMerged(ctx context.Context, proj, base string, files []string) []s
 		return files
 	}
 	own := hgNames(livePromptGit(ctx, proj, "diff", "--name-only", "--no-renames", "-z", "HEAD"))
-	reached := false
+	reached, newer := false, map[string]bool{}
 	for _, entry := range strings.Split(livePromptGit(ctx, proj, "log", "-g", "--max-count=500", "-c", "--name-only", "--no-renames", "-z", "--format=%x01%H %gs", "HEAD"), "\x01") {
 		head, names, _ := strings.Cut(strings.ReplaceAll(entry, "\n", "\x00"), "\x00")
 		commit, move, _ := strings.Cut(head, " ")
 		if commit == base {
+			// HEAD may have come back to base during the turn, so an older entry
+			// can be this turn's too: read on to the oldest one at base.
 			reached = true
-			break
+			for name := range newer {
+				own[name] = true
+			}
+			continue
 		}
 		if hgOwnMoves.MatchString(move) {
 			for name := range hgNames(names) {
-				own[name] = true
+				newer[name] = true
 			}
 		}
 	}

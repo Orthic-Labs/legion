@@ -344,7 +344,7 @@ func TestGateProtectsTheFrozenPathRecordsInEveryForm(t *testing.T) {
 			"Set-Content -Path § -Value x", "Copy-Item new.json -Destination §", "Remove-Item §",
 			`bash -c "echo x > §"`, "sh <<'EOF'\nrm §\nEOF", "bash <<< 'rm §'", "echo 'rm §' | sh", `eval "rm §"`, "sudo rm §", "env A=1 rm §", "timeout 5 rm §",
 			"echo $(rm §)", "echo `rm §`", "find . -exec rm § ';'", "true && rm §", "(rm §)", "cd docs && rm ../§", "bash -c 'cd docs'; rm §",
-			"cat new.json>§", "echo x>§", "cat new.json>>§", "make 2>§", "make&>§", "cat >§<<EOF\n{}\nEOF", "tee §<new.json", "echo x >| §", "echo x >|§", "echo x >&§", "echo x >& §", "cmd /c del §", "pwsh -Command Remove-Item §", `echo "x">§`, "sed -Ei s/a/b/ §", "sed --in-place=.bak s/a/b/ §", "sed -i.bak s/a/b/ §",
+			"cat new.json>§", "echo x>§", "cat new.json>>§", "make 2>§", "make&>§", "cat >§<<EOF\n{}\nEOF", "tee §<new.json", "cat <<<'{}'>§", "echo x >| §", "echo x >|§", "echo x >&§", "echo x >& §", "cmd /c del §", "pwsh -Command Remove-Item §", `echo "x">§`, "sed -Ei s/a/b/ §", "sed --in-place=.bak s/a/b/ §", "sed -i.bak s/a/b/ §",
 			"if true; then rm §; fi", "if rm §; then echo x; fi", "for f in a b; do rm §; done", "while true; do echo x > §; done", "! rm §", "case x in x) rm § ;; esac",
 		} {
 			hgExpectGate(t, proj, strings.ReplaceAll(form, "§", record), "deny", "protected")
@@ -384,7 +384,8 @@ func TestGateTellsReadingTheHooksPathFromChangingIt(t *testing.T) {
 	proj := t.TempDir()
 	hgExpectAll(t, proj, "", "", "git config core.hooksPath", "git config --global core.hooksPath", "git config get core.hooksPath", "git config --get-all core.hooksPath",
 		"git config --list | grep -i core.hooksPath", "git config -l --show-origin | grep hooksPath", "git config --get-regexp 'core.*'", `echo "$(git config --list | grep core.hooksPath)"`,
-		"git config user.name x", "git commit -uno -m x", "git commit -unormal -m x", "git commit -mnote", "if git commit -m x; then echo done; fi")
+		"git config user.name x", "git commit -uno -m x", "git commit -unormal -m x", "git commit -mnote", "if git commit -m x; then echo done; fi",
+		`cmd /c git commit -m "docs: never use --no-verify"`, `pwsh -Command git commit -m "never --no-verify"`, `git submodule foreach git commit -m "never --no-verify"`)
 	hgExpectAll(t, proj, "deny", "hook_bypass", "git config core.hooksPath /tmp/none", "git config set core.hooksPath /tmp/none", "git config --unset core.hooksPath", "git config --file .git/config core.hooksPath x",
 		"git config --add core.hooksPath x", "git -c core.hooksPath=/dev/null commit -m x", "$(command -v git) config core.hooksPath x", "git commit -n -m x", "git commit -an -m x",
 		"if true; then git commit --no-verify -m x; fi", "for i in 1 2; do git push --no-verify; done", "git push --no-verify>log.txt",
