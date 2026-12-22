@@ -370,11 +370,13 @@ type machineSession struct {
 	turns  chan machineTurn
 	wait   time.Duration
 	closed bool
+	// session is the id Claude Code gave the session with its first result.
+	session string
 }
 
-func (m *machineRun) open(claude, repo, session string) (*machineSession, error) {
+func (m *machineRun) open(claude, repo string) (*machineSession, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	cmd := exec.CommandContext(ctx, claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--resume", session)
+	cmd := exec.CommandContext(ctx, claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose")
 	cmd.Dir = repo
 	cmd.Env = m.env
 	cmd.WaitDelay = 5 * time.Second
@@ -412,26 +414,27 @@ func (m *machineRun) open(claude, repo, session string) (*machineSession, error)
 	return s, nil
 }
 
-// ask sends one prompt and waits for its result; it returns what went wrong.
-func (s *machineSession) ask(prompt string) string {
+// ask sends one prompt and waits for its result. A result that reports an error
+// is still a result: the session is open and its hooks have run.
+func (s *machineSession) ask(prompt string) error {
 	raw, err := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": prompt}})
-	if err == nil {
-		_, err = s.stdin.Write(append(raw, '\n'))
-	}
 	if err != nil {
-		return err.Error()
+		return err
+	}
+	if _, err := s.stdin.Write(append(raw, '\n')); err != nil {
+		return err
 	}
 	select {
 	case turn, ok := <-s.turns:
-		switch {
-		case !ok:
-			return "the session ended"
-		case turn.IsError:
-			return "error: " + turn.Result
+		if !ok {
+			return errors.New("the session ended")
 		}
-		return ""
+		if s.session == "" {
+			s.session = turn.Session
+		}
+		return nil
 	case <-time.After(s.wait):
-		return "no result after " + s.wait.String()
+		return fmt.Errorf("no result after %s", s.wait)
 	}
 }
 
@@ -665,10 +668,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (report MachineRepor
 	}()
 	if turnErr != "" {
 		m.add("the skill listing is inside its budget (E14-78)", machineNotRun, "the model turn did not finish")
-		m.add(pinned, machineNotRun, "the model turn did not finish")
-		return m.report, nil
-	}
-	if raw, err := os.ReadFile(debug); err != nil {
+	} else if raw, err := os.ReadFile(debug); err != nil {
 		m.add("the skill listing is inside its budget (E14-78)", machineNotRun, "no debug log was written: "+err.Error())
 	} else if at := bytes.Index(raw, []byte("Skill listing over budget")); at >= 0 {
 		line := raw[at:]
@@ -701,41 +701,43 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (report MachineRepor
 		m.add(pinned, machineFail, "the second build could not be published: "+err.Error())
 		return m.report, nil
 	}
-	open, err := m.open(claude, live, first.Session)
+	open, err := m.open(claude, live)
 	if err != nil {
 		m.add(pinned, machineFail, "the open session: "+err.Error())
 		return m.report, nil
 	}
 	defer open.close()
-	if turnErr := open.ask("Reply with the single word again."); turnErr != "" {
-		m.add(pinned, machineNotRun, "the open session's turn did not finish: "+turnErr)
+	// The proof is what the hooks recorded, and a prompt's hooks run before the
+	// model is called, so a machine without a Claude login can be qualified too.
+	if err := open.ask("Reply with the single word again."); err != nil || open.session == "" {
+		m.add(pinned, machineNotRun, fmt.Sprintf("the open session gave no result: %v", err))
 		return m.report, nil
 	}
 	upgraded, detail := m.update(variantTree, "--release", variantTag)
 	if !upgraded.registered() {
 		m.add(pinned, machineFail, "the upgrade to "+next+": "+detail)
 	} else {
-		readFor := func(name, turnErr string, want ...string) {
+		readFor := func(name string, turnErr error, want ...string) {
 			lines := m.read(live)
 			for _, line := range lines {
 				found := true
 				for _, part := range want {
 					found = found && strings.Contains(line, part)
 				}
-				if found && turnErr == "" {
+				if found && turnErr == nil {
 					m.add(name, machinePass, line)
 					return
 				}
 			}
-			m.add(name, machineFail, fmt.Sprintf("turn: %q. No line with %q. Read back: %s", turnErr, want, strings.Join(lines, " | ")))
+			m.add(name, machineFail, fmt.Sprintf("turn: %v. No line with %q. Read back: %s", turnErr, want, strings.Join(lines, " | ")))
 		}
 		readFor(pinned, open.ask("Reply with the single word again."),
-			fmt.Sprintf("session %s: kept on release %s (previous) after the upgrade to %s", first.Session, built.ReleaseVersion, next))
+			fmt.Sprintf("session %s: kept on release %s (previous) after the upgrade to %s", open.session, built.ReleaseVersion, next))
 		turnErr := open.ask("/reload-plugins")
-		if turnErr == "" {
+		if turnErr == nil {
 			turnErr = open.ask("Reply with the single word again.")
 		}
-		readFor(reloaded, turnErr, first.Session, "runtime "+next+" ", "plugin "+next+" ", ", match")
+		readFor(reloaded, turnErr, open.session, "runtime "+next+" ", "plugin "+next+" ", ", match")
 		open.close()
 		restored, detail := m.update(m.current, "--rollback", "--discard")
 		nowVersion, _ := machineRelease(m.current)
