@@ -169,22 +169,31 @@ func Program(t testing.TB) string {
 	if program != "" {
 		return program
 	}
-	// Go reuses an earlier pass when no file the test looked at has changed, and
-	// it cannot see what a child process reads. Look at the program's sources.
-	for _, dir := range []string{"cmd", "internal", "core", "src", "packaging", "go.mod", "go.sum"} {
-		_ = filepath.WalkDir(filepath.Join("..", "..", dir), func(path string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
-				_, _ = os.Stat(path)
-			}
-			return nil
-		})
+	Inputs()
+	dir := os.Getenv(programEnv) // the copies of a sharded package share one build
+	if dir == "" {
+		dir = root(t)
 	}
-	out := filepath.Join(root(t), "bin", "legion")
+	out := filepath.Join(dir, "legion-built")
 	if runtime.GOOS == "windows" {
 		out += ".exe"
 	}
-	if msg, err := exec.Command("go", "build", "-o", out, "github.com/Orthic-Labs/legion/cmd/legion").CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, msg)
+	if os.Mkdir(filepath.Join(dir, "building"), 0o755) == nil {
+		fresh := filepath.Join(dir, "building", filepath.Base(out))
+		if msg, err := exec.Command("go", "build", "-o", fresh, "github.com/Orthic-Labs/legion/cmd/legion").CombinedOutput(); err != nil {
+			t.Fatalf("go build: %v\n%s", err, msg)
+		}
+		if err := os.Rename(fresh, out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for until := time.Now().Add(3 * time.Minute); ; time.Sleep(50 * time.Millisecond) {
+		if _, err := os.Stat(out); err == nil {
+			break
+		}
+		if time.Now().After(until) {
+			t.Fatal("the copy that builds the program did not finish")
+		}
 	}
 	program = out
 	return program
