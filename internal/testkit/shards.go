@@ -29,7 +29,8 @@ const (
 func Main(m *testing.M, shards int) int {
 	set := func(name string) bool {
 		f := flag.Lookup("test." + name)
-		return f != nil && f.Value.String() != f.DefValue
+		// go test -json asks for -v in its own form; it does not ask to run here.
+		return f != nil && f.Value.String() != f.DefValue && f.Value.String() != "test2json"
 	}
 	flag.Parse()
 	defer func() { _ = os.RemoveAll(base) }()
