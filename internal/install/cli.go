@@ -186,10 +186,10 @@ func (e *Env) hostOperation(op, client string, confirm bool) int {
 		return 1
 	}
 	for _, s := range result.Steps {
-		switch s.Kind {
-		case "command":
+		switch {
+		case len(s.Argv) > 0:
 			e.println("%-9s %s: %v", s.Status, s.Host, s.Argv)
-		case "edit":
+		case s.Kind == "edit":
 			e.println("%-9s %s: %s %s", s.Status, s.Host, s.File, s.Detail)
 		default:
 			e.println("%-9s %s: %s", s.Status, s.Host, s.Detail)

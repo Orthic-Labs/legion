@@ -215,7 +215,10 @@ func packageProgram(root string) (string, error) {
 func chosenProgram(spec HostSpec, env HostEnv) (string, error) {
 	onPath := ""
 	if spec.Binary != "" && env.LookPath != nil {
-		onPath, _ = env.LookPath(spec.Binary)
+		// A program of the working directory comes with an error and is not taken.
+		if p, err := env.LookPath(spec.Binary); err == nil {
+			onPath = p
+		}
 	}
 	leftover := false
 	for _, place := range spec.BinaryPlaces {
@@ -234,7 +237,7 @@ func chosenProgram(spec HostSpec, env HostEnv) (string, error) {
 		if p != "" {
 			return p, nil
 		}
-		if err != nil && onPath == "" {
+		if err != nil {
 			return "", fmt.Errorf("%s registration cannot select a program: %v; put the intended %s on PATH", spec.DisplayName, err, spec.Binary)
 		}
 	}
@@ -248,8 +251,7 @@ func chosenProgram(spec HostSpec, env HostEnv) (string, error) {
 
 // RegistrationPath is PATH with the folder of each chosen program that PATH does
 // not lead to, for a release that looks on PATH only, as 1.0.18 does. unselected
-// are the registered hosts whose program cannot be told; such a release passes
-// over them without a word.
+// are the hosts whose program cannot be told; such a release passes over them.
 func RegistrationPath(env HostEnv) (path string, unselected []HostStatus) {
 	path = os.Getenv("PATH")
 	for _, spec := range DefaultHosts() {
@@ -257,10 +259,10 @@ func RegistrationPath(env HostEnv) (path string, unselected []HostStatus) {
 			continue
 		}
 		st := ProbeHost(spec, env)
-		if st.binaryError != nil && st.State != StateAbsent {
+		if st.binaryError != nil {
 			unselected = append(unselected, st)
 		}
-		if onPath, _ := env.LookPath(spec.Binary); st.Binary == "" || st.Binary == onPath {
+		if onPath, err := env.LookPath(spec.Binary); st.Binary == "" || err == nil && st.Binary == onPath {
 			continue
 		}
 		path = strings.TrimSuffix(filepath.Dir(st.Binary)+string(os.PathListSeparator)+path, string(os.PathListSeparator))

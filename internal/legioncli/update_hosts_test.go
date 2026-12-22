@@ -416,6 +416,43 @@ func TestRollbackRunsTheSelectedCodexWhenItIsNotOnPath(t *testing.T) {
 	}
 }
 
+func TestAnUpdateStandsWhenCodexIsTheOnlyHarnessAndCannotBeSelected(t *testing.T) {
+	const why = `"put the intended codex on PATH"`
+	for name, step := range map[string]string{
+		"this release":   `{"host":"codex","kind":"command","status":"failed","detail":` + why + `}`,
+		"release 1.0.18": `{"host":"codex","kind":"skip","status":"skipped","detail":"codex is not on PATH"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newUpdateHarness(t)
+			h.install("1.0.11")
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("PATH", "/usr/bin:/bin")
+			for _, family := range []string{"standalone", "app-server-daemon"} {
+				exe := filepath.Join(home, ".codex", "packages", family, "releases", "0.179.0", "bin", "codex.exe")
+				if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(exe, nil, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			v2 := h.tree("1.0.12")
+			updateScriptedReport(t, v2, "1.0.12", 0, `{"status":"complete","hosts":[{"id":"codex","detected":true,"state":"absent"}],"steps":[`+step+`]}`)
+			code, got, errOut := h.run(h.from(v2)...)
+			if code != 0 || got["status"] != "installed-with-unregistered-hosts" || h.version("current") != "1.0.12" {
+				t.Fatalf("update: %d %v %s", code, got, errOut)
+			}
+			if missing := updateUnregisteredOf(got); len(missing) != 1 || missing[0]["id"] != "codex" {
+				t.Fatalf("Codex is not reported: %v", missing)
+			}
+			if left := updateStepsNamed(got, "harness not registered"); len(left) != 1 || !strings.Contains(left[0], "put the intended codex on PATH") {
+				t.Fatalf("Codex is not named once: %v", left)
+			}
+		})
+	}
+}
+
 func TestNoRollbackDependsOnACodexThatCannotBeSelected(t *testing.T) {
 	for _, tc := range []string{"explicit", "automatic"} {
 		t.Run(tc, func(t *testing.T) {

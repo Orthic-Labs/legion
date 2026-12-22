@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -889,16 +890,36 @@ func TestCodexPackagesAreLookedForInCodexHome(t *testing.T) {
 	}
 }
 
+func TestTheRegistrationPathPutsTheChosenProgramBeforeALeftover(t *testing.T) {
+	f := newHostFixture(t)
+	leftover := filepath.Join(f.home, "AppData", "Local", "OpenAI", "Codex", "bin", "codex.exe")
+	exe := filepath.Join(f.home, ".codex", "packages", "standalone", "releases", "0.179.0", "bin", "codex.exe")
+	writeFixtureFile(t, leftover, "")
+	writeFixtureFile(t, exe, "")
+	t.Setenv("PATH", filepath.Dir(leftover))
+	f.env.LookPath = func(string) (string, error) { return leftover, nil }
+	want := filepath.Dir(exe) + string(os.PathListSeparator) + filepath.Dir(leftover)
+	if path, unselected := RegistrationPath(f.env); path != want || len(unselected) != 0 {
+		t.Fatalf("path = %q, want %q; unselected %+v", path, want, unselected)
+	}
+}
+
+func TestAProgramOfTheWorkingDirectoryIsNotTaken(t *testing.T) {
+	f := newHostFixture(t)
+	exe := filepath.Join(f.home, ".codex", "packages", "standalone", "releases", "0.179.0", "bin", "codex.exe")
+	writeFixtureFile(t, exe, "")
+	f.env.LookPath = func(string) (string, error) { return "codex.exe", exec.ErrDot }
+	if got := stateOf(t, "codex", f).Binary; got != exe {
+		t.Fatalf("binary = %q, want %q", got, exe)
+	}
+}
+
 func TestTheRegistrationPathNamesACodexThatCannotBeSelected(t *testing.T) {
 	f := newHostFixture(t)
 	t.Setenv("PATH", "/usr/bin")
 	for _, family := range []string{"standalone", "app-server-daemon"} {
 		writeFixtureFile(t, filepath.Join(f.home, ".codex", "packages", family, "current", "bin", "codex.exe"), "")
 	}
-	if path, unselected := RegistrationPath(f.env); path != "/usr/bin" || len(unselected) != 0 {
-		t.Fatalf("Codex never had Legion, so nothing is missing: %q %+v", path, unselected)
-	}
-	writeFixtureFile(t, filepath.Join(f.home, ".codex", "config.toml"), "[plugins.\"legion@legion\"]\nenabled = true\n")
 	path, unselected := RegistrationPath(f.env)
 	if path != "/usr/bin" || len(unselected) != 1 || unselected[0].ID != "codex" || !strings.Contains(unselected[0].Reason, "put the intended codex on PATH") {
 		t.Fatalf("path %q, unselected %+v", path, unselected)
@@ -950,7 +971,8 @@ func TestCodexProgramSelection(t *testing.T) {
 		{name: "competing family currents", places: []string{legacy, current, otherCurrent}, problem: true},
 		{name: "PATH beats ambiguity", places: []string{current, otherCurrent}, onPath: "/opt/tools/codex"},
 		{name: "a leftover on PATH does not hide the package", places: []string{legacy, release}, onPath: legacy, want: release},
-		{name: "a leftover on PATH is better than nothing", places: []string{legacy, current, otherCurrent}, onPath: legacy, want: legacy},
+		{name: "a leftover on PATH does not settle an ambiguity", places: []string{legacy, current, otherCurrent}, onPath: legacy, problem: true},
+		{name: "a leftover on PATH is used when no package is installed", places: []string{legacy}, onPath: legacy, want: legacy},
 		{name: "unusable current limits fallback to its family", places: []string{release, otherRelease}, blocked: current, want: release},
 		{name: "unusable current without matching release refuses legacy", places: []string{legacy, otherRelease}, blocked: current, problem: true},
 	}
