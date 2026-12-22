@@ -11,6 +11,10 @@ import (
 // sends the normalized event on stdin sets none of these variables.
 const codeRightEnvPrefix = "CODERIGHT_HOOK_"
 
+// EventInEnvironment reports whether the event for host is in variables. Then
+// its input is not read: CodeRight writes nothing and may leave the pipe open.
+func EventInEnvironment(host string) bool { return host == HostCodeRight && codeRightByEnv() }
+
 func codeRightByEnv() bool { return os.Getenv(codeRightEnvPrefix+"EVENT") != "" }
 
 func decodeCodeRightEnv(env *Envelope) {

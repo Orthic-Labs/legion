@@ -83,6 +83,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// A host reports its own working directory (agy runs hooks in the plugin
 	// directory), so the project comes from the payload unless --project says
 	// otherwise. The payload is read once here and handed on unchanged.
+	if hooks.EventInEnvironment(fs.Arg(0)) {
+		stdin = nil
+	}
 	projectUnavailable := false
 	if !explicitProject && stdin != nil {
 		raw, readErr := hooks.ReadHostInput(ctx, stdin)

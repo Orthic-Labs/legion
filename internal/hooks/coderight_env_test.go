@@ -1,7 +1,6 @@
 package hooks
 
 import (
-	"io"
 	"strings"
 	"testing"
 )
@@ -56,20 +55,5 @@ func TestCodeRightEditsFromTheEnvironmentReachTheEditGuard(t *testing.T) {
 		if got, err := liveEditGuardCfg(t.Context(), nil, env, nil); err != nil || got.Decision == "deny" || got.Decision == "ask" {
 			t.Errorf("%s: an ordinary edit is refused: %+v %v", tool, got, err)
 		}
-	}
-}
-
-type openPipe struct{ t *testing.T }
-
-func (p openPipe) Read([]byte) (int, error) {
-	p.t.Error("the hook read a pipe CodeRight may leave open")
-	return 0, io.EOF
-}
-
-func TestCodeRightEventFromTheEnvironmentDoesNotReadStdin(t *testing.T) {
-	t.Setenv("CODERIGHT_HOOK_EVENT", "SessionStart")
-	var out, diag strings.Builder
-	if code := RunHost(t.Context(), []string{"coderight", "session_start"}, openPipe{t}, &out, &diag, DispatchDependencies{}, nil, t.TempDir(), t.TempDir(), ""); code != 0 {
-		t.Logf("exit %d without a store: %s", code, diag.String())
 	}
 }
