@@ -1,6 +1,6 @@
 # Audit lens routing
 
-Read [the host protocol](lens-subagents.md) before assigning reviews. The frozen `review.json` lists eligible files, questions, standards & units per lens. Follow its assignments exactly. Use full source & appropriate context for one lens at a time. Keep withheld inputs in the denominator. A model cannot certify a deterministic scan.
+Read [the host protocol](lens-subagents.md) before assigning reviews. The frozen `review.json` lists eligible files, questions, standards & units per lens, and `invocations/` freezes the guides each lens receives for each unit. Follow its assignments exactly. Use full source & appropriate context for one lens at a time. Keep withheld inputs in the denominator. A model cannot certify a deterministic scan.
 
 ## Core review
 
@@ -22,8 +22,9 @@ Route requirements, acceptance criteria, public contracts & applicable architect
 
 ## Glob-routed rubric packs
 
-Beyond the lens cues in [lens-cues.md](lens-cues.md), give each lens the short rubric pack whose glob
-matches the files in its scope. A pack adds questions within the frozen scope. Skip packs that match no assigned files.
+`legion audit units` selects, for each lens and unit, the guides below that match the unit's files and
+freezes a bounded excerpt of each in the invocation (at most five; any others are listed as omitted).
+A guide adds questions within the frozen scope. Guides that match no assigned file are not sent.
 
 | Glob | Pack | Primary lenses |
 |---|---|---|

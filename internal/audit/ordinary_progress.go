@@ -79,3 +79,67 @@ func reportGapReasons(gaps []string) string {
 	}
 	return strings.Join(reasons, ", ")
 }
+
+// renderLensCoverage states per lens what was assigned and read, so no line
+// implies that every lens read every file.
+func renderLensCoverage(b *strings.Builder, r *OrdinaryRun) {
+	if r.Plan == nil || len(r.Lenses) == 0 {
+		return
+	}
+	b.WriteString("## Lens coverage\n\nEach lens reads only the files assigned to it. A file read by one lens is not read by the others.\n\n")
+	for _, c := range r.Lenses {
+		if !c.Planned {
+			fmt.Fprintf(b, "- %s: not planned. %d in-scope files are assigned to no unit of this lens.\n", reportCode(c.Lens), c.NotAssigned)
+			continue
+		}
+		fmt.Fprintf(b, "- %s: %d of %d assigned units accepted, %d of %d assigned files read", reportCode(c.Lens), c.AcceptedUnits, c.AssignedUnits, c.ReadFiles, c.AssignedFiles)
+		if c.NotAssigned > 0 {
+			fmt.Fprintf(b, ", %d in-scope files not assigned to it", c.NotAssigned)
+		}
+		if c.RequiredGap {
+			b.WriteString(", required GAP")
+		}
+		b.WriteString(".\n")
+	}
+	switch g := r.Plan.GuideSource; {
+	case g == nil:
+		b.WriteString("\nGuides: this plan was frozen before lens guidance was packaged, so reviewers received no frozen guides.\n\n")
+	case g.Limitation != "":
+		fmt.Fprintf(b, "\nGuides: not delivered. %s.\n\n", reportText(g.Limitation))
+	default:
+		fmt.Fprintf(b, "\nGuides: frozen from audit skill %s as bounded excerpts with the digest of each guide, in %s.\n\n", reportText(g.Version), reportLink("invocations", "invocations/"))
+	}
+}
+
+// renderCommandLedger separates what ran from what was imported or only proposed.
+func renderCommandLedger(b *strings.Builder, r *OrdinaryRun) {
+	g := r.Facts.Gate
+	if !g.Configured && !g.Stored && len(r.Facts.Tools) == 0 {
+		return
+	}
+	b.WriteString("## Commands & imported evidence\n\n")
+	switch {
+	case g.Stored:
+		fmt.Fprintf(b, "- Gate: stored result imported for tree %s, tests %s. %s\n", reportCode(g.Tree), reportText(g.TestsStatus), reportText(g.Note))
+	case g.Configured:
+		b.WriteString("- Gate: configured, with no stored result for this tree. Nothing is inferred from the absence.\n")
+	default:
+		b.WriteString("- Gate: not configured.\n")
+	}
+	for _, t := range r.Facts.Tools {
+		fmt.Fprintf(b, "- %s, %s: %s", reportCode(t.Check), reportText(t.Name), reportText(t.Status))
+		if t.Version != "" {
+			fmt.Fprintf(b, ", version %s", reportText(t.Version))
+		}
+		if len(t.Command) > 0 && t.ExitCode != nil {
+			fmt.Fprintf(b, ", executed %s, exit %d", reportCode(strings.Join(t.Command, " ")), *t.ExitCode)
+		} else {
+			b.WriteString(", not executed")
+		}
+		if t.Output != "" {
+			b.WriteString(", " + reportLink("output", t.Output))
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("\n")
+}

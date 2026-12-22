@@ -2,19 +2,15 @@
 
 The `a11y` lens covers what `audit-visual` cannot: structural/semantic accessibility that lives in the
 markup, not the pixels. `audit-visual` (vision models) already catches obvious contrast and broken
-states; this lens reads the JSX/HTML/template + `eslint-plugin-jsx-a11y` + the **axe-core** results from
-the runtime pass. Only runs for a UI target — skip pure backend/library. Every finding cites a real
-`file:line` (or a surface + axe rule id). Deterministic backers:
-- **`eslint-plugin-jsx-a11y`** (static, when the project configures it).
-- **axe-core in the runtime pass** — the runtime provider injects axe and runs WCAG 2 A/AA per
-  surface when `axe-core` is resolvable in the target (`npm i -D axe-core` enables it).
-  Results land in `runtime.json` per surface (`findings[].a11y[]`) + `a11y_violations_total`,
-  and surface as `a11y` findings via the runtime fold.
+states; this lens reads the JSX/HTML/template and, when the project configures it, the
+`eslint-plugin-jsx-a11y` results. Only runs for a UI target — skip pure backend/library. Every finding
+cites a real `file:line`. Rendered evidence (axe-core, screenshots) exists only when an explicitly
+produced native app or `/audit-visual` report is imported into the run; this lens never runs a browser.
 
-Both backers absent → the lens still reads the markup, but say NOT-SCANNED for the deterministic layer,
-never "clean." axe finds the machine-checkable ~30-40% (missing alt/label/name, contrast, ARIA misuse);
-the checklist below is the human/LLM judgment layer for the rest (focus order, keyboard traps, meaningful
-names, dynamic announcements).
+With no such report, say NOT-SCANNED for the rendered layer, never "clean." Automated rules find the
+machine-checkable ~30-40% (missing alt/label/name, contrast, ARIA misuse); the checklist below is the
+human/LLM judgment layer for the rest (focus order, keyboard traps, meaningful names, dynamic
+announcements).
 
 ## What to flag
 

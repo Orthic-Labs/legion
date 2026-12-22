@@ -53,8 +53,12 @@ type ReviewPlan struct {
 	Standards      []unitPath    `json:"standards,omitempty"`
 	Context        []unitPath    `json:"context,omitempty"`
 	Limits         *ReviewLimits `json:"limits,omitempty"`
-	Lenses         []ReviewLens  `json:"lenses"`
-	Units          []ReviewUnit  `json:"units"`
+	// GuidanceVersion is 0 for a plan frozen before lens guidance was packaged.
+	GuidanceVersion int             `json:"guidanceVersion,omitempty"`
+	GuideSource     *GuideSource    `json:"guideSource,omitempty"`
+	Invocations     []InvocationRef `json:"invocations,omitempty"`
+	Lenses          []ReviewLens    `json:"lenses"`
+	Units           []ReviewUnit    `json:"units"`
 }
 
 type unitFile struct {
@@ -242,15 +246,22 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 	if plan.Units == nil {
 		plan.Units = []ReviewUnit{}
 	}
+	invocations, err := plan.freezeGuidance(root, files, opts.SkillDir)
+	if err != nil {
+		return ReviewPlan{}, err
+	}
 	if _, statErr := os.Lstat(filepath.Join(run, "review.json")); statErr == nil {
 		existing, err := ReadReviewPlan(run)
 		if err != nil {
 			return ReviewPlan{}, err
 		}
+		if existing.GuidanceVersion == 0 {
+			return ReviewPlan{}, errors.New("the review plan of this run was frozen before lens guidance was packaged; its units stay readable, but guides are delivered only by a new run")
+		}
 		a, _ := json.Marshal(existing)
 		b, _ := json.Marshal(plan)
 		if string(a) != string(b) {
-			return ReviewPlan{}, errors.New("the review plan is already frozen with different lenses, limits or scope; start a new audit run to change it")
+			return ReviewPlan{}, errors.New("the review plan is already frozen with different lenses, limits, scope or guides; start a new audit run to change it")
 		}
 		return existing, nil
 	}
@@ -260,6 +271,16 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 			return ReviewPlan{}, err
 		}
 		if err := writeReviewFile(run, "units/"+u.ID+".json", raw); err != nil {
+			return ReviewPlan{}, err
+		}
+	}
+	names := make([]string, 0, len(invocations))
+	for name := range invocations {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if err := writeReviewFile(run, name, invocations[name]); err != nil {
 			return ReviewPlan{}, err
 		}
 	}
@@ -465,6 +486,9 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 		digests[f.Path] = f.Digest
 	}
 	if err := plan.checkPacket(run, *unit, digests); err != nil {
+		return ReviewRecord{}, err
+	}
+	if err := plan.checkInvocation(run, *lens, *unit); err != nil {
 		return ReviewRecord{}, err
 	}
 	if err := plan.checkContext(root, byPath); err != nil {

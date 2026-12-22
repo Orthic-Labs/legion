@@ -303,7 +303,7 @@ func writeReviewFile(run, name string, data []byte) error {
 		return err
 	}
 	parts := strings.Split(name, "/")
-	if !filepath.IsLocal(filepath.FromSlash(name)) || len(parts) < 2 || (name != groupingFile && !slices.Contains([]string{"decisions", "reviews", "challenges", "units"}, parts[0])) {
+	if !filepath.IsLocal(filepath.FromSlash(name)) || len(parts) < 2 || (name != groupingFile && !slices.Contains([]string{"decisions", "reviews", "challenges", "units", "invocations"}, parts[0])) {
 		return errors.New("invalid review artifact path")
 	}
 	root, err := os.OpenRoot(run)

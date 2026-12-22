@@ -28,6 +28,7 @@ type OrdinaryRun struct {
 	Facts         OrdinaryFacts
 	Files         FrozenFiles
 	Rows          []CheckRow
+	Lenses        []LensCoverage
 	Plan          *ReviewPlan
 	Groups        []GroupStatus
 	Reviewed      int
@@ -45,6 +46,19 @@ type OrdinaryRun struct {
 	TopicUnits    int
 	SecurityUnits int
 	FactsHash     string
+}
+
+// LensCoverage is what one lens was assigned and what it read. Counts are
+// per lens: a file read by one lens is not read by the others.
+type LensCoverage struct {
+	Lens          string `json:"lens"`
+	Planned       bool   `json:"planned"`
+	AssignedUnits int    `json:"assignedUnits"`
+	AcceptedUnits int    `json:"acceptedUnits"`
+	AssignedFiles int    `json:"assignedFiles"`
+	ReadFiles     int    `json:"readFiles"`
+	NotAssigned   int    `json:"notAssigned"`
+	RequiredGap   bool   `json:"requiredGap"`
 }
 
 // ComputeOrdinaryRun reads a run folder and derives its verdict. Nothing here trusts a stored verdict.
@@ -82,6 +96,7 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 		return nil, err
 	}
 	covered := map[string]map[string]bool{}
+	accepted := map[string]int{}
 	reviewed := map[string]bool{}
 	for _, rec := range records {
 		if err := checkRecordAgainstPlan(rec, r.Plan); err != nil {
@@ -93,6 +108,7 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 				r.TopicUnits++
 			}
 		}
+		accepted[rec.Lens]++
 		if covered[rec.Lens] == nil {
 			covered[rec.Lens] = map[string]bool{}
 		}
@@ -149,6 +165,7 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 		}
 		r.Rows[i] = row
 	}
+	r.Lenses = lensCoverage(r, scopes, covered, accepted)
 	if facts.Observations != "" {
 		if err := applyObservationReview(run, r); err != nil {
 			return nil, err
@@ -157,6 +174,40 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 	r.Blockers, r.GapIDs = ordinaryBlockers(r)
 	r.Verdict, r.Whole = ordinaryVerdict(r)
 	return r, nil
+}
+
+func lensCoverage(r *OrdinaryRun, scopes LensScopes, covered map[string]map[string]bool, accepted map[string]int) []LensCoverage {
+	if r.Plan == nil {
+		return nil
+	}
+	planned := map[string]ReviewLens{}
+	ids := []string{}
+	for _, l := range r.Plan.Lenses {
+		planned[l.ID] = l
+		ids = append(ids, l.ID)
+	}
+	for id := range scopes.Lenses {
+		if _, ok := planned[id]; !ok {
+			ids = append(ids, id)
+		}
+	}
+	gap := map[string]bool{}
+	for _, row := range r.Rows {
+		if row.Kind == "reviewer" && row.Required && row.Status == CheckGap {
+			gap[row.ID] = true
+		}
+	}
+	sort.Strings(ids)
+	out := make([]LensCoverage, 0, len(ids))
+	for _, id := range ids {
+		l, ok := planned[id]
+		c := LensCoverage{Lens: id, Planned: ok, AssignedUnits: len(l.Units), AcceptedUnits: accepted[id], AssignedFiles: l.Files, ReadFiles: len(covered[id]), RequiredGap: gap[id]}
+		if scope, has := scopes.Lenses[id]; has && len(scope.Paths) > l.Files {
+			c.NotAssigned = len(scope.Paths) - l.Files
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 func prefixRejected(prefix string, in []RejectedFinding) []RejectedFinding {
@@ -297,6 +348,7 @@ type OrdinaryVerdictRecord struct {
 	RequiredGaps    []string       `json:"requiredGaps"`
 	FilesDigest     string         `json:"filesDigest"`
 	FactsDigest     string         `json:"factsDigest"`
+	LensCoverage    []LensCoverage `json:"lensCoverage,omitempty"`
 }
 
 // Record returns the verdict.json of the run.
@@ -304,7 +356,7 @@ func (r *OrdinaryRun) Record() OrdinaryVerdictRecord {
 	return OrdinaryVerdictRecord{
 		SchemaVersion: 1, Kind: ordinaryVerdictKind, Verdict: r.Verdict, WholeRepository: r.Whole, Sampled: r.Sampled,
 		Reviewed: r.Reviewed, Of: r.Judged, Counts: CheckCounts(r.Rows), Blockers: nonNilStrings(r.Blockers), RequiredGaps: nonNilStrings(r.GapIDs),
-		FilesDigest: r.Files.Digest, FactsDigest: r.FactsHash,
+		FilesDigest: r.Files.Digest, FactsDigest: r.FactsHash, LensCoverage: r.Lenses,
 	}
 }
 
@@ -345,7 +397,10 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	b.WriteString("# Audit report\n\n")
 	b.WriteString(VerdictLine(r.Verdict) + "\n\n")
 	fmt.Fprintf(&b, "Whole repository: %s\n\n", r.Whole)
-	fmt.Fprintf(&b, "Reviewed %d of %d files.", r.Reviewed, r.Judged)
+	fmt.Fprintf(&b, "Reviewed %d of %d files by at least one lens.", r.Reviewed, r.Judged)
+	if r.Plan != nil {
+		b.WriteString(" The lens coverage below counts each lens apart.")
+	}
 	if r.Sampled && r.Plan.ChangedFrom != "" {
 		fmt.Fprintf(&b, " CHANGED FILES since %s. Only %d selected files can pass. Other files remain UNKNOWN.", reportCode(r.Plan.ChangedFrom), len(r.Plan.Sample))
 		for _, p := range r.Plan.OmittedChanges {
@@ -380,6 +435,8 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	}
 	fmt.Fprintf(&b, "Checks: %d CHECKED, %d NA, %d GAP (%d GAP in required checks).\n\n", counts[CheckChecked], counts[CheckNA], counts[CheckGap], required)
 	awaiting, uncertain := renderReviewProgress(&b, r)
+	renderLensCoverage(&b, r)
+	renderCommandLedger(&b, r)
 	if r.SecurityUnits > 0 {
 		fmt.Fprintf(&b, "Security topic notes accompany %d of %d accepted security units. See %s.\n\n", r.TopicUnits, r.SecurityUnits, reportLink("review records", "reviews/reasoning.security/"))
 	}
@@ -397,7 +454,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 			fmt.Fprintf(&b, "- %d of %d files were not read by any reviewer.\n", r.Scope-r.Reviewed, r.Scope)
 		}
 	default:
-		b.WriteString("- Every required check is CHECKED or NA, no blocking finding stands & every file in scope was read.\n")
+		b.WriteString("- Every required check is CHECKED or NA, no blocking finding stands & every file in scope was read by at least one lens.\n")
 	}
 	renderDecisionSummary(&b, r)
 	b.WriteString("\n## Findings\n\n")
@@ -431,7 +488,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 				fmt.Fprintf(&b, "  Related source %s, line %d: %s\n", reportCode(loc.Path), loc.Line, reportCode(strings.ReplaceAll(strings.TrimSpace(loc.Text), "\n", " / ")))
 			}
 			if m.Reproduction != "" {
-				fmt.Fprintf(&b, "  Reproduce with %s\n", reportText(m.Reproduction))
+				fmt.Fprintf(&b, "  Proposed reproduction, not run: %s\n", reportText(m.Reproduction))
 			}
 		}
 		b.WriteString("\n")

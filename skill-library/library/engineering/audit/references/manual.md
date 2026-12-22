@@ -29,6 +29,7 @@ With no scope flags, plan all applicable lenses over all judged files. Do not st
 | Continue an interrupted audit | Keep the same run if nothing changed. For changed files use a new run & `--resume <old-run>`. |
 | Bounded reviewer context | `--unit-files N --unit-bytes N` defaults to 12 files & 65,536 bytes. Limits are 256 files & 2,097,152 bytes. One larger file stays whole. |
 | Withhold a private file | Repeat `--isolate-file <relative-path>`. The file stays in scope. An unavailable reader leaves a gap. |
+| Deliver the guides | `--skill-dir <audit skill folder>` names the skill whose guides are excerpted into `invocations/`. The folder must hold a `SKILL.md` of version 1.1.0 or later and every guide the plan selects, or the command exits 2. Without the option the audit tries `LEGION_PLUGIN_ROOT` and `CLAUDE_PLUGIN_ROOT`; finding none, it records that no guides were delivered and the report says so. |
 
 Measure with representative inputs. Count instructions, applicable standards & response space before raising limits. Split large workloads across fresh contexts. If a unit cannot fit, start a new run with smaller limits. Do not truncate the source & mark it read.
 
@@ -55,7 +56,7 @@ Return the verdict, `reviewed N of M files`, any SAMPLED label & the whole-repos
 
 Resolve contradictory lens claims at one location with a check or reproduction. Report an unresolved conflict once as `disputed` per [challenge instructions](lens-subagents.md). Original claims stay in review records.
 
-A file counts as reviewed when one applicable lens has read it. Check the accepted assignment count as well. Review obligations include missing challenges, uncertain dispositions, rejected quotes & omitted changes. The report counts them separately from required check gaps. It shows one example per outcome for large observation sets. Every decision remains available in `decisions/`.
+A file counts in `reviewed N of M files` when at least one applicable lens has read it. `report.md` lists each lens apart: accepted of assigned units, files read of files assigned and the in-scope files assigned to no unit of that lens. No line claims that every lens read every file. Review obligations include missing challenges, uncertain dispositions, rejected quotes & omitted changes. The report counts them separately from required check gaps. It shows one example per outcome for large observation sets. Every decision remains available in `decisions/`.
 
 | Result | Meaning |
 |---|---|
@@ -67,7 +68,7 @@ A file counts as reviewed when one applicable lens has read it. Check the accept
 | PASS, exit 0 | The reviewed scope cleared the required checks & no blocker stands. A sample cannot establish a repository PASS. |
 | Inconsistent, exit 5 | Check drift, changed files, rejected bindings & the exact evidence paths. Recover from a new freeze. |
 
-Consistency is separate from the verdict. Verification can return 1 for a consistent BLOCK or 2 for a consistent UNKNOWN. Read `status`, `drift` & `problems`. A read-by-file total counts unique files. It does not establish that every lens read each required file.
+Consistency is separate from the verdict. Verification can return 1 for a consistent BLOCK or 2 for a consistent UNKNOWN. Read `status`, `drift` & `problems`. A read-by-file total counts unique files. It does not establish that every lens read each required file. A plan frozen by legion 1.0.19 or earlier stays readable, but has no guides and cannot be resumed into a newer run.
 
 ## Repairs & comparisons
 

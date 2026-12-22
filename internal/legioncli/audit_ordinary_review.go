@@ -60,7 +60,7 @@ func ordinaryArgs(cmd string, args []string, errOut io.Writer, many ...string) (
 }
 
 func runAuditUnits(args []string, out, errOut io.Writer) int {
-	run, flags, code := ordinaryArgs("units", args, errOut, "--lens", "--sample", "--changed-from", "--resume", "--unit-files", "--unit-bytes", "--isolate-file", "--context-file")
+	run, flags, code := ordinaryArgs("units", args, errOut, "--lens", "--sample", "--changed-from", "--resume", "--unit-files", "--unit-bytes", "--isolate-file", "--context-file", "--skill-dir")
 	if code != 0 {
 		return code
 	}
@@ -88,6 +88,8 @@ func runAuditUnits(args []string, out, errOut io.Writer) int {
 			opts.ChangedFrom = values[0]
 		case "--resume":
 			previous = abs(values[0])
+		case "--skill-dir":
+			opts.SkillDir = abs(values[0])
 		case "--unit-files", "--unit-bytes":
 			n, err := strconv.Atoi(values[0])
 			if err != nil || n < 1 {
@@ -115,7 +117,7 @@ func runAuditUnits(args []string, out, errOut io.Writer) int {
 			return 2
 		}
 	}
-	return writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-units", "resumed": resumed, "run": run, "units": filepath.Join(run, "units"), "plan": plan}, 0)
+	return writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-units", "resumed": resumed, "run": run, "units": filepath.Join(run, "units"), "invocations": filepath.Join(run, "invocations"), "plan": plan}, 0)
 }
 
 func runOrdinaryIngest(run, provider string, results []string, out, errOut io.Writer) int {
@@ -225,6 +227,6 @@ func runAuditReport(args []string, out, errOut io.Writer, jsonOut bool) int {
 	if jsonOut {
 		return writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-report", "run": run, "verdict": r.Verdict, "wholeRepository": r.Whole, "reviewed": r.Reviewed, "of": r.Judged, "sampled": r.Sampled, "report": filepath.Join(run, "report.md")}, ordinaryExit(r.Verdict))
 	}
-	fmt.Fprintf(out, "verdict: %s\nreviewed %d of %d files\nreport: %s\n", r.Verdict, r.Reviewed, r.Judged, filepath.Join(run, "report.md"))
+	fmt.Fprintf(out, "verdict: %s\nreviewed %d of %d files by at least one lens\nreport: %s\n", r.Verdict, r.Reviewed, r.Judged, filepath.Join(run, "report.md"))
 	return ordinaryExit(r.Verdict)
 }

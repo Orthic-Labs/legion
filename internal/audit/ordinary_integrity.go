@@ -129,6 +129,9 @@ func checkReviewAssignment(run string, plan ReviewPlan, files FrozenFiles) error
 	for _, l := range plan.Lenses {
 		scope, ok := scopes.Lenses[l.ID]
 		questions, err := reviewQuestions(l.ID)
+		if plan.GuidanceVersion == 0 {
+			questions, err = baseReviewQuestions(l.ID)
+		}
 		if !ok || err != nil || !slices.Equal(questions, l.Questions) || l.Contract != scope.Contract {
 			return fmt.Errorf("review contract differs for %s", l.ID)
 		}
@@ -173,6 +176,17 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 		for _, u := range plan.Units {
 			if err := plan.checkPacket(run, u, digests); err != nil {
 				problems = append(problems, err.Error())
+			}
+		}
+		units := map[string]ReviewUnit{}
+		for _, u := range plan.Units {
+			units[u.ID] = u
+		}
+		for _, l := range plan.Lenses {
+			for _, id := range l.Units {
+				if err := plan.checkInvocation(run, l, units[id]); err != nil {
+					problems = append(problems, err.Error())
+				}
 			}
 		}
 	}

@@ -527,7 +527,21 @@ func TestJourneyServiceRepository(t *testing.T) {
 		}
 	}
 	line, text := lineOf(t, root, "main.go", "value := compute(41)")
-	plan := planUnits(t, run)
+	plan := planUnits(t, run, "--skill-dir", auditSkillDir(t))
+	for _, raw := range plan["lenses"].([]any) {
+		lens := raw.(map[string]any)
+		for _, id := range lens["units"].([]any) {
+			inv := readInvocation(t, run, lens["id"].(string), id.(string))
+			if len(inv.Questions) < 2 || inv.GuideSource.Version == "" {
+				t.Fatalf("%s %v received no lens question or no guide source: %+v", lens["id"], id, inv)
+			}
+			for _, g := range inv.Guides {
+				if strings.HasPrefix(g.ID, "rubric-") || g.ID == "desktop-tauri" || g.ID == "sqlite-local-first" {
+					t.Fatalf("a plain Go service received the guide %s", g.ID)
+				}
+			}
+		}
+	}
 	first := ""
 	reviewEverything(t, run, plan, func(lens string, unit map[string]any) []map[string]any {
 		if first == "" && contains(stringsOf(unit["files"]), "main.go") {
@@ -546,6 +560,17 @@ func TestJourneyServiceRepository(t *testing.T) {
 	report, err := os.ReadFile(filepath.Join(run, "report.md"))
 	if err != nil || !strings.Contains(string(report), "**Verdict: BLOCK**") || !strings.Contains(string(report), "Reviewed ") {
 		t.Fatalf("report.md: %v\n%s", err, report)
+	}
+	if !strings.Contains(string(report), "## Lens coverage") || !strings.Contains(string(report), "## Commands & imported evidence") {
+		t.Fatalf("report.md has no per-lens coverage or command ledger:\n%s", report)
+	}
+	for _, raw := range plan["lenses"].([]any) {
+		lens := raw.(map[string]any)
+		n, files := len(lens["units"].([]any)), int(lens["files"].(float64))
+		want := fmt.Sprintf("`%s`: %d of %d assigned units accepted, %d of %d assigned files read", lens["id"], n, n, files, files)
+		if !strings.Contains(string(report), want) {
+			t.Fatalf("report.md lacks the exact per-lens denominators %q:\n%s", want, report)
+		}
 	}
 
 	code, groups, diag := auditJSON(t, "groups", run)
@@ -686,6 +711,9 @@ func TestJourneyAppRepository(t *testing.T) {
 	report, err := os.ReadFile(filepath.Join(run, "report.md"))
 	if err != nil || !strings.Contains(string(report), "SAMPLED") || !strings.Contains(string(report), fmt.Sprintf(" of %d files", judged)) {
 		t.Fatalf("report.md does not say it is sampled: %v\n%s", err, report)
+	}
+	if !strings.Contains(string(report), "in-scope files not assigned to it") {
+		t.Fatalf("report.md does not show what the sample left unassigned per lens:\n%s", report)
 	}
 }
 
