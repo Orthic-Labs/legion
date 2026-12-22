@@ -1,0 +1,252 @@
+package research
+
+import (
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// fakeTransport stands in for the network: no test here opens a socket.
+type fakeTransport struct {
+	mu     sync.Mutex
+	calls  []*http.Request
+	answer func(req *http.Request) (*http.Response, error)
+}
+
+func (f *fakeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	f.mu.Lock()
+	f.calls = append(f.calls, req)
+	f.mu.Unlock()
+	return f.answer(req)
+}
+
+func reply(status int, body string) (*http.Response, error) {
+	return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
+}
+
+func providers(openalex, crossref func() (*http.Response, error)) *fakeTransport {
+	return &fakeTransport{answer: func(req *http.Request) (*http.Response, error) {
+		if req.URL.Host == "api.openalex.org" {
+			return openalex()
+		}
+		return crossref()
+	}}
+}
+
+func clean(doi string) *fakeTransport {
+	return providers(
+		func() (*http.Response, error) {
+			return reply(200, `{"doi":"https://doi.org/`+doi+`","is_retracted":false}`)
+		},
+		func() (*http.Response, error) {
+			return reply(200, `{"status":"ok","message":{"DOI":"`+strings.ToUpper(doi)+`"}}`)
+		})
+}
+
+func retractionRun(t *testing.T, ft *fakeTransport, dois string, mutate func(*Options)) (map[string]any, *Error) {
+	t.Helper()
+	dir := t.TempDir()
+	o := Options{Step: "retraction", DOIs: writeTemp(t, dir, "dois.txt", dois), transport: ft}
+	if mutate != nil {
+		mutate(&o)
+	}
+	return Run(o)
+}
+
+func firstRow(t *testing.T, res map[string]any) map[string]any {
+	t.Helper()
+	rows := dig(res, "result", "results").([]any)
+	if len(rows) == 0 {
+		t.Fatal("no rows")
+	}
+	return rows[0].(map[string]any)
+}
+
+func TestLiveRetractionCleanAnswersAreVerified(t *testing.T) {
+	ft := clean("10.1000/abc")
+	res, err := retractionRun(t, ft, "10.1000/ABC\n", nil)
+	if err != nil || res["status"] != "ok" {
+		t.Fatalf("a clean live sweep must be ok: %v %v", res, err)
+	}
+	row := firstRow(t, res)
+	if row["status"] != "verified" || row["retracted"] != false || row["block"] != false {
+		t.Fatalf("row = %v", row)
+	}
+	if dig(res, "result", "fetch_mode") != "live" {
+		t.Fatalf("fetch_mode = %v", dig(res, "result", "fetch_mode"))
+	}
+	if len(ft.calls) != 2 {
+		t.Fatalf("want one request per provider, got %d", len(ft.calls))
+	}
+	for _, req := range ft.calls {
+		if req.URL.Scheme != "https" || (req.URL.Host != "api.openalex.org" && req.URL.Host != "api.crossref.org") || req.URL.RawQuery != "" || req.Method != http.MethodGet {
+			t.Errorf("request outside the pinned hosts: %v", req.URL)
+		}
+		for name := range req.Header {
+			if name != "Accept" && name != "User-Agent" {
+				t.Errorf("header %s must not be sent", name)
+			}
+		}
+		if strings.Contains(req.Header.Get("User-Agent"), "@") {
+			t.Errorf("the user agent must carry no address")
+		}
+	}
+}
+
+func TestLiveRetractionFindsARetraction(t *testing.T) {
+	ft := providers(
+		func() (*http.Response, error) {
+			return reply(200, `{"doi":"https://doi.org/10.1000/abc","is_retracted":true}`)
+		},
+		func() (*http.Response, error) {
+			return reply(200, `{"message":{"DOI":"10.1000/abc","updated-by":[{"type":"retraction"}]}}`)
+		})
+	res, err := retractionRun(t, ft, "10.1000/abc\n", nil)
+	row := firstRow(t, res)
+	if err == nil || err.Code != 2 || res["status"] != "failed" || row["retracted"] != true || row["block"] != true {
+		t.Fatalf("a retracted DOI must block: %v %v", res, err)
+	}
+	disclosed := func(o *Options) { o.Disclosed = writeTemp(t, t.TempDir(), "d.txt", "10.1000/abc\n") }
+	if res, err = retractionRun(t, ft, "10.1000/abc\n", disclosed); err != nil || res["status"] != "ok" {
+		t.Fatalf("a disclosed retraction does not block: %v %v", res, err)
+	}
+}
+
+func TestCrossrefAloneCanReportARetraction(t *testing.T) {
+	ft := providers(
+		func() (*http.Response, error) { return nil, errors.New("openalex down") },
+		func() (*http.Response, error) {
+			return reply(200, `{"message":{"DOI":"10.1000/abc","updated-by":[{"type":"withdrawal"}]}}`)
+		})
+	res, _ := retractionRun(t, ft, "10.1000/abc\n", nil)
+	row := firstRow(t, res)
+	if row["status"] != "verified" || row["retracted"] != true || row["warnings"] == nil {
+		t.Fatalf("one valid answer settles the row and the outage is kept as a warning: %v", row)
+	}
+}
+
+func TestLiveOutageAndMismatchAreUnknownNeverClean(t *testing.T) {
+	cases := map[string]*fakeTransport{
+		"outage": providers(
+			func() (*http.Response, error) { return nil, errors.New("connection refused") },
+			func() (*http.Response, error) { return nil, errors.New("connection refused") }),
+		"server error": providers(
+			func() (*http.Response, error) { return reply(503, "") },
+			func() (*http.Response, error) { return reply(500, "") }),
+		"redirect": providers(
+			func() (*http.Response, error) { return reply(302, "") },
+			func() (*http.Response, error) { return reply(301, "") }),
+		"not json": providers(
+			func() (*http.Response, error) { return reply(200, "<html>") },
+			func() (*http.Response, error) { return reply(200, "[]") }),
+		"other doi": providers(
+			func() (*http.Response, error) {
+				return reply(200, `{"doi":"https://doi.org/10.9999/other","is_retracted":false}`)
+			},
+			func() (*http.Response, error) { return reply(200, `{"message":{"DOI":"10.9999/other"}}`) }),
+		"no flag": providers(
+			func() (*http.Response, error) { return reply(200, `{"doi":"https://doi.org/10.1000/abc"}`) },
+			func() (*http.Response, error) { return reply(200, `{"message":{}}`) }),
+		"too large": providers(
+			func() (*http.Response, error) { return reply(200, strings.Repeat("a", retractionMaxBody+1)) },
+			func() (*http.Response, error) { return reply(200, strings.Repeat("a", retractionMaxBody+1)) }),
+	}
+	for name, ft := range cases {
+		res, err := retractionRun(t, ft, "10.1000/abc\n", nil)
+		row := firstRow(t, res)
+		if err == nil || err.Code != 2 || res["status"] != "unavailable" || row["status"] != "unknown" || row["block"] != true || row["retracted"] != nil {
+			t.Errorf("%s: must be unknown and blocking, got %v %v", name, res["status"], row)
+		}
+		if len(ft.calls) != 2 {
+			t.Errorf("%s: redirects must not be followed and each provider is asked once, got %d calls", name, len(ft.calls))
+		}
+	}
+	ft := cases["outage"]
+	res, err := retractionRun(t, ft, "10.1000/abc\n", func(o *Options) { o.AllowUnknown = true })
+	if err != nil || firstRow(t, res)["status"] != "unknown" || firstRow(t, res)["retracted"] != nil {
+		t.Fatalf("--allow-unknown must not turn unknown into clean: %v %v", res, err)
+	}
+}
+
+func TestSweepBudgetStopsFurtherLookups(t *testing.T) {
+	old := retractionSweepTimeout
+	retractionSweepTimeout = -time.Second
+	defer func() { retractionSweepTimeout = old }()
+	ft := clean("10.1000/abc")
+	res, err := retractionRun(t, ft, "10.1000/abc\n", nil)
+	if err == nil || firstRow(t, res)["status"] != "unknown" || len(ft.calls) != 0 {
+		t.Fatalf("an exhausted sweep budget must leave the DOI unknown without asking: %v %v %d", res, err, len(ft.calls))
+	}
+}
+
+func TestDOIIsEscapedIntoTheURLPath(t *testing.T) {
+	doi := "10.1000/a?b#c%20d"
+	var seen []*http.Request
+	ft := providers(
+		func() (*http.Response, error) {
+			return reply(200, `{"doi":"https://doi.org/`+doi+`","is_retracted":false}`)
+		},
+		func() (*http.Response, error) { return reply(200, `{"message":{"DOI":"`+doi+`"}}`) })
+	inner := ft.answer
+	ft.answer = func(req *http.Request) (*http.Response, error) {
+		seen = append(seen, req)
+		return inner(req)
+	}
+	res, err := retractionRun(t, ft, doi+"\n", nil)
+	if err != nil || res["status"] != "ok" {
+		t.Fatalf("an unusual DOI must round-trip: %v %v", res, err)
+	}
+	for _, req := range seen {
+		if req.URL.RawQuery != "" || req.URL.Fragment != "" || !strings.Contains(req.URL.EscapedPath(), "%3F") || !strings.Contains(req.URL.EscapedPath(), "%23") || !strings.Contains(req.URL.EscapedPath(), "%25") {
+			t.Errorf("DOI characters must stay in the path, got %s", req.URL.String())
+		}
+	}
+	ft = clean("10.1000/x")
+	res, _ = retractionRun(t, ft, "10.1000/../x\n", nil)
+	if firstRow(t, res)["status"] != "invalid" || len(ft.calls) != 0 {
+		t.Fatalf("a DOI with a dot segment is invalid and never sent: %v", firstRow(t, res))
+	}
+}
+
+func TestOfflineOpensNoSocket(t *testing.T) {
+	ft := &fakeTransport{answer: func(req *http.Request) (*http.Response, error) {
+		t.Errorf("--offline must not reach the transport: %v", req.URL)
+		return reply(500, "")
+	}}
+	res, err := retractionRun(t, ft, "10.1000/abc\n", func(o *Options) { o.Offline = true })
+	if err == nil || err.Code != 2 || res["status"] != "unavailable" || dig(res, "result", "reason") != "unavailable:network-step-not-run" || dig(res, "result", "fetch_mode") != "offline" {
+		t.Fatalf("offline must be unavailable: %v %v", res, err)
+	}
+	if len(ft.calls) != 0 {
+		t.Fatalf("offline made %d requests", len(ft.calls))
+	}
+	row := firstRow(t, res)
+	if row["status"] != "unknown" || row["block"] != true {
+		t.Fatalf("row = %v", row)
+	}
+}
+
+func TestFixtureRunsNeverUseTheNetwork(t *testing.T) {
+	ft := &fakeTransport{answer: func(req *http.Request) (*http.Response, error) {
+		t.Errorf("a fixture run must not reach the transport: %v", req.URL)
+		return reply(500, "")
+	}}
+	fixture := writeTemp(t, t.TempDir(), "f.json", `{"10.1000/abc":{"retracted":false}}`)
+	for _, offline := range []bool{false, true} {
+		res, err := retractionRun(t, ft, "10.1000/abc\n", func(o *Options) { o.RetractionFixture, o.Offline = fixture, offline })
+		if err != nil || res["status"] != "ok" || dig(res, "result", "fetch_mode") != "fixture-offline" || firstRow(t, res)["status"] != "verified" {
+			t.Fatalf("offline=%v: fixture answer must verify: %v %v", offline, res, err)
+		}
+	}
+	res, err := retractionRun(t, ft, "10.1000/zzz\n", func(o *Options) { o.RetractionFixture = fixture })
+	if err == nil || res["status"] != "unavailable" || firstRow(t, res)["status"] != "unknown" {
+		t.Fatalf("a DOI missing from the fixture stays unknown: %v %v", res, err)
+	}
+	if len(ft.calls) != 0 {
+		t.Fatalf("fixture runs made %d requests", len(ft.calls))
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 const issuer = "legion.research.patch-guard"
@@ -25,7 +26,7 @@ const (
 
 func digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
 func runIssuePatch(o Options) (map[string]any, *Error) {
-	if strings.TrimSpace(o.RunID) == "" || len(o.RunID) > 256 {
+	if o.RunID == "" || len(o.RunID) > 256 || strings.IndexFunc(o.RunID, unicode.IsSpace) >= 0 {
 		return nil, usage("--run-id must contain 1 to 256 non-whitespace bytes")
 	}
 	d, e := read(o.Draft)
@@ -197,7 +198,9 @@ func runApplyPatch(o Options) (map[string]any, *Error) {
 	if e != nil {
 		return nil, usage(e.Error())
 	}
-	out, n, err := applyUnified(string(d), string(diff))
+	hunkLimit, _ := r["max_hunks"].(float64)
+	byteLimit, _ := r["max_hunk_bytes"].(float64)
+	out, n, err := applyUnifiedBounded(string(d), string(diff), int(hunkLimit), int(byteLimit))
 	if err != nil {
 		return nil, usage(err.Error())
 	}
@@ -216,7 +219,7 @@ func runApplyPatch(o Options) (map[string]any, *Error) {
 	if err := atomicReplace(dp, d, []byte(out)); err != nil {
 		return nil, &Error{3, err.Error()}
 	}
-	return envelope("apply-patch", "ok", map[string]any{"draft_path": o.Draft, "before_sha256": digest(d), "after_sha256": digest([]byte(out)), "diff_sha256": digest(diff), "applied_hunks": n, "assurance": assurance}), nil
+	return envelope("apply-patch", "ok", map[string]any{"draft_path": dp, "before_sha256": digest(d), "after_sha256": digest([]byte(out)), "diff_sha256": digest(diff), "applied_hunks": n, "assurance": assurance}), nil
 }
 func atomicReplace(path string, before, after []byte) error {
 	info, err := os.Stat(path)
@@ -254,6 +257,11 @@ func atomicReplace(path string, before, after []byte) error {
 var hunkRE = regexp.MustCompile(`(?m)^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@[^\n]*\n`)
 
 func applyUnified(src, diff string) (string, int, error) {
+	return applyUnifiedBounded(src, diff, maxHunks, maxHunkBytes)
+}
+
+// applyUnifiedBounded applies the diff within the receipt's signed hunk and byte limits.
+func applyUnifiedBounded(src, diff string, hunkLimit, byteLimit int) (string, int, error) {
 	if len(diff) > maxDiffBytes {
 		return "", 0, fmt.Errorf("diff exceeds 65536 bytes")
 	}
@@ -265,7 +273,7 @@ func applyUnified(src, diff string) (string, int, error) {
 		lines = lines[:len(lines)-1]
 	}
 	m := hunkRE.FindAllStringSubmatchIndex(diff, -1)
-	if len(m) == 0 || len(m) > maxHunks {
+	if len(m) == 0 || len(m) > hunkLimit {
 		return "", 0, fmt.Errorf("patch contains invalid or too many hunks")
 	}
 	var output strings.Builder
@@ -277,7 +285,7 @@ func applyUnified(src, diff string) (string, int, error) {
 			bodyEnd = m[i+1][0]
 		}
 		body := diff[headerEnd:bodyEnd]
-		if len(body) > maxHunkBytes {
+		if len(body) > byteLimit {
 			return "", 0, fmt.Errorf("hunk too large")
 		}
 		var old, new []string

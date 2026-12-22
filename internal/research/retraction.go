@@ -1,14 +1,31 @@
 package research
 
 import (
+	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var doiPattern = regexp.MustCompile(`^10\.\d{4,9}/\S+$`)
+
+// The only network this command opens: two fixed hosts on port 443, one answer each per DOI.
+var (
+	retractionRequestTimeout = 5 * time.Second
+	retractionSweepTimeout   = 30 * time.Second
+	retractionHosts          = []string{"api.openalex.org", "api.crossref.org"}
+)
+
+const retractionMaxBody = 2 << 20
 
 func normDOI(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
@@ -26,7 +43,18 @@ func normDOI(s string) string {
 	return s
 }
 
-func validDOI(doi string) bool { return doiPattern.MatchString(doi) }
+// validDOI also refuses dot segments, which would walk out of the /works/ path.
+func validDOI(doi string) bool {
+	if !doiPattern.MatchString(doi) {
+		return false
+	}
+	for _, seg := range strings.Split(doi, "/") {
+		if seg == "." || seg == ".." {
+			return false
+		}
+	}
+	return true
+}
 func readLines(path string) ([]string, *Error) {
 	if path == "" {
 		return nil, usage("path is required")
@@ -43,6 +71,160 @@ func readLines(path string) ([]string, *Error) {
 	}
 	return out, nil
 }
+
+func liveClient(rt http.RoundTripper) *http.Client {
+	if rt == nil {
+		dialer := &net.Dialer{Timeout: retractionRequestTimeout}
+		rt = &http.Transport{
+			Proxy: nil,
+			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+				host, port, err := net.SplitHostPort(addr)
+				if err != nil || port != "443" || !contains(retractionHosts, host) {
+					return nil, fmt.Errorf("refusing connection to %s", addr)
+				}
+				return dialer.DialContext(ctx, network, addr)
+			},
+			TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
+			DisableKeepAlives:     true,
+			ResponseHeaderTimeout: retractionRequestTimeout,
+		}
+	}
+	return &http.Client{Transport: rt, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+type providerAnswer struct {
+	provider, sha, err string
+	retracted          bool
+}
+
+func providerName(host string) string {
+	if host == "api.openalex.org" {
+		return "openalex"
+	}
+	return "crossref"
+}
+
+// lookupURL escapes the user-supplied DOI into the URL path.
+func lookupURL(host, doi string) string {
+	path := "/works/" + doi
+	if host == "api.openalex.org" {
+		path = "/works/doi:" + doi
+	}
+	u := url.URL{Scheme: "https", Host: host, Path: path}
+	return u.String()
+}
+
+// readAnswer returns the retracted flag, or why the answer cannot be used.
+func readAnswer(provider, doi string, m map[string]any) (bool, string) {
+	const mismatch = "the DOI in the answer does not match the DOI asked"
+	if provider == "openalex" {
+		if normDOI(idString(m["doi"])) != doi {
+			return false, mismatch
+		}
+		flag, ok := m["is_retracted"].(bool)
+		if !ok {
+			return false, "the answer has no is_retracted flag"
+		}
+		return flag, ""
+	}
+	msg, ok := m["message"].(map[string]any)
+	if !ok || normDOI(idString(msg["DOI"])) != doi {
+		return false, mismatch
+	}
+	updates, _ := msg["updated-by"].([]any)
+	for _, u := range updates {
+		if um, isMap := u.(map[string]any); isMap {
+			switch strings.ToLower(idString(um["type"])) {
+			case "retraction", "withdrawal", "removal":
+				return true, ""
+			}
+		}
+	}
+	return false, ""
+}
+
+func fetchProvider(ctx context.Context, client *http.Client, host, doi string) providerAnswer {
+	ans := providerAnswer{provider: providerName(host)}
+	rctx, cancel := context.WithTimeout(ctx, retractionRequestTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(rctx, http.MethodGet, lookupURL(host, doi), nil)
+	if err != nil {
+		ans.err = "request could not be built"
+		return ans
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "legion-research")
+	resp, err := client.Do(req)
+	if err != nil {
+		ans.err = "request failed: " + err.Error()
+		return ans
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		ans.err = fmt.Sprintf("http status %d", resp.StatusCode)
+		return ans
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, retractionMaxBody+1))
+	if err != nil {
+		ans.err = "read failed: " + err.Error()
+		return ans
+	}
+	if len(body) > retractionMaxBody {
+		ans.err = "response exceeds 2 MiB"
+		return ans
+	}
+	sum := sha256.Sum256(body)
+	ans.sha = hex.EncodeToString(sum[:])
+	var m map[string]any
+	if json.Unmarshal(body, &m) != nil || m == nil {
+		ans.err = "response is not a JSON object"
+		return ans
+	}
+	retracted, why := readAnswer(ans.provider, doi, m)
+	if why != "" {
+		ans.err = why
+		return ans
+	}
+	ans.retracted = retracted
+	return ans
+}
+
+// liveRow asks both providers; one valid answer settles the row, and no valid answer leaves it unknown.
+func liveRow(ctx context.Context, client *http.Client, doi string, row map[string]any) {
+	var answers []providerAnswer
+	for _, host := range retractionHosts {
+		if ctx.Err() != nil {
+			answers = append(answers, providerAnswer{provider: providerName(host), err: "sweep budget exceeded"})
+			continue
+		}
+		answers = append(answers, fetchProvider(ctx, client, host, doi))
+	}
+	answered, retracted := []string{}, false
+	errs := []string{}
+	provenance := []any{}
+	for _, a := range answers {
+		p := map[string]any{"provider": a.provider, "status": "ok"}
+		if a.err != "" {
+			p["status"], p["error"] = "error", a.err
+			errs = append(errs, a.provider+": "+a.err)
+		} else {
+			p["retracted"], p["payload_sha256"] = a.retracted, a.sha
+			answered = append(answered, a.provider)
+			retracted = retracted || a.retracted
+		}
+		provenance = append(provenance, p)
+	}
+	row["provenance"] = map[string]any{"kind": "live", "providers": provenance}
+	if len(answered) == 0 {
+		row["status"], row["retracted"], row["errors"] = "unknown", nil, errs
+		return
+	}
+	row["status"], row["retracted"], row["sources"] = "verified", retracted, answered
+	if len(errs) > 0 {
+		row["warnings"] = errs
+	}
+}
+
 func runRetraction(o Options) (map[string]any, *Error) {
 	dois, e := readLines(o.DOIs)
 	if e != nil {
@@ -81,6 +263,15 @@ func runRetraction(o Options) (map[string]any, *Error) {
 			}
 		}
 	}
+	mode := "live"
+	if o.RetractionFixture != "" {
+		mode = "fixture-offline"
+	} else if o.Offline {
+		mode = "offline"
+	}
+	var client *http.Client
+	sweep, cancel := context.WithTimeout(context.Background(), retractionSweepTimeout)
+	defer cancel()
 	seen := map[string]bool{}
 	rows := []any{}
 	unknown := 0
@@ -149,6 +340,14 @@ func runRetraction(o Options) (map[string]any, *Error) {
 					}
 				}
 			}
+		} else if mode == "live" {
+			if client == nil {
+				client = liveClient(o.transport)
+			}
+			liveRow(sweep, client, doi, row)
+			if row["status"] == "unknown" {
+				unknown++
+			}
 		} else {
 			row["status"] = "unknown"
 			row["retracted"] = nil
@@ -165,12 +364,15 @@ func runRetraction(o Options) (map[string]any, *Error) {
 		}
 		rows = append(rows, row)
 	}
-	result := map[string]any{"dois_checked": len(rows), "results": rows, "block_brief": blocked, "unknown_count": unknown, "invalid_count": invalid, "terminal_failure": false}
+	result := map[string]any{"dois_checked": len(rows), "results": rows, "block_brief": blocked, "unknown_count": unknown, "invalid_count": invalid, "terminal_failure": false, "fetch_mode": mode}
 	status := "ok"
 	code := (*Error)(nil)
 	if unknown > 0 && !o.AllowUnknown {
 		status = "unavailable"
 		result["reason"] = "unavailable:network-step-not-run"
+		if mode == "live" {
+			result["reason"] = "unavailable:live-lookup-incomplete"
+		}
 		code = &Error{2, "retraction verification unavailable"}
 	} else if invalid > 0 || blocked {
 		status = "failed"
