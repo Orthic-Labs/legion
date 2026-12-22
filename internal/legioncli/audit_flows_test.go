@@ -2,6 +2,7 @@ package legioncli
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -35,15 +36,45 @@ func tauriApp(t *testing.T, crate string, local bool) (root, depRoot string) {
 		files["src-tauri/src/persist.rs"] = persistImpl
 	} else {
 		callee = module
+		files["src-tauri/Cargo.toml"] += fmt.Sprintf("%s = \"0.3.1\"\n", crate)
 		files["src-tauri/Cargo.lock"] = fmt.Sprintf("version = 3\n\n[[package]]\nname = \"mail\"\nversion = \"0.1.0\"\n\n[[package]]\nname = %q\nversion = \"0.3.1\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\nchecksum = \"00\"\n", crate)
 		writeTree(t, depRoot, map[string]string{
 			crate + "-0.3.1/Cargo.toml": fmt.Sprintf("[package]\nname = %q\nversion = \"0.3.1\"\n", crate),
 			crate + "-0.3.1/src/lib.rs": persistImpl,
 		})
+		vendorRecord(t, filepath.Join(depRoot, crate+"-0.3.1"), "00")
 	}
 	files["src-tauri/src/main.rs"] = fmt.Sprintf("mod store;\n%s\n#[tauri::command]\nfn save_draft(body: String) -> Result<(), String> {\n    store::write_draft(&body)?;\n    %s::persist(&body).map_err(|e| e.to_string())\n}\n\n#[tauri::command]\nfn unregistered_cmd() -> u8 {\n    1\n}\n\nfn main() {\n    tauri::Builder::default()\n        .invoke_handler(tauri::generate_handler![save_draft])\n        .run(tauri::generate_context!())\n        .expect(\"run\");\n}\n", decl, callee)
 	writeTree(t, root, files)
 	return root, depRoot
+}
+
+// vendorRecord writes the checksum record that cargo vendor puts in a package folder.
+func vendorRecord(t *testing.T, dir, checksum string) {
+	t.Helper()
+	sums := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(dir, p)
+		sums[filepath.ToSlash(rel)] = fmt.Sprintf("%x", sha256.Sum256(raw))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{"package": checksum, "files": sums})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".cargo-checksum.json"), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func laneUnits(plan map[string]any, lens string) (units []map[string]any, files int) {

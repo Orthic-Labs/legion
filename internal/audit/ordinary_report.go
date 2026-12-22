@@ -44,6 +44,7 @@ type OrdinaryRun struct {
 	Rejected      []RejectedFinding
 	Pending       []ObservationTask
 	Decisions     []ObservationDecision
+	Topics        []SecurityTopic
 	TopicUnits    int
 	SecurityUnits int
 	FactsHash     string
@@ -131,6 +132,7 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 			scopeSet[p] = true
 		}
 	}
+	r.Topics = securityTopics(r.Plan, records)
 	challenges, err := ReadChallengeRecords(run)
 	if err != nil {
 		return nil, err
@@ -244,6 +246,9 @@ func checkRecordAgainstPlan(rec ReviewRecord, plan *ReviewPlan) error {
 		if u.Digest != rec.PacketDigest || strings.Join(u.Files, "\n") != strings.Join(rec.Files, "\n") {
 			return fmt.Errorf("review record %s/%s does not match the review plan", rec.Lens, rec.Unit)
 		}
+		if plan.GuidanceVersion > 0 && rec.InvocationDigest != plan.invocationRef(rec.Lens, rec.Unit).Digest {
+			return fmt.Errorf("review record %s/%s does not answer the invocation frozen in the review plan", rec.Lens, rec.Unit)
+		}
 		for _, l := range plan.Lenses {
 			if l.ID == rec.Lens && containsText(l.Units, rec.Unit) {
 				return validateTopicNotes(l, rec.Topics)
@@ -281,16 +286,20 @@ func settleLensRow(run string, row CheckRow, scopes LensScopes, plan *ReviewPlan
 		}
 	}
 	row.Files = need
+	withheld := plan.withheldEvidence(row.ID)
 	switch {
 	case need == 0 && sampled:
 		row.Status, row.Gaps, row.Rerun, row.Close = CheckNA, nil, "", ""
 		row.Reason = "the sample holds no file this lens reads"
+	case need > 0 && missing == 0 && len(withheld) > 0:
+		row.Status, row.Gaps, row.Rerun = CheckGap, withheld, "legion audit "+FolderToken
+		row.Close = "start a new run with " + row.Rerun + ", then legion audit units <new-run> --dependency-root <folder of vendored or unpacked crate sources> so the named source can be read; a call that still does not resolve stays a GAP"
 	case need > 0 && missing == 0:
 		row.Status, row.Gaps, row.Rerun, row.Close = CheckChecked, nil, "", ""
 		row.Evidence = "reviews/" + row.ID + "/"
 	default:
 		row.Status = CheckGap
-		row.Gaps = []string{fmt.Sprintf("lens-reviewed:%s:%d/%d", row.ID, need-missing, need)}
+		row.Gaps = append([]string{fmt.Sprintf("lens-reviewed:%s:%d/%d", row.ID, need-missing, need)}, withheld...)
 		var todo []string
 		for _, u := range planned.Units {
 			if _, err := os.Lstat(filepath.Join(run, "reviews", row.ID, u+".json")); err != nil {
@@ -455,6 +464,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	if r.SecurityUnits > 0 {
 		fmt.Fprintf(&b, "Security topic notes accompany %d of %d accepted security units. See %s.\n\n", r.TopicUnits, r.SecurityUnits, reportLink("review records", "reviews/reasoning.security/"))
 	}
+	renderSecurityTopics(&b, r.Topics)
 	b.WriteString("## Why\n\n")
 	switch r.Verdict {
 	case VerdictBlock:

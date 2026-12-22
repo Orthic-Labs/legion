@@ -89,7 +89,7 @@ func TestCauseSummariesCiteConfirmedGroupsAndNeverChangeThem(t *testing.T) {
 	}
 	auditJSON(t, "report", run)
 	report, err := os.ReadFile(filepath.Join(run, "report.md"))
-	if err != nil || !strings.Contains(string(report), "## Root causes") || !strings.Contains(string(report), "## Verified strengths") || !strings.Contains(string(report), group["id"].(string)+"@") || !strings.Contains(string(report), "not a runtime witness") {
+	if err != nil || !strings.Contains(string(report), "## Root causes") || !strings.Contains(string(report), "## Strengths reviewers reported") || strings.Contains(string(report), "Verified strengths") || !strings.Contains(string(report), group["id"].(string)+"@") || !strings.Contains(string(report), "not a runtime witness") {
 		t.Fatalf("report lacks the cause summary or strengths: %v\n%s", err, report)
 	}
 	var out, errOut bytes.Buffer

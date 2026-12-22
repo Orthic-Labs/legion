@@ -62,13 +62,24 @@ type ReviewInvocation struct {
 	GuideSource   GuideSource `json:"guideSource"`
 	Guides        []GuideRef  `json:"guides"`
 	OmittedGuides []string    `json:"omittedGuides,omitempty"`
+	// Result tells the reviewer which field binds the answer to this invocation.
+	Result string `json:"result"`
 	// Flows, Counterparts and Limitations are bounded context from outside the
-	// unit. A counterpart earns no review credit and is not a judged file.
+	// unit. A counterpart may be cited as evidence, earns no review credit and
+	// is not a judged file.
 	Flows               []FlowRecord  `json:"flows,omitempty"`
 	Counterparts        []Counterpart `json:"counterparts,omitempty"`
 	OmittedCounterparts int           `json:"omittedCounterparts,omitempty"`
 	Limitations         []string      `json:"limitations,omitempty"`
+	// Withheld names dependency source this lens needed to judge an effect of
+	// the unit and did not receive. It keeps the lens a GAP.
+	Withheld []string `json:"withheld,omitempty"`
 }
+
+const invocationResultField = "Set invocationDigest in the result to the digest review.json lists for this lens and unit, which is the SHA-256 of this file. A result without it is refused."
+
+// effectLenses judge what a handler's effect does, so they need its source.
+var effectLenses = []string{"correctness", "data-safety", "resilience", "security"}
 
 // InvocationRef binds an invocation file to review.json. GuideDigest ignores the
 // unit id so a resumed run can compare it across runs.
@@ -77,6 +88,9 @@ type InvocationRef struct {
 	Unit        string `json:"unit"`
 	Digest      string `json:"digest"`
 	GuideDigest string `json:"guideDigest"`
+	// OmittedGuides are shown and never block. Withheld keeps the lens a GAP.
+	OmittedGuides []string `json:"omittedGuides,omitempty"`
+	Withheld      []string `json:"withheld,omitempty"`
 }
 
 type guideSignals struct{ tauri, sqlite, react, qwik bool }
@@ -226,6 +240,10 @@ func readInRoot(dir, rel string, limit int64) ([]byte, error) {
 		return nil, err
 	}
 	defer root.Close()
+	return readFromRoot(root, rel, limit)
+}
+
+func readFromRoot(root *os.Root, rel string, limit int64) ([]byte, error) {
 	name := filepath.FromSlash(rel)
 	info, err := root.Lstat(name)
 	if err != nil {
@@ -371,7 +389,7 @@ func boundExcerpt(content []byte) (string, bool) {
 }
 
 func guideDigest(inv ReviewInvocation) string {
-	return bytesDigest(objectBytes([]any{inv.Questions, inv.Standards, inv.GuideSource, inv.Guides, inv.OmittedGuides, inv.Flows, inv.Counterparts, inv.OmittedCounterparts, inv.Limitations}))
+	return bytesDigest(objectBytes([]any{inv.Questions, inv.Standards, inv.GuideSource, inv.Guides, inv.OmittedGuides, inv.Flows, inv.Counterparts, inv.OmittedCounterparts, inv.Limitations, inv.Withheld}))
 }
 
 type guidePick struct {
@@ -431,7 +449,7 @@ func (p *ReviewPlan) freezeGuidance(root string, files FrozenFiles, skillDir str
 	for _, pk := range picks {
 		l, u := lenses[pk.lens], units[pk.unit]
 		inv := ReviewInvocation{SchemaVersion: 1, Kind: ordinaryInvocationKind, Lens: pk.lens, Unit: pk.unit, PacketDigest: u.Digest, FilesDigest: p.FilesDigest,
-			Contract: l.Contract, Questions: l.Questions, Standards: p.Standards, GuideSource: src, Guides: []GuideRef{}}
+			Contract: l.Contract, Questions: l.Questions, Standards: p.Standards, GuideSource: src, Guides: []GuideRef{}, Result: invocationResultField}
 		if lib != nil {
 			inv.OmittedGuides = pk.omitted
 			for _, g := range pk.chosen {
@@ -447,7 +465,11 @@ func (p *ReviewPlan) freezeGuidance(root string, files FrozenFiles, skillDir str
 				inv.Guides = append(inv.Guides, GuideRef{ID: g.id, Path: g.file, Digest: f.digest, Bytes: len(f.data), Excerpt: excerpt, Truncated: cut})
 			}
 		}
-		inv.Flows, inv.Counterparts, inv.OmittedCounterparts, inv.Limitations = scan.context(u.Files)
+		var withheld []string
+		inv.Flows, inv.Counterparts, inv.OmittedCounterparts, inv.Limitations, withheld = scan.context(u.Files)
+		if slices.Contains(effectLenses, strings.TrimPrefix(pk.lens, "reasoning.")) {
+			inv.Withheld = withheld
+		}
 		for _, c := range inv.Counterparts {
 			if prefix, _, ok := splitDependencyPath(c.Path); ok {
 				if included[prefix] == nil {
@@ -461,7 +483,7 @@ func (p *ReviewPlan) freezeGuidance(root string, files FrozenFiles, skillDir str
 			return nil, errors.New("cannot encode an invocation")
 		}
 		docs["invocations/"+pk.lens+"/"+pk.unit+".json"] = raw
-		p.Invocations = append(p.Invocations, InvocationRef{Lens: pk.lens, Unit: pk.unit, Digest: bytesDigest(raw), GuideDigest: guideDigest(inv)})
+		p.Invocations = append(p.Invocations, InvocationRef{Lens: pk.lens, Unit: pk.unit, Digest: bytesDigest(raw), GuideDigest: guideDigest(inv), OmittedGuides: inv.OmittedGuides, Withheld: inv.Withheld})
 	}
 	p.Dependencies = nil
 	prefixes := make([]string, 0, len(scan.packages))
@@ -477,13 +499,33 @@ func (p *ReviewPlan) freezeGuidance(root string, files FrozenFiles, skillDir str
 	return docs, nil
 }
 
-func (p ReviewPlan) invocationGuideDigest(lens, unit string) string {
+// invocationRef returns the frozen ref of one lens and unit, or an empty one.
+func (p ReviewPlan) invocationRef(lens, unit string) InvocationRef {
 	for _, r := range p.Invocations {
 		if r.Lens == lens && r.Unit == unit {
-			return r.GuideDigest
+			return r
 		}
 	}
-	return ""
+	return InvocationRef{}
+}
+
+// withheldEvidence lists the dependency source a lens needed and did not receive, with the units it affects.
+func (p ReviewPlan) withheldEvidence(lens string) []string {
+	units := map[string][]string{}
+	for _, r := range p.Invocations {
+		if r.Lens != lens {
+			continue
+		}
+		for _, w := range r.Withheld {
+			units[w] = append(units[w], r.Unit)
+		}
+	}
+	out := make([]string, 0, len(units))
+	for w, ids := range units {
+		out = append(out, "evidence-withheld: "+w+" (units "+strings.Join(ids, " ")+")")
+	}
+	sort.Strings(out)
+	return out
 }
 
 // validateInvocationRefs checks the shape of the refs in review.json against its lenses and units.
@@ -504,7 +546,8 @@ func validateInvocationRefs(plan ReviewPlan) error {
 		return fmt.Errorf("the guides were frozen from audit skill %s, older than the %s this legion needs", plan.GuideSource.Version, guideSkillMinVersion)
 	}
 	for _, d := range plan.Dependencies {
-		if !strings.HasPrefix(d.Prefix, depVirtualPrefix) || (d.Available && !filepath.IsAbs(d.Root)) {
+		bound := filepath.IsAbs(d.Root) && crateWord.MatchString(d.Name) && crateWord.MatchString(d.Version) && d.Prefix == depVirtualPrefix+d.label()
+		if !strings.HasPrefix(d.Prefix, depVirtualPrefix) || (d.Available && !bound) {
 			return fmt.Errorf("invalid dependency %s", d.Prefix)
 		}
 	}
@@ -535,13 +578,8 @@ func (p ReviewPlan) checkInvocation(run string, lens ReviewLens, u ReviewUnit) (
 	if p.GuidanceVersion == 0 {
 		return inv, nil
 	}
-	var ref *InvocationRef
-	for i := range p.Invocations {
-		if p.Invocations[i].Lens == lens.ID && p.Invocations[i].Unit == u.ID {
-			ref = &p.Invocations[i]
-		}
-	}
-	if ref == nil {
+	ref := p.invocationRef(lens.ID, u.ID)
+	if ref.Digest == "" {
 		return inv, fmt.Errorf("no frozen invocation for %s %s", lens.ID, u.ID)
 	}
 	root, err := os.OpenRoot(run)
@@ -568,7 +606,8 @@ func (p ReviewPlan) checkInvocation(run string, lens ReviewLens, u ReviewUnit) (
 		return inv, fmt.Errorf("invocation %s/%s is not valid: %w", lens.ID, u.ID, err)
 	}
 	if inv.Kind != ordinaryInvocationKind || inv.SchemaVersion != 1 || inv.Lens != lens.ID || inv.Unit != u.ID || inv.PacketDigest != u.Digest ||
-		inv.FilesDigest != p.FilesDigest || inv.Contract != lens.Contract || !slices.Equal(inv.Questions, lens.Questions) || p.GuideSource == nil || inv.GuideSource != *p.GuideSource || guideDigest(inv) != ref.GuideDigest {
+		inv.FilesDigest != p.FilesDigest || inv.Contract != lens.Contract || !slices.Equal(inv.Questions, lens.Questions) || p.GuideSource == nil || inv.GuideSource != *p.GuideSource || guideDigest(inv) != ref.GuideDigest ||
+		!slices.Equal(inv.OmittedGuides, ref.OmittedGuides) || !slices.Equal(inv.Withheld, ref.Withheld) {
 		return inv, fmt.Errorf("invocation %s/%s does not match the review plan", lens.ID, u.ID)
 	}
 	short := strings.TrimPrefix(lens.ID, "reasoning.")
@@ -585,8 +624,8 @@ func (p ReviewPlan) checkInvocation(run string, lens ReviewLens, u ReviewUnit) (
 }
 
 // counterpartSources verifies the counterparts of an invocation against the
-// frozen file list and the named dependency folders. It returns the bytes of the
-// dependency files, which may be cited as the place a defect lives.
+// frozen file list and the named dependency folders, and returns their bytes.
+// They are admissible evidence for the unit; only the unit's own files count as read.
 func (p ReviewPlan) counterpartSources(root string, byPath map[string]FrozenFile, inv ReviewInvocation) (map[string][]byte, error) {
 	out := map[string][]byte{}
 	var first []FrozenFile
@@ -595,9 +634,9 @@ func (p ReviewPlan) counterpartSources(root string, byPath map[string]FrozenFile
 			return nil, fmt.Errorf("counterpart %s of %s %s is malformed", c.Path, inv.Lens, inv.Unit)
 		}
 		if c.Kind == "dependency" {
-			raw, err := p.readDependencyFile(c.Path)
-			if err != nil || bytesDigest(raw) != c.Digest {
-				return nil, fmt.Errorf("dependency source %s changed or cannot be read", c.Path)
+			raw, err := p.readDependencyFile(c.Path, c.Digest)
+			if err != nil {
+				return nil, err
 			}
 			out[c.Path] = raw
 			continue
@@ -608,37 +647,80 @@ func (p ReviewPlan) counterpartSources(root string, byPath map[string]FrozenFile
 		}
 		first = append(first, f)
 	}
-	if len(first) > 0 {
-		if _, err := ReadJudgedSources(root, first); err != nil {
-			return nil, err
-		}
+	app, err := ReadJudgedSources(root, first)
+	if err != nil {
+		return nil, err
+	}
+	for name, raw := range app {
+		out[name] = raw
 	}
 	return out, nil
 }
 
-// dependencySources returns the citable dependency files of one lens and unit.
-func (p ReviewPlan) dependencySources(run, root string, byPath map[string]FrozenFile, lens ReviewLens, u ReviewUnit) (map[string][]byte, error) {
-	inv, err := p.checkInvocation(run, lens, u)
+// assignment returns the lens and unit of a review record.
+func (p ReviewPlan) assignment(lens, unit string) (ReviewLens, ReviewUnit, error) {
+	l := slices.IndexFunc(p.Lenses, func(l ReviewLens) bool { return l.ID == lens })
+	u := slices.IndexFunc(p.Units, func(u ReviewUnit) bool { return u.ID == unit })
+	if l < 0 || u < 0 || !slices.Contains(p.Lenses[l].Units, unit) {
+		return ReviewLens{}, ReviewUnit{}, fmt.Errorf("record %s/%s is not part of the plan", lens, unit)
+	}
+	return p.Lenses[l], p.Units[u], nil
+}
+
+// recordCounterparts returns the counterpart bytes that a record of this lens and unit may cite.
+func (p ReviewPlan) recordCounterparts(run, root string, byPath map[string]FrozenFile, lens, unit string) (map[string][]byte, error) {
+	if p.GuidanceVersion == 0 {
+		return nil, nil
+	}
+	l, u, err := p.assignment(lens, unit)
+	if err != nil {
+		return nil, err
+	}
+	inv, err := p.checkInvocation(run, l, u)
 	if err != nil {
 		return nil, err
 	}
 	return p.counterpartSources(root, byPath, inv)
 }
 
-// recordDependencies returns the citable dependency files for the lens and unit of a record.
-func (p ReviewPlan) recordDependencies(run, root string, byPath map[string]FrozenFile, rec ReviewRecord) (map[string][]byte, error) {
-	if p.GuidanceVersion == 0 {
-		return nil, nil
-	}
-	for _, l := range p.Lenses {
-		if l.ID != rec.Lens {
-			continue
+// groupDependency returns the frozen digest of a dependency file that a unit
+// behind one of the group's findings received, so the group may be judged on it.
+func (p ReviewPlan) groupDependency(run string, g FindingGroup, virtual string) (string, error) {
+	for _, m := range g.Members {
+		l, u, err := p.assignment(m.Lens, m.Unit)
+		if err != nil {
+			return "", err
 		}
-		for _, u := range p.Units {
-			if u.ID == rec.Unit {
-				return p.dependencySources(run, root, byPath, l, u)
+		inv, err := p.checkInvocation(run, l, u)
+		if err != nil {
+			return "", err
+		}
+		for _, c := range inv.Counterparts {
+			if c.Kind == "dependency" && c.Path == virtual {
+				return c.Digest, nil
 			}
 		}
 	}
-	return nil, fmt.Errorf("record %s/%s is not part of the plan", rec.Lens, rec.Unit)
+	return "", fmt.Errorf("%s is not a counterpart of any unit of this group", virtual)
+}
+
+// disproofSources reads the file a refutation quotes: a frozen file, or a
+// dependency file one of the group's units received.
+func (p ReviewPlan) disproofSources(run, root string, byPath map[string]FrozenFile, g FindingGroup, name string) (map[string][]byte, error) {
+	if strings.HasPrefix(name, depVirtualPrefix) {
+		digest, err := p.groupDependency(run, g, name)
+		if err != nil {
+			return nil, err
+		}
+		raw, err := p.readDependencyFile(name, digest)
+		if err != nil {
+			return nil, err
+		}
+		return map[string][]byte{name: raw}, nil
+	}
+	file, known := byPath[name]
+	if !known || !file.readable() {
+		return nil, errors.New("the disproof quote is outside the frozen file list")
+	}
+	return ReadJudgedSources(root, []FrozenFile{file})
 }

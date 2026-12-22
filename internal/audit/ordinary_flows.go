@@ -26,10 +26,13 @@ type flowSite struct {
 }
 
 type flow struct {
+	App     string
 	Command string
 	Sites   []flowSite
 	Deps    []string
 	Missing []string
+	// Unread says why a dependency function the handler calls has no source site.
+	Unread []string
 }
 
 type flowScan struct {
@@ -41,13 +44,15 @@ type flowScan struct {
 // FlowRecord lists the sites of one candidate flow that touches a unit and the
 // edges that could not be found. It is a lead for the reviewer, never a finding.
 type FlowRecord struct {
+	// App is the folder of the Tauri app, given only when the repository holds several.
+	App     string   `json:"app,omitempty"`
 	Command string   `json:"command"`
 	Sites   []string `json:"sites"`
 	Missing []string `json:"missing,omitempty"`
 }
 
-// Counterpart is bounded, cited context from outside a unit. It earns no review
-// credit; a dependency counterpart may be cited as the place a defect lives.
+// Counterpart is bounded, cited context from outside a unit. It may be cited as
+// evidence and as the place a defect lives, but earns no review credit.
 type Counterpart struct {
 	Kind          string `json:"kind"`
 	Path          string `json:"path"`
@@ -65,10 +70,49 @@ var (
 	rustCommand   = regexp.MustCompile(`#\[(?:tauri::)?command\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)`)
 	handlerList   = regexp.MustCompile(`\bgenerate_handler!\s*\[`)
 	rustNoise     = regexp.MustCompile(`(?s)//[^\n]*|/\*.*?\*/|#\[[^\]]*\]`)
-	qualifiedCall = regexp.MustCompile(`\b([a-z_][a-z0-9_]*)::([a-z_][a-z0-9_]*)\s*\(`)
+	qualifiedCall = regexp.MustCompile(`\b((?:[a-z_][a-z0-9_]*::)+)([a-z_][a-z0-9_]*)\s*\(`)
 	// Crates every Tauri app uses; following them would only add noise.
-	commonCrates = []string{"crate", "self", "super", "std", "core", "alloc", "tauri", "serde", "serde_json", "tokio", "log", "anyhow", "thiserror", "chrono", "uuid", "futures", "once_cell", "regex", "url"}
+	commonCrates = []string{"std", "core", "alloc", "tauri", "serde", "serde_json", "tokio", "log", "anyhow", "thiserror", "chrono", "uuid", "futures", "once_cell", "regex", "url"}
 )
+
+var tauriConfigs = []string{"tauri.conf.json", "tauri.conf.json5", "Tauri.toml"}
+
+// noApp marks a file that no Tauri app of a repository with several can be told to own.
+const noApp = "\x00"
+
+type appModule struct{ app, name string }
+
+// appRoots lists the folders of the Tauri apps in the repository.
+func appRoots(files FrozenFiles) []string {
+	var roots []string
+	for _, f := range files.Judged() {
+		if !slices.Contains(tauriConfigs, path.Base(f.Path)) {
+			continue
+		}
+		dir := path.Dir(f.Path)
+		if path.Base(dir) == "src-tauri" {
+			dir = path.Dir(dir)
+		}
+		roots = append(roots, dir)
+	}
+	slices.Sort(roots)
+	return slices.Compact(roots)
+}
+
+// appOf returns the app a file belongs to. A repository with one app has one
+// name for all its files; with several, the nearest app folder above the file decides.
+func appOf(roots []string, p string) string {
+	if len(roots) < 2 {
+		return ""
+	}
+	best := noApp
+	for _, r := range roots {
+		if r == "." && best == noApp || r != "." && strings.HasPrefix(p, r+"/") && (best == noApp || best == "." || len(r) > len(best)) {
+			best = r
+		}
+	}
+	return best
+}
 
 func lineAt(text string, off int) int { return strings.Count(text[:off], "\n") + 1 }
 
@@ -117,27 +161,26 @@ type handlerCalls struct {
 
 // scanFlows finds literal invoke callers, #[tauri::command] handlers, their
 // generate_handler! registration and the module that owns the immediate effect.
-// It reads only frozen files and, for a dependency, only a verified package root.
+// Names are matched within one Tauri app only. It reads only frozen files and,
+// for a dependency, only a verified package below the authorized root.
 func scanFlows(root string, files FrozenFiles, depRoot string) flowScan {
 	scan := flowScan{flows: map[string]*flow{}, unresolved: map[string][]string{}, packages: map[string]*DependencyPackage{}}
-	get := func(name string) *flow {
-		f := scan.flows[name]
+	apps := appRoots(files)
+	get := func(app, name string) *flow {
+		key := app + "\x00" + name
+		f := scan.flows[key]
 		if f == nil {
-			f = &flow{Command: name}
-			scan.flows[name] = f
+			f = &flow{App: app, Command: name}
+			scan.flows[key] = f
 		}
 		return f
 	}
-	modules := map[string][]FrozenFile{}
+	modules := map[appModule][]FrozenFile{}
 	for _, f := range files.Judged() {
-		if path.Ext(f.Path) != ".rs" {
-			continue
+		if path.Ext(f.Path) == ".rs" {
+			key := appModule{appOf(apps, f.Path), moduleName(f.Path)}
+			modules[key] = append(modules[key], f)
 		}
-		name := strings.TrimSuffix(path.Base(f.Path), ".rs")
-		if name == "mod" {
-			name = path.Base(path.Dir(f.Path))
-		}
-		modules[name] = append(modules[name], f)
 	}
 	var calls []handlerCalls
 	for _, f := range files.Judged() {
@@ -151,29 +194,42 @@ func scanFlows(root string, files FrozenFiles, depRoot string) flowScan {
 			continue
 		}
 		text := strings.ReplaceAll(string(src[f.Path]), "\r\n", "\n")
+		app := appOf(apps, f.Path)
+		unresolved := func(line int, what string) {
+			scan.unresolved[f.Path] = append(scan.unresolved[f.Path], fmt.Sprintf("%s:%d %s", f.Path, line, what))
+		}
+		// add records a site of a named command, or says that its app cannot be told.
+		add := func(role, name string, line int) *flow {
+			if app == noApp {
+				unresolved(line, role+" of "+name+" lies outside every Tauri app of this repository; the link is not resolved")
+				return nil
+			}
+			fl := get(app, name)
+			fl.Sites = append(fl.Sites, flowSite{Role: role, Path: f.Path, Line: line, Digest: f.Digest, Excerpt: excerptAround(text, line)})
+			return fl
+		}
 		if isJS {
 			literal := map[int]bool{}
 			for _, m := range invokeLiteral.FindAllStringSubmatchIndex(text, -1) {
 				literal[m[0]] = true
-				line := lineAt(text, m[0])
-				fl := get(text[m[2]:m[3]])
-				fl.Sites = append(fl.Sites, flowSite{Role: "caller", Path: f.Path, Line: line, Digest: f.Digest, Excerpt: excerptAround(text, line)})
+				add("caller", text[m[2]:m[3]], lineAt(text, m[0]))
 			}
 			for _, m := range invokeAny.FindAllStringIndex(text, -1) {
 				line := lineAt(text, m[0])
 				if !literal[m[0]] && !strings.Contains(strings.Split(text, "\n")[line-1], "function invoke") {
-					scan.unresolved[f.Path] = append(scan.unresolved[f.Path], fmt.Sprintf("%s:%d invoke with a name that is not a literal; the handler is not resolved", f.Path, line))
+					unresolved(line, "invoke with a name that is not a literal; the handler is not resolved")
 				}
 			}
 			continue
 		}
 		for _, m := range rustCommand.FindAllStringSubmatchIndex(text, -1) {
-			line := lineAt(text, m[0])
-			fl := get(text[m[2]:m[3]])
-			fl.Sites = append(fl.Sites, flowSite{Role: "handler", Path: f.Path, Line: line, Digest: f.Digest, Excerpt: excerptAround(text, line)})
+			fl := add("handler", text[m[2]:m[3]], lineAt(text, m[0]))
+			if fl == nil {
+				continue
+			}
 			hc := handlerCalls{flow: fl, path: f.Path}
 			for _, c := range qualifiedCall.FindAllStringSubmatch(fnBody(text, m[1]), -1) {
-				hc.callees = append(hc.callees, [2]string{c[1], c[2]})
+				hc.callees = append(hc.callees, [2]string{strings.TrimSuffix(c[1], "::"), c[2]})
 			}
 			calls = append(calls, hc)
 		}
@@ -185,8 +241,7 @@ func scanFlows(root string, files FrozenFiles, depRoot string) flowScan {
 					name = name[i+2:]
 				}
 				if name != "" {
-					fl := get(name)
-					fl.Sites = append(fl.Sites, flowSite{Role: "registration", Path: f.Path, Line: line, Digest: f.Digest, Excerpt: excerptAround(text, line)})
+					add("registration", name, line)
 				}
 			}
 		}
@@ -194,25 +249,7 @@ func scanFlows(root string, files FrozenFiles, depRoot string) flowScan {
 	resolver := newDepResolver(root, depRoot)
 	for _, hc := range calls {
 		for _, callee := range hc.callees {
-			mod, fn := callee[0], callee[1]
-			if site, ok := localEffect(root, modules[mod], fn); ok {
-				hc.flow.Sites = append(hc.flow.Sites, site)
-				continue
-			}
-			if slices.Contains(commonCrates, mod) {
-				continue
-			}
-			pkg := resolver.resolve(hc.path, mod)
-			if pkg == nil {
-				continue
-			}
-			scan.packages[pkg.Prefix] = pkg
-			hc.flow.Deps = append(hc.flow.Deps, pkg.Prefix)
-			if site, ok := resolver.findFn(pkg, fn); ok {
-				hc.flow.Sites = append(hc.flow.Sites, site)
-			} else if gap := "no implementation of " + mod + "::" + fn + " was found in the source of " + pkg.Name + "@" + pkg.Version; pkg.Available && !slices.Contains(hc.flow.Missing, gap) {
-				hc.flow.Missing = append(hc.flow.Missing, gap)
-			}
+			scan.followCall(root, resolver, modules, hc, callee[0], callee[1])
 		}
 	}
 	for _, fl := range scan.flows {
@@ -221,20 +258,79 @@ func scanFlows(root string, files FrozenFiles, depRoot string) flowScan {
 	return scan
 }
 
-func localEffect(root string, candidates []FrozenFile, fn string) (flowSite, bool) {
-	decl := regexp.MustCompile(`(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+` + regexp.QuoteMeta(fn) + `\b`)
+// followCall adds the definition of one module::fn call of a handler to its
+// flow, or the reason it is not resolved. The first segment of the path decides
+// whether the callee is the app's own module or a dependency.
+func (s flowScan) followCall(root string, resolver *depResolver, modules map[appModule][]FrozenFile, hc handlerCalls, module, fn string) {
+	missing := func(gap string) {
+		if gap != "" && !slices.Contains(hc.flow.Missing, gap) {
+			hc.flow.Missing = append(hc.flow.Missing, gap)
+		}
+	}
+	segments := strings.Split(module, "::")
+	first, last := segments[0], segments[len(segments)-1]
+	rooted := slices.Contains([]string{"crate", "self", "super"}, first)
+	if rooted || modules[appModule{hc.flow.App, first}] != nil {
+		sites, why := localEffect(root, modules[appModule{hc.flow.App, last}], fn)
+		hc.flow.Sites = append(hc.flow.Sites, sites...)
+		missing(why)
+		if len(sites) > 0 || why != "" {
+			return
+		}
+	}
+	if rooted || slices.Contains(commonCrates, first) {
+		return
+	}
+	pkg := resolver.resolve(hc.path, first)
+	if pkg == nil {
+		if sites, _ := localEffect(root, modules[appModule{noApp, last}], fn); len(sites) > 0 {
+			missing(module + "::" + fn + " may be the one in " + sites[0].Path + ", which lies outside every Tauri app; the link is not resolved")
+		}
+		return
+	}
+	if known := s.packages[pkg.Prefix]; known != nil && !strings.Contains(known.Limitation, pkg.Limitation) {
+		known.Limitation += "; " + pkg.Limitation
+	} else if known == nil {
+		s.packages[pkg.Prefix] = pkg
+	}
+	hc.flow.Deps = append(hc.flow.Deps, pkg.Prefix)
+	if !pkg.Available {
+		return
+	}
+	why := module + "::" + fn + " is called through a submodule of " + pkg.label() + "; its definition is not resolved"
+	if len(segments) == 1 {
+		var site flowSite
+		if site, why = resolver.findFn(pkg, fn); why == "" {
+			hc.flow.Sites = append(hc.flow.Sites, site)
+			return
+		}
+	}
+	missing(why)
+	hc.flow.Unread = append(hc.flow.Unread, why)
+}
+
+// localEffect returns every definition of fn when one file holds them, such as
+// one per platform. Definitions in several files are ambiguous, so none is chosen.
+func localEffect(root string, candidates []FrozenFile, fn string) ([]flowSite, string) {
+	decl := regexp.MustCompile(`(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:(?:async|const|unsafe)\s+)*fn\s+` + regexp.QuoteMeta(fn) + `\b`)
+	var sites []flowSite
 	for _, f := range candidates {
 		src, err := ReadJudgedSources(root, []FrozenFile{f})
 		if err != nil {
 			continue
 		}
 		text := strings.ReplaceAll(string(src[f.Path]), "\r\n", "\n")
-		if loc := decl.FindStringIndex(text); loc != nil {
-			line := lineAt(text, loc[0])
-			return flowSite{Role: "effect", Path: f.Path, Line: line, Digest: f.Digest, Excerpt: excerptAround(text, line)}, true
+		for _, loc := range decl.FindAllStringIndex(text, -1) {
+			line := lineAt(text, loc[1])
+			sites = append(sites, flowSite{Role: "effect", Path: f.Path, Line: line, Digest: f.Digest, Excerpt: excerptAround(text, line)})
 		}
 	}
-	return flowSite{}, false
+	for _, site := range sites {
+		if site.Path != sites[0].Path {
+			return nil, moduleName(site.Path) + "::" + fn + " is defined in both " + sites[0].Path + " and " + site.Path + "; the one this path calls is not resolved"
+		}
+	}
+	return sites, ""
 }
 
 var roleRank = map[string]int{"caller": 0, "registration": 1, "handler": 2, "effect": 3, "dependency": 4}
@@ -257,6 +353,9 @@ func (fl *flow) settle() {
 	counts := map[string]int{}
 	for _, s := range fl.Sites {
 		counts[s.Role]++
+	}
+	if counts["handler"] > 1 {
+		fl.Missing = append(fl.Missing, fmt.Sprintf("%d #[tauri::command] functions are named %s; the one a caller reaches is not resolved", counts["handler"], fl.Command))
 	}
 	switch {
 	case counts["caller"] > 0 && counts["handler"] == 0:
@@ -404,8 +503,10 @@ func clusterFlows(paths []string, groupOf map[string]int) []string {
 }
 
 // context lists the flows that touch a unit, the cited counterparts outside it
-// and the limits of the evidence. The counterparts are bounded and earn no credit.
-func (s flowScan) context(unitFiles []string) (records []FlowRecord, cps []Counterpart, omitted int, limits []string) {
+// and the limits of the evidence. The counterparts are bounded and earn no
+// credit. Withheld names each dependency call of a handler in the unit whose
+// source is not among them.
+func (s flowScan) context(unitFiles []string) (records []FlowRecord, cps []Counterpart, omitted int, limits, withheld []string) {
 	in := map[string]bool{}
 	for _, p := range unitFiles {
 		in[p] = true
@@ -419,21 +520,29 @@ func (s flowScan) context(unitFiles []string) (records []FlowRecord, cps []Count
 	seen := map[string]bool{}
 	for _, name := range names {
 		fl := s.flows[name]
-		touched := false
+		touched, handled := false, false
 		for _, site := range fl.Sites {
 			touched = touched || in[site.Path]
+			handled = handled || in[site.Path] && site.Role == "handler"
 		}
 		if !touched {
 			continue
 		}
-		rec := FlowRecord{Command: name, Missing: fl.Missing}
+		rec := FlowRecord{App: fl.App, Command: fl.Command, Missing: fl.Missing}
 		for _, site := range fl.Sites {
 			rec.Sites = append(rec.Sites, fmt.Sprintf("%s %s:%d", site.Role, site.Path, site.Line))
 		}
 		records = append(records, rec)
+		if handled {
+			withheld = append(withheld, fl.Unread...)
+		}
 		for _, prefix := range fl.Deps {
 			if pkg := s.packages[prefix]; pkg != nil && !pkg.Available {
-				limits = append(limits, "dependency "+pkg.Name+"@"+pkg.Version+": "+pkg.Limitation)
+				gap := "dependency " + pkg.label() + ": " + pkg.Limitation
+				limits = append(limits, gap)
+				if handled {
+					withheld = append(withheld, gap)
+				}
 			}
 		}
 		for _, site := range fl.Sites {
@@ -444,11 +553,15 @@ func (s flowScan) context(unitFiles []string) (records []FlowRecord, cps []Count
 			seen[key] = true
 			if len(cps) >= maxCounterparts {
 				omitted++
+				if handled && site.Role == "dependency" {
+					withheld = append(withheld, fmt.Sprintf("%s is beyond the limit of %d counterparts", key, maxCounterparts))
+				}
 				continue
 			}
-			cps = append(cps, Counterpart{Kind: site.Role, Path: site.Path, Digest: site.Digest, Line: site.Line, Flow: name, Excerpt: site.Excerpt, ExcerptDigest: bytesDigest([]byte(site.Excerpt))})
+			cps = append(cps, Counterpart{Kind: site.Role, Path: site.Path, Digest: site.Digest, Line: site.Line, Flow: fl.Command, Excerpt: site.Excerpt, ExcerptDigest: bytesDigest([]byte(site.Excerpt))})
 		}
 	}
 	slices.Sort(limits)
-	return records, cps, omitted, slices.Compact(limits)
+	slices.Sort(withheld)
+	return records, cps, omitted, slices.Compact(limits), slices.Compact(withheld)
 }

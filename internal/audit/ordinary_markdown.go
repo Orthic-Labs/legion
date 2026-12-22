@@ -165,6 +165,6 @@ func renderCoverageEvidence(b *strings.Builder, findings []ToolFinding) []ToolFi
 		}
 		parts = append(parts, fmt.Sprintf("%s %d", reportCode(folder), counts[folder]))
 	}
-	fmt.Fprintf(b, "## Test evidence\n\n%d source files have no test file that names or references them (%s). This is a file-name heuristic, not a coverage result: it did not run or read the project's executable tests, such as integration, contract, property, native journey or dependency tests, and a suite may deliberately have no unit tests. Zero tests is not a finding by itself. A test gap is a defect only where a reviewer traced a meaningful uncovered risk or a violated requirement; missing evidence stays a GAP. [Raw findings](facts.json) keep every file.\n\n", total, strings.Join(parts, ", "))
+	fmt.Fprintf(b, "## Test evidence\n\n%d source files have no test file that names or references them (%s). This is a file-name heuristic, not a coverage result and not an assessment of what any test checks: it did not run or read the project's executable tests, such as integration, contract, property, native journey or dependency tests, and a suite may deliberately have no unit tests. Zero tests is not a finding by itself. A test gap is a defect only where a reviewer traced a meaningful uncovered risk or a violated requirement; missing evidence stays a GAP. [Raw findings](facts.json) keep every file.\n\n", total, strings.Join(parts, ", "))
 	return rest
 }

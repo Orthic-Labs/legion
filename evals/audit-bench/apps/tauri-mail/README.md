@@ -17,3 +17,7 @@ An older `legion` has neither `--skill-dir` nor `--dependency-root`; run its `un
 
 Rules: a case fails if its planted defect is missed or its clean counterpart is called a defect.
 Held-out cases are never used to tune a prompt or a cue. No recall number comes from this capsule.
+It is a synthetic fixture, not a measured recall gain: the old-versus-new comparison has not been run.
+
+`deps/mailstore-0.3.1/.cargo-checksum.json` carries the made-up checksum of the app's `Cargo.lock` and the
+SHA-256 of each source file, as `cargo vendor` writes them. Update it when a file there changes.

@@ -163,9 +163,12 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 	if err != nil {
 		return []string{err.Error()}
 	}
-	byPath := map[string]FrozenFile{}
-	for _, f := range files.Judged() {
-		byPath[f.Path] = f
+	byPath, readable := map[string]FrozenFile{}, map[string]FrozenFile{}
+	for _, f := range files.Files {
+		readable[f.Path] = f
+		if f.Judged {
+			byPath[f.Path] = f
+		}
 	}
 	var problems []string
 	if plan != nil {
@@ -208,12 +211,12 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 			continue
 		}
 		if plan != nil {
-			deps, err := plan.recordDependencies(run, root, byPath, rec)
+			cited, err := plan.recordCounterparts(run, root, byPath, rec.Lens, rec.Unit)
 			if err != nil {
 				problems = append(problems, err.Error())
 				continue
 			}
-			for name, raw := range deps {
+			for name, raw := range cited {
 				src[name] = raw
 			}
 		}
@@ -240,7 +243,11 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 				problems = append(problems, "missing disproof "+g.ID)
 				continue
 			}
-			src, err := ReadJudgedSources(root, []FrozenFile{byPath[c.Disproof.Path]})
+			if plan == nil {
+				problems = append(problems, "disproof without a review plan "+g.ID)
+				continue
+			}
+			src, err := plan.disproofSources(run, root, readable, g, c.Disproof.Path)
 			if err != nil || validateReasoningAnchor(*c.Disproof, src) != nil {
 				problems = append(problems, "invalid disproof "+g.ID)
 			}

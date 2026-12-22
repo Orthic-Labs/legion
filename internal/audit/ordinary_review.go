@@ -415,16 +415,18 @@ type RejectedFinding struct {
 
 // ReviewRecord is what one accepted reviewer result leaves in reviews/<lens>/<unit>.json.
 type ReviewRecord struct {
-	SchemaVersion int               `json:"schemaVersion"`
-	Kind          string            `json:"kind"`
-	Lens          string            `json:"lens"`
-	Unit          string            `json:"unit"`
-	PacketDigest  string            `json:"packetDigest"`
-	Files         []string          `json:"files"`
-	Findings      []ReviewFinding   `json:"findings"`
-	Rejected      []RejectedFinding `json:"rejected"`
-	ResumedFrom   string            `json:"resumedFrom,omitempty"`
-	Topics        map[string]string `json:"topics,omitempty"`
+	SchemaVersion int    `json:"schemaVersion"`
+	Kind          string `json:"kind"`
+	Lens          string `json:"lens"`
+	Unit          string `json:"unit"`
+	PacketDigest  string `json:"packetDigest"`
+	// InvocationDigest names the frozen invocation the reviewer answered. Plans without lens guidance have none.
+	InvocationDigest string            `json:"invocationDigest,omitempty"`
+	Files            []string          `json:"files"`
+	Findings         []ReviewFinding   `json:"findings"`
+	Rejected         []RejectedFinding `json:"rejected"`
+	ResumedFrom      string            `json:"resumedFrom,omitempty"`
+	Topics           map[string]string `json:"topics,omitempty"`
 }
 
 // A retained topic note is a reviewer's statement about the current unit.
@@ -524,7 +526,19 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 	if err != nil {
 		return ReviewRecord{}, err
 	}
-	deps, err := plan.counterpartSources(root, byPath, inv)
+	var top struct {
+		InvocationDigest string                       `json:"invocationDigest"`
+		Findings         []map[string]json.RawMessage `json:"findings"`
+		Topics           map[string]string            `json:"topics"`
+	}
+	if err := json.Unmarshal(raw, &top); err != nil || len(top.Findings) != len(result.Findings) {
+		return ReviewRecord{}, errors.New("findings cannot be read twice")
+	}
+	ref := plan.invocationRef(lens.ID, unit.ID)
+	if plan.GuidanceVersion > 0 && top.InvocationDigest != ref.Digest {
+		return ReviewRecord{}, fmt.Errorf("invocationDigest %q is not the digest review.json lists for %s %s; a review must answer that exact invocation", top.InvocationDigest, lens.ID, unit.ID)
+	}
+	cited, err := plan.counterpartSources(root, byPath, inv)
 	if err != nil {
 		return ReviewRecord{}, err
 	}
@@ -539,32 +553,21 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 	if err != nil {
 		return ReviewRecord{}, err
 	}
-	for name, raw := range deps {
+	for name, raw := range cited {
 		sources[name] = raw
 	}
-	var top struct {
-		Findings []map[string]json.RawMessage `json:"findings"`
-		Topics   map[string]string            `json:"topics"`
-	}
-	if err := json.Unmarshal(raw, &top); err != nil || len(top.Findings) != len(result.Findings) {
-		return ReviewRecord{}, errors.New("findings cannot be read twice")
-	}
-	record := ReviewRecord{SchemaVersion: 1, Kind: ordinaryReviewKind, Lens: lens.ID, Unit: unit.ID, PacketDigest: unit.Digest, Files: unit.Files, Findings: []ReviewFinding{}, Rejected: []RejectedFinding{}}
+	record := ReviewRecord{SchemaVersion: 1, Kind: ordinaryReviewKind, Lens: lens.ID, Unit: unit.ID, PacketDigest: unit.Digest, InvocationDigest: ref.Digest, Files: unit.Files, Findings: []ReviewFinding{}, Rejected: []RejectedFinding{}}
 	if err := validateTopicNotes(*lens, top.Topics); err != nil {
 		return ReviewRecord{}, err
 	}
 	record.Topics = top.Topics
-	inUnit := map[string]bool{}
-	for _, p := range unit.Files {
-		inUnit[p] = true
-	}
 	for i, f := range result.Findings {
 		reject := func(reason string) {
 			record.Rejected = append(record.Rejected, RejectedFinding{ID: f.ID, Reason: reason})
 		}
 		extra := top.Findings[i]
-		if !inUnit[f.Anchor.Path] {
-			reject("the quote is in a file outside this unit")
+		if _, admissible := sources[f.Anchor.Path]; !admissible {
+			reject("the quote is in a file outside this unit and its counterparts")
 			continue
 		}
 		var locations []ReviewLocation
@@ -790,6 +793,10 @@ func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 	if err != nil {
 		return ChallengeOutcome{}, err
 	}
+	plan, err := ReadReviewPlan(run)
+	if err != nil {
+		return ChallengeOutcome{}, fmt.Errorf("the run has no review plan: run legion audit units first (%w)", err)
+	}
 	records, err := ReadReviewRecords(run)
 	if err != nil {
 		return ChallengeOutcome{}, err
@@ -848,12 +855,7 @@ func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 				continue
 			}
 			anchor := ReasoningAnchor{Path: c.Disproof.Path, Line: c.Disproof.Line, Text: c.Disproof.Text}
-			file, known := byPath[anchor.Path]
-			if !known || !file.readable() {
-				reject("the disproof quote is outside the frozen file list")
-				continue
-			}
-			sources, err := ReadJudgedSources(root, []FrozenFile{file})
+			sources, err := plan.disproofSources(run, root, byPath, g, anchor.Path)
 			if err != nil {
 				reject(err.Error())
 				continue

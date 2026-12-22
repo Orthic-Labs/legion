@@ -218,15 +218,24 @@ func validateDecision(task ObservationTask, d ObservationDecision, src map[strin
 	return nil
 }
 
-func decisionSources(root string, files FrozenFiles, tasks []ObservationTask) (map[string][]byte, error) {
+func decisionSources(root string, r *OrdinaryRun, tasks []ObservationTask) (map[string][]byte, error) {
 	paths := map[string]bool{}
+	dependencies := map[string][]byte{}
 	for _, t := range tasks {
 		for _, o := range t.Items {
-			paths[o.Path] = true
+			if !strings.HasPrefix(o.Path, depVirtualPrefix) || r.Plan == nil {
+				paths[o.Path] = true
+				continue
+			}
+			raw, err := r.Plan.readDependencyFile(o.Path, o.SourceDigest)
+			if err != nil {
+				return nil, err
+			}
+			dependencies[o.Path] = raw
 		}
 	}
 	var selected []FrozenFile
-	for _, f := range files.Judged() {
+	for _, f := range r.Files.Judged() {
 		if paths[f.Path] {
 			selected = append(selected, f)
 		}
@@ -234,7 +243,14 @@ func decisionSources(root string, files FrozenFiles, tasks []ObservationTask) (m
 	if len(selected) != len(paths) {
 		return nil, errors.New("missing frozen decision source")
 	}
-	return ReadJudgedSources(root, selected)
+	src, err := ReadJudgedSources(root, selected)
+	if err != nil {
+		return nil, err
+	}
+	for name, raw := range dependencies {
+		src[name] = raw
+	}
+	return src, nil
 }
 
 // IngestObservationDecisions checks the complete batch before writing anything.
@@ -268,7 +284,7 @@ func IngestObservationDecisions(run string, raw []byte) (int, error) {
 		delete(index, d.Subject)
 		tasks = append(tasks, task)
 	}
-	src, err := decisionSources(root, r.Files, tasks)
+	src, err := decisionSources(root, r, tasks)
 	if err != nil {
 		return 0, err
 	}

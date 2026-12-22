@@ -39,8 +39,9 @@ type CauseSummary struct {
 	Witness   string          `json:"witness"`
 }
 
-// VerifiedStrength is something the audit found sound and affirmatively evidenced.
-type VerifiedStrength struct {
+// CitedStrength is something a reviewer reported as sound, with a source quote.
+// The quote check proves that the lines exist, not that the claim holds.
+type CitedStrength struct {
 	Claim string `json:"claim"`
 	Path  string `json:"path"`
 	Line  uint64 `json:"line"`
@@ -49,10 +50,10 @@ type VerifiedStrength struct {
 
 // CauseSummaries is causes/causes.json, written once after the challenge.
 type CauseSummaries struct {
-	SchemaVersion int                `json:"schemaVersion"`
-	Kind          string             `json:"kind"`
-	Causes        []CauseSummary     `json:"causes"`
-	Strengths     []VerifiedStrength `json:"strengths"`
+	SchemaVersion int             `json:"schemaVersion"`
+	Kind          string          `json:"kind"`
+	Causes        []CauseSummary  `json:"causes"`
+	Strengths     []CitedStrength `json:"strengths"`
 }
 
 // confirmedGroups maps the id of each group a challenge confirmed to its current digest.
@@ -117,7 +118,7 @@ func checkCauseSummaries(doc CauseSummaries, confirmed map[string]string) error 
 	}
 	for _, s := range doc.Strengths {
 		if !boundedWords(s.Claim, 400) || !safeReasoningPath(s.Path) {
-			return errors.New("invalid verified strength")
+			return errors.New("invalid strength")
 		}
 	}
 	return nil
@@ -249,7 +250,7 @@ func renderCauseSummaries(b *strings.Builder, doc *CauseSummaries) {
 		b.WriteString("\n")
 	}
 	if len(doc.Strengths) > 0 {
-		b.WriteString("## Verified strengths\n\nLeave these alone. Each cites source that passed the quote check.\n\n")
+		b.WriteString("## Strengths reviewers reported\n\nEach quotes source lines that exist. The audit checked the quotes, not the claims, so none of these is verified.\n\n")
 		for _, s := range doc.Strengths {
 			fmt.Fprintf(b, "- %s %s, line %d: %s\n", reportText(s.Claim), reportCode(s.Path), s.Line, reportCode(strings.ReplaceAll(strings.TrimSpace(s.Text), "\n", " / ")))
 		}

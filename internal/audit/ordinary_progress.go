@@ -2,8 +2,77 @@ package audit
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 )
+
+// SecurityTopic counts how the assigned security units answered one topic. A
+// topic nobody assessed is not the same as one a reviewer ruled out.
+type SecurityTopic struct {
+	ID                                   string
+	Units                                int
+	Assessed, NotApplicable, NotAssessed int
+}
+
+func securityTopics(plan *ReviewPlan, records []ReviewRecord) []SecurityTopic {
+	if plan == nil {
+		return nil
+	}
+	var out []SecurityTopic
+	for _, l := range plan.Lenses {
+		if l.ID != "reasoning.security" {
+			continue
+		}
+		for _, question := range l.Questions {
+			id, _, ok := strings.Cut(question, " — ")
+			if !ok || !strings.HasPrefix(id, "security.") {
+				continue
+			}
+			topic := SecurityTopic{ID: id, Units: len(l.Units)}
+			for _, rec := range records {
+				note := strings.ToLower(strings.TrimSpace(rec.Topics[id]))
+				switch {
+				case rec.Lens != l.ID || note == "" || strings.HasPrefix(note, "not assessed"):
+				case strings.HasPrefix(note, "not applicable"):
+					topic.NotApplicable++
+				default:
+					topic.Assessed++
+				}
+			}
+			topic.NotAssessed = topic.Units - topic.Assessed - topic.NotApplicable
+			out = append(out, topic)
+		}
+	}
+	return out
+}
+
+func renderSecurityTopics(b *strings.Builder, topics []SecurityTopic) {
+	if len(topics) == 0 {
+		return
+	}
+	var open, ruledOut []string
+	silent := 0
+	for _, t := range topics {
+		if t.NotAssessed == t.Units {
+			silent++
+		}
+		if t.NotAssessed > 0 {
+			open = append(open, fmt.Sprintf("%s %d of %d", reportCode(t.ID), t.NotAssessed, t.Units))
+		}
+		if t.NotApplicable > 0 {
+			ruledOut = append(ruledOut, fmt.Sprintf("%s %d of %d", reportCode(t.ID), t.NotApplicable, t.Units))
+		}
+	}
+	switch {
+	case silent == len(topics):
+		fmt.Fprintf(b, "Security topics not assessed: all %d, because no accepted unit records an assessment.\n\n", len(topics))
+	case len(open) > 0:
+		fmt.Fprintf(b, "Security topics not assessed, by assigned units: %s.\n\n", strings.Join(open, ", "))
+	}
+	if len(ruledOut) > 0 {
+		fmt.Fprintf(b, "Security topics a reviewer called not applicable, by assigned units: %s.\n\n", strings.Join(ruledOut, ", "))
+	}
+}
 
 // One file can be assigned to several lenses. A single answer adds to the
 // distinct file count but cannot discharge the other assignments.
@@ -109,15 +178,29 @@ func renderLensCoverage(b *strings.Builder, r *OrdinaryRun) {
 	default:
 		fmt.Fprintf(b, "\nGuides: frozen from audit skill %s as bounded excerpts with the digest of each guide, in %s.\n\n", reportText(g.Version), reportLink("invocations", "invocations/"))
 	}
+	limited := map[string]int{}
+	for _, ref := range r.Plan.Invocations {
+		for _, id := range ref.OmittedGuides {
+			limited[id]++
+		}
+	}
+	if len(limited) > 0 {
+		var parts []string
+		for id, n := range limited {
+			parts = append(parts, fmt.Sprintf("%s in %d", reportCode(id), n))
+		}
+		sort.Strings(parts)
+		fmt.Fprintf(b, "Matching guides left out by the limit of %d for each assignment, by assignments: %s. Guides are optional, so this blocks nothing.\n\n", maxInvocationGuides, strings.Join(parts, ", "))
+	}
 	if len(r.Plan.Dependencies) == 0 {
 		return
 	}
-	b.WriteString("Dependency surface, counted apart from the app's files. A package that is not available is a recorded limitation, not a finding.\n\n")
+	b.WriteString("Dependency surface, counted apart from the app's files. A package that is not available is a recorded limitation, not a finding, and a lens that needed it to judge an effect stays a GAP.\n\n")
 	for _, d := range r.Plan.Dependencies {
 		if d.Available {
-			fmt.Fprintf(b, "- %s %s: source read, %d files in reviewer context.\n", reportCode(d.Name), reportText(d.Version), d.Included)
+			fmt.Fprintf(b, "- %s: source read, %d files in reviewer context.\n", reportCode(d.label()), d.Included)
 		} else {
-			fmt.Fprintf(b, "- %s %s: not available. %s.\n", reportCode(d.Name), reportText(d.Version), reportText(d.Limitation))
+			fmt.Fprintf(b, "- %s: not available. %s.\n", reportCode(d.label()), reportText(d.Limitation))
 		}
 	}
 	b.WriteString("\n")
