@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Orthic-Labs/legion/internal/delivery"
+	"github.com/Orthic-Labs/legion/internal/testkit"
 )
 
 func hgGateRun(t *testing.T, proj, command string, cfg map[string]any) HookResult {
@@ -322,14 +323,14 @@ func hgTestRepo(t *testing.T) string {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skipf("git is not installed: %v", err)
 	}
-	dir := t.TempDir()
-	hgGitIn(t, dir, "init", "-q")
-	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("one\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	hgGitIn(t, dir, "add", "a.txt")
-	hgGitIn(t, dir, "commit", "-q", "-m", "init")
-	return dir
+	return testkit.Repo(t, "one-file", func(dir string) {
+		hgGitIn(t, dir, "init", "-q")
+		if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("one\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		hgGitIn(t, dir, "add", "a.txt")
+		hgGitIn(t, dir, "commit", "-q", "-m", "init")
+	})
 }
 
 func TestGateNeverAsksForGitOperations(t *testing.T) {

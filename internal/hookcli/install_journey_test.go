@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Orthic-Labs/legion/internal/hooks"
+	"github.com/Orthic-Labs/legion/internal/testkit"
 )
 
 type installed struct {
@@ -35,26 +36,25 @@ func newInstalled(t *testing.T) *installed {
 	}
 	in := &installed{t: t, base: t.TempDir()}
 	in.home = filepath.Join(in.base, "home")
-	in.project = filepath.Join(in.base, "project")
 	in.fakeBin = filepath.Join(in.base, "fakebin")
 	in.marker = filepath.Join(in.base, "python-ran")
 	in.hookBin = filepath.Join(in.base, "built", "legion")
-	for _, dir := range []string{in.home, in.project, in.fakeBin} {
+	for _, dir := range []string{in.home, in.fakeBin} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if out, err := exec.Command("go", "build", "-o", in.hookBin, "../../cmd/legion").CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
+	testkit.CopyProgram(t, in.hookBin)
 	for _, name := range []string{"py", "python", "python3"} {
 		in.file(filepath.Join(in.fakeBin, name), "#!/bin/sh\nif [ \"$1\" = -c ] || [ \"$2\" = -c ]; then exit 0; fi\nprintf ran > \""+in.marker+"\"\n", 0o755)
 	}
-	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "start"}} {
-		if out, err := exec.Command("git", append([]string{"-C", in.project}, args...)...).CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
+	in.project = testkit.Repo(t, "empty", func(dir string) {
+		for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "start"}} {
+			if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v\n%s", args, err, out)
+			}
 		}
-	}
+	})
 	return in
 }
 

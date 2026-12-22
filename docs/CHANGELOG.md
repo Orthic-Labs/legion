@@ -2,6 +2,15 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.19] — 2026-12-22
+
+- End of turn: the checks start a fixed number of `git` programs, where they started up to three for each
+  changed file. A turn that changed many files ran out of time on Windows and ended unchecked.
+- Update: a Claude Code profile whose marketplace names an old folder is pointed at the installed release.
+  Before, it kept its old Legion. Codex is found where its Windows app installs it, also when it is not on PATH.
+- `legion setup status` no longer lists `clientProjections`. They named folders Legion does not install into and
+  called a current harness stale; `hosts` is the one answer.
+
 ## [1.0.18] — 2026-12-22
 
 - Loop guard: the same failure is counted per task across sessions again. Once it has

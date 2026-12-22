@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -90,75 +91,181 @@ func stopParseUnified(diff string, res *hgChange) {
 	}
 }
 
-// hgFileChange is checks.file_change. before is the blob hash the turn
-// started from ("" when it did not exist then).
+// hgFileChange is hgFileChanges for one path.
 func hgFileChange(ctx context.Context, proj, base, path, before string) hgChange {
-	full := filepath.Join(proj, filepath.FromSlash(path))
-	_, statErr := os.Stat(full)
-	res := hgChange{deleted: statErr != nil}
-	var old *string
-	if !stopBlobUnusable.MatchString(before) {
-		if text, ok := stopGit(ctx, proj, []int{0}, "cat-file", "blob", before); ok {
-			old = &text
+	return hgFileChanges(ctx, proj, base, []string{path}, map[string]string{path: before})[path]
+}
+
+// hgFileChanges is checks.file_change for every path of a turn. before holds
+// the blob each path started from ("" when it did not exist then); a path
+// without one is compared with base. The number of git calls does not grow
+// with the number of paths: a stop has seconds, and on Windows each program
+// start can cost a tenth of one.
+func hgFileChanges(ctx context.Context, proj, base string, paths []string, before map[string]string) map[string]hgChange {
+	out := make(map[string]hgChange, len(paths))
+	var specs []string
+	for _, p := range paths {
+		if blob := before[p]; !stopBlobUnusable.MatchString(blob) {
+			specs = append(specs, blob)
+		}
+		if base != "" && !strings.ContainsAny(p, "\r\n") {
+			specs = append(specs, base+":"+p)
 		}
 	}
-	tracked := false
-	if old == nil && base != "" {
-		_, tracked = stopGit(ctx, proj, []int{0}, "cat-file", "-e", base+":"+path)
-	}
-	res.isNew = old == nil && !tracked
-	switch {
-	case old != nil:
-		res.beforeText = *old
-	case tracked:
-		res.beforeText, _ = stopGit(ctx, proj, []int{0}, "show", base+":"+path)
-	}
-	if old != nil {
-		if res.deleted {
-			res.removed = strings.Split(*old, "\n")
-			return res
+	blobs := stopBlobs(ctx, proj, specs)
+	started := map[string]string{} // path -> blob it started from
+	for _, p := range paths {
+		_, statErr := os.Stat(filepath.Join(proj, filepath.FromSlash(p)))
+		res := hgChange{deleted: statErr != nil}
+		old, hasOld := blobs[before[p]]
+		if !hasOld {
+			old, hasOld = blobs[base+":"+p]
+			hasOld = hasOld && base != ""
+		} else if res.deleted {
+			res.beforeText = old.text
+			res.removed = strings.Split(old.text, "\n")
+			out[p] = res
+			continue
 		}
-		tmp, err := os.CreateTemp("", "lg-before-")
-		if err != nil {
-			return res
+		if hasOld {
+			res.beforeText = old.text
+			started[p] = old.id
+		} else {
+			res.isNew = true
+			res.added = stopNewFileLines(filepath.Join(proj, filepath.FromSlash(p)))
 		}
-		defer os.Remove(tmp.Name())
-		_, _ = tmp.WriteString(*old)
-		_ = tmp.Close()
-		diff, _ := stopGit(ctx, proj, []int{0, 1}, "diff", "--no-index", "--no-color", "-U0", tmp.Name(), full)
+		out[p] = res
+	}
+	if len(started) == 0 {
+		return out
+	}
+	changed := stopDiffFrom(ctx, proj, started)
+	if len(changed) == 0 {
+		return out
+	}
+	beyondSpace := stopDiffFrom(ctx, proj, started, "-w", "--ignore-blank-lines")
+	for p, diff := range changed {
+		res := out[p]
 		stopParseUnified(diff, &res)
-		if strings.TrimSpace(diff) != "" {
-			_, res.wsOnly = stopGit(ctx, proj, []int{0}, "diff", "--no-index", "--quiet", "-w", "--ignore-blank-lines", tmp.Name(), full)
+		if !res.deleted {
+			var left hgChange
+			stopParseUnified(beyondSpace[p], &left)
+			res.wsOnly = beyondSpace != nil && len(left.added)+len(left.removed) == 0
 		}
-		return res
+		out[p] = res
 	}
-	if !tracked {
-		info, err := os.Stat(full)
-		if err != nil || info.Size() > 400000 {
-			return res
-		}
-		data, err := os.ReadFile(full)
-		if err != nil {
-			return res
-		}
-		head := data
-		if len(head) > 4096 {
-			head = head[:4096]
-		}
-		if strings.IndexByte(string(head), 0) >= 0 {
-			return res
-		}
-		for i, ln := range strings.Split(strings.ToValidUTF8(string(data), "�"), "\n") {
-			res.added = append(res.added, stopLine{i + 1, ln})
-		}
-		return res
+	return out
+}
+
+// stopNewFileLines numbers the lines of a new text file; none when it is
+// large or binary.
+func stopNewFileLines(full string) []stopLine {
+	info, err := os.Stat(full)
+	if err != nil || info.Size() > 400000 {
+		return nil
 	}
-	diff, _ := stopGit(ctx, proj, []int{0}, "diff", "--no-color", "-U0", base, "--", path)
-	stopParseUnified(diff, &res)
-	if strings.TrimSpace(diff) != "" && !res.deleted {
-		_, res.wsOnly = stopGit(ctx, proj, []int{0}, "diff", "--quiet", "-w", "--ignore-blank-lines", base, "--", path)
+	data, err := os.ReadFile(full)
+	if err != nil || bytes.IndexByte(data[:min(len(data), 4096)], 0) >= 0 {
+		return nil
 	}
-	return res
+	var lines []stopLine
+	for i, ln := range strings.Split(strings.ToValidUTF8(string(data), "\uFFFD"), "\n") {
+		lines = append(lines, stopLine{i + 1, ln})
+	}
+	return lines
+}
+
+type stopBlob struct{ id, text string }
+
+// stopBlobs reads the blobs specs name, each a blob id or <commit>:<path>. A
+// name that is no blob is left out.
+func stopBlobs(ctx context.Context, dir string, specs []string) map[string]stopBlob {
+	blobs := map[string]stopBlob{}
+	if len(specs) == 0 {
+		return blobs
+	}
+	cmd := exec.CommandContext(ctx, "git", "cat-file", "--batch")
+	cmd.Dir = dir
+	cmd.Stdin = strings.NewReader(strings.Join(specs, "\n") + "\n")
+	out, err := cmd.Output()
+	if err != nil {
+		return blobs
+	}
+	for _, spec := range specs {
+		header, rest, ok := bytes.Cut(out, []byte("\n"))
+		if !ok {
+			break
+		}
+		out = rest
+		// "<id> <type> <size>", or "<spec> missing", where a spec may hold spaces.
+		fields := strings.Fields(string(header))
+		if len(fields) != 3 || strings.HasSuffix(string(header), " missing") {
+			continue
+		}
+		size, err := strconv.Atoi(fields[2])
+		if err != nil || size+1 > len(out) {
+			break
+		}
+		if fields[1] == "blob" {
+			blobs[spec] = stopBlob{fields[0], string(out[:size])}
+		}
+		out = out[size+1:]
+	}
+	return blobs
+}
+
+// stopDiffFrom diffs the files on disk against the blobs they started from,
+// through a private index that holds only those blobs. nil means git failed.
+func stopDiffFrom(ctx context.Context, proj string, started map[string]string, flags ...string) map[string]string {
+	dir, err := os.MkdirTemp("", "lg-before-")
+	if err != nil {
+		return nil
+	}
+	defer os.RemoveAll(dir)
+	run := func(stdin string, args ...string) (string, error) {
+		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd.Dir = proj
+		cmd.Env = append(cmd.Environ(), "GIT_INDEX_FILE="+filepath.Join(dir, "index"))
+		cmd.Stdin = strings.NewReader(stdin)
+		out, err := cmd.Output()
+		return string(out), err
+	}
+	var entries strings.Builder
+	heads := map[string]string{}
+	for p, blob := range started {
+		fmt.Fprintf(&entries, "100644 %s\t%s\x00", blob, p)
+		heads["diff --git a/"+p+" b/"+p] = p
+	}
+	if _, err := run(entries.String(), "update-index", "-z", "--replace", "--index-info"); err != nil {
+		return nil
+	}
+	args := append([]string{"-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", "-U0"}, flags...)
+	raw, err := run("", args...)
+	if err != nil {
+		return nil
+	}
+	diffs := map[string]string{}
+	path := ""
+	if len(started) == 1 { // git quotes an odd name in its header
+		for path = range started {
+		}
+	}
+	var body strings.Builder
+	flush := func() {
+		if path != "" && body.Len() > 0 {
+			diffs[path] += body.String()
+		}
+		body.Reset()
+	}
+	for _, ln := range strings.SplitAfter(raw, "\n") {
+		if strings.HasPrefix(ln, "diff --git ") && len(started) > 1 {
+			flush()
+			path = heads[strings.TrimSuffix(ln, "\n")]
+		}
+		body.WriteString(ln)
+	}
+	flush()
+	return diffs
 }
 
 // hgFindings is the result of checks.analyze.
@@ -198,6 +305,7 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 	}
 	justify := planText + "\n" + stopTaskJustify(task)
 	var changes []hgPathChange
+	fileChanges := hgFileChanges(ctx, proj, base, touched, before)
 	for _, path := range touched {
 		if strings.HasPrefix(path, ".legion/logs/") || strings.HasPrefix(path, ".legion/handoff/") {
 			continue
@@ -206,7 +314,7 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 		if fz != "" && !(path == fz || strings.HasPrefix(path, strings.TrimRight(fz, "/")+"/")) {
 			f.freeze = append(f.freeze, path)
 		}
-		ch := hgFileChange(ctx, proj, base, path, before[path])
+		ch := fileChanges[path]
 		changes = append(changes, hgPathChange{path, ch})
 		var addedText []string
 		for _, l := range ch.added {
@@ -472,15 +580,19 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 	now := livePromptFiles(ctx, proj)
 	if turn.head != "" {
 		// Commits made during the turn: files that differ from the turn's head.
+		var committed []string
 		for _, name := range hgSplitLines(lenv.Git(proj, "diff", "--name-only", turn.head)) {
 			if _, seen := now[name]; seen || strings.HasPrefix(name, ".legion/") || promptGenerated.MatchString(name) {
 				continue
 			}
 			if _, err := os.Stat(filepath.Join(proj, filepath.FromSlash(name))); err != nil {
 				now[name] = "deleted"
-			} else if h := strings.TrimSpace(livePromptGit(ctx, proj, "hash-object", "--", name)); h != "" {
-				now[name] = h
+			} else if !strings.HasPrefix(name, "\"") {
+				committed = append(committed, name)
 			}
+		}
+		for name, hash := range livePromptHashes(ctx, proj, committed) {
+			now[name] = hash
 		}
 	}
 	fp := livePromptTree(ctx, proj)

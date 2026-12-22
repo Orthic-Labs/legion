@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/Orthic-Labs/legion/internal/state"
 )
 
 // livePromptTyped mirrors core/hooks/orders.py's typed() gate. Host-generated
@@ -129,8 +131,20 @@ func livePromptTree(ctx context.Context, project string) string {
 		out, err := cmd.Output()
 		return strings.TrimSpace(string(out)), err
 	}
-	if _, err = run("read-tree", "HEAD"); err != nil {
-		return ""
+	// Start from a copy of the real index: git then reads only the files that
+	// changed, where an empty index makes it read every file. The copy keeps the
+	// time git compares file times with.
+	real := livePromptGit(ctx, project, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	if info, statErr := os.Stat(real); statErr == nil {
+		if raw, readErr := os.ReadFile(real); readErr == nil && os.WriteFile(filepath.Join(dir, "index"), raw, 0o600) == nil {
+			_ = os.Chtimes(filepath.Join(dir, "index"), info.ModTime(), info.ModTime())
+		}
+	}
+	if _, err = run("read-tree", "--reset", "HEAD"); err != nil {
+		_ = os.Remove(filepath.Join(dir, "index"))
+		if _, err = run("read-tree", "HEAD"); err != nil {
+			return ""
+		}
 	}
 	args := []string{"add", "-A", "--", ".", ":(exclude).legion", ":(exclude,glob).legion/**"}
 	for _, g := range []string{"*.md", "*.rst", "docs/**", "LICENSE*", "CHANGELOG*", ".coverage", ".coverage.*", "*.log", "node_modules/**", "dist/**", "build/**", "target/**", "coverage/**", "**/__pycache__/**", "*.pyc"} {
@@ -159,11 +173,7 @@ func livePromptFiles(ctx context.Context, project string) map[string]string {
 			}
 		}
 	}
-	base := livePromptGit(ctx, project, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
-	for _, ref := range []string{base, "origin/main", "origin/master", "main", "master"} {
-		if ref == "" {
-			continue
-		}
+	for _, ref := range state.BaseRefs(func(args ...string) string { return livePromptGit(ctx, project, args...) }) {
 		if mb := livePromptGit(ctx, project, "merge-base", ref, "HEAD"); mb != "" {
 			add(livePromptGit(ctx, project, "diff", "--name-only", "-z", mb, "--"))
 			break
@@ -186,17 +196,30 @@ func livePromptFiles(ctx context.Context, project string) map[string]string {
 	if len(paths) == 0 {
 		return files
 	}
+	for p, hash := range livePromptHashes(ctx, project, paths, "-w") {
+		files[p] = hash
+	}
+	return files
+}
+
+// livePromptHashes names the blob of each file with one git call. A path may
+// not hold a line break or start with a quote.
+func livePromptHashes(ctx context.Context, project string, paths []string, flags ...string) map[string]string {
+	named := map[string]string{}
+	if len(paths) == 0 {
+		return named
+	}
 	sort.Strings(paths)
-	cmd := exec.CommandContext(ctx, "git", "hash-object", "-w", "--stdin-paths")
+	cmd := exec.CommandContext(ctx, "git", append(append([]string{"hash-object"}, flags...), "--stdin-paths")...)
 	cmd.Dir = project
 	cmd.Stdin = strings.NewReader(strings.Join(paths, "\n") + "\n")
 	out, err := cmd.Output()
 	if hashes := strings.Fields(string(out)); err == nil && len(hashes) == len(paths) {
 		for i, p := range paths {
-			files[p] = hashes[i]
+			named[p] = hashes[i]
 		}
 	}
-	return files
+	return named
 }
 
 func livePromptFingerprint(head string, files map[string]string) string {

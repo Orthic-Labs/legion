@@ -69,15 +69,8 @@ func (g GitEnv) CurrentBranch(proj string) string {
 
 // BaseBranch is the branch changes are measured against.
 func (g GitEnv) BaseBranch(proj string) string {
-	if ref := strings.TrimSpace(g.Git(proj, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")); ref != "" {
-		return strings.Replace(ref, "refs/remotes/", "", 1)
-	}
-	for _, cand := range []string{"origin/main", "origin/master", "main", "master"} {
-		if strings.TrimSpace(g.Git(proj, "rev-parse", "--verify", "--quiet", cand)) != "" {
-			return cand
-		}
-	}
-	return "HEAD"
+	refs := state.BaseRefs(func(args ...string) string { return g.Git(proj, args...) })
+	return append(refs, "HEAD")[0]
 }
 
 // MergeBase is the merge base of the base branch and HEAD, or HEAD itself.

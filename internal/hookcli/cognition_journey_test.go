@@ -13,6 +13,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/ladder"
 	"github.com/Orthic-Labs/legion/internal/lgtask"
 	"github.com/Orthic-Labs/legion/internal/state"
+	"github.com/Orthic-Labs/legion/internal/testkit"
 	"modernc.org/sqlite"
 )
 
@@ -28,22 +29,25 @@ func newJourney(t *testing.T, host string) *journey {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skipf("git is not installed: %v", err)
 	}
-	j := &journey{t: t, host: host, home: realDir(t), project: realDir(t)}
+	j := &journey{t: t, host: host, home: realDir(t)}
 	t.Setenv("LEGION_HOOK_OFF", "")
 	t.Setenv("HOME", j.home)
 	t.Setenv("USERPROFILE", j.home)
 	t.Setenv("GOMODCACHE", filepath.Join(j.home, "modcache"))
 	t.Setenv("GOPATH", "")
 	t.Setenv("GOFLAGS", "")
-	j.git("init", "-q")
-	j.write("src/a.go", "package src\n")
-	j.write("src/b.go", "package src\n")
-	j.write("plan.md", "# Plan\n\n## Slices\n\n| id | goal | files | needs | depends | parallel | verify | criteria | final |\n|---|---|---|---|---|---|---|---|---|\n"+
-		"| S1 | first | `src/a.go` | - | START | no | `git --version` | ac1 | no |\n| S2 | second | `src/b.go` | `src/a.go` | S1 | no | `git hash-object src/b.go` | - | yes |\n")
-	j.write("go.mod", "module example.test/app\n\ngo 1.24\n\nrequire (\n\tgithub.com/spf13/cobra v1.8.0\n\tgolang.org/x/sync v0.7.0\n)\n")
-	j.write(".gitignore", ".legion/\n")
-	j.git("add", "-A")
-	j.git("commit", "-q", "-m", "start")
+	j.project = testkit.Repo(t, "journey", func(dir string) {
+		j.project = dir
+		j.git("init", "-q")
+		j.write("src/a.go", "package src\n")
+		j.write("src/b.go", "package src\n")
+		j.write("plan.md", "# Plan\n\n## Slices\n\n| id | goal | files | needs | depends | parallel | verify | criteria | final |\n|---|---|---|---|---|---|---|---|---|\n"+
+			"| S1 | first | `src/a.go` | - | START | no | `git --version` | ac1 | no |\n| S2 | second | `src/b.go` | `src/a.go` | S1 | no | `git hash-object src/b.go` | - | yes |\n")
+		j.write("go.mod", "module example.test/app\n\ngo 1.24\n\nrequire (\n\tgithub.com/spf13/cobra v1.8.0\n\tgolang.org/x/sync v0.7.0\n)\n")
+		j.write(".gitignore", ".legion/\n")
+		j.git("add", "-A")
+		j.git("commit", "-q", "-m", "start")
+	})
 	return j
 }
 

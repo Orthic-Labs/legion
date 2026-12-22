@@ -232,6 +232,7 @@ func TestClaudeStaleRecordRunsRefreshAndFailsWhenUnchanged(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := []string{
+				"claude plugin marketplace add " + f.current,
 				"claude plugin marketplace update orthic-labs",
 				"claude plugin update legion@orthic-labs --scope user",
 			}
@@ -264,6 +265,7 @@ func TestClaudeBlankRecordRunsRefreshAndFailsWhenUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
+		"claude plugin marketplace add " + f.current,
 		"claude plugin marketplace update orthic-labs",
 		"claude plugin update legion@orthic-labs --scope user",
 	}
@@ -450,11 +452,13 @@ func TestRunHostOperationInstallAndRefreshSequences(t *testing.T) {
 			[]string{"claude plugin marketplace add {current}", "claude plugin install legion@orthic-labs --scope user"}},
 		{"claude install is a no-op when current", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) }, nil},
 		{"claude install updates when stale", OpInstall, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), filepath.Join(f.home, "elsewhere"), true) },
-			[]string{"claude plugin marketplace update orthic-labs", "claude plugin update legion@orthic-labs --scope user"}},
+			[]string{"claude plugin marketplace add {current}", "claude plugin marketplace update orthic-labs", "claude plugin update legion@orthic-labs --scope user"}},
 		{"claude refresh uses Claude Code's own update", OpRefresh, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) },
-			[]string{"claude plugin marketplace update orthic-labs", "claude plugin update legion@orthic-labs --scope user"}},
+			[]string{"claude plugin marketplace add {current}", "claude plugin marketplace update orthic-labs", "claude plugin update legion@orthic-labs --scope user"}},
 		{"claude repair removes and reinstalls", OpRepair, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("1.0.1"), f.current, true) },
 			[]string{"claude plugin marketplace update orthic-labs", "claude plugin uninstall legion@orthic-labs --scope user", "claude plugin install legion@orthic-labs --scope user"}},
+		{"claude refresh corrects a marketplace that points at an old folder", OpRefresh, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { f.claudeStore(f.userEntry("0.9.0"), filepath.Join(f.home, "gone"), true) },
+			[]string{"claude plugin marketplace add {current}", "claude plugin marketplace update orthic-labs", "claude plugin update legion@orthic-labs --scope user"}},
 		{"claude repair installs when absent", OpRepair, []string{"claude"}, []string{"claude"}, func(f *hostFixture) { os.MkdirAll(filepath.Join(f.home, ".claude"), 0o755) },
 			[]string{"claude plugin marketplace add {current}", "claude plugin install legion@orthic-labs --scope user"}},
 		{"codex repair removes and reinstalls", OpRepair, []string{"codex"}, []string{"codex"}, func(f *hostFixture) { f.codexConfig(f.current, "true") },
@@ -842,5 +846,19 @@ func TestPiStrayLeavesPluginDirectoryEntryAlone(t *testing.T) {
 	}
 	if changed, err := RemoveStray(spec, f.env); err != nil || len(changed) != 0 {
 		t.Fatalf("changed=%v err=%v", changed, err)
+	}
+}
+
+func TestCodexIsFoundWhereItsDesktopAppPutsItWhenPathLacksIt(t *testing.T) {
+	f := newHostFixture(t)
+	exe := filepath.Join(f.home, "AppData", "Local", "OpenAI", "Codex", "bin", "codex.exe")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := stateOf(t, "codex", f).Binary; got != exe {
+		t.Fatalf("binary = %q, want %q", got, exe)
 	}
 }

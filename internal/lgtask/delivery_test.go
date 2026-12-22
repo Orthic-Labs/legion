@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Orthic-Labs/legion/internal/delivery"
+	"github.com/Orthic-Labs/legion/internal/testkit"
 )
 
 const (
@@ -36,12 +37,15 @@ func hookRepoEnv(t *testing.T, stored *string) (*testEnv, string) {
 		t.Skipf("git is not installed: %v", err)
 	}
 	te := newTestEnv(t)
-	hookGit(t, te.proj, "init", "-q")
-	if err := os.WriteFile(filepath.Join(te.proj, "a.txt"), []byte("one\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	hookGit(t, te.proj, "add", "a.txt")
-	hookGit(t, te.proj, "commit", "-q", "-m", "init")
+	te.proj = testkit.Repo(t, "one-file", func(dir string) {
+		hookGit(t, dir, "init", "-q")
+		if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("one\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		hookGit(t, dir, "add", "a.txt")
+		hookGit(t, dir, "commit", "-q", "-m", "init")
+	})
+	te.Env.Cwd = te.proj
 	real := delivery.DefaultRunner()
 	deliveryRunner = func(context.Context) delivery.Runner {
 		return delivery.Runner{Git: real.Git, Gate: func(_ string, args ...string) (string, int, bool) {

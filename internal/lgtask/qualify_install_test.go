@@ -2,14 +2,27 @@ package lgtask
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"github.com/Orthic-Labs/legion/internal/testkit"
 )
 
+// The two hosts share nothing, so each qualifies in its own folder at the same time.
 func TestQualifyDrivesTheInstalledLauncherAndTools(t *testing.T) {
+	for host, want := range map[string]map[string]int{"claude": {"claude pass": 26}, "codex": {"codex pass": 24, "codex not-run": 1}} {
+		t.Run(host, func(t *testing.T) {
+			t.Parallel()
+			qualifyInstalled(t, host, want)
+		})
+	}
+}
+
+func qualifyInstalled(t *testing.T, host string, want map[string]int) {
 	exe, launcherName := "", "legion-hook"
 	if runtime.GOOS == "windows" {
 		exe, launcherName = ".exe", "legion-hook.cmd"
@@ -34,9 +47,7 @@ func TestQualifyDrivesTheInstalledLauncherAndTools(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if out, err := exec.Command("go", "build", "-o", filepath.Join(current, "bin", "legion"+exe), "../../cmd/legion").CombinedOutput(); err != nil {
-		t.Fatalf("go build legion: %v\n%s", err, out)
-	}
+	testkit.CopyProgram(t, filepath.Join(current, "bin", "legion"+exe))
 	launcher, err := os.ReadFile(filepath.Join("..", "..", "core", "hooks", launcherName))
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +58,7 @@ func TestQualifyDrivesTheInstalledLauncherAndTools(t *testing.T) {
 	write(filepath.Join(current, "share", "legion", "release.json"), identity, 0o644)
 	write(filepath.Join(home, ".keep"), "", 0o644)
 
-	cmd := exec.Command(filepath.Join(current, "bin", "legion"+exe), "doctor", "qualify", "--json")
+	cmd := exec.Command(filepath.Join(current, "bin", "legion"+exe), "doctor", "qualify", "--host", host, "--json")
 	cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "XDG_DATA_HOME="+filepath.Join(home, "data"), "LOCALAPPDATA="+filepath.Join(home, "local"),
 		"LEGION_HOME=", "LEGION_PLUGIN_ROOT=", "CLAUDE_PLUGIN_ROOT=", "LEGION_HOOK_OFF=", "TMPDIR="+base, "TEMP="+base, "TMP="+base)
 	out, runErr := cmd.Output()
@@ -74,10 +85,10 @@ func TestQualifyDrivesTheInstalledLauncherAndTools(t *testing.T) {
 	if runErr != nil || report.Failed != 0 {
 		t.Fatalf("qualification failed: %v, %d failed", runErr, report.Failed)
 	}
-	if results["claude pass"] != 26 || results["codex pass"] != 24 || results["codex not-run"] != 1 {
-		t.Fatalf("case counts: %v", results)
+	if !maps.Equal(results, want) {
+		t.Fatalf("case counts: %v, want %v", results, want)
 	}
-	if len(report.Identities) != 2 || report.Identities[0]["match"] != "match" || report.Identities[0]["runtime_version"] != "9.9.9" {
+	if len(report.Identities) != 1 || report.Identities[0]["match"] != "match" || report.Identities[0]["runtime_version"] != "9.9.9" {
 		t.Fatalf("identities: %v", report.Identities)
 	}
 	if left, _ := filepath.Glob(filepath.Join(base, "legion-qualify-*")); len(left) != 0 {

@@ -3,6 +3,7 @@ package hooks
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -142,5 +143,62 @@ func TestStopChecksWithoutATurnOrRepositoryReportNothing(t *testing.T) {
 	}
 	if items, err := liveStopChecksCfg(ctx, db, nil, Envelope{Session: "s", ProjectRoot: t.TempDir()}, DefaultHookConfig()); err != nil || len(items) != 0 {
 		t.Fatalf("not a git repository: %+v, %v", items, err)
+	}
+}
+
+// A stop has seconds, and each program start can cost a tenth of one on
+// Windows: the number of git calls may not grow with the changed files.
+func TestFileChangesCostTheSameNumberOfGitCallsForManyFiles(t *testing.T) {
+	repo := hgTestRepo(t)
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var paths []string
+	for i := range 40 {
+		name := fmt.Sprintf("file %02d.go", i)
+		write(name, "one\ntwo\n")
+		paths = append(paths, name)
+	}
+	hgGitIn(t, repo, "add", "-A")
+	hgGitIn(t, repo, "commit", "-q", "-m", "files")
+	head := strings.TrimSpace(hgGitIn(t, repo, "rev-parse", "HEAD"))
+	for i, name := range paths {
+		write(name, fmt.Sprintf("one\nchanged %d\n", i))
+	}
+	write(paths[1], "one\n\n  two\n") // white space only
+	if err := os.Remove(filepath.Join(repo, paths[2])); err != nil {
+		t.Fatal(err)
+	}
+	write("new.go", "fresh\n")
+	paths = append(paths, "new.go")
+	calls := func(paths []string) (map[string]hgChange, int) {
+		trace := filepath.Join(t.TempDir(), "trace")
+		t.Setenv("GIT_TRACE2_EVENT", trace)
+		got := hgFileChanges(context.Background(), repo, head, paths, nil)
+		raw, err := os.ReadFile(trace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got, strings.Count(string(raw), `"event":"start"`)
+	}
+	_, few := calls(paths[:2])
+	got, many := calls(paths)
+	if many != few || few == 0 {
+		t.Fatalf("%d git calls for 2 files, %d for %d", few, many, len(paths))
+	}
+	if c := got[paths[7]]; len(c.added) != 1 || c.added[0].text != "changed 7" || c.added[0].no != 2 || strings.Join(c.removed, "|") != "two" || c.wsOnly || c.beforeText != "one\ntwo\n" {
+		t.Fatalf("an edited file: %+v", c)
+	}
+	if c := got[paths[1]]; !c.wsOnly || len(c.added) == 0 {
+		t.Fatalf("a white space change: %+v", c)
+	}
+	if c := got[paths[2]]; !c.deleted || len(c.removed) != 2 || c.isNew {
+		t.Fatalf("a deleted file: %+v", c)
+	}
+	if c := got["new.go"]; !c.isNew || len(c.added) == 0 {
+		t.Fatalf("a new file: %+v", c)
 	}
 }

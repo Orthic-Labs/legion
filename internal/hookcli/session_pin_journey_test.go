@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/Orthic-Labs/legion/internal/hooks"
+	"github.com/Orthic-Labs/legion/internal/testkit"
 )
 
 type pinJourney struct {
@@ -34,24 +35,23 @@ func newPinJourney(t *testing.T) *pinJourney {
 	if err != nil {
 		t.Fatal(err)
 	}
-	j := &pinJourney{t: t, root: filepath.Join(base, "Legion"), home: filepath.Join(base, "home"), project: filepath.Join(base, "project"), exe: "legion"}
+	j := &pinJourney{t: t, root: filepath.Join(base, "Legion"), home: filepath.Join(base, "home"), exe: "legion"}
 	if runtime.GOOS == "windows" {
 		j.exe = "legion.exe"
 	}
-	j.built = filepath.Join(base, "built", j.exe)
-	for _, dir := range []string{j.home, j.project} {
+	j.built = testkit.Program(t)
+	for _, dir := range []string{j.home} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if out, err := exec.Command("go", "build", "-o", j.built, "../../cmd/legion").CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
-	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "start"}} {
-		if out, err := exec.Command("git", append([]string{"-C", j.project}, args...)...).CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
+	j.project = testkit.Repo(t, "empty", func(dir string) {
+		for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "start"}} {
+			if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v\n%s", args, err, out)
+			}
 		}
-	}
+	})
 	return j
 }
 
