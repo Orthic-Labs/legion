@@ -119,7 +119,8 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	identity, err := readLiveRunIdentity(ctx, liveRunProject(ctx, env, entries))
+	project := liveRunProject(ctx, env, entries)
+	identity, err := readLiveRunIdentity(ctx, project)
 	target, targeted := liveCITarget(kind, entries)
 	if targeted {
 		err = nil
@@ -146,6 +147,14 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 		if stop != "" {
 			return deny(stop)
 		}
+	}
+	if !targeted {
+		runDB, closeRun := liveRunStore(ctx, db, env, project, identity)
+		defer closeRun()
+		if runDB == nil {
+			return deny("The run record of the repository this command runs in could not be opened. Try again.")
+		}
+		db = runDB
 	}
 	var failedID int64
 	var outcome sql.NullString
@@ -229,6 +238,21 @@ func liveRunProject(ctx context.Context, env Envelope, entries []ShellEntry) str
 	return env.ProjectRoot
 }
 
+// liveRunStore is the store that holds the run records of the checkout a
+// request acts on: the session's own, or, for a checkout of another repository,
+// that repository's, where `legion task intent` run there writes. Nil means that
+// store could not be opened. The caller calls the returned function when done.
+func liveRunStore(ctx context.Context, db *sql.DB, env Envelope, project string, identity liveRunIdentity) (*sql.DB, func()) {
+	if hgTargetOpener == nil || project == env.ProjectRoot {
+		return db, func() {}
+	}
+	if own, err := readLiveRunIdentity(ctx, env.ProjectRoot); err == nil && own.repoKey == identity.repoKey {
+		return db, func() {}
+	}
+	other, _, closeFn := hgTargetOpener(ctx, project)
+	return other, closeFn
+}
+
 func readLiveRunIdentity(ctx context.Context, project string) (liveRunIdentity, error) {
 	if project == "" {
 		return liveRunIdentity{}, errors.New("missing project")
@@ -289,7 +313,8 @@ func liveRunResult(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 		if json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "rustright-result "))), &obj) != nil {
 			continue
 		}
-		identity, err := readLiveRunIdentity(ctx, liveRunProject(ctx, env, ParseShellEntries(strings.ReplaceAll(*env.Tool.Command, "\r", ""))))
+		project := liveRunProject(ctx, env, ParseShellEntries(strings.ReplaceAll(*env.Tool.Command, "\r", "")))
+		identity, err := readLiveRunIdentity(ctx, project)
 		if err != nil {
 			return HookResult{}, err
 		}
@@ -297,6 +322,12 @@ func liveRunResult(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 		if raw, ok := obj["requestId"]; !ok || json.Unmarshal(raw, &requestID) != nil || requestID == "" {
 			return HookResult{}, nil
 		}
+		runDB, closeRun := liveRunStore(ctx, db, env, project, identity)
+		defer closeRun()
+		if runDB == nil {
+			return HookResult{}, errors.New("hooks: the run record of the command's repository could not be opened")
+		}
+		db = runDB
 		command := strings.TrimSpace(*env.Tool.Command)
 		digest := sha256.Sum256([]byte(command + "\x00" + identity.commit))
 		requestDigest := hex.EncodeToString(digest[:])

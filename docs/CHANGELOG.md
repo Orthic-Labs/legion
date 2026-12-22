@@ -16,6 +16,8 @@ All notable changes to Legion are recorded here.
   gives a hook. It checks shell commands there, not file edits: CodeRight refuses an edit too large to hand to
   a hook.
 - Grok Build: setup registers Legion's hooks. Grok can refuse a tool call; it gives a hook no way to send rules.
+- Run records: a build started from one repository's session in another repository's checkout is judged on the
+  intent recorded in that checkout. Before, it was always refused.
 
 ## [1.0.16] — 2026-12-22
 
