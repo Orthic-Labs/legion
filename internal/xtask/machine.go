@@ -608,7 +608,7 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (report MachineRepor
 
 	claude, err := exec.LookPath("claude")
 	if err != nil {
-		for _, name := range []string{"Claude Code reads the plugin in place", "a live Claude Code session calls the installed hook", "the skill listing is inside its budget (E14-78)", "a running session keeps its release across an upgrade (E14-87)"} {
+		for _, name := range []string{"Claude Code reads the plugin in place", "a live Claude Code session calls the installed hook", "the skill listing is inside its budget (E14-78)", "an open session moves to the new release at its next prompt (E14-87)"} {
 			m.add(name, machineNotRun, "claude is not on PATH")
 		}
 		return m.report, nil
@@ -655,15 +655,14 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (report MachineRepor
 	} else {
 		m.add("a live Claude Code session calls the installed hook", machinePass, strings.Join(lines, " | ")+note)
 	}
-	const pinned = "a running session keeps its release across an upgrade (E14-87)"
-	const reloaded = "an open session moves to the new release on /reload-plugins"
+	const moved = "an open session moves to the new release at its next prompt (E14-87)"
 	defer func() {
 		for _, c := range m.report.Checks {
-			if c.Name == reloaded {
+			if c.Name == moved {
 				return
 			}
 		}
-		m.add(reloaded, machineNotRun, "an earlier step did not finish")
+		m.add(moved, machineNotRun, "an earlier step did not finish")
 		report = m.report
 	}()
 	if turnErr != "" {
@@ -685,59 +684,51 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (report MachineRepor
 	_ = os.RemoveAll(variant)
 	variantTree := filepath.Join(variant, "Orthic Labs", "Legion", "current")
 	if err := machineVariantSource(repo, filepath.Join(variant, "src"), built.ReleaseVersion, next, run); err != nil {
-		m.add(pinned, machineFail, "the second build's source: "+err.Error())
+		m.add(moved, machineFail, "the second build's source: "+err.Error())
 		return m.report, nil
 	}
 	if err := machineRegenerate(filepath.Join(variant, "src")); err != nil {
-		m.add(pinned, machineNotRun, err.Error())
+		m.add(moved, machineNotRun, err.Error())
 		return m.report, nil
 	}
 	if _, err := machineTree(filepath.Join(variant, "src"), filepath.Join(variant, "bin"), variantTree, run); err != nil {
-		m.add(pinned, machineFail, "the second build: "+err.Error())
+		m.add(moved, machineFail, "the second build: "+err.Error())
 		return m.report, nil
 	}
 	variantTag, err := machinePublish(site, variantTree)
 	if err != nil {
-		m.add(pinned, machineFail, "the second build could not be published: "+err.Error())
+		m.add(moved, machineFail, "the second build could not be published: "+err.Error())
 		return m.report, nil
 	}
 	open, err := m.open(claude, live)
 	if err != nil {
-		m.add(pinned, machineFail, "the open session: "+err.Error())
+		m.add(moved, machineFail, "the open session: "+err.Error())
 		return m.report, nil
 	}
 	defer open.close()
 	// The proof is what the hooks recorded, and a prompt's hooks run before the
 	// model is called, so a machine without a Claude login can be qualified too.
 	if err := open.ask("Reply with the single word again."); err != nil || open.session == "" {
-		m.add(pinned, machineNotRun, fmt.Sprintf("the open session gave no result: %v", err))
+		m.add(moved, machineNotRun, fmt.Sprintf("the open session gave no result: %v", err))
 		return m.report, nil
 	}
 	upgraded, detail := m.update(variantTree, "--release", variantTag)
 	if !upgraded.registered() {
-		m.add(pinned, machineFail, "the upgrade to "+next+": "+detail)
+		m.add(moved, machineFail, "the upgrade to "+next+": "+detail)
 	} else {
-		readFor := func(name string, turnErr error, want ...string) {
-			lines := m.read(live)
-			for _, line := range lines {
-				found := true
-				for _, part := range want {
-					found = found && strings.Contains(line, part)
-				}
-				if found && turnErr == nil {
-					m.add(name, machinePass, line)
-					return
-				}
+		turnErr := open.ask("Reply with the single word again.")
+		lines := m.read(live)
+		var proof string
+		for _, line := range lines {
+			if strings.Contains(line, open.session) && strings.Contains(line, "runtime "+next+" ") && strings.Contains(line, "plugin "+next+" ") && strings.HasSuffix(line, ", match") {
+				proof = line
 			}
-			m.add(name, machineFail, fmt.Sprintf("turn: %v. No line with %q. Read back: %s", turnErr, want, strings.Join(lines, " | ")))
 		}
-		readFor(pinned, open.ask("Reply with the single word again."),
-			fmt.Sprintf("session %s: kept on release %s (previous) after the upgrade to %s", open.session, built.ReleaseVersion, next))
-		turnErr := open.ask("/reload-plugins")
-		if turnErr == nil {
-			turnErr = open.ask("Reply with the single word again.")
+		if turnErr != nil || proof == "" {
+			m.add(moved, machineFail, fmt.Sprintf("turn: %v. No line of session %s on %s. Read back: %s", turnErr, open.session, next, strings.Join(lines, " | ")))
+		} else {
+			m.add(moved, machinePass, proof)
 		}
-		readFor(reloaded, turnErr, open.session, "runtime "+next+" ", "plugin "+next+" ", ", match")
 		open.close()
 		restored, detail := m.update(m.current, "--rollback", "--discard")
 		nowVersion, _ := machineRelease(m.current)

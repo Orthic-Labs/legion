@@ -33,8 +33,7 @@ type DispatchDependencies struct {
 	Failures    *FailureRecorder // Separate user database, never the repository store.
 	ProjectRoot string
 	Home        string // The user's home; its .legion folder holds user-level logs.
-	Loaded      string // The release whose hook commands the host has loaded, from LoadedEnv.
-	Reloaded    string // Context for the first prompt after a session loads this release.
+	Updated     string // Context for the first prompt a session sends after an update.
 	Notice      string // One visible message added to this dispatch's result.
 	Now         int64
 	Config      map[string]any
@@ -147,8 +146,8 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 		result, runErr = RunGeneric(runCtx, env, deps.Disabled, handler)
 	}
 
-	if deps.Reloaded != "" {
-		result.Context = strings.TrimPrefix(result.Context+"\n"+deps.Reloaded, "\n")
+	if deps.Updated != "" {
+		result.Context = strings.TrimPrefix(result.Context+"\n"+deps.Updated, "\n")
 	}
 	if deps.Notice != "" {
 		if result.UserMessage != "" {

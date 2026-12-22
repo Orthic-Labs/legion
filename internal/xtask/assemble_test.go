@@ -562,7 +562,7 @@ func TestAWindowsTreeStartsClaudeHooksThroughCmd(t *testing.T) {
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := assembleClaudeHooks(plugin, "1.2.3", "windows"); err != nil {
+	if err := assembleWindowsClaudeHooks(plugin); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(path)
@@ -582,7 +582,7 @@ func TestAWindowsTreeStartsClaudeHooksThroughCmd(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := doc.Hooks["Stop"][0].Hooks
-	want := []string{"/d", "/c", "set", "LEGION_HOOK_LOADED=1.2.3&&", `${CLAUDE_PLUGIN_ROOT}\core\hooks\legion-hook.cmd`, "claude", "stop"}
+	want := []string{"/d", "/c", `${CLAUDE_PLUGIN_ROOT}\core\hooks\legion-hook.cmd`, "claude", "stop"}
 	if got[0].Command != "cmd" || strings.Join(got[0].Args, "|") != strings.Join(want, "|") || got[0].Timeout != 12 {
 		t.Fatalf("the Legion hook: %+v", got[0])
 	}

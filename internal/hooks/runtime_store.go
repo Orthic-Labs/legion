@@ -194,12 +194,11 @@ func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps Dispatch
 	}
 	// Only the validated runtime root can identify the repository in persisted rows.
 	env.ProjectRoot = deps.ProjectRoot
-	env.LoadedRelease = deps.Loaded
 	if deps.SessionPin != nil && stores.Repo != nil && !stores.Repo.Newer && stores.Repo.DB != nil {
 		if pin, ok := deps.SessionPin(ctx, stores.Repo.DB, env); ok {
 			return DispatchResponse{Envelope: env, Pin: &pin}, nil
 		}
-		deps.Reloaded = sessionReloaded(ctx, stores.Repo.DB, env, CurrentHookIdentity())
+		deps.Updated = sessionUpdated(ctx, stores.Repo.DB, env, CurrentHookIdentity())
 	}
 	var storeDiagnostic error
 	for _, diagnostic := range stores.diagnostics {

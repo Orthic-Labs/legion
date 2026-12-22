@@ -206,7 +206,7 @@ func setupRememberProfile(hostOp string, result host.HostOperation) {
 		}
 		dir := updateProfileKey(os.Getenv("CLAUDE_CONFIG_DIR"))
 		if hostOp == host.OpUninstall {
-			_ = updateProfileForget(root, dir)
+			_ = updateProfileRemove(root, dir)
 		} else {
 			_ = updateProfileRemember(root, dir)
 		}

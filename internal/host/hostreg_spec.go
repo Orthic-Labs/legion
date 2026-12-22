@@ -34,6 +34,7 @@ const (
 	ProbeCodexConfig   = "codex-config"
 	ProbePluginCopy    = "plugin-copy"
 	ProbePiPackages    = "pi-packages"
+	ProbeOwnedFile     = "owned-file"
 
 	StrayClaudeNonUserScope = "claude-nonuser-scope"
 	StrayJSONDeadMCP        = "json-dead-mcp"
@@ -104,6 +105,8 @@ type HostSpec struct {
 	Uninstall []HostCommand
 	Probe     HostProbe
 	Stray     []HostStray
+	// OwnedFile replaces the commands for a harness that is registered by a file.
+	OwnedFile *HostFile
 }
 
 const (
@@ -199,7 +202,13 @@ func DefaultHosts() []HostSpec {
 		ManualReason: "Devin has no verified plugin registration command; Legion does not guess one",
 	}
 
-	return []HostSpec{claude, codex, cursor, pi, agy, devin, muse}
+	grok := HostSpec{
+		ID: "grok", DisplayName: "Grok Build", Mechanism: "grok-user-hooks", Aliases: []string{"grok-build"},
+		Binary: "grok", ConfigDirs: []string{".grok"},
+		OwnedFile: &HostFile{Rel: ".grok/hooks/legion.json", Content: grokHooks},
+		Probe:     HostProbe{Kind: ProbeOwnedFile, File: ".grok/hooks/legion.json"},
+	}
+	return []HostSpec{claude, codex, cursor, pi, agy, devin, muse, grok}
 }
 
 // claudeStoreHost describes a harness that uses Claude Code's plugin store

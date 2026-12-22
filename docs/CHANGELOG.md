@@ -4,10 +4,14 @@ All notable changes to Legion are recorded here.
 
 ## [1.0.17] — 2026-12-22
 
-- Update: an open Claude Code session moves to the installed Legion when the user types `/reload-plugins`; no
-  restart is needed. The first prompt after an update says so once. The first prompt after the reload carries
-  the new rules. Until the reload, the session keeps the release it started with.
-- Update: a Claude Code session resumed after an update runs the installed release, and gets its rules.
+- Update: an open session moves to the installed Legion at its next message, in every harness; no restart and
+  no command. That message carries the new rules. The turn that was running during the update finishes on the
+  release it began with.
+- Update: every Claude Code profile under the home folder is found and registered, not only the ones Legion
+  was set up in. A profile Legion was uninstalled from stays without it.
+- Codex: an open session keeps its hooks after an update; before, Codex deleted the folder they ran from.
+  Setup says when Codex is holding Legion's hooks back until they are approved in `/hooks`.
+- Grok Build: setup registers Legion's hooks. Grok can refuse a tool call; it gives a hook no way to send rules.
 
 ## [1.0.16] — 2026-12-22
 

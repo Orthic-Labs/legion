@@ -127,3 +127,46 @@ func TestUpdateRegistersEveryRememberedClaudeProfile(t *testing.T) {
 		t.Fatalf("an update run in the second profile did not register the default one:\n%s", calls)
 	}
 }
+
+func TestUpdateFindsEveryClaudeProfileUnderTheHome(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, path := range []string{
+		".claude/sessions/", ".claude/backups/old/.claude.json", ".claude/backups/old/projects/",
+		"ClaudeProfiles/b/claude-config/.claude.json", "ClaudeProfiles/b/claude-config/projects/",
+		"ClaudeProfiles/b-home/.claude/projects/", ".claude-work/.claude.json", ".claude-work/sessions/",
+		"Library/x/.claude.json", "Library/x/projects/", ".other/.claude.json", ".other/projects/",
+		"repo/.claude/settings.json", "ClaudeProfiles/b/.claude.json",
+	} {
+		full := filepath.Join(home, filepath.FromSlash(path))
+		dir := filepath.Dir(full)
+		if strings.HasSuffix(path, "/") {
+			dir = full
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(path, "/") {
+			if err := os.WriteFile(full, []byte("{}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	work, config, second := filepath.Join(home, ".claude-work"), filepath.Join(home, "ClaudeProfiles", "b", "claude-config"), filepath.Join(home, "ClaudeProfiles", "b-home", ".claude")
+	if got, want := strings.Join(updateProfilesAll(root), "|"), strings.Join([]string{"", work, second, config}, "|"); got != want {
+		t.Fatalf("found %q, want %q", got, want)
+	}
+	if err := updateProfileRemove(root, config); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(updateProfilesAll(root), "|"); strings.Contains(got, config) {
+		t.Fatalf("a profile Legion was removed from came back: %q", got)
+	}
+	if err := updateProfileRemember(root, config); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(updateProfilesAll(root), "|"); !strings.Contains(got, config) {
+		t.Fatalf("a profile set up again is missing: %q", got)
+	}
+}

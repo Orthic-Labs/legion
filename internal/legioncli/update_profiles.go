@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -18,6 +19,8 @@ type updateProfilesRecord struct {
 	SchemaVersion int      `json:"schemaVersion"`
 	Kind          string   `json:"kind"`
 	ConfigDirs    []string `json:"claudeConfigDirs"`
+	// Removed are the profiles the user took Legion out of; a search skips them.
+	Removed []string `json:"removed,omitempty"`
 }
 
 func updateProfileKey(dir string) string {
@@ -38,19 +41,21 @@ func updateProfileLabel(dir string) string {
 	return "the profile in " + dir
 }
 
-func updateProfilesRead(root string) []string {
+func updateProfilesRecordOf(root string) updateProfilesRecord {
 	raw, err := os.ReadFile(filepath.Join(root, updateProfilesName))
 	if err != nil {
-		return nil
+		return updateProfilesRecord{}
 	}
 	var record updateProfilesRecord
 	if json.Unmarshal(raw, &record) != nil || record.Kind != "legion-claude-profiles" {
-		return nil
+		return updateProfilesRecord{}
 	}
-	return record.ConfigDirs
+	return record
 }
 
-func updateProfilesWrite(root string, dirs []string) error {
+func updateProfilesRead(root string) []string { return updateProfilesRecordOf(root).ConfigDirs }
+
+func updateProfilesWrite(root string, dirs, removed []string) error {
 	seen := map[string]bool{}
 	var kept []string
 	for _, dir := range dirs {
@@ -60,7 +65,7 @@ func updateProfilesWrite(root string, dirs []string) error {
 		}
 	}
 	sort.Strings(kept)
-	raw, err := json.MarshalIndent(updateProfilesRecord{SchemaVersion: 1, Kind: "legion-claude-profiles", ConfigDirs: kept}, "", "  ")
+	raw, err := json.MarshalIndent(updateProfilesRecord{SchemaVersion: 1, Kind: "legion-claude-profiles", ConfigDirs: kept, Removed: removed}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -72,13 +77,12 @@ func updateProfilesWrite(root string, dirs []string) error {
 }
 
 func updateProfileRemember(root, dir string) error {
-	dirs := updateProfilesRead(root)
-	for _, known := range dirs {
-		if known == dir {
-			return nil
-		}
+	record := updateProfilesRecordOf(root)
+	if slices.Contains(record.ConfigDirs, dir) && !slices.Contains(record.Removed, dir) {
+		return nil
 	}
-	return updateProfilesWrite(root, append(dirs, dir))
+	removed := slices.DeleteFunc(record.Removed, func(d string) bool { return d == dir })
+	return updateProfilesWrite(root, append(record.ConfigDirs, dir), removed)
 }
 
 func updateProfileForget(root, dir string) error {
@@ -88,7 +92,90 @@ func updateProfileForget(root, dir string) error {
 			kept = append(kept, known)
 		}
 	}
-	return updateProfilesWrite(root, kept)
+	return updateProfilesWrite(root, kept, updateProfilesRecordOf(root).Removed)
+}
+
+// updateProfileRemove forgets a profile the user uninstalled Legion from and
+// keeps a later search from adding it again.
+func updateProfileRemove(root, dir string) error {
+	if err := updateProfileForget(root, dir); err != nil {
+		return err
+	}
+	record := updateProfilesRecordOf(root)
+	if slices.Contains(record.Removed, dir) {
+		return nil
+	}
+	return updateProfilesWrite(root, record.ConfigDirs, append(record.Removed, dir))
+}
+
+const (
+	updateProfileDepth = 4
+	updateProfileDirs  = 20000
+)
+
+// updateProfileSkip are folders that hold no Claude Code profile. Reading some of
+// them makes macOS ask the user for access.
+var updateProfileSkip = map[string]bool{
+	"Library": true, "AppData": true, "Applications": true, "Desktop": true, "Documents": true, "Downloads": true,
+	"Movies": true, "Music": true, "Pictures": true, "Public": true, "Videos": true, "node_modules": true,
+	"backups": true, "cache": true, "plugins": true, "go": true,
+}
+
+// updateProfilesFind looks for Claude Code configuration folders under the home
+// folder. One holds .claude.json beside sessions or projects; a folder named
+// .claude needs only the latter, because the default one keeps .claude.json
+// beside itself. The user's own default profile is "".
+func updateProfilesFind(home string) []string {
+	var found []string
+	left := updateProfileDirs
+	var walk func(dir string, depth int)
+	walk = func(dir string, depth int) {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return
+		}
+		has := map[string]bool{}
+		for _, e := range entries {
+			has[e.Name()] = true
+		}
+		if dir != home && (has[".claude.json"] || filepath.Base(dir) == ".claude") && (has["sessions"] || has["projects"]) {
+			if dir == filepath.Join(home, ".claude") {
+				dir = ""
+			}
+			found = append(found, dir)
+			if dir == "" {
+				return
+			}
+		}
+		if depth == 0 {
+			return
+		}
+		for _, e := range entries {
+			name := e.Name()
+			if left--; left < 0 {
+				return
+			}
+			hidden := strings.HasPrefix(name, ".") && name != ".claude" && !strings.HasPrefix(name, ".claude-")
+			if e.IsDir() && !hidden && !updateProfileSkip[name] {
+				walk(filepath.Join(dir, name), depth-1)
+			}
+		}
+	}
+	walk(filepath.Clean(home), updateProfileDepth)
+	return found
+}
+
+// updateProfilesAll are the recorded profiles and the ones found on this
+// machine, without those the user took Legion out of.
+func updateProfilesAll(root string) []string {
+	record := updateProfilesRecordOf(root)
+	all := slices.Clone(record.ConfigDirs)
+	if home, err := os.UserHomeDir(); err == nil {
+		all = append(all, updateProfilesFind(home)...)
+	}
+	slices.Sort(all)
+	all = slices.Compact(all)
+	return slices.DeleteFunc(all, func(dir string) bool { return slices.Contains(record.Removed, dir) })
 }
 
 func updateProfileExists(dir string) bool {
@@ -131,7 +218,7 @@ func updateProfileEnv(dir string) []string {
 
 func (u *updateRun) registerProfiles(hostOp, name, version string) {
 	here := updateProfileKey(os.Getenv("CLAUDE_CONFIG_DIR"))
-	for _, dir := range updateProfilesRead(u.root) {
+	for _, dir := range updateProfilesAll(u.root) {
 		if dir == here {
 			continue
 		}
@@ -157,6 +244,7 @@ func (u *updateRun) registerProfiles(hostOp, name, version string) {
 			u.step(step, "failed", strings.Join(problems, "; "))
 			continue
 		}
+		_ = updateProfileRemember(u.root, dir)
 		u.step(step, "ok", updateHostSummary(out))
 	}
 }

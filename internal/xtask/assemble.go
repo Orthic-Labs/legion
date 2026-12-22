@@ -25,7 +25,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Orthic-Labs/legion/internal/hooks"
 	"github.com/Orthic-Labs/legion/internal/productstatus"
 )
 
@@ -797,9 +796,11 @@ func assembleRootManifest(plugin, version string) error {
 	})
 }
 
-// assembleEditClaudeHooks calls edit for each hook of Claude Code's registration
-// that starts the Legion launcher through sh, and writes the file if there is one.
-func assembleEditClaudeHooks(plugin string, edit func(hook map[string]any, launcher string, args []any)) error {
+// assembleWindowsClaudeHooks rewrites Claude Code's hook registration for a
+// Windows tree. The source registers `sh <launcher> <host> <event>`, and
+// Claude Code starts a hook command without a shell, so on Windows that needs
+// sh.exe on PATH. cmd.exe always is, and legion-hook.cmd is the same launcher.
+func assembleWindowsClaudeHooks(plugin string) error {
 	path := filepath.Join(plugin, filepath.FromSlash(assembleClaudeHooksRel))
 	raw, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -818,8 +819,8 @@ func assembleEditClaudeHooks(plugin string, edit func(hook map[string]any, launc
 		list, _ := groups.([]any)
 		for _, group := range list {
 			entry, _ := group.(map[string]any)
-			registered, _ := entry["hooks"].([]any)
-			for _, h := range registered {
+			hooks, _ := entry["hooks"].([]any)
+			for _, h := range hooks {
 				hook, _ := h.(map[string]any)
 				args, _ := hook["args"].([]any)
 				if hook["command"] != "sh" || len(args) == 0 {
@@ -829,7 +830,8 @@ func assembleEditClaudeHooks(plugin string, edit func(hook map[string]any, launc
 				if !strings.HasSuffix(launcher, "/core/hooks/legion-hook") {
 					continue
 				}
-				edit(hook, launcher, args)
+				hook["command"] = "cmd"
+				hook["args"] = append([]any{"/d", "/c", strings.ReplaceAll(launcher, "/", `\`) + ".cmd"}, args[1:]...)
 				changed = true
 			}
 		}
@@ -838,26 +840,6 @@ func assembleEditClaudeHooks(plugin string, edit func(hook map[string]any, launc
 		return nil
 	}
 	return assembleWriteJSON(path, doc)
-}
-
-// assembleClaudeHooks makes each Legion hook command of Claude Code set the
-// release it belongs to. Claude Code keeps its hook commands until a reload or a
-// new process, so that release is the one the session has loaded.
-//
-// The source registers `sh <launcher> <host> <event>`, and Claude Code starts a
-// hook command without a shell. On Windows that would need sh.exe on PATH;
-// cmd.exe always is, and legion-hook.cmd is the same launcher. The `&&` joins the
-// value directly, because cmd would keep a space before it as part of the value.
-func assembleClaudeHooks(plugin, version, platform string) error {
-	set := hooks.LoadedEnv + "=" + version
-	return assembleEditClaudeHooks(plugin, func(hook map[string]any, launcher string, args []any) {
-		if platform == "windows" {
-			hook["command"] = "cmd"
-			hook["args"] = append([]any{"/d", "/c", "set", set + "&&", strings.ReplaceAll(launcher, "/", `\`) + ".cmd"}, args[1:]...)
-			return
-		}
-		hook["args"] = append([]any{"-c", set + ` exec sh "$0" "$@"`}, args...)
-	})
 }
 
 // assembleCheckWindowsCodexHooks refuses a Windows tree whose Codex hooks would
@@ -1051,10 +1033,10 @@ func assemblePlugin(repo, out, version, platform string) error {
 	if revision := assembleGitHead(repo); revision != "" {
 		identity["sourceRevision"] = revision
 	}
-	if err := assembleClaudeHooks(plugin, version, platform); err != nil {
-		return err
-	}
 	if platform == "windows" {
+		if err := assembleWindowsClaudeHooks(plugin); err != nil {
+			return err
+		}
 		if err := assembleCheckWindowsCodexHooks(plugin); err != nil {
 			return err
 		}

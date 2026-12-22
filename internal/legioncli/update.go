@@ -661,6 +661,9 @@ func updateShortLine(text string) string {
 }
 
 func updateStepEvidence(st updateHostStep) string {
+	if st.Kind == "write" {
+		return "its hook file could not be written: " + updateShortLine(st.Detail)
+	}
 	if st.Kind == "edit" {
 		return "its stray-state cleanup failed: " + updateShortLine(st.Detail)
 	}
@@ -688,10 +691,10 @@ func updateHostReadbackOf(got updateHostReport, release string) updateHostReadba
 		switch st.Kind {
 		case "skip":
 			skipped[st.Host] = true
-		case "command":
+		case "command", "write":
 			ran[st.Host] = true
 		}
-		if _, seen := broke[st.Host]; !seen && st.Status == "failed" && (st.Kind == "command" || st.Kind == "edit") {
+		if _, seen := broke[st.Host]; !seen && st.Status == "failed" && (st.Kind == "command" || st.Kind == "edit" || st.Kind == "write") {
 			broke[st.Host] = updateStepEvidence(st)
 		}
 	}
@@ -744,7 +747,7 @@ func updateHostsTouched(raw string) []string {
 	var hosts []string
 	seen := map[string]bool{}
 	for _, st := range got.Steps {
-		if st.Kind == "command" && st.Status != "planned" && st.Status != "skipped" && st.Host != "" && !seen[st.Host] {
+		if (st.Kind == "command" || st.Kind == "write") && st.Status != "planned" && st.Status != "skipped" && st.Host != "" && !seen[st.Host] {
 			seen[st.Host] = true
 			hosts = append(hosts, st.Host)
 		}
@@ -762,7 +765,7 @@ func updateHostsLeft(raw string) []string {
 		switch st.Kind {
 		case "skip":
 			why[st.Host] = st.Detail
-		case "command":
+		case "command", "write":
 			ran[st.Host] = true
 		}
 	}
@@ -804,9 +807,9 @@ func lastLine(text string) string {
 func updateHostSummary(raw string) string {
 	var got struct {
 		Hosts []struct {
-			ID, State, InstalledVersion, RecordedVersion string
-			RecordsVersion                               bool
-			Detected                                     bool
+			ID, State, InstalledVersion, RecordedVersion, Notice string
+			RecordsVersion                                       bool
+			Detected                                             bool
 		} `json:"hosts"`
 		Steps []struct {
 			Kind, File, Status, Detail string
@@ -835,6 +838,11 @@ func updateHostSummary(raw string) string {
 	for _, st := range got.Steps {
 		if st.Kind == "edit" && st.Status != "skipped" && st.Status != "planned" && st.File != "" {
 			parts = append(parts, st.File+": "+st.Detail)
+		}
+	}
+	for _, h := range got.Hosts {
+		if h.Notice != "" {
+			parts = append(parts, h.Notice)
 		}
 	}
 	return strings.Join(parts, "; ")

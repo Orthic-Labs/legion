@@ -88,7 +88,7 @@ func liveSqueezePost(ctx context.Context, db *sql.DB, env Envelope) (HookResult,
 // project is not a git repository (or there is no project). It never needs a
 // repository.
 func liveSqueezePostCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any, home string) (HookResult, error) {
-	if env.Host == HostAgy || env.Tool == nil || env.Tool.Kind != "shell" || env.Tool.Command == nil {
+	if env.Host == HostAgy || env.Host == HostGrok || env.Tool == nil || env.Tool.Kind != "shell" || env.Tool.Command == nil {
 		return HookResult{}, nil
 	}
 	settings, enabled := liveSqueezeSettings(cfg)

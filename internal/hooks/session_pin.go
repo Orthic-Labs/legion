@@ -30,8 +30,6 @@ type SessionPin struct {
 	SHA256     string   `json:"runtime_sha256"`
 	Assets     string   `json:"assets_sha256"`
 	Current    string   `json:"current_version"`
-	// Notice is added once to the pinned program's own answer.
-	Notice string `json:"-"`
 }
 
 type SessionPinner func(ctx context.Context, db *sql.DB, env Envelope) (SessionPin, bool)
@@ -156,11 +154,14 @@ func ResolveSessionPin(ctx context.Context, db *sql.DB, env Envelope, exe string
 	if db == nil || env.Session == "" || env.Session == "default" {
 		return SessionPin{}, false
 	}
-	if env.Event == "session_start" && env.Source != "resume" && env.Source != "compact" {
+	// A session start and a prompt carry this release's rules to the session, so
+	// from there on this release decides. Only the rest of a turn that began
+	// under older rules is answered by the release that gave them.
+	if env.Event == "session_start" || env.Event == "prompt" {
 		return SessionPin{}, false
 	}
 	self, pins := sessionPinCandidates(exe)
-	if len(pins) == 0 || env.LoadedRelease == self.ReleaseVersion {
+	if len(pins) == 0 {
 		return SessionPin{}, false
 	}
 	var raw string
@@ -180,7 +181,6 @@ func ResolveSessionPin(ctx context.Context, db *sql.DB, env Envelope, exe string
 		if db.QueryRowContext(ctx, "SELECT 1 FROM events WHERE kind='hook_pinned' AND session=? LIMIT 1", env.Session).Scan(&seen) != nil {
 			_ = liveEmit(ctx, db, env, "hook_pinned", pin)
 		}
-		pin.Notice = updateWaitingNotice(ctx, db, env, pin)
 		return pin, true
 	}
 	return SessionPin{}, false
@@ -238,11 +238,7 @@ func runPinnedProgram(ctx context.Context, pin SessionPin, host, hook string, ra
 	if ctx.Err() != nil || (exit != nil && exit.ExitCode() < 0) {
 		return 0, false
 	}
-	answer := out.Bytes()
-	if pin.Notice != "" && exit == nil {
-		answer = withSystemMessage(answer, pin.Notice)
-	}
-	_, _ = stdout.Write(answer)
+	_, _ = stdout.Write(out.Bytes())
 	_, _ = stderr.Write(errs.Bytes())
 	if exit != nil {
 		return exit.ExitCode(), true
