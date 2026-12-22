@@ -85,7 +85,7 @@ func runPreTool(ctx context.Context, env Envelope, disabled string, classify fun
 			}
 			if IsMandatoryModule(name) {
 				if classErr != nil {
-					results = append(results, classifyFailure(classErr.Error()))
+					results = append(results, classifyFailure(env, classErr.Error()))
 				} else if FailureDecision("pre_tool", name, op) == DecisionDeny {
 					results = append(results, preToolFallback(op))
 				}
@@ -112,7 +112,7 @@ func runPreTool(ctx context.Context, env Envelope, disabled string, classify fun
 		}
 		op, classErr := classify()
 		if classErr != nil {
-			return MergeResults(append(results, classifyFailure(classErr.Error()))), errors.Join(append(failures, classErr)...)
+			return MergeResults(append(results, classifyFailure(env, classErr.Error()))), errors.Join(append(failures, classErr)...)
 		}
 		return MergeResults(append(results, preToolFallback(op))), errors.Join(failures...)
 	}

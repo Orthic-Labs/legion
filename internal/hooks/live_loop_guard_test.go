@@ -129,7 +129,7 @@ func TestLiveLoopGuardFailureFeedbackJourney(t *testing.T) {
 	}
 }
 
-func TestLiveLoopGuardDoesNotCountInterruptedExpectedOrPendingFailures(t *testing.T) {
+func TestLiveLoopGuardDoesNotCountInterruptedOrExpectedFailures(t *testing.T) {
 	root := t.TempDir()
 	ctx := context.Background()
 	db := loopGuardDB(t)
@@ -167,40 +167,6 @@ func TestLiveLoopGuardDoesNotCountInterruptedExpectedOrPendingFailures(t *testin
 	}
 	if got, err = liveLoopGuard(ctx, db, loopFailure(t, root, "", command, "Exit code 1\nFAIL pkg/red", false)); err != nil || loopRows(t, db) != 2 {
 		t.Fatalf("once the criterion has passed, a failure of its command is a real one: %+v %v rows=%d", got, err, loopRows(t, db))
-	}
-}
-
-func TestLiveLoopGuardPendingAndInfrastructureRuns(t *testing.T) {
-	ctx := context.Background()
-	submit := "rustright cargo build"
-	db, env, _ := liveRunResultDB(t, submit, "s1")
-	if _, err := db.Exec("INSERT INTO turns (session, turn, fp, ts) VALUES ('s1', 1, 'fp', 1)"); err != nil {
-		t.Fatal(err)
-	}
-	failure := func(id string) Envelope {
-		return loopFailure(t, env.ProjectRoot, id, submit, "Exit code 1\nError: remote build failed", false)
-	}
-	for i := 0; i < 4; i++ {
-		if got, err := liveLoopGuard(ctx, db, failure("p"+strconv.Itoa(i))); err != nil || got.Context != "" {
-			t.Fatalf("pending run: %+v %v", got, err)
-		}
-	}
-	if loopRows(t, db) != 0 {
-		t.Fatalf("a submission without a result is pending and not counted, got %d rows", loopRows(t, db))
-	}
-	if _, err := db.Exec("UPDATE runs SET status = 'failed', outcome = 'infrastructure'"); err != nil {
-		t.Fatal(err)
-	}
-	var message string
-	for i := 0; i < 3; i++ {
-		got, err := liveLoopGuard(ctx, db, failure("i"+strconv.Itoa(i)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		message += got.Context
-	}
-	if !strings.Contains(message, "same infrastructure failure (run outcome infrastructure") {
-		t.Fatalf("infrastructure is reported as such: %q", message)
 	}
 }
 

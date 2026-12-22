@@ -193,7 +193,7 @@ func TestHandoffKeepsAssignmentRulingsConstraintsAndUnresolvedWork(t *testing.T)
 		}
 	}
 	unresolved := scopeSection(body, "## Unresolved work")
-	if !strings.Contains(unresolved, "open criterion c1") || !strings.Contains(unresolved, long) {
+	if !strings.Contains(unresolved, "acceptance criterion c1") || !strings.Contains(unresolved, long) {
 		t.Errorf("the open criterion is not kept whole:\n%s", unresolved)
 	}
 	if n := strings.Count(unresolved, "- open plan item:"); n != 15 {

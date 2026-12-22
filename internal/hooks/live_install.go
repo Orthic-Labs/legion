@@ -465,7 +465,7 @@ func liveProgressStop(ctx context.Context, db *sql.DB, env Envelope) (StopResult
 			}
 		}
 		if !done {
-			return StopResult{Reopen: true, Reason: installAttemptReason, Kind: "progress"}, nil
+			return StopResult{Reason: installAttemptReason, Kind: "progress"}, nil
 		}
 	}
 	if env.FinalMessage != nil && len(readbacks) == 0 && installSays(*env.FinalMessage) {

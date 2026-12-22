@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	liveDebuggerNudge = "Legion: a command failed. Load legion:debugger with the Skill tool and find the root cause before the next attempt."
+	liveDebuggerNudge = "Legion: a command failed. Load legion:debug with the Skill tool and find the root cause before the next attempt."
 	liveCommitNudge   = "Legion: this is a git commit. Use legion:commit (load it with the Skill tool) for the review, verify and commit workflow."
 )
 
@@ -53,6 +53,10 @@ func liveSkillRecords(ctx context.Context, db *sql.DB, env Envelope) (HookResult
 		}
 		words := shellCommandWords(*env.Tool.Command)
 		if liveFailedRun(env) && liveIsCheckCommand(words) {
+			// Once in a turn: the next failure of the same turn has the hint.
+			if liveNudged(ctx, db, env, "debug_nudged", turnStart(ctx, db, env)) {
+				return HookResult{}, nil
+			}
 			return HookResult{Context: liveDebuggerNudge}, nil
 		}
 		if (env.Tool.ExitCode == nil || *env.Tool.ExitCode == 0) && liveIsCommit(words) {
@@ -127,15 +131,20 @@ func liveCommitNudgeResult(ctx context.Context, db *sql.DB, env Envelope) HookRe
 	if n > 0 {
 		return HookResult{}
 	}
-	var ts int64
-	_ = db.QueryRowContext(ctx, "SELECT COALESCE(MAX(ts),0) FROM events WHERE kind = 'commit_nudged' AND session = ?", session).Scan(&ts)
-	if time.Now().Unix()-ts <= 120 {
-		return HookResult{}
-	}
-	if err := liveEvent(ctx, db, "commit_nudged", env, map[string]any{"session": session}); err != nil {
+	if liveNudged(ctx, db, env, "commit_nudged", 0) {
 		return HookResult{}
 	}
 	return HookResult{Context: liveCommitNudge}
+}
+
+// liveNudged reports whether the session had this hint since the given time,
+// and records it when it did not. A hint that cannot be recorded is not shown.
+func liveNudged(ctx context.Context, db *sql.DB, env Envelope, kind string, since int64) bool {
+	var one int
+	if db.QueryRowContext(ctx, "SELECT 1 FROM events WHERE kind = ? AND session = ? AND ts >= ? LIMIT 1", kind, liveSession(env), since).Scan(&one) == nil {
+		return true
+	}
+	return liveEvent(ctx, db, kind, env, map[string]any{"session": liveSession(env)}) != nil
 }
 
 func liveFailedRun(env Envelope) bool {

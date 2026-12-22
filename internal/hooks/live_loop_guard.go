@@ -59,7 +59,6 @@ func liveLoopGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 	// SQLITE_BUSY_SNAPSHOT when another process wrote in between, and its
 	// counter updates would be lost. Contention is bounded by the store's busy
 	// timeout; nothing inside the transaction calls out of the process.
-	readIdentity := liveLoopPrefetchIdentity(ctx, db, env, calls, session)
 	ledger, entries := ledgerCalls(ctx, db, env, cfg, calls)
 	// Parallel subagents read the same files; each keeps its own call history.
 	if env.Agent != "" {
@@ -68,7 +67,7 @@ func liveLoopGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 	var result HookResult
 	err := withImmediateWrite(ctx, db, func(conn *sql.Conn) error {
 		var runErr error
-		result, runErr = liveLoopGuardTx(ctx, conn, env, cfg, calls, session, ledger, entries, now, readIdentity)
+		result, runErr = liveLoopGuardTx(ctx, conn, env, cfg, calls, session, ledger, entries, now)
 		return runErr
 	})
 	if err != nil {
@@ -92,33 +91,7 @@ type loopTx interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
-// liveLoopPrefetchIdentity reads the run identity (git calls) before the write
-// transaction opens, and only when a failing shell call in this batch could be
-// matched against a submitted run. The returned reader never calls out.
-func liveLoopPrefetchIdentity(ctx context.Context, db *sql.DB, env Envelope, calls []liveLoopCall, session string) func() (liveRunIdentity, error) {
-	missing := func() (liveRunIdentity, error) { return liveRunIdentity{}, errors.New("run identity not read") }
-	candidate := false
-	for _, call := range calls {
-		if call.interrupted || call.kind != "shell" {
-			continue
-		}
-		if base, _, _ := liveLoopSignature(call, env.ProjectRoot); base != "" && !strings.HasPrefix(base, "refusal-") {
-			candidate = true
-			break
-		}
-	}
-	if !candidate {
-		return missing
-	}
-	var one int
-	if db.QueryRowContext(ctx, "SELECT 1 FROM runs WHERE session = ? LIMIT 1", session).Scan(&one) != nil {
-		return missing
-	}
-	identity, err := readLiveRunIdentity(ctx, env.ProjectRoot)
-	return func() (liveRunIdentity, error) { return identity, err }
-}
-
-func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, cfg map[string]any, calls []liveLoopCall, session, ledger string, entries []*ledgerCall, now int64, readIdentity func() (liveRunIdentity, error)) (HookResult, error) {
+func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, cfg map[string]any, calls []liveLoopCall, session, ledger string, entries []*ledgerCall, now int64) (HookResult, error) {
 	fingerprint := env.ProjectRoot
 	var err error
 	var seq int64
@@ -154,15 +127,8 @@ func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, cfg map[strin
 			}
 		}
 		base, passed, family := liveLoopSignature(call, fingerprint)
-		infrastructure := false
-		if base != "" && !strings.HasPrefix(base, "refusal-") {
-			class := classifyLoopFailureWith(ctx, tx, session, call, readIdentity)
-			if class == loopFailureExpected || class == loopFailurePending {
-				continue
-			}
-			if class == loopFailureInfrastructure {
-				base, infrastructure = loopInfraPrefix+base, true
-			}
+		if base != "" && !strings.HasPrefix(base, "refusal-") && classifyLoopFailure(ctx, tx, call) == loopFailureExpected {
+			continue
 		}
 		seq++
 		recorded++
@@ -184,7 +150,7 @@ func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, cfg map[strin
 		if _, err = tx.ExecContext(ctx, "INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,err_sig,descr,ts) VALUES(?,?,?,?,?,?,?,?)", session, seq, call.name, inputHash, resultHash, nullString(errSig), descr, now); err != nil {
 			return HookResult{}, err
 		}
-		if entry := entries[i]; entry != nil && ledger != "" && !infrastructure {
+		if entry := entries[i]; entry != nil && ledger != "" {
 			if entry.passed {
 				if err = ledgerPassed(ctx, tx, ledger, entry.attempt); err != nil {
 					return HookResult{}, err

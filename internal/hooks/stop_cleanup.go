@@ -321,7 +321,7 @@ func hgComplexity(changes []hgPathChange, justify string, maxNewFiles int, proj 
 		for _, l := range ch.added {
 			for _, m := range hgEnvRx.FindAllStringSubmatch(l.text, -1) {
 				name := hgFirstGroup(m)
-				if !strings.Contains(removed, name) && !hgContains(envs, name) {
+				if !strings.Contains(removed, name) && !hgIn(envs, name) {
 					envs = append(envs, name)
 				}
 			}
@@ -338,7 +338,7 @@ func hgComplexity(changes []hgPathChange, justify string, maxNewFiles int, proj 
 	}
 	var keptDeps, keptEnvs, keptAbstractions []string
 	for _, d := range deps {
-		if !hgContains(keptDeps, d) && !strings.Contains(justify, d) {
+		if !hgIn(keptDeps, d) && !strings.Contains(justify, d) {
 			keptDeps = append(keptDeps, d)
 		}
 	}

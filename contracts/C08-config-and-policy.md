@@ -358,3 +358,7 @@ Adrian reviewed head `b24b0073` (pull request 182) on 15 December 2026 and found
 - Whether the exclusion of `gate preflight` from run submissions matches how the gate and the broker treat a static check. It follows Adrian's standing order that Class A checks may always run; the gate contract was not run.
 - Blueprint rev 2.1: `conditions.source` and the `blueprint.command` resolution are defined here. The pack names `membrane blueprint` and `pulse blueprint` commands, not a conditions endpoint or a mode switch.
 - Nothing was run.
+
+## Amendment of 22 December 2026: settings without effect
+
+Follows owner decisions L6 to L9 (C04 22D). `gate.rules`, `gate.protected_branches`, `gate.raw_build_owner`, `run_halt.scope`, `run_halt.enforced_by` and `run_halt.submit` are accepted and decide nothing, so an existing configuration still loads. C08-R08 and C08-R16 no longer apply. `legion doctor` warns for each file that sets one: the rule belongs in the host's own permission settings (`settings.json`, `config.toml`). `gate.enabled`, `gate.require_verified_delivery` and `gate.secret_scan_on_commit` still govern git's own hooks.

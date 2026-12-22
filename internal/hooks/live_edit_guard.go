@@ -21,7 +21,7 @@ var (
 )
 
 // liveEditGuard ports core/hooks/edit_guard.py. It is intentionally side-effect
-// free except for the task-depth escalation recorded in the supplied database.
+// free.
 func liveEditGuard(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
 	return liveEditGuardCfg(ctx, db, env, DefaultHookConfig())
 }

@@ -76,8 +76,8 @@ func livePostCompactCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[s
 	if proj == "" || !liveCompactGit(proj) {
 		return HookResult{}, nil
 	}
-	task, life, status := compactLifecycle(ctx, db, hgLadderEnvFor(cfg), cfg, proj)
-	lines := []string{fmt.Sprintf("legion: context was compacted. Lifecycle: %s; %s.", life, status)}
+	task := activeTask(ctx, db)
+	lines := []string{"legion: context was compacted."}
 	if task != nil {
 		line := fmt.Sprintf("active task %s: %s", task.ID, task.Title)
 		if len(task.Scope) > 0 {
@@ -103,23 +103,6 @@ func compactOr(v, def string) string {
 		return def
 	}
 	return v
-}
-
-// compactLifecycle is the active task, its lifecycle state ("none" without
-// one) and the evidence status text against the required rungs
-// (checks.status_text of evidence_view and required_rungs).
-func compactLifecycle(ctx context.Context, db *sql.DB, lenv ladder.Env, cfg map[string]any, proj string) (*lifecycle.Task, string, string) {
-	view := hgEvidenceView(ctx, db, lenv, proj, cfg)
-	depth := hgDepthValue(lenv, cfg, lenv.ChangedPaths(proj, "HEAD"), lenv.ChangedLines(proj, "HEAD"))
-	if view.Task != nil {
-		depth = max(depth, view.Task.Depth)
-	}
-	required := ladder.RequiredRungs(max(depth, view.Plan.Depth), cfg, "completion", view.Plan.App, view.Plan.Legacy)
-	life := view.State
-	if life == "" {
-		life = "none"
-	}
-	return view.Task, life, view.statusText(required)
 }
 
 // compactGuard is checks.guard_value; a missing store or key is "".
@@ -233,7 +216,7 @@ func compactRecentEvents(ctx context.Context, db *sql.DB, hours int64, limit int
 }
 
 // compactHandoffFacts is checks.handoff_facts.
-func compactHandoffFacts(ctx context.Context, db *sql.DB, lenv ladder.Env, cfg map[string]any, proj string) string {
+func compactHandoffFacts(ctx context.Context, db *sql.DB, lenv ladder.Env, proj string) string {
 	base := hgBaseBranch(lenv, proj)
 	mb := strings.TrimSpace(lenv.Git(proj, "merge-base", base, "HEAD"))
 	if mb == "" {
@@ -241,7 +224,6 @@ func compactHandoffFacts(ctx context.Context, db *sql.DB, lenv ladder.Env, cfg m
 	}
 	commits := hgSplitLines(lenv.Git(proj, "log", "--oneline", "--no-decorate", mb+"..HEAD"))
 	dirty := hgSplitLines(lenv.Git(proj, "status", "--porcelain"))
-	_, life, status := compactLifecycle(ctx, db, lenv, cfg, proj)
 	plan := compactGuard(ctx, db, "plan")
 	planLine := "- plan: none"
 	if plan != "" {
@@ -259,8 +241,6 @@ func compactHandoffFacts(ctx context.Context, db *sql.DB, lenv ladder.Env, cfg m
 	return strings.Join([]string{
 		fmt.Sprintf("- branch: `%s` (base `%s`)", lenv.CurrentBranch(proj), base),
 		planLine,
-		"- lifecycle: " + life,
-		"- evidence: " + status,
 		list("commits on branch", commits, 20),
 		list("uncommitted", dirty, 25),
 	}, "\n")
@@ -270,7 +250,7 @@ var handoffSlugBad = regexp.MustCompile(`[^a-z0-9-]+`)
 
 // compactWriteHandoff is checks.write_handoff: it writes
 // .legion/handoff/<stamp>-<slug>[-<tag>].md and records a handoff event.
-func compactWriteHandoff(ctx context.Context, db *sql.DB, lenv ladder.Env, cfg map[string]any, proj, slug, tag, narrative string) (string, error) {
+func compactWriteHandoff(ctx context.Context, db *sql.DB, lenv ladder.Env, proj, slug, tag, narrative string) (string, error) {
 	dir, err := ladder.LegionDir(proj, "handoff")
 	if err != nil {
 		return "", err
@@ -292,7 +272,7 @@ func compactWriteHandoff(ctx context.Context, db *sql.DB, lenv ladder.Env, cfg m
 	if strings.TrimSpace(narrative) == "" {
 		narrative = handoffTemplate
 	}
-	body := fmt.Sprintf("# Handoff: %s\n\n## Facts (auto)\n%s\n\n%s\n", slug, compactHandoffFacts(ctx, db, lenv, cfg, proj), strings.TrimSpace(narrative))
+	body := fmt.Sprintf("# Handoff: %s\n\n## Facts (auto)\n%s\n\n%s\n", slug, compactHandoffFacts(ctx, db, lenv, proj), strings.TrimSpace(narrative))
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
 		return "", err
 	}
@@ -649,7 +629,7 @@ func compactSnapshot(ctx context.Context, db *sql.DB, env Envelope, cfg map[stri
 	lenv := hgLadderEnvFor(cfg)
 	freeze, plan, careful, lane := compactGuard(ctx, db, "freeze"), compactGuard(ctx, db, "plan"), compactGuard(ctx, db, "careful"), compactGuard(ctx, db, "lane")
 	open, moreOpen := compactPlanOpen(proj, plan)
-	task, life, _ := compactLifecycle(ctx, db, lenv, cfg, proj)
+	task := activeTask(ctx, db)
 	prompts, notes := compactSessionPrompts(ctx, db, env)
 	prompts = compactTaskPrompts(prompts, task)
 	trigger := env.Trigger
@@ -668,7 +648,7 @@ func compactSnapshot(ctx context.Context, db *sql.DB, env Envelope, cfg map[stri
 		fmt.Sprintf("- guards: freeze=%s careful=%s active plan=%s", compactOr(freeze, "off"), carefulText, compactOr(plan, "none")),
 	}
 	if task != nil {
-		parts = append(parts, fmt.Sprintf("- task %s: %s (lifecycle: %s)", task.ID, task.Title, life))
+		parts = append(parts, fmt.Sprintf("- task %s: %s", task.ID, task.Title))
 	}
 	parts = append(parts, "## Carries no approvals\n"+compactNoApprovals)
 	if len(prompts) > 0 {
@@ -703,9 +683,8 @@ func compactSnapshot(ctx context.Context, db *sql.DB, env Envelope, cfg map[stri
 	if task == nil {
 		unresolved = append(unresolved, "- no active task record")
 	} else {
-		tree := lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))
-		for _, c := range unprovenCriteria(ctx, db, task, tree) {
-			unresolved = append(unresolved, fmt.Sprintf("- open criterion %s (%s): %s", c.ID, c.Result, strings.Join(strings.Fields(c.Text), " ")))
+		for _, c := range task.Criteria {
+			unresolved = append(unresolved, fmt.Sprintf("- acceptance criterion %s: %s", lifecycle.CritString(c, "id"), strings.Join(strings.Fields(lifecycle.CritString(c, "text")), " ")))
 		}
 	}
 	for _, item := range open {
@@ -725,7 +704,7 @@ func compactSnapshot(ctx context.Context, db *sql.DB, env Envelope, cfg map[stri
 		parts = append(parts, "## Recent legion events (dead ends and pushbacks: do not repeat them)\n- "+strings.Join(events, "\n- "))
 	}
 	parts = append(parts, "## Next action\nRe-read the plan and this file, then continue with the first open item. Write Goal / Decisions / Dead ends with `legion handoff <slug>` at the next boundary; that file carries no session tag, so resume does not offer it and the next session reads it by name (`legion handoff --latest`).")
-	path, err := compactWriteHandoff(ctx, db, lenv, cfg, proj, "auto-compact", compactScopeTag(env.Session, taskID), strings.Join(parts, "\n"))
+	path, err := compactWriteHandoff(ctx, db, lenv, proj, "auto-compact", compactScopeTag(env.Session, taskID), strings.Join(parts, "\n"))
 	if err != nil {
 		return "", err
 	}

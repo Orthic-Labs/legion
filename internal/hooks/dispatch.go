@@ -178,7 +178,16 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 	return response, diagnostic
 }
 
-func classifyFailure(reason string) HookResult {
+// classifyFailure refuses an edit whose class could not be worked out. Any other
+// call goes on: a failed hook does not refuse a shell command (C04 22D-1).
+func classifyFailure(env Envelope, reason string) HookResult {
+	kind := ""
+	if env.Tool != nil {
+		kind = env.Tool.Kind
+	}
+	if HookKey(env.Event, kind) != "pre_tool_edit" {
+		return FillDecision(HookResult{})
+	}
 	return HookResult{
 		Decision: "deny",
 		Reason:   "[legion] operation classification unavailable; sensitive operations are refused until evidence is available: " + reason,

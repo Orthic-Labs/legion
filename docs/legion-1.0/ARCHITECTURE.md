@@ -47,7 +47,7 @@ flowchart TB
   end
   Harnesses -->|normalized events C04| RUN[legion hook dispatcher in Go]
   subgraph Core["Legion core (Go)"]
-    RUN --> GUARD[Guard: gates, loop guard, after-failure halt, stop arbiter]
+    RUN --> GUARD[Guard: edit guard, loop guard, stop arbiter]
     RUN --> ARC[Arcane: classify role, intent, risk, conditions; response policy]
     RUN --> PORTS[Standing orders, named-skill, progress, designer, skill records]
     GUARD --> EV[Evidence, lifecycle, verification ladder]
@@ -225,7 +225,7 @@ Skill selection is not Legion's: Arcane reports the task's conditions and Membra
 
 ### Event-driven procedures
 
-Owner decisions L6 to L9 (C04 22D, 22 December 2026) hold over this section: the host's settings own permissions, and nothing automatic computes depth, rungs, criteria or lifecycle. The rows for `bash_gate`, `run_halt` and depth below describe the old behaviour until that change is built.
+Owner decisions L6 to L9 (C04 22D, 22 December 2026) hold over this section: the host's settings own permissions, and nothing automatic computes depth, rungs, criteria or lifecycle. Built in the 1.0.19 candidate. Sections 8 and 9 describe shell denials, the after-failure halt and automatic depth as they were in 1.0.18; where they differ, C04 22D governs.
 
 | Event | Procedure | Where |
 | --- | --- | --- |

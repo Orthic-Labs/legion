@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func TestInstalledHostRequiresDispatchReceipt(t *testing.T) {
+func TestInstalledHostNotesADispatchWithoutAReceipt(t *testing.T) {
 	for _, host := range []string{"claude", "codex"} {
 		t.Run(host, func(t *testing.T) {
 			project, home := t.TempDir(), t.TempDir()
@@ -43,13 +43,9 @@ func TestInstalledHostRequiresDispatchReceipt(t *testing.T) {
 				t.Fatal(err)
 			}
 			result := invoke("stop", map[string]any{"last_assistant_message": "Done."})
-			reason, _ := result["reason"].(string)
-			if result["decision"] != "block" || !strings.Contains(reason, "No matching run") {
+			note, _ := result["systemMessage"].(string)
+			if result["decision"] == "block" || !strings.Contains(note, "No matching run") {
 				t.Fatal(result)
-			}
-			again := invoke("stop", map[string]any{"last_assistant_message": "Done.", "stop_hook_active": true})
-			if again["decision"] == "block" {
-				t.Fatal(again)
 			}
 		})
 	}

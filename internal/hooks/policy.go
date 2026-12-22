@@ -6,7 +6,7 @@ import "strings"
 // callers still decide when a module failed or a runtime is unavailable.
 var mandatoryModules = map[string]struct{}{
 	"bash_gate": {}, "edit_guard": {}, "stop_verify": {},
-	"stop_arbiter": {}, "loop_guard": {}, "run_halt": {},
+	"stop_arbiter": {}, "loop_guard": {},
 }
 
 var coreHandlers = map[string]struct{}{
@@ -20,10 +20,7 @@ const (
 	OpRead          OperationClass = "read"
 	OpEdit          OperationClass = "edit"
 	OpProtectedEdit OperationClass = "protected_edit"
-	OpBuild         OperationClass = "build"
-	OpDestructive   OperationClass = "destructive"
 	OpClaim         OperationClass = "claim"
-	OpClassA        OperationClass = "class_a"
 )
 
 // Decision is the safe result when a hook cannot complete.
@@ -65,9 +62,9 @@ func StopFailureUnverified(module string) bool {
 	return module == "stop_verify" || module == "stop_arbiter"
 }
 
-// FailureDecision ports fallback(): only protected pre-tool operation classes
-// refuse when a mandatory module fails. Claims remain unverified; all other
-// failures are fail-soft.
+// FailureDecision is the fallback when a mandatory module fails: an edit of a
+// protected file is refused, and a claim stays unverified. A shell command is
+// never refused because a hook failed; its permission is the harness's (22D-1).
 func FailureDecision(event, module string, op OperationClass) Decision {
 	if module != "dispatcher" && !IsMandatoryModule(module) {
 		return DecisionAllow
@@ -78,12 +75,10 @@ func FailureDecision(event, module string, op OperationClass) Decision {
 	if event != "pre_tool" {
 		return DecisionAllow
 	}
-	switch op {
-	case OpProtectedEdit, OpBuild, OpDestructive:
+	if op == OpProtectedEdit {
 		return DecisionDeny
-	default:
-		return DecisionAllow
 	}
+	return DecisionAllow
 }
 
 // RuntimeAction is the missing-runtime behavior of installed git hooks.

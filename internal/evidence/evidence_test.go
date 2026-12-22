@@ -292,7 +292,10 @@ func TestApplyOutcome(t *testing.T) {
 		{"active stays active", nil, nil, "active", "active", ""},
 		{"failed is routed through verifying", nil, nil, "failed", "failed", ""},
 		{"awaiting-run is routed", nil, nil, "awaiting-run", "awaiting-run", ""},
-		{"blocked task is left alone", nil, []string{"blocked"}, "verified", "blocked", "state blocked is left by its own transition"},
+		{"a blocked task is reopened by its new check", nil, []string{"blocked"}, "verified", "complete", ""},
+		{"a blocked task keeps its blocker when nothing was decided", nil, []string{"blocked"}, "active", "blocked", "state blocked is left by a check that passes or fails"},
+		{"a failed task is reopened by its new check", nil, []string{"verifying", "failed"}, "verified", "complete", ""},
+		{"a check that fails again stays failed", nil, []string{"verifying", "failed"}, "failed", "failed", ""},
 		{"halted task is left alone", nil, []string{"halted"}, "verified", "halted", "state halted is left by its own transition"},
 	}
 	for _, tc := range tests {
@@ -449,52 +452,6 @@ func TestEvaluateTaskPartialRung(t *testing.T) {
 	ev := EvaluateTask(env, t.TempDir(), legacyCfg("exit 0"), s.verify, task, "completion", []string{"R0"})
 	if !ev.Partial || ev.Record.Rungs["R0"].Result != "pass" || ev.Record.Rungs["R2"].ReasonText() != "not-evaluated" {
 		t.Fatalf("partial evaluation = %#v", ev)
-	}
-}
-
-func TestRelevantEdit(t *testing.T) {
-	env := &stubEnv{}
-	cfg := map[string]any{"verify": map[string]any{"ignore": []any{"*.md"}}}
-	tests := []struct {
-		name  string
-		paths []string
-		want  bool
-	}{
-		{"state dir ignored", []string{".legion/config.json"}, false},
-		{"ignored glob", []string{"README.md"}, false},
-		{"unavailable seam is conservative", []string{"src/a.go"}, true},
-		{"nothing changed", nil, false},
-	}
-	for _, tc := range tests {
-		if got := RelevantEdit(env, t.TempDir(), cfg, tc.paths, "T"); got != tc.want {
-			t.Errorf("%s: got %v want %v", tc.name, got, tc.want)
-		}
-	}
-}
-
-func TestInvalidateOnEdit(t *testing.T) {
-	ctx := context.Background()
-	s := openStores(t)
-	if _, err := s.task.CreateTask(lifecycle.CreateParams{ID: "t1", Title: "x"}); err != nil {
-		t.Fatal(err)
-	}
-	post := lifecycle.Wrap(ctx, s.task.S, "post_tool")
-	env := &stubEnv{}
-	cfg := map[string]any{"verify": map[string]any{"ignore": []any{"*.md"}}}
-	if prev, err := InvalidateOnEdit(env, post, t.TempDir(), cfg, []string{"a.go"}); err != nil || prev != "" {
-		t.Fatalf("an active task is not reopened: %q %v", prev, err)
-	}
-	if _, err := s.task.Transition("t1", "verifying", "x", lifecycle.TransitionOpts{}); err != nil {
-		t.Fatal(err)
-	}
-	if prev, err := InvalidateOnEdit(env, post, t.TempDir(), cfg, []string{"README.md"}); err != nil || prev != "" {
-		t.Fatalf("an ignored edit reopened the task: %q %v", prev, err)
-	}
-	if prev, err := InvalidateOnEdit(env, post, t.TempDir(), cfg, []string{"a.go"}); err != nil || prev != "verifying" {
-		t.Fatalf("a relevant edit must reopen: %q %v", prev, err)
-	}
-	if now, _ := post.StateOf("t1"); now != "active" {
-		t.Fatalf("state = %q", now)
 	}
 }
 

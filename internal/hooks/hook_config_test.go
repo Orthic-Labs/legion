@@ -93,11 +93,17 @@ func TestLoadHookConfigManagedNeedsFullLadder(t *testing.T) {
 func TestLoadHookConfigRejectsMalformedRules(t *testing.T) {
 	project := t.TempDir()
 	hgWriteConfig(t, project, `{"gate":{"rules":[{"match":"x","decision":"maybe"}]}}`)
-	if got := cfgList(LoadHookConfig("", project), "gate.rules"); len(got) != 0 {
+	if got := rulesOf(LoadHookConfig("", project)); len(got) != 0 {
 		t.Fatalf("a rule with an unknown decision must drop the whole key: %#v", got)
 	}
 	hgWriteConfig(t, project, `{"gate":{"rules":[{"match":"kubectl apply","decision":"ask","reason":"live"}]}}`)
-	if got := cfgList(LoadHookConfig("", project), "gate.rules"); len(got) != 1 {
+	if got := rulesOf(LoadHookConfig("", project)); len(got) != 1 {
 		t.Fatalf("a valid rule must load: %#v", got)
 	}
+}
+
+func rulesOf(cfg map[string]any) []any {
+	v, _ := hgGetPath(cfg, "gate.rules")
+	rules, _ := v.([]any)
+	return rules
 }

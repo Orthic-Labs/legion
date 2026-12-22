@@ -175,22 +175,6 @@ func TestEditGuardLaneScopeAndFreeze(t *testing.T) {
 	}
 }
 
-func TestEditGuardRaisesDepthOnCriticalPath(t *testing.T) {
-	proj := t.TempDir()
-	db := hgGuardDB(t)
-	if _, err := db.Exec(`INSERT INTO tasks (id,title,status,active,implicit,criteria_json,criteria_digest,scope_json,depth,created_at) VALUES ('t1','work','open',1,0,'[]','d','[]',1,1)`); err != nil {
-		t.Fatal(err)
-	}
-	got := hgGuardRun(t, db, hgEditEnv(proj, "edit", "Edit", map[string]any{"file_path": "internal/auth/x.go", "old_string": "a", "new_string": "b"}))
-	if got.Decision != "" || !strings.Contains(got.Context, "critical path (L3)") {
-		t.Fatalf("critical path note: %+v", got)
-	}
-	var depth int
-	if err := db.QueryRow(`SELECT depth FROM tasks WHERE id = 't1'`).Scan(&depth); err != nil || depth != 3 {
-		t.Fatalf("depth = %d, %v", depth, err)
-	}
-}
-
 func TestEditGuardOutsideProjectAndScratch(t *testing.T) {
 	proj := t.TempDir()
 	sibling := filepath.Join(filepath.Dir(proj), "elsewhere.txt")
@@ -287,22 +271,6 @@ func TestTautologyDetection(t *testing.T) {
 	} {
 		if got := hgIsTautology(line); got != want {
 			t.Errorf("hgIsTautology(%q) = %v, want %v", line, got, want)
-		}
-	}
-}
-
-func TestCriticalEditGlobs(t *testing.T) {
-	cfg := DefaultHookConfig()
-	for rel, want := range map[string]bool{
-		"internal/auth/x.go":    true,
-		"auth/x.go":             true,
-		"db/migrations/001.sql": true,
-		"app/App.entitlements":  true,
-		"internal/hooks/a.go":   false,
-		"authors.md":            false,
-	} {
-		if got := hgCriticalEdit(rel, cfg); got != want {
-			t.Errorf("hgCriticalEdit(%q) = %v, want %v", rel, got, want)
 		}
 	}
 }

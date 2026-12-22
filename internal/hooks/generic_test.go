@@ -11,12 +11,12 @@ func TestRunGenericStopsAfterDecision(t *testing.T) {
 	var called []string
 	got, err := RunGeneric(context.Background(), Envelope{Hook: "post_tool", Event: "post_tool"}, "", func(_ context.Context, name string, _ Envelope) (HookResult, bool, error) {
 		called = append(called, name)
-		if name == "run_halt" {
+		if name == "skill_records" {
 			return HookResult{Decision: "halt", Reason: "stop"}, false, nil
 		}
 		return HookResult{}, false, nil
 	})
-	if err != nil || got.Decision != "halt" || !reflect.DeepEqual(called, []string{"run_halt"}) {
+	if err != nil || got.Decision != "halt" || !reflect.DeepEqual(called, []string{"skill_records"}) {
 		t.Fatalf("got = %#v, err = %v, called = %v", got, err, called)
 	}
 }

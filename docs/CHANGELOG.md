@@ -4,6 +4,15 @@ All notable changes to Legion are recorded here.
 
 ## [1.0.19] — 2026-12-22
 
+- Shell commands: Legion decides none. Its rules for builds, pushes, deletes, secrets in a commit and runs after a
+  failure are removed; `settings.json` and `config.toml` decide. It still refuses a command that writes its own
+  state, loosens its policy or skips its git hooks. A repository's `gate.rules` have no effect: move them to the
+  host's settings. `legion doctor` names each file that sets them.
+- End of turn: nothing works out depth, rungs, criteria or lifecycle. A turn is reopened once, only for a weakened
+  test, a changed quality gate, an added suppression or a change outside its scope. The rest are notes.
+- A hook that runs out of time no longer refuses the command; it says that its checks did not run.
+- `legion verify` can be run again on a failed or blocked task, which reopens it.
+- Skill routing: the same hint is not repeated in a session.
 - End of turn: the checks start a fixed number of `git` programs, where they started up to three for each
   changed file. A turn that changed many files ran out of time on Windows and ended unchecked.
 - Update: a Claude Code profile whose marketplace names an old folder is pointed at the installed release.

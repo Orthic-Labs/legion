@@ -61,8 +61,8 @@ Named roles keep their identities and invocations: `legion:alchemist`, `legion:o
   exploration is allowed. See `ARCHITECTURE.md` section 8.
 - **Evidence binds to the tree.** A receipt the broker cannot verify is `self-issued` and does not satisfy a push that
   needs issuer verification. An agent-written file never satisfies a receipt requirement.
-- **No waiver token.** `# rerun` and `LEGION_RERUN` have no effect. A failed broker run halts the next run for that
-  repository and run kind until an after-failure record exists.
+- **No waiver token.** `# rerun` and `LEGION_RERUN` have no effect. No run is refused after a
+  failure: the host's own settings decide shell commands (C04 22D-1).
 - **Rule changes go through the owner signer.** Loosening policy, unfreezing, amending acceptance criteria and force-closing
   a task run from your terminal (`legion guard`, `legion task`) while no signer is enrolled. Builds never need a signature.
 - **Standing orders record only your typed words.** Relays, scheduled tasks, host notices and cross-session messages

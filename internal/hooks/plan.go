@@ -12,10 +12,10 @@ type HookPlan struct {
 
 var hookOrder = map[string][]string{
 	"session_start":   {"session_start", "orders", "blueprint_status"},
-	"prompt":          {"record_turn", "run_halt", "orders", "skill_records", "router"},
-	"pre_tool_shell":  {"bash_gate", "run_halt", "skill_records"},
+	"prompt":          {"record_turn", "orders", "skill_records", "router"},
+	"pre_tool_shell":  {"bash_gate", "skill_records"},
 	"pre_tool_edit":   {"edit_guard"},
-	"post_tool":       {"run_halt", "skill_records", "progress", "designer", "loop_guard", "squeeze", "injection_screen"},
+	"post_tool":       {"skill_records", "progress", "designer", "loop_guard", "squeeze", "injection_screen"},
 	"post_tool_batch": {"loop_guard"},
 	"stop":            {"stop_verify", "progress", "designer"},
 	"pre_compact":     {"precompact"},

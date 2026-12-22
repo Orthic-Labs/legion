@@ -23,8 +23,6 @@ import (
 // (weakened tests, freeze, gates, suppressions, cleanup, drift, complexity).
 
 var (
-	stopResetStates = []string{"verifying", "awaiting-run", "verified", "pending-acceptance", "failed", "blocked"}
-
 	hgSnapshotPath   = hgRx(`(?i)(^|/)__snapshots__/|\.snap$|(^|/)(golden|goldens|expected|testdata/.*expected)[/.]|\.approved\.\w+$|\.golden$`)
 	hgSharedConfig   = hgRx(`(^|/)(pyproject\.toml|package\.json|setup\.cfg|Cargo\.toml|Makefile|justfile)$`)
 	hgGateKeys       = hgRx(`(?i)\b(ruff|mypy|pyright|pytest|flake8|pylint|coverage|eslint|tsc|typecheck|type-check|lint|test|strict|clippy|vet|deny|warnings|fail[_-]under|noqa|ignore)\b`)
@@ -48,24 +46,6 @@ type hgChange struct {
 	// beforeText is the file as it was before the turn ("" when new).
 	wsOnly     bool
 	beforeText string
-}
-
-// stopGit runs git and returns stdout when the exit code is one of ok.
-func stopGit(ctx context.Context, dir string, ok []int, args ...string) (string, bool) {
-	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	if err == nil {
-		return string(out), true
-	}
-	if exit, isExit := err.(*exec.ExitError); isExit {
-		for _, code := range ok {
-			if exit.ExitCode() == code {
-				return string(out), true
-			}
-		}
-	}
-	return "", false
 }
 
 func stopParseUnified(diff string, res *hgChange) {
@@ -463,61 +443,17 @@ func stopOtherItems(f hgFindings, cfg map[string]any) []StopResult {
 	return items
 }
 
-// stopStateCurrent is stop_verify._state_current.
-func stopStateCurrent(lst *lifecycle.Store, lenv ladder.Env, cfg map[string]any, proj, taskID, life string) bool {
-	tree := lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))
-	if tree == "" {
-		return false
+// stopTurnStart is HEAD and the changed files at the start of the session's
+// latest turn (livePromptRecordTurn).
+func stopTurnStart(ctx context.Context, db *sql.DB, session string) (head string, files map[string]string, ok bool) {
+	var h sql.NullString
+	var raw string
+	if db.QueryRowContext(ctx, "SELECT head, files_json FROM turns WHERE session = ? ORDER BY turn DESC LIMIT 1", session).Scan(&h, &raw) != nil {
+		return "", nil, false
 	}
-	if row, err := lst.Row("SELECT evidence_id FROM lifecycle WHERE task_id = ? ORDER BY id DESC LIMIT 1", taskID); err == nil && row != nil && !row.Null("evidence_id") {
-		if ev, err := lst.Row("SELECT tree, invalidated_at FROM evidence WHERE id = ?", row.Int("evidence_id")); err == nil && ev != nil {
-			if ev.Str("tree") == tree && ev.Null("invalidated_at") {
-				return true
-			}
-		}
-	}
-	if life == "blocked" {
-		row, err := lst.Row("SELECT to_state, reason FROM lifecycle WHERE task_id = ? ORDER BY id DESC LIMIT 1", taskID)
-		return err == nil && row != nil && row.Str("to_state") == "blocked" && row.Str("reason") == lifecycle.BlockedAtTree+tree
-	}
-	if life != "awaiting-run" {
-		return false
-	}
-	run, err := lst.Row("SELECT 1 AS ok FROM runs WHERE repo_key = ? AND tree = ? AND status = 'submitted' LIMIT 1", lifecycle.RepoKey(proj), tree)
-	return err == nil && run != nil
-}
-
-// stopSyncLifecycle is stop_verify._sync_lifecycle.
-func stopSyncLifecycle(lst *lifecycle.Store, lenv ladder.Env, cfg map[string]any, proj string, turnDepth int) {
-	task, err := lst.EnsureImplicitTask(lenv.CurrentBranch(proj), turnDepth)
-	if err != nil || task == nil {
-		return
-	}
-	life, _ := lst.StateOf(task.ID)
-	if hgContains(stopResetStates, life) && !stopStateCurrent(lst, lenv, cfg, proj, task.ID, life) {
-		lst.Move(task.ID, "active", "a relevant edit changed the tree")
-		life = "active"
-	}
-	if life == "active" {
-		lst.Move(task.ID, "implemented", "a turn ended with a diff against its start")
-	}
-	_, _ = lst.Update("tasks", map[string]any{"depth": turnDepth}, "id = ? AND depth < ?", task.ID, turnDepth)
-}
-
-type stopTurn struct {
-	head, fp, filesJSON string
-	reopened            int64
-}
-
-func stopLatestTurn(ctx context.Context, db *sql.DB, session string) (stopTurn, bool) {
-	var t stopTurn
-	var head sql.NullString
-	err := db.QueryRowContext(ctx, "SELECT head, fp, files_json, reopened FROM turns WHERE session = ? ORDER BY turn DESC LIMIT 1", session).Scan(&head, &t.fp, &t.filesJSON, &t.reopened)
-	if err != nil {
-		return t, false
-	}
-	t.head = head.String
-	return t, true
+	files = map[string]string{}
+	_ = json.Unmarshal([]byte(raw), &files)
+	return h.String, files, true
 }
 
 // stopTouched is lg._touched_files.
@@ -549,8 +485,10 @@ func stopTouched(before, after map[string]string, proj string) []string {
 	return out
 }
 
-// liveStopChecksCfg ports stop_verify.handle_all. repo, when set, carries the
-// newer-schema flag of the repository store.
+// liveStopChecksCfg reads the files this turn changed, and nothing when it
+// changed none. A weakened test, a change outside the freeze, a changed quality
+// gate or an added suppression reopens the turn; the rest are notes (C04
+// 22D-3). repo, when set, carries the newer-schema flag of the store.
 func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env Envelope, cfg map[string]any) ([]StopResult, error) {
 	if db == nil {
 		return nil, nil
@@ -558,104 +496,43 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if !cfgBool(cfg, "stop_verify.enabled", true) || (repo != nil && repo.Newer) {
+	if !cfgBool(cfg, "stop_verify.enabled", true) || !cfgBool(cfg, "checks.enabled", true) || (repo != nil && repo.Newer) {
 		return nil, nil
 	}
 	proj := env.ProjectRoot
 	if proj == "" {
 		proj = env.Cwd
 	}
-	if proj == "" || !livePromptIsGit(ctx, proj) {
+	if proj == "" {
 		return nil, nil
 	}
 	session := env.Session
 	if session == "" {
 		session = "default"
 	}
-	turn, ok := stopLatestTurn(ctx, db, session)
+	head, before, ok := stopTurnStart(ctx, db, session)
 	if !ok {
 		return nil, nil
 	}
-	lenv := hgLadderEnvFor(cfg)
-	now := livePromptFiles(ctx, proj)
-	if turn.head != "" {
-		// Commits made during the turn: files that differ from the turn's head.
-		var committed []string
-		for _, name := range hgSplitLines(lenv.Git(proj, "diff", "--name-only", turn.head)) {
-			if _, seen := now[name]; seen || strings.HasPrefix(name, ".legion/") || promptGenerated.MatchString(name) {
-				continue
-			}
-			if _, err := os.Stat(filepath.Join(proj, filepath.FromSlash(name))); err != nil {
-				now[name] = "deleted"
-			} else if !strings.HasPrefix(name, "\"") {
-				committed = append(committed, name)
-			}
-		}
-		for name, hash := range livePromptHashes(ctx, proj, committed) {
-			now[name] = hash
-		}
-	}
-	fp := livePromptTree(ctx, proj)
-	if fp == "" {
-		fp = livePromptFingerprint(lenv.HeadSHA(proj), now)
-	}
-	before := map[string]string{}
-	_ = json.Unmarshal([]byte(turn.filesJSON), &before)
-	touched := stopTouched(before, now, proj)
-	ignore := ladder.IgnoreList(cfg)
-	var relevant []string
-	for _, p := range touched {
-		if !ladder.Ignored(p, ignore) {
-			relevant = append(relevant, p)
-		}
-	}
-	changed := fp != turn.fp || len(touched) > 0
-	lst := lifecycle.Wrap(ctx, &state.Store{DB: db, Kind: "repo"}, "stop_verify")
-	lst.Proj = proj
-	if len(relevant) > 0 || (changed && len(touched) == 0) {
-		depth := hgDepthValue(lenv, cfg, lenv.ChangedPaths(proj, "HEAD"), lenv.ChangedLines(proj, "HEAD"))
-		stopSyncLifecycle(lst, lenv, cfg, proj, depth)
-	}
-	if !changed {
+	now, names, ok := livePromptStatus(ctx, proj)
+	if !ok {
 		return nil, nil
 	}
-	task, _ := lst.ActiveTask()
-	var f hgFindings
-	if cfgBool(cfg, "checks.enabled", true) {
-		f = hgAnalyze(ctx, db, proj, turn.head, touched, cfg, before, task)
+	if head != "" && now != head {
+		// Commits made during the turn: files that differ from the turn's head.
+		for _, name := range strings.Split(livePromptGit(ctx, proj, "diff", "--name-only", "-z", "--no-renames", head), "\x00") {
+			if livePromptCounts(name) {
+				names = append(names, name)
+			}
+		}
 	}
+	touched := stopTouched(before, livePromptBlobs(ctx, proj, names), proj)
+	if len(touched) == 0 {
+		return nil, nil
+	}
+	task := activeTask(ctx, db)
+	f := hgAnalyze(ctx, db, proj, head, touched, cfg, before, task)
 	items := stopIntegrityItems(f, cfg, task)
-	for _, it := range planOrderItems(ctx, db, env, proj, cfg, touched) {
-		it.Reopen = false
-		items = append(items, it)
-	}
-	if task != nil && len(task.Criteria) > 0 {
-		if open := unprovenCriteria(ctx, db, task, lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))); len(open) > 0 {
-			life, _ := lst.StateOf(task.ID)
-			if life == "" {
-				life = "none"
-			}
-			if cognitionEnabled(cfg) {
-				cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "unproven_criteria", Criterion: criteriaIDs(open), Task: task.ID})
-			}
-			items = append(items, stopItem(fmt.Sprintf("Unproven criteria: %s (lifecycle: %s). Prove each with legion verify, or report each as pass, fail, blocked or not-run.", criteriaText(open), life), "verification", false))
-		}
-	}
-	items = append(items, stopOtherItems(f, cfg)...)
-	if task, _ = lst.ActiveTask(); task != nil {
-		other := false
-		for _, it := range items {
-			if it.Kind != "verification" {
-				other = true
-			}
-		}
-		if life, _ := lst.StateOf(task.ID); other && (life == "verified" || life == "pending-acceptance") {
-			lst.Move(task.ID, "active", "the diff checks found problems in this turn's edits")
-			lst.Move(task.ID, "implemented", "a turn ended with a diff against its start")
-		}
-	}
-	// META_CHURN warns only (Reopen is false) and comes last, so the diff
-	// checks above never see it as a reason to reopen the task.
-	items = append(items, metaChurnItems(ctx, db, env, proj, cfg, lenv, task)...)
-	return items, nil
+	items = append(items, planOrderItems(ctx, db, env, proj, cfg, touched)...)
+	return append(items, stopOtherItems(f, cfg)...), nil
 }

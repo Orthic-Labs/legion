@@ -20,18 +20,6 @@
     "pins": { "public_key": "<hex>", "key_id": "<hex>", "host": "<host name>", "broker_digest": "<hex>" },
     "glob": "<receipt directory>/*.json"
   },
-  "gate": {
-    "raw_build_owner": "build-control-policy",
-    "rules": [
-      { "match": "(^|[;&|]\\s*)cargo\\s+(build|check|test|clippy|run|nextest)\\b", "decision": "deny",
-        "reason": "raw cargo is refused; builds run through the broker", "owner": "build" },
-      { "match": "(^|[;&|]\\s*)xcodebuild\\b", "decision": "deny",
-        "reason": "raw xcodebuild is refused; builds run through the broker", "owner": "build" },
-      { "match": "(^|[;&|]\\s*)(npm|pnpm|yarn)\\s+(run\\s+)?build\\b", "decision": "deny",
-        "reason": "raw npm run build is refused; builds run through the broker", "owner": "build" }
-    ]
-  },
-  "run_halt": { "scope": "repo_kind", "enforced_by": "legion" },
   "budget": { "dedupe": true, "dedupe_inputs": [], "dedupe_env": [] },
   "signer": { "command": null, "mode": "unsigned" }
 }

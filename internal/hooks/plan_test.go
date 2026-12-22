@@ -14,7 +14,7 @@ func TestPlanPreToolKindAndOptionalFiltering(t *testing.T) {
 		t.Fatalf("handlers: %v", got.Handlers)
 	}
 	got = PlanFor("post_tool", "", "progress")
-	want := []string{"run_halt", "skill_records", "designer", "loop_guard", "squeeze", "injection_screen"}
+	want := []string{"skill_records", "designer", "loop_guard", "squeeze", "injection_screen"}
 	if !reflect.DeepEqual(got.Handlers, want) {
 		t.Fatalf("handlers: %v", got.Handlers)
 	}

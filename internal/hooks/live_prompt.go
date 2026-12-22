@@ -2,9 +2,7 @@ package hooks
 
 import (
 	"context"
-	"crypto/sha1"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -44,9 +42,10 @@ func livePromptTyped(prompt string) bool {
 	return !strings.Contains(text, "Generate 0 to 3 hyperpersonalized suggestions")
 }
 
-// livePromptRecordTurn ports lg.record_turn's durable part. It is deliberately
-// fail-soft like Python: prompt hooks must not deny a user turn on snapshot
-// collection failure. db is the caller-owned repository store.
+// livePromptRecordTurn records where a human turn starts: HEAD, and the blob of
+// every file that already differs from it, so the stop can tell the turn's own
+// edits from earlier ones. It is fail-soft: a prompt is never refused because
+// the record could not be made. db is the caller-owned repository store.
 func livePromptRecordTurn(ctx context.Context, db *sql.DB, env Envelope) error {
 	if db == nil || env.ProjectRoot == "" || env.Prompt == nil || !livePromptTyped(*env.Prompt) {
 		return nil
@@ -54,17 +53,13 @@ func livePromptRecordTurn(ctx context.Context, db *sql.DB, env Envelope) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if !livePromptIsGit(ctx, env.ProjectRoot) {
+	head, names, ok := livePromptStatus(ctx, env.ProjectRoot)
+	if !ok {
 		return nil
 	}
 	session := sanitizeSession(env.Session)
-	head := livePromptGit(ctx, env.ProjectRoot, "rev-parse", "HEAD")
-	files := livePromptFiles(ctx, env.ProjectRoot)
-	fp := livePromptTree(ctx, env.ProjectRoot)
-	if fp == "" {
-		fp = livePromptFingerprint(head, files)
-	}
-	filesJSON, err := json.Marshal(files)
+	// -w keeps the blobs, so the stop can read a file as it was here.
+	filesJSON, err := json.Marshal(livePromptBlobs(ctx, env.ProjectRoot, names, "-w"))
 	if err != nil {
 		return nil
 	}
@@ -72,18 +67,11 @@ func livePromptRecordTurn(ctx context.Context, db *sql.DB, env Envelope) error {
 	if err := db.QueryRowContext(ctx, "SELECT COALESCE(MAX(turn),0) FROM turns WHERE session = ?", session).Scan(&last); err != nil {
 		return nil
 	}
-	now := time.Now().Unix()
-	_, err = db.ExecContext(ctx,
-		"INSERT INTO turns (session, turn, fp, head, files_json, prompt, reopened, nudges, last_nudge_seq, turn_calls, halted, task_nudged_json, ts) VALUES (?, ?, ?, ?, ?, ?, 0, 0, -99, 0, 0, '[]', ?)",
-		session, last+1, fp, nullPromptHead(head), string(filesJSON), truncatePrompt(*env.Prompt, 300), now)
-	if err != nil {
-		return nil
-	}
-	// Python reopens a blocked active task on a new human turn. Keep this
-	// transition in same request, while preserving fail-soft hook semantics.
+	// fp held a fingerprint of the working tree. Nothing reads one now (22D-2);
+	// the column stays, empty, so the schema does not change.
 	_, _ = db.ExecContext(ctx,
-		"INSERT INTO lifecycle (task_id, from_state, to_state, reason, writer, ts) SELECT t.id, 'blocked', 'active', 'a new human turn', 'record_turn', ? FROM tasks t WHERE t.active = 1 AND t.status = 'open' AND (SELECT to_state FROM lifecycle WHERE task_id = t.id ORDER BY id DESC LIMIT 1) = 'blocked'",
-		now)
+		"INSERT INTO turns (session, turn, fp, head, files_json, prompt, reopened, nudges, last_nudge_seq, turn_calls, halted, task_nudged_json, ts) VALUES (?, ?, '', ?, ?, ?, 0, 0, -99, 0, 0, '[]', ?)",
+		session, last+1, nullPromptHead(head), string(filesJSON), truncatePrompt(*env.Prompt, 300), time.Now().Unix())
 	return nil
 }
 
@@ -101,10 +89,6 @@ func nullPromptHead(head string) any {
 	return head
 }
 
-func livePromptIsGit(ctx context.Context, project string) bool {
-	return livePromptGit(ctx, project, "rev-parse", "--is-inside-work-tree") == "true"
-}
-
 func livePromptGit(ctx context.Context, project string, args ...string) string {
 	if out, ok := state.RepoFact(ctx, project, args); ok {
 		return strings.TrimRight(out, "\r\n")
@@ -120,72 +104,55 @@ func livePromptGit(ctx context.Context, project string, args ...string) string {
 
 var promptGenerated = regexp.MustCompile(`(^|/)(__pycache__|node_modules|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.tox|\.venv|\.next|\.turbo|coverage|htmlcov)(/|$)|\.pyc$|(^|/)\.DS_Store$|(^|/)\.coverage(\.|$)|^(dist|build|target)/`)
 
-// Use an isolated Git index. Never stage a caller's changes in their index.
-func livePromptTree(ctx context.Context, project string) string {
-	dir, err := os.MkdirTemp("", "legion-turn-")
+// livePromptStatus reads HEAD ("" before the first commit) and the names of the
+// files that differ from it, untracked ones included, with one git call. ok is
+// false outside a work tree. Legion's own folder and build output are left out.
+func livePromptStatus(ctx context.Context, project string) (head string, names []string, ok bool) {
+	cmd := exec.CommandContext(ctx, "git", "--no-optional-locks", "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", "--no-renames")
+	cmd.Dir = project
+	out, err := cmd.Output()
 	if err != nil {
-		return ""
+		return "", nil, false
 	}
-	defer os.RemoveAll(dir)
-	run := func(args ...string) (string, error) {
-		cmd := exec.CommandContext(ctx, "git", args...)
-		cmd.Dir = project
-		cmd.Env = append(cmd.Environ(), "GIT_INDEX_FILE="+filepath.Join(dir, "index"))
-		out, err := cmd.Output()
-		return strings.TrimSpace(string(out)), err
-	}
-	// Start from a copy of the real index: git then reads only the files that
-	// changed, where an empty index makes it read every file. The copy keeps the
-	// time git compares file times with.
-	real := livePromptGit(ctx, project, "rev-parse", "--path-format=absolute", "--git-path", "index")
-	if info, statErr := os.Stat(real); statErr == nil {
-		if raw, readErr := os.ReadFile(real); readErr == nil && os.WriteFile(filepath.Join(dir, "index"), raw, 0o600) == nil {
-			_ = os.Chtimes(filepath.Join(dir, "index"), info.ModTime(), info.ModTime())
+	for _, rec := range strings.Split(string(out), "\x00") {
+		// The path is the last field and may hold spaces.
+		fields := 0
+		switch {
+		case strings.HasPrefix(rec, "# branch.oid "):
+			if oid := strings.TrimPrefix(rec, "# branch.oid "); oid != "(initial)" {
+				head = oid
+			}
+			continue
+		case strings.HasPrefix(rec, "1 "):
+			fields = 9
+		case strings.HasPrefix(rec, "u "):
+			fields = 11
+		case strings.HasPrefix(rec, "? "):
+			fields = 2
+		default:
+			continue
+		}
+		parts := strings.SplitN(rec, " ", fields)
+		if p := parts[len(parts)-1]; len(parts) == fields && livePromptCounts(p) {
+			names = append(names, p)
 		}
 	}
-	if _, err = run("read-tree", "--reset", "HEAD"); err != nil {
-		_ = os.Remove(filepath.Join(dir, "index"))
-		if _, err = run("read-tree", "HEAD"); err != nil {
-			return ""
-		}
-	}
-	args := []string{"add", "-A", "--", ".", ":(exclude).legion", ":(exclude,glob).legion/**"}
-	for _, g := range []string{"*.md", "*.rst", "docs/**", "LICENSE*", "CHANGELOG*", ".coverage", ".coverage.*", "*.log", "node_modules/**", "dist/**", "build/**", "target/**", "coverage/**", "**/__pycache__/**", "*.pyc"} {
-		if !strings.Contains(g, "/") {
-			g = "**/" + g
-		}
-		args = append(args, ":(exclude,glob)"+g)
-	}
-	if _, err = run(args...); err != nil {
-		return ""
-	}
-	tree, err := run("write-tree")
-	if err != nil || len(tree) < 16 {
-		return ""
-	}
-	return tree[:16]
+	return head, names, true
 }
 
-func livePromptFiles(ctx context.Context, project string) map[string]string {
+func livePromptCounts(p string) bool {
+	return p != "" && !strings.HasPrefix(p, ".legion/") && !promptGenerated.MatchString(p) && filepath.IsLocal(p)
+}
+
+// livePromptBlobs maps each file to its blob id, to "deleted", or to
+// "unreadable" for one git cannot hash.
+func livePromptBlobs(ctx context.Context, project string, names []string, flags ...string) map[string]string {
 	files := map[string]string{}
-	names := map[string]bool{}
-	add := func(raw string) {
-		for _, p := range strings.Split(raw, "\x00") {
-			if p != "" && !strings.HasPrefix(p, ".legion/") && !promptGenerated.MatchString(p) && filepath.IsLocal(p) {
-				names[p] = true
-			}
-		}
-	}
-	for _, ref := range state.BaseRefs(func(args ...string) string { return livePromptGit(ctx, project, args...) }) {
-		if mb := livePromptGit(ctx, project, "merge-base", ref, "HEAD"); mb != "" {
-			add(livePromptGit(ctx, project, "diff", "--name-only", "-z", mb, "--"))
-			break
-		}
-	}
-	add(livePromptGit(ctx, project, "diff", "--name-only", "-z", "HEAD", "--"))
-	add(livePromptGit(ctx, project, "ls-files", "-z", "--others", "--exclude-standard"))
 	var paths []string
-	for p := range names {
+	for _, p := range names {
+		if _, seen := files[p]; seen {
+			continue
+		}
 		info, err := os.Lstat(filepath.Join(project, filepath.FromSlash(p)))
 		if errors.Is(err, os.ErrNotExist) {
 			files[p] = "deleted"
@@ -196,10 +163,7 @@ func livePromptFiles(ctx context.Context, project string) map[string]string {
 			paths = append(paths, p)
 		}
 	}
-	if len(paths) == 0 {
-		return files
-	}
-	for p, hash := range livePromptHashes(ctx, project, paths, "-w") {
+	for p, hash := range livePromptHashes(ctx, project, paths, flags...) {
 		files[p] = hash
 	}
 	return files
@@ -223,9 +187,4 @@ func livePromptHashes(ctx context.Context, project string, paths []string, flags
 		}
 	}
 	return named
-}
-
-func livePromptFingerprint(head string, files map[string]string) string {
-	sum := sha1.Sum([]byte(head + loopPyJSON(files)))
-	return "f" + hex.EncodeToString(sum[:])[:15]
 }

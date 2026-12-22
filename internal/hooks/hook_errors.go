@@ -187,9 +187,9 @@ func operationName(op OperationClass) string {
 	switch op {
 	case OpProtectedEdit:
 		return "protected-edit"
-	case OpClaim, OpClassA:
+	case OpClaim:
 		return "verify"
-	case OpRead, OpEdit, OpBuild, OpDestructive:
+	case OpRead, OpEdit:
 		return string(op)
 	default:
 		return "other"
@@ -203,16 +203,11 @@ func failureOutcome(event, module string, op OperationClass) string {
 		}
 		return "allowed"
 	}
-	// Python records a failed mandatory check as denied even when the
-	// separate operation fallback allows the caller to proceed.
-	if event == "pre_tool" && IsMandatoryModule(module) {
+	// A failed edit check is recorded as denied even when the separate
+	// operation fallback allows the caller to proceed. A failed shell check
+	// refuses nothing.
+	if event == "pre_tool" && (module == "edit_guard" || module == "dispatcher" && op == OpProtectedEdit) {
 		return "denied"
-	}
-	if event == "pre_tool" && module == "dispatcher" {
-		switch op {
-		case OpProtectedEdit, OpBuild, OpDestructive:
-			return "denied"
-		}
 	}
 	return "allowed"
 }

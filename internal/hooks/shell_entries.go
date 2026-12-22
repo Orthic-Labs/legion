@@ -530,13 +530,3 @@ func hgDecodeEncoded(blob string) (string, bool) {
 	}
 	return string(utf16.Decode(units)), true
 }
-
-// hgUndecodableEncoded ports checks.undecodable_encoded.
-func hgUndecodableEncoded(text string) bool {
-	for _, m := range hgEncoded.FindAllStringSubmatch(text, -1) {
-		if _, ok := hgDecodeEncoded(m[1]); !ok {
-			return true
-		}
-	}
-	return false
-}

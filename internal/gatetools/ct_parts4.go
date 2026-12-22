@@ -919,7 +919,7 @@ func (c *ct) partARuns() {
 			ctRefRepoKey("/r/.git", "linux") == ctSha("/r/.git")[:16])
 	haltCmd := ""
 	for _, rv := range must(c.fxJSONL("gate/false-positives.jsonl")) {
-		if ctStr(ctMap(rv)["id"]) == "must-halt-same-kind-after-a-failed-run" {
+		if ctStr(ctMap(rv)["id"]) == "left-to-the-host-build-after-a-failed-run" {
 			haltCmd = ctStr(ctMap(ctMap(rv)["input"])["command"])
 			break
 		}
@@ -1035,12 +1035,11 @@ func (c *ct) partAAPI() {
 		implicit && nxt == "branch:main#3" && regexp.MustCompile(`^branch:[^#]+#[0-9]+$`).MatchString(nxt))
 }
 
-var ctArbiterBlocked = []string{"verified", "complete", "pending-acceptance", "blocked", "halted", "awaiting-run"}
-
-// refArbiter models stop_arbiter: one reopen per turn, and no final message excuses a reopening reason.
-func (c *ct) refArbiter(results jl, state string, reentry bool, reopened int, blocked []string) jm {
+// refArbiter models stop_arbiter: one reopen per turn, and neither the final
+// message nor a lifecycle state excuses a reopening reason (22D-2, 22D-3).
+func (c *ct) refArbiter(results jl, reentry bool, reopened int, blocked []string) jm {
 	allow := jm{"decision": "allow"}
-	if reentry || reopened >= 1 || libContains(ctArbiterBlocked, state) {
+	if reentry || reopened >= 1 {
 		return allow
 	}
 	var items []jm
@@ -1087,7 +1086,7 @@ func (c *ct) partAArbiter() {
 	R.check("C04-R50", "one item carries a bp_condition and the others do not", len(hasBP) == 3 && !hasBP[0] && !hasBP[1] && hasBP[2])
 	a, cc := ctStr(ctMap(results[0])["reason"]), ctStr(ctMap(results[2])["reason"])
 	cond := ctStr(ctMap(results[2])["bp_condition"])
-	arb := func(res jl, state string, kv ...any) jm {
+	arb := func(res jl, kv ...any) jm {
 		reentry, reopened := false, 0
 		var blocked []string
 		for i := 0; i+1 < len(kv); i += 2 {
@@ -1100,12 +1099,12 @@ func (c *ct) partAArbiter() {
 				blocked = kv[i+1].([]string)
 			}
 		}
-		return c.refArbiter(res, state, reentry, reopened, blocked)
+		return c.refArbiter(res, reentry, reopened, blocked)
 	}
 	R.check("C04-R48", "reasons of reopening items are joined with one space in module order and a non-reopening reason is left out",
-		DeepEqual(arb(results, "implemented"), jm{"decision": "deny", "reason": a + " " + cc}))
+		DeepEqual(arb(results), jm{"decision": "deny", "reason": a + " " + cc}))
 	R.check("C04-R50", "a reason whose bp_condition Blueprint already blocked is dropped",
-		DeepEqual(arb(results, "implemented", "blocked", []string{cond}), jm{"decision": "deny", "reason": a}))
+		DeepEqual(arb(results, "blocked", []string{cond}), jm{"decision": "deny", "reason": a}))
 	stripped := make(jl, len(results))
 	for i, rv := range results {
 		cp := jm{}
@@ -1116,26 +1115,14 @@ func (c *ct) partAArbiter() {
 		}
 		stripped[i] = cp
 	}
-	plain := arb(results, "implemented")
+	plain := arb(results)
 	R.check("C04-R50", "a bp_condition that is not in blocked_conditions changes nothing, and an absent field changes nothing",
-		DeepEqual(arb(results, "implemented", "blocked", []string{"other"}), plain) && DeepEqual(plain, arb(stripped, "implemented")))
-	R.check("C04-R50", "when every reopening reason is dropped the stop is allowed", arb(jl{results[2]}, "implemented", "blocked", []string{cond})["decision"] == any("allow"))
-	var wrong []string
-	for _, s := range []string{"implemented", "active", "verifying", "failed"} {
-		if arb(results, s)["decision"] != any("deny") {
-			wrong = append(wrong, s)
-		}
-	}
-	for _, s := range ctArbiterBlocked {
-		if arb(results, s)["decision"] != any("allow") {
-			wrong = append(wrong, s)
-		}
-	}
-	R.check("C04-R17", "the lifecycle state decides: six states never reopen, four do", len(wrong) == 0, PyRepr(wrong))
+		DeepEqual(arb(results, "blocked", []string{"other"}), plain) && DeepEqual(plain, arb(stripped)))
+	R.check("C04-R50", "when every reopening reason is dropped the stop is allowed", arb(jl{results[2]}, "blocked", []string{cond})["decision"] == any("allow"))
 	R.check("C04-R17", "stop_reentry true and an already used reopen both allow",
-		arb(results, "implemented", "reentry", true)["decision"] == any("allow") && arb(results, "implemented", "reopened", 1)["decision"] == any("allow"))
+		arb(results, "reentry", true)["decision"] == any("allow") && arb(results, "reopened", 1)["decision"] == any("allow"))
 	R.check("C04-R18", "no final message excuses a reopening reason: a message that reports failure still reopens",
-		arb(results, "implemented")["decision"] == any("deny"))
+		arb(results)["decision"] == any("deny"))
 }
 
 func (c *ct) partAStatusText() {
@@ -1155,22 +1142,10 @@ func (c *ct) partAStatusText() {
 	R.check("C05-R18", "the evidence status for highest_rung -1 is unverified followed by the required rungs not run",
 		r(-1, []string{"R0", "R3"}) == "unverified, R0 R3 not run" && r(0, []string{"R3"}) == "verified@R0, R3 not run" && r(3, nil) == "verified@R3" &&
 			strings.Contains(c05, "`unverified, R0 R3 not run`"))
-	local := "Verification: tree %s is unverified; no rung has passed (lifecycle: %s). Report each check as pass, fail, blocked or not-run."
-	managed := "Lifecycle: %s; unverified, %s not run."
-	templated := strings.Replace(strings.Replace(local, "%s", "<tree7>", 1), "%s", "<state>", 1)
-	R.check("C04-R19", "the stop_verify texts for highest_rung -1 are the exact strings of C04",
-		strings.Contains(strings.ReplaceAll(c04, "`", ""), templated) ||
-			(strings.Contains(c04, "Verification: tree <tree7> is unverified; no rung has passed (lifecycle: <state>). Report each check as pass, fail, blocked or not-run.") &&
-				strings.Contains(c04, "Lifecycle: <state>; unverified, <required rungs> not run.") &&
-				strings.Contains(c04, "Lifecycle: implemented; unverified, R0 R3 not run.")))
+	R.check("C04-R19", "C04 says that the end of a turn reports no rung and no lifecycle state", strings.Contains(c04, "22D-3"))
 	stopFx := must(c.fxJSON("events/normalized-stop.json")).(jm)
-	firstReason := ctStr(ctMap(ctList(stopFx["stop_results"])[0])["reason"])
-	R.check("C04-R19", "the stop fixture's verification reason is the exact local text with a 7 character tree",
-		firstReason == fmt.Sprintf(local, "4be1d0c", "implemented") && len("4be1d0c") == 7)
-	R.check("C04-R19", "the managed text is the exact string, for example for implemented with R0 and R3",
-		fmt.Sprintf(managed, "implemented", "R0 R3") == "Lifecycle: implemented; unverified, R0 R3 not run.")
-	forbidden := ctForbiddenStopText.MatchString(fmt.Sprintf(local, "4be1d0c", "implemented")) || ctForbiddenStopText.MatchString(fmt.Sprintf(managed, "implemented", "R0 R3"))
-	R.check("C04-R19", "neither text names a gate, a build, a test run or a ladder command", !forbidden)
+	first := ctMap(ctList(stopFx["stop_results"])[0])
+	R.check("C04-R19", "the stop fixture's reopening reason names an integrity finding in a file", first["kind"] == any("integrity") && strings.Contains(ctStr(first["reason"]), "src/"))
 }
 
 var ctQueryFormREs = []*regexp.Regexp{

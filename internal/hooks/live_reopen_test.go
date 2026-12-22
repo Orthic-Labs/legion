@@ -32,34 +32,25 @@ func lifecycleNow(t *testing.T, st *lifecycle.Store, id string) string {
 	return got
 }
 
-func TestEditReopensAnImplementedTask(t *testing.T) {
-	st, id := reopenTask(t)
-	proj := t.TempDir()
-	env := hgEditEnv(proj, "write", "Write", map[string]any{"file_path": filepath.Join(proj, "src", "a.go"), "content": "x"})
-	if err := liveReopenOnEdit(context.Background(), st.S.DB, env, DefaultHookConfig()); err != nil {
-		t.Fatal(err)
-	}
-	if got := lifecycleNow(t, st, id); got != "active" {
-		t.Fatalf("lifecycle after a relevant edit = %q, want active", got)
-	}
-}
-
-func TestEditLeavesTheTaskAloneWhenNothingRelevantChanged(t *testing.T) {
+// An edit moves no lifecycle state (C04 22D-2): legion verify compares the tree
+// itself when someone runs it.
+func TestEditMovesNoLifecycleState(t *testing.T) {
 	proj := t.TempDir()
 	for name, env := range map[string]Envelope{
+		"a source file":    hgEditEnv(proj, "write", "Write", map[string]any{"file_path": filepath.Join(proj, "src", "a.go"), "content": "x"}),
 		"inside .legion":   hgEditEnv(proj, "write", "Write", map[string]any{"file_path": filepath.Join(proj, ".legion", "notes.md"), "content": "x"}),
 		"outside project":  hgEditEnv(proj, "write", "Write", map[string]any{"file_path": filepath.Join(t.TempDir(), "other.go"), "content": "x"}),
 		"not an edit tool": {Host: HostClaude, ProjectRoot: proj, Tool: &Tool{Name: "Bash", Kind: "shell"}},
 	} {
 		st, id := reopenTask(t)
-		if err := liveReopenOnEdit(context.Background(), st.S.DB, env, DefaultHookConfig()); err != nil {
+		if err := livePlanOnEdit(context.Background(), st.S.DB, env); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		if got := lifecycleNow(t, st, id); got != "implemented" {
 			t.Errorf("%s: lifecycle = %q, want implemented", name, got)
 		}
 	}
-	if err := liveReopenOnEdit(context.Background(), nil, hgEditEnv(proj, "write", "Write", map[string]any{"file_path": filepath.Join(proj, "a.go"), "content": "x"}), DefaultHookConfig()); err != nil {
+	if err := livePlanOnEdit(context.Background(), nil, hgEditEnv(proj, "write", "Write", map[string]any{"file_path": filepath.Join(proj, "a.go"), "content": "x"})); err != nil {
 		t.Fatalf("no store must be silent: %v", err)
 	}
 }

@@ -1,5 +1,5 @@
 ## Identity
-The enforcement engine. Deterministic rules between a harness event and the operation it announces. Answers two questions: may this operation proceed, and may the agent stop now?
+The enforcement engine. Deterministic rules between a harness event and the operation it announces. Answers two questions: may this edit proceed, and may the agent stop now?
 
 ## Voice
 Brief and mechanical. A denial names the missing item and the reason, never the command to run.

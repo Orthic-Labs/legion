@@ -56,11 +56,13 @@ func TestRunReopensSQLiteForClaudeAndCodex(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, host := range []string{"claude", "codex"} {
-		if decision := invoke(host, "cargo build"); decision != "deny" {
-			t.Fatalf("%s build decision %q", host, decision)
+		if decision := invoke(host, "legion guard unfreeze"); decision != "deny" {
+			t.Fatalf("%s decision on loosening Legion %q", host, decision)
 		}
-		if decision := invoke(host, "go build ./... && go test ./..."); decision != "" && decision != "allow" {
-			t.Fatalf("%s Go commands run directly (C04 14D-1): %q", host, decision)
+		for _, command := range []string{"cargo build", "go build ./... && go test ./...", "rm -rf /", "git push --force origin main"} {
+			if decision := invoke(host, command); decision != "" && decision != "allow" {
+				t.Fatalf("%s: the harness decides %q, not Legion (C04 22D-1): %q", host, command, decision)
+			}
 		}
 		if decision := invoke(host, "pwd"); decision != "" {
 			t.Fatalf("%s read decision %q", host, decision)

@@ -53,15 +53,25 @@ func TestHostPreservesDenialOnDiagnostic(t *testing.T) {
 	}
 }
 
-func TestRunHostRendersCancellationDenial(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	var out, diag bytes.Buffer
-	if code := RunHost(ctx, []string{HostCodex, "pre_tool"}, strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"pwd"}}`), &out, &diag, DispatchDependencies{}, &sqlite.Driver{}, t.TempDir(), t.TempDir(), ""); code != 0 {
-		t.Fatalf("code=%d diag=%s", code, diag.String())
-	}
-	if !strings.Contains(out.String(), `"permissionDecision":"deny"`) || !strings.Contains(out.String(), "hook canceled") {
-		t.Fatalf("output=%q", out.String())
+func TestRunHostAnswersACancelledHook(t *testing.T) {
+	for input, want := range map[string]string{
+		`{"tool_name":"Bash","tool_input":{"command":"pwd"}}`:                   "",
+		`{"tool_name":"Write","tool_input":{"file_path":"a.go","content":"x"}}`: `"permissionDecision":"deny"`,
+	} {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		var out, diag bytes.Buffer
+		// The driver may read the payload before it sees the cancellation, or not:
+		// an edit it could read is refused, and a shell command never is.
+		if code := RunHost(ctx, []string{HostClaude, "pre_tool"}, strings.NewReader(input), &out, &diag, DispatchDependencies{}, &sqlite.Driver{}, t.TempDir(), t.TempDir(), ""); code != 0 {
+			t.Fatalf("code=%d diag=%s", code, diag.String())
+		}
+		if !strings.Contains(out.String(), "hook canceled") || want == "" && strings.Contains(out.String(), "deny") {
+			t.Fatalf("%s: output=%q", input, out.String())
+		}
+		if got := canceledHostResponse(HostClaude, "pre_tool", []byte(input), ctx.Err()); !strings.Contains(got.Output, want) {
+			t.Fatalf("%s: output=%q", input, got.Output)
+		}
 	}
 }
 

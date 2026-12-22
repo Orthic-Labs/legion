@@ -32,7 +32,7 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		raw, err = readHostInput(ctx, stdin)
 		if err != nil {
 			if ctx != nil && ctx.Err() != nil {
-				response := canceledHostResponse(host, hook, ctx.Err())
+				response := canceledHostResponse(host, hook, nil, ctx.Err())
 				return emitHostResponse(stdout, stderr, response, ctx.Err())
 			}
 			fmt.Fprintln(stderr, "hooks: cannot read request")
@@ -56,10 +56,9 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		response, err = DispatchWithRuntime(ctx, DispatchRequest{Host: host, Hook: hook, Input: raw}, deps, sqlite, home, project, commonDir)
 	}
 	// A cancellation can happen before stores open (or while they close), so
-	// there may be no rendered result to deliver. Hosts still need an explicit
-	// refusal; never let an interrupted hook look like an allow.
+	// there may be no rendered result to deliver.
 	if response.Output == "" && ctx != nil && ctx.Err() != nil {
-		response = canceledHostResponse(host, hook, ctx.Err())
+		response = canceledHostResponse(host, hook, raw, ctx.Err())
 	}
 	return emitHostResponse(stdout, stderr, response, err)
 }
@@ -67,7 +66,7 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 // readHostInput bounds host payloads and observes cancellation even when a
 // host's stdin implementation blocks. The worker is intentionally detached:
 // one-shot host processes exit after the decision, while the caller receives
-// its refusal immediately.
+// its answer immediately.
 func readHostInput(ctx context.Context, stdin io.Reader) ([]byte, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -92,13 +91,23 @@ func readHostInput(ctx context.Context, stdin io.Reader) ([]byte, error) {
 	}
 }
 
-func canceledHostResponse(host, hook string, cause error) DispatchResponse {
-	env, _ := DecodeEnvelope(host, hook, nil)
+// canceledHostResponse answers for a hook that was cut off. An edit is refused:
+// its guard did not run. Nothing else is, a shell command or the end of a turn
+// included (C04 22D-1, 22D-3); the reason is still shown.
+func canceledHostResponse(host, hook string, raw []byte, cause error) DispatchResponse {
+	env, _ := DecodeEnvelope(host, hook, raw)
 	reason, code := "hook canceled", "hook_canceled"
 	if errors.Is(cause, context.DeadlineExceeded) {
 		reason, code = "hook timed out", "hook_timeout"
 	}
-	result := HookResult{Decision: "deny", Reason: reason, Code: code}
+	note := "legion: " + reason + "; its checks did not run."
+	result := HookResult{Decision: "allow", Context: note, Code: code}
+	if hook == "stop" || hook == "subagent_stop" {
+		result = HookResult{Decision: "allow", UserMessage: note, Code: code}
+	}
+	if env.Tool != nil && HookKey(env.Event, env.Tool.Kind) == "pre_tool_edit" {
+		result = HookResult{Decision: "deny", Reason: reason, Code: code}
+	}
 	output, _ := Render(host, hook, result)
 	return DispatchResponse{Envelope: env, Result: result, Output: output}
 }

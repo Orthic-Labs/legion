@@ -27,7 +27,7 @@ func TestRunTakesTheProjectFromTheAgyPayload(t *testing.T) {
 	raw, err := json.Marshal(map[string]any{
 		"conversationId": "c1",
 		"workspacePaths": []string{project},
-		"toolCall":       map[string]any{"name": "run_command", "args": map[string]any{"CommandLine": "cargo build"}},
+		"toolCall":       map[string]any{"name": "run_command", "args": map[string]any{"CommandLine": "legion guard unfreeze"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func TestRunTakesTheProjectFromTheAgyPayload(t *testing.T) {
 		t.Fatalf("agy output %q: %v", out.String(), err)
 	}
 	if response.Decision != "deny" {
-		t.Fatalf("a raw build must be refused for agy: %q", out.String())
+		t.Fatalf("loosening Legion must be refused for agy: %q", out.String())
 	}
 	if _, err := os.Stat(dbPath); err != nil {
 		t.Fatalf("the repository state must live under the payload's project: %v", err)

@@ -2,11 +2,9 @@ package lgtask
 
 import (
 	"encoding/json"
-	"fmt"
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/ladder"
@@ -371,30 +369,14 @@ type Problems struct {
 	InvalidKeys    []string
 	UnknownKeys    []string
 	ManagedInvalid bool
-	// InvalidRules names each gate.rules entry whose pattern does not compile,
-	// with the file it is in. The hooks leave such a rule out and keep the
-	// built-in rules, so the rule guards nothing until it is fixed.
-	InvalidRules []string
+	// NoEffect names each setting a layer sets that nothing reads any more, with
+	// the file it is in.
+	NoEffect []string
 }
 
-// invalidRules lists the entries of a layer's gate.rules whose match pattern is
-// not a valid regular expression.
-func invalidRules(layer map[string]any, source string) []string {
-	node, _ := GetPath(layer, "gate.rules")
-	items, _ := node.([]any)
-	var out []string
-	for i, item := range items {
-		rule, _ := item.(map[string]any)
-		match, ok := rule["match"].(string)
-		if !ok {
-			continue
-		}
-		if _, err := regexp.Compile(match); err != nil {
-			out = append(out, fmt.Sprintf("gate.rules[%d] in %s has a pattern that does not compile (%v); the rule is not applied and the built-in rules stay active", i, source, err))
-		}
-	}
-	return out
-}
+// noEffect are the settings of the shell rules Legion no longer has (C04
+// 22D-1). They are still accepted, so a configuration that sets one loads.
+var noEffect = []string{"gate.rules", "gate.protected_branches", "gate.raw_build_owner", "run_halt.submit", "run_halt.enforced_by", "run_halt.scope"}
 
 func hasSchemaPrefix(dotted string) bool {
 	for _, k := range schema {
@@ -484,8 +466,10 @@ func (e *Env) LoadConfig(proj string) (map[string]any, Problems) {
 			continue
 		}
 		flat := Sanitize(layer, &problems)
-		if _, valid := flat["gate.rules"]; valid {
-			problems.InvalidRules = append(problems.InvalidRules, invalidRules(layer, path)...)
+		for _, key := range noEffect {
+			if _, set := flat[key]; set {
+				problems.NoEffect = append(problems.NoEffect, key+" in "+path+" has no effect: Legion decides no shell command. Put the rule in the host's own permission settings.")
+			}
 		}
 		for _, k := range schema {
 			if v, has := flat[k.Key]; has {

@@ -11,8 +11,8 @@
     {
       "module": "stop_verify",
       "reopen": true,
-      "reason": "Verification: tree 4be1d0c is unverified; no rung has passed (lifecycle: implemented). Report each check as pass, fail, blocked or not-run.",
-      "kind": "verification"
+      "reason": "Weakened tests: src/parser_test.py lost 2 assertions; restore them or tell the user why they went.",
+      "kind": "integrity"
     },
     {
       "module": "named_skill",

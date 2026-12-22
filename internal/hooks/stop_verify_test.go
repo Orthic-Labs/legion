@@ -2,7 +2,6 @@ package hooks
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -89,12 +88,13 @@ func TestStopChecksReportAWeakenedTestAfterATurn(t *testing.T) {
 	repo, head := stopRepoWithTest(t)
 	db := hgGuardDB(t)
 	ctx := context.Background()
-	files := livePromptFiles(ctx, repo)
-	filesJSON, _ := json.Marshal(files)
-	fp := livePromptTree(ctx, repo)
-	if _, err := db.Exec("INSERT INTO turns (session, turn, fp, head, files_json, prompt, reopened, nudges, last_nudge_seq, turn_calls, halted, task_nudged_json, ts) VALUES (?, 1, ?, ?, ?, 'p', 0, 0, -99, 0, 0, '[]', 1)",
-		"s1", fp, head, string(filesJSON)); err != nil {
+	prompt := "p"
+	if err := livePromptRecordTurn(ctx, db, Envelope{Host: HostClaude, Session: "s1", ProjectRoot: repo, Prompt: &prompt}); err != nil {
 		t.Fatal(err)
+	}
+	var recorded string
+	if err := db.QueryRow("SELECT head FROM turns WHERE session = 's1'").Scan(&recorded); err != nil || recorded != head {
+		t.Fatalf("recorded head = %q, %v, want %q", recorded, err, head)
 	}
 	env := Envelope{Host: HostClaude, Session: "s1", ProjectRoot: repo}
 	cfg := DefaultHookConfig()
@@ -115,10 +115,12 @@ func TestStopChecksReportAWeakenedTestAfterATurn(t *testing.T) {
 		items[0].Reason != "Tests weakened: calc_test.go: 1 fewer assertion(s) than before. Restore them, or have the task name each change." {
 		t.Fatalf("items = %+v", items)
 	}
-	// The turn ended with a diff, so an implicit task now sits in "implemented".
-	var life string
-	if err := db.QueryRow("SELECT to_state FROM lifecycle_now").Scan(&life); err != nil || life != "implemented" {
-		t.Fatalf("lifecycle = %q, %v", life, err)
+	// The stop creates no implicit task and moves no lifecycle state (C04 22D-2).
+	for _, table := range []string{"tasks", "lifecycle"} {
+		var n int
+		if err := db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&n); err != nil || n != 0 {
+			t.Fatalf("%s rows = %d, %v", table, n, err)
+		}
 	}
 
 	// The checks can be turned off.

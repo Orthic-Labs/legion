@@ -2,13 +2,10 @@ package hooks
 
 import (
 	"context"
-	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strings"
-	"time"
 
 	"github.com/Orthic-Labs/legion/internal/state"
 )
@@ -154,22 +151,6 @@ func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps Dispatch
 	if err != nil {
 		return DispatchResponse{}, errors.Join(err, stores.Close())
 	}
-	hgTargetOpener = func(ctx context.Context, other string) (*sql.DB, map[string]any, func()) {
-		common := ""
-		if out := strings.TrimRight(hgGit(ctx, other, 5*time.Second, "rev-parse", "--path-format=absolute", "--git-common-dir"), "\r\n"); out != "" {
-			common = filepath.Clean(filepath.FromSlash(out))
-		}
-		cfg := LoadHookConfig(home, other)
-		s, err := OpenRuntimeStore(ctx, sqlite, home, other, common)
-		if err != nil || s == nil || s.Repo == nil || s.Repo.Newer {
-			if s != nil {
-				return nil, cfg, func() { _ = s.Close() }
-			}
-			return nil, cfg, func() {}
-		}
-		return s.Repo.DB, cfg, func() { _ = s.Close() }
-	}
-	defer func() { hgTargetOpener = nil }()
 	// Capture only the file sink. The DB is closing, and a newer user schema
 	// suppresses normal writes. Never persist raw driver errors or paths.
 	log := deps.Failures.Log
@@ -218,7 +199,7 @@ func (e schemaNewerError) Error() string {
 
 // newerStoreDegraded names the checks that need the repository store. The
 // stateless checks (shell and edit rules, and the like) keep running.
-const newerStoreDegraded = "loop guard, run halt, turn and task records, progress and designer, edit-scope and plan checks, stop verification state, cognition notes"
+const newerStoreDegraded = "loop guard, turn and task records, progress and designer, edit-scope and plan checks, stop verification state, cognition notes"
 
 // reportNewerRepoStore returns the one notice for a repository store written
 // by a newer Legion, or "" when this schema pair was already reported for this

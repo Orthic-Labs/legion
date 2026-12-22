@@ -391,7 +391,6 @@ func (t *taskCmd) newTask(a *parsedArgs) taskResult {
 		return failWith(err)
 	}
 	t.writeProjection(task)
-	t.recordTaskBaseline(tid)
 	t.env.out("task %s created\n", tid)
 	for _, c := range criteria {
 		kind := "manual"

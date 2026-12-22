@@ -25,7 +25,7 @@ func (j *journey) followups() string {
 	j.t.Helper()
 	var out []string
 	for _, n := range j.notes() {
-		if strings.Contains(n, `"type":"followup"`) && (strings.Contains(n, `"slice"`) || strings.Contains(n, `"criterion"`)) {
+		if strings.Contains(n, `"type":"followup"`) && strings.Contains(n, `"slice"`) {
 			out = append(out, n)
 		}
 	}
@@ -83,48 +83,4 @@ func TestFollowUpSaysNothingIsProvenWhenThePlanIsGone(t *testing.T) {
 			lacks(t, "nothing is called proven", got, `"outcome":"proven"`)
 		})
 	}
-}
-
-func TestFollowUpOfACriterionCheckIsTiedToItsTask(t *testing.T) {
-	j := newJourney(t, "claude")
-	j.write(".legion/config.json", `{"ladder": {"mode": "local"}}`)
-	j.must(lgtask.RunTask, "new", "work", "--accept", "it holds :: git hash-object src/a.go")
-	j.hook("prompt", map[string]any{"prompt": "change a"})
-	j.write("src/a.go", "package src\n\nvar x = 1\n")
-	has(t, "the stop names the unproven criterion", j.hook("stop", map[string]any{"last_assistant_message": "Done."}), "Unproven criteria: ac1")
-	j.sql("UPDATE events SET ts = ts - 120 WHERE kind = 'cognition'")
-	j.hook("prompt", map[string]any{"prompt": "carry on"})
-	j.hook("stop", map[string]any{"last_assistant_message": "ac1 was not run. Not verified.", "stop_hook_active": true})
-	has(t, "a criterion that still has no pass is unproven", j.followups(), `"trigger":"unproven_criteria","criterion":"ac1","task":"`, `"outcome":"unproven"`)
-	lacks(t, "and is not called proven", j.followups(), `"outcome":"proven"`)
-}
-
-func criterionCheckJourney(t *testing.T) *journey {
-	t.Helper()
-	j := newJourney(t, "claude")
-	j.write(".legion/config.json", `{"ladder": {"mode": "local"}}`)
-	j.must(lgtask.RunTask, "new", "work", "--accept", "it holds :: git hash-object src/a.go")
-	j.hook("prompt", map[string]any{"prompt": "change a"})
-	j.write("src/a.go", "package src\n\nvar x = 1\n")
-	has(t, "the stop names the unproven criterion", j.hook("stop", map[string]any{"last_assistant_message": "Done."}), "Unproven criteria: ac1")
-	j.sql("UPDATE events SET ts = ts - 120 WHERE kind = 'cognition'")
-	return j
-}
-
-func TestFollowUpOfACriterionIsProvenOnlyByItsOwnPass(t *testing.T) {
-	j := criterionCheckJourney(t)
-	has(t, "the criterion's own command passes", j.must(lgtask.RunVerify), "verified")
-	j.hook("prompt", map[string]any{"prompt": "carry on"})
-	j.hook("stop", map[string]any{"last_assistant_message": "ac1 passes. Verified."})
-	has(t, "a criterion with its own pass on this tree is proven", j.followups(), `"trigger":"unproven_criteria","criterion":"ac1","task":"`, `"outcome":"proven"`)
-}
-
-func TestFollowUpOfACriterionWhoseTaskIsDeletedIsGone(t *testing.T) {
-	j := criterionCheckJourney(t)
-	j.sql("DELETE FROM tasks")
-	j.hook("prompt", map[string]any{"prompt": "carry on"})
-	j.hook("stop", map[string]any{"last_assistant_message": "Nothing is verified."})
-	got := j.followups()
-	has(t, "a check whose task no longer exists is gone", got, `"trigger":"unproven_criteria","criterion":"ac1","task":"`, `"outcome":"gone"`)
-	lacks(t, "and is not called proven", got, `"outcome":"proven"`)
 }

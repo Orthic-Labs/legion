@@ -37,9 +37,7 @@ type cognitionNote struct {
 	Package   string `json:"package,omitempty"`
 	Version   string `json:"version,omitempty"`
 	Signature string `json:"signature,omitempty"`
-	Criterion string `json:"criterion,omitempty"`
 	Slice     string `json:"slice,omitempty"`
-	Task      string `json:"task,omitempty"`
 	Plan      string `json:"plan,omitempty"`
 	Of        int64  `json:"of,omitempty"`
 	Outcome   string `json:"outcome,omitempty"`
@@ -189,33 +187,20 @@ func planOrderItems(ctx context.Context, db *sql.DB, env Envelope, proj string, 
 		return nil
 	}
 	cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "waiting_slice_changed", Slice: strings.Join(slices, ","), Plan: planMark(doc)})
-	return []StopResult{stopItem("Changed out of plan order: "+strings.Join(parts, "; ")+". Verify each prerequisite first (legion verify --slice <id>), or revert the change.", "integrity", true)}
+	return []StopResult{stopItem("Changed out of plan order: "+strings.Join(parts, "; ")+". Verify each prerequisite first (legion verify --slice <id>), or revert the change.", "drift", false)}
 }
 
-type openCriterion = evidence.OpenCriterion
-
-func unprovenCriteria(ctx context.Context, db *sql.DB, task *lifecycle.Task, tree string) []openCriterion {
-	return evidence.UnprovenCriteria(ctx, db, task, tree)
-}
-
-func criteriaText(open []openCriterion) string {
-	parts := make([]string, len(open))
-	for i, c := range open {
-		text := []rune(c.Text)
-		if len(text) > 80 {
-			text = append(text[:80], '…')
-		}
-		parts[i] = fmt.Sprintf("%s \"%s\" (%s)", c.ID, string(text), c.Result)
+// activeTask reads the recorded active task; nil without one. It works nothing
+// out about it (C04 22D-2).
+func activeTask(ctx context.Context, db *sql.DB) *lifecycle.Task {
+	if db == nil {
+		return nil
 	}
-	return strings.Join(parts, "; ")
-}
-
-func criteriaIDs(open []openCriterion) string {
-	ids := make([]string, len(open))
-	for i, c := range open {
-		ids[i] = c.ID
+	task, err := lifecycle.Wrap(ctx, storeOf(db), "stop_verify").ActiveTask()
+	if err != nil {
+		return nil
 	}
-	return strings.Join(ids, ",")
+	return task
 }
 
 func groundCachePath(proj string) string {
@@ -470,7 +455,7 @@ func groundFailure(ctx context.Context, db *sql.DB, env Envelope, cfg map[string
 		if _, refusal := RefusalSignature(c.output); refusal {
 			continue
 		}
-		if class := classifyLoopFailure(ctx, db, cognitionSession(env), env.ProjectRoot, c); class == loopFailureExpected || class == loopFailurePending {
+		if classifyLoopFailure(ctx, db, c) == loopFailureExpected {
 			continue
 		}
 		dep, symbol, ok := ix.Failure(c.output)
@@ -611,25 +596,14 @@ func followAtStop(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]
 		return
 	}
 	since := turnStart(ctx, db, env)
-	lst := lifecycle.Wrap(ctx, storeOf(db), "stop_verify")
-	tree := ""
 	doc, list, planned := planChecked(ctx, db, env.ProjectRoot, cfg)
 	states := planstate.ByID(list)
 	for _, item := range checks {
-		if item.TS >= since || (item.Criterion == "" && item.Slice == "") {
+		if item.TS >= since || item.Slice == "" {
 			continue
 		}
-		outcome := followProven
-		if item.Criterion != "" {
-			if tree == "" {
-				tree = hgLadderEnvFor(cfg).WorktreeTree(env.ProjectRoot, ladder.IgnoreList(cfg))
-			}
-			outcome = worseFollow(outcome, criteriaFollow(ctx, db, lst, item, tree))
-		}
-		if item.Slice != "" {
-			outcome = worseFollow(outcome, slicesFollow(doc, states, planned, item))
-		}
-		cognitionLog(ctx, db, env, cognitionNote{Handler: item.Handler, Type: "followup", Trigger: item.Trigger, Criterion: item.Criterion, Slice: item.Slice, Task: item.Task, Plan: item.Plan, Of: item.ID, Outcome: outcome})
+		outcome := slicesFollow(doc, states, planned, item)
+		cognitionLog(ctx, db, env, cognitionNote{Handler: item.Handler, Type: "followup", Trigger: item.Trigger, Slice: item.Slice, Plan: item.Plan, Of: item.ID, Outcome: outcome})
 	}
 }
 
@@ -652,35 +626,6 @@ func worseFollow(a, b string) string {
 		return b
 	}
 	return a
-}
-
-func criteriaFollow(ctx context.Context, db *sql.DB, lst *lifecycle.Store, item cognitionRow, tree string) string {
-	if item.Task == "" || tree == "" {
-		return followGone
-	}
-	task, err := lst.GetTask(item.Task)
-	if err != nil || task == nil {
-		return followGone
-	}
-	known := map[string]bool{}
-	for _, c := range task.Criteria {
-		known[lifecycle.CritString(c, "id")] = true
-	}
-	open := map[string]bool{}
-	for _, c := range unprovenCriteria(ctx, db, task, tree) {
-		open[c.ID] = true
-	}
-	outcome := followProven
-	for _, id := range strings.Split(item.Criterion, ",") {
-		switch {
-		case id == "":
-		case !known[id]:
-			outcome = worseFollow(outcome, followGone)
-		case open[id]:
-			outcome = worseFollow(outcome, followUnproven)
-		}
-	}
-	return outcome
 }
 
 func slicesFollow(doc planstate.Doc, states map[string]planstate.SliceState, planned bool, item cognitionRow) string {
@@ -741,13 +686,6 @@ func cognitionCarry(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	}
 	var lines []string
 	note := cognitionNote{Handler: "compact", Type: "check", Trigger: "carry_over"}
-	if task, err := lifecycle.Wrap(ctx, storeOf(db), "stop_verify").ActiveTask(); err == nil && task != nil {
-		tree := hgLadderEnvFor(cfg).WorktreeTree(env.ProjectRoot, ladder.IgnoreList(cfg))
-		if open := unprovenCriteria(ctx, db, task, tree); len(open) > 0 {
-			lines = append(lines, "unproven criteria: "+criteriaText(open))
-			note.Criterion, note.Task = criteriaIDs(open), task.ID
-		}
-	}
 	if doc, states, ok := planChecked(ctx, db, env.ProjectRoot, cfg); ok {
 		lines = append(lines, fmt.Sprintf("plan `%s` slices: %s", doc.Plan, planstate.Summary(states)))
 		if note.Slice = strings.Join(planstate.IDs(states, planstate.Waiting), ","); note.Slice != "" {

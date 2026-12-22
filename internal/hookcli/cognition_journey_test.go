@@ -12,7 +12,6 @@ import (
 
 	"github.com/Orthic-Labs/legion/internal/ladder"
 	"github.com/Orthic-Labs/legion/internal/lgtask"
-	"github.com/Orthic-Labs/legion/internal/state"
 	"github.com/Orthic-Labs/legion/internal/testkit"
 	"modernc.org/sqlite"
 )
@@ -258,13 +257,13 @@ func TestCognitionV1Journey(t *testing.T) {
 				t.Fatal("compaction must leave a snapshot")
 			}
 			snapshot, _ := os.ReadFile(handoffs[len(handoffs)-1])
-			has(t, "the snapshot carries what is open", string(snapshot), "## Open at compaction", "unproven criteria: ac1 \"it holds\"",
+			has(t, "the snapshot carries what is open", string(snapshot), "## Open at compaction",
 				"plan `plan.md` slices: ready: S1; waiting: S2", "no lookup followed: legion ground: golang.org/x/sync v0.7.0")
 			if host == "claude" {
 				if out := j.hook("post_compact", map[string]any{"trigger": "auto"}); out != "" {
 					t.Fatalf("Claude Code rejects output on PostCompact, so none is written: %s", out)
 				}
-				has(t, "the session after compaction is told what is open", j.hook("session_start", map[string]any{"source": "compact"}), "context was just compacted", "unproven criteria: ac1", "plan `plan.md` slices: ready: S1; waiting: S2")
+				has(t, "the session after compaction is told what is open", j.hook("session_start", map[string]any{"source": "compact"}), "context was just compacted", "plan `plan.md` slices: ready: S1; waiting: S2")
 				lacks(t, "a grounding line a lookup followed is not carried", string(snapshot), "no lookup followed: legion ground: github.com/spf13/cobra")
 			}
 
@@ -335,56 +334,6 @@ func TestFailureFeedbackNamesTheFactsOnTheThirdSameFailure(t *testing.T) {
 		if strings.Contains(out, "legion loop-guard:") {
 			t.Fatalf("an interrupted call is not a failure and gets no message: %s", out)
 		}
-	}
-}
-
-func TestFailingSubmissionIsRecordedAsFailed(t *testing.T) {
-	j := newJourney(t, "claude")
-	j.write(".legion/config.json", `{"run_halt": {"submit": [{"match": "^sh \\./submit\\.sh", "kind": "probe"}]}}`)
-	j.write("submit.sh", "#!/bin/sh\necho 'rustright-result {\"requestId\":\"req-1\",\"exit\":3,\"signal\":null}'\nexit 3\n")
-	j.git("add", "-A")
-	j.git("commit", "-q", "-m", "submit script")
-	command := "sh ./submit.sh"
-	gitOut := func(args ...string) string {
-		out, err := exec.Command("git", append([]string{"-C", j.project}, args...)...).Output()
-		if err != nil {
-			t.Fatalf("git %v: %v", args, err)
-		}
-		return strings.TrimSpace(string(out))
-	}
-	commit := gitOut("rev-parse", "HEAD")
-	common := gitOut("rev-parse", "--git-common-dir")
-	if !filepath.IsAbs(common) {
-		common = filepath.Join(j.project, common)
-	}
-	repoKey, err := state.RepoKey(state.HostPlatform(), common)
-	if err != nil {
-		t.Fatal(err)
-	}
-	j.hook("prompt", map[string]any{"prompt": "run the probe"})
-	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db")+stateWaits)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec("INSERT INTO run_records (type, repo_key, kind, commit_sha, purpose, status, created_at) VALUES ('intent', ?, 'probe', ?, 'compile', 'open', 1)", repoKey, commit); err != nil {
-		t.Fatal(err)
-	}
-	if out := j.hook("pre_tool", map[string]any{"tool_name": "Bash", "tool_input": map[string]any{"command": command}}); strings.Contains(out, "deny") {
-		t.Fatalf("the submission is allowed with an intent: %s", out)
-	}
-	if out, err := exec.Command("sh", filepath.Join(j.project, "submit.sh")).Output(); err == nil || !strings.Contains(string(out), "rustright-result") {
-		t.Fatalf("the script prints its result line and exits non-zero: %q %v", out, err)
-	}
-	j.hook("post_tool", map[string]any{"hook_event_name": "PostToolUseFailure", "tool_name": "Bash", "tool_input": map[string]any{"command": command},
-		"tool_use_id": "toolu_s1", "error": "Exit code 3\nrustright-result {\"requestId\":\"req-1\",\"exit\":3,\"signal\":null}", "is_interrupt": false})
-	var status, outcome string
-	var exit int
-	if err := db.QueryRow("SELECT status, outcome, exit_code FROM runs WHERE kind = 'probe'").Scan(&status, &outcome, &exit); err != nil {
-		t.Fatal(err)
-	}
-	if status != "failed" || outcome != "code-failure" || exit != 3 {
-		t.Fatalf("a failing submission is recorded failed: %s %s %d", status, outcome, exit)
 	}
 }
 

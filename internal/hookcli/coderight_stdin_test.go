@@ -15,7 +15,7 @@ func TestACodeRightHookDoesNotWaitForAPipeThatStaysOpen(t *testing.T) {
 	t.Setenv("CODERIGHT_HOOK_EVENT", "PreToolUse")
 	t.Setenv("CODERIGHT_HOOK_SESSION", "cr-1")
 	t.Setenv("CODERIGHT_HOOK_TOOL", "shell")
-	t.Setenv("CODERIGHT_HOOK_ARGS_JSON", `{"command":"git push --force origin main"}`)
+	t.Setenv("CODERIGHT_HOOK_ARGS_JSON", `{"command":"legion guard unfreeze"}`)
 	open, writer := io.Pipe()
 	defer writer.Close()
 	home := t.TempDir()
@@ -28,7 +28,7 @@ func TestACodeRightHookDoesNotWaitForAPipeThatStaysOpen(t *testing.T) {
 	select {
 	case got := <-done:
 		if !strings.Contains(got, `"decision":"deny"`) {
-			t.Fatalf("a force push to main is not refused: %s", got)
+			t.Fatalf("loosening Legion is not refused: %s", got)
 		}
 	case <-time.After(15 * time.Second):
 		t.Fatal("the hook waits for a pipe CodeRight never closes")

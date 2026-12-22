@@ -9,7 +9,6 @@ import (
 )
 
 const (
-	loopInfraPrefix  = "infra-"
 	liveLoopIDMark   = "\x1fid="
 	liveLoopPassMark = "\x1fok"
 	liveLoopCommandN = 200
@@ -86,11 +85,7 @@ func liveLoopFailureNote(ctx context.Context, q loopQuerier, session, sig string
 	case floor >= 0:
 		subject = fmt.Sprintf("%d of the last %d calls, %d of them in this turn,", n, scanned, len(hits))
 	}
-	if strings.HasPrefix(sig, loopInfraPrefix) {
-		note.reason = fmt.Sprintf("%s hit the same infrastructure failure (run outcome infrastructure, error signature %s)", subject, sig)
-	} else {
-		note.reason = fmt.Sprintf("%s hit the same failure (error signature %s)", subject, sig)
-	}
+	note.reason = fmt.Sprintf("%s hit the same failure (error signature %s)", subject, sig)
 	newest := liveLoopDescBody(hits[0].descr)
 	command := ""
 	if strings.HasPrefix(newest, "$ ") {

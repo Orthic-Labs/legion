@@ -9,9 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/planstate"
@@ -228,7 +226,6 @@ func hgWeakened(e hgEdit, rel string) string {
 
 type hgTask struct {
 	id, title, criteria, scope string
-	depth                      int
 }
 
 func hgActiveTask(ctx context.Context, db *sql.DB) (hgTask, bool) {
@@ -236,7 +233,7 @@ func hgActiveTask(ctx context.Context, db *sql.DB) (hgTask, bool) {
 		return hgTask{}, false
 	}
 	var t hgTask
-	err := db.QueryRowContext(ctx, "SELECT id, title, criteria_json, scope_json, depth FROM tasks WHERE active = 1 LIMIT 1").Scan(&t.id, &t.title, &t.criteria, &t.scope, &t.depth)
+	err := db.QueryRowContext(ctx, "SELECT id, title, criteria_json, scope_json FROM tasks WHERE active = 1 LIMIT 1").Scan(&t.id, &t.title, &t.criteria, &t.scope)
 	if err != nil {
 		return hgTask{}, false
 	}
@@ -335,74 +332,6 @@ func hgEditInScope(rel string, scope []string) bool {
 			return true
 		}
 		if rel == g || hgGlobMatch(rel, g) {
-			return true
-		}
-	}
-	return false
-}
-
-// hgCriticalGlobCache memoizes compiled globs. Handlers run on their own
-// goroutines (and a timed-out one outlives its dispatch), so the cache is a
-// sync.Map like hgFnmatchCache; a compiled regexp is immutable and safe to share.
-var hgCriticalGlobCache sync.Map
-
-// hgRouterGlob is router/classify._glob_regex.
-func hgRouterGlob(pattern string) *regexp.Regexp {
-	if cached, ok := hgCriticalGlobCache.Load(pattern); ok {
-		if rx, ok := cached.(*regexp.Regexp); ok {
-			return rx
-		}
-	}
-	pat := hgSlash(pattern)
-	var out strings.Builder
-	for i := 0; i < len(pat); i++ {
-		c := pat[i]
-		switch {
-		case c == '*' && strings.HasPrefix(pat[i:], "**/"):
-			out.WriteString(`(?:.*/)?`)
-			i += 2
-		case c == '*' && strings.HasPrefix(pat[i:], "**"):
-			out.WriteString(`.*`)
-			i++
-		case c == '*':
-			out.WriteString(`[^/]*`)
-		case c == '?':
-			out.WriteString(`[^/]`)
-		case c >= 0x80:
-			out.WriteByte(c)
-		default:
-			out.WriteString(regexp.QuoteMeta(string(rune(c))))
-		}
-	}
-	text := out.String()
-	if strings.HasSuffix(text, "/.*") {
-		text = text[:len(text)-3] + "(?:/.*)?"
-	}
-	rx := hgRx(`(?is)^` + text + `\z`)
-	actual, _ := hgCriticalGlobCache.LoadOrStore(pattern, rx)
-	return actual.(*regexp.Regexp)
-}
-
-// hgCriticalEdit is router/classify.depth_at_edit == "L3": the edited path
-// matches a depth.critical_paths glob.
-func hgCriticalEdit(rel string, cfg map[string]any) bool {
-	p := strings.Trim(strings.TrimSpace(hgSlash(rel)), "`'\"()[]{}<>,;:")
-	if len(p) >= 3 && p[1] == ':' && p[2] == '/' {
-		p = p[2:]
-	}
-	for strings.HasPrefix(p, "./") {
-		p = p[2:]
-	}
-	p = strings.TrimLeft(p, "/")
-	if p == "" {
-		return false
-	}
-	globs := cfgStrings(cfg, "depth.critical_paths")
-	if globs == nil {
-		globs = hgCriticalPaths
-	}
-	for _, g := range globs {
-		if hgRouterGlob(g).MatchString(p) {
 			return true
 		}
 	}
@@ -550,7 +479,6 @@ func liveEditGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 			notes = append(notes, fmt.Sprintf("`%s` is a lockfile: regenerate it with the package manager rather than editing it by hand", rel))
 		}
 	}
-	hgRaiseDepth(ctx, db, task, haveTask, edits, proj, cfg, &notes)
 	text := ""
 	if len(notes) > 0 {
 		text = "legion: this edit " + strings.Join(notes, " and ") + "."
@@ -571,31 +499,6 @@ func hgMatchesAnyGlob(rel string, patterns []string) bool {
 		}
 	}
 	return false
-}
-
-// hgRaiseDepth is edit_guard._raise_depth: an edit to a critical path raises
-// the active task to depth 3 and says so.
-func hgRaiseDepth(ctx context.Context, db *sql.DB, t hgTask, haveTask bool, edits []hgEdit, proj string, cfg map[string]any, notes *[]string) {
-	if !haveTask {
-		return
-	}
-	top := false
-	for _, e := range edits {
-		rel, err := relativeEditPathFor(e.abs, proj, runtime.GOOS)
-		if err != nil {
-			continue
-		}
-		if hgCriticalEdit(rel, cfg) {
-			top = true
-		}
-	}
-	if !top || t.depth >= 3 {
-		return
-	}
-	if db != nil {
-		_, _ = db.ExecContext(ctx, "UPDATE tasks SET depth = 3 WHERE id = ?", t.id)
-	}
-	*notes = append(*notes, "this edit touches a critical path (L3); get a design call before going further")
 }
 
 // hgValidateEditShape keeps the earlier Go guard's fail-closed handling of an
