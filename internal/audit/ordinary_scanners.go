@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/build"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -152,7 +153,14 @@ func scannerEnv(home, root string) []string {
 		dirs = append(dirs, p)
 	}
 	for _, key := range []string{"GOCACHE", "GOMODCACHE", "GOROOT", "JAVA_HOME", "RUSTUP_HOME"} {
-		if p := os.Getenv(key); filepath.IsAbs(p) && (root == "" || outsideCustodyRun(root, p)) {
+		p := os.Getenv(key)
+		if key == "GOMODCACHE" && p == "" {
+			// The scanner's HOME is a private folder, so Go would look there for its modules and find none.
+			if gopath := filepath.SplitList(build.Default.GOPATH); len(gopath) > 0 {
+				p = filepath.Join(gopath[0], "pkg", "mod")
+			}
+		}
+		if filepath.IsAbs(p) && (root == "" || outsideCustodyRun(root, p)) {
 			env = append(env, key+"="+p)
 		}
 	}

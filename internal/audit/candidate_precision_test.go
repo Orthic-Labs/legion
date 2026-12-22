@@ -2,11 +2,13 @@ package audit
 
 import (
 	"context"
+	"go/build"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -144,5 +146,13 @@ func TestReviewSkipsSamplesBundlesAndRecords(t *testing.T) {
 	}
 	if f := (FrozenFile{Skip: skipSample}); !f.readable() || (FrozenFile{Skip: "binary"}).readable() {
 		t.Error("scanners must still read samples, and never binaries")
+	}
+}
+
+func TestScannersFindTheGoModuleCache(t *testing.T) {
+	t.Setenv("GOMODCACHE", "")
+	want := "GOMODCACHE=" + filepath.Join(filepath.SplitList(build.Default.GOPATH)[0], "pkg", "mod")
+	if env := scannerEnv(t.TempDir(), ""); !slices.Contains(env, want) {
+		t.Fatalf("%s is not in the scanner environment", want)
 	}
 }
