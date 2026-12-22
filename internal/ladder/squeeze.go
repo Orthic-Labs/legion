@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/repoctx"
 )
 
 // Ported from lg.py: squeeze and save_full_log.
@@ -130,29 +132,13 @@ func minInt(a, b int) int {
 	return b
 }
 
-// legionDir returns <proj>/.legion/<sub>, creating it and the ignore file.
-func legionDir(proj, sub string) (string, error) {
-	dir := filepath.Join(proj, StateDir)
-	if sub != "" {
-		dir = filepath.Join(dir, sub)
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return dir, err
-	}
-	gi := filepath.Join(proj, StateDir, ".gitignore")
-	if _, err := os.Stat(gi); err != nil {
-		_ = os.WriteFile(gi, []byte("logs/\nhandoff/\n"), 0o644)
-	}
-	return dir, nil
-}
-
-// LegionDir is the exported form of legionDir for the CLIs (lg._legion_dir).
-func LegionDir(proj, sub string) (string, error) { return legionDir(proj, sub) }
+// LegionDir returns <proj>/.legion/<sub>, creating it and the ignore file.
+func LegionDir(proj, sub string) (string, error) { return repoctx.LegionDir(proj, sub) }
 
 // SaveLog writes the full output under .legion/logs and returns its
 // project-relative path, keeping the newest 200 logs.
 func SaveLog(text, proj, prefix string) string {
-	dir, err := legionDir(proj, "logs")
+	dir, err := LegionDir(proj, "logs")
 	if err != nil {
 		return ""
 	}

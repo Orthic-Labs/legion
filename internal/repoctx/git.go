@@ -159,8 +159,16 @@ func MergeBase(proj string) string {
 	return mb
 }
 
-// LegionDir creates and returns .legion (or .legion/sub) under proj and writes
-// the default .gitignore once (lg._legion_dir).
+// generated names what Legion writes into its folder, that file included. The
+// repository's own config, plans and policy there stay visible to git.
+const (
+	generated    = "logs/\nhandoff/\ncache/\nstate/\n.gitignore\n"
+	oldGenerated = "logs/\nhandoff/\n"
+)
+
+// LegionDir creates and returns .legion (or .legion/sub) under proj and keeps
+// what Legion generates there out of git. It writes the ignore file once, and
+// again over the one an earlier release wrote, unless the repository tracks it.
 func LegionDir(proj, sub string) (string, error) {
 	dir := filepath.Join(proj, StateDir)
 	if sub != "" {
@@ -170,8 +178,11 @@ func LegionDir(proj, sub string) (string, error) {
 		return "", err
 	}
 	gi := filepath.Join(proj, StateDir, ".gitignore")
-	if _, err := os.Stat(gi); os.IsNotExist(err) {
-		_ = os.WriteFile(gi, WriteText("logs/\nhandoff/\n"), 0o644)
+	have, err := os.ReadFile(gi)
+	old := err == nil && strings.ReplaceAll(string(have), "\r\n", "\n") == oldGenerated &&
+		strings.TrimSpace(repoGit(proj, "ls-files", "--", StateDir+"/.gitignore")) == ""
+	if old || os.IsNotExist(err) {
+		_ = os.WriteFile(gi, WriteText(generated), 0o644)
 	}
 	return dir, nil
 }
