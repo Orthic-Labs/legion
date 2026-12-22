@@ -186,9 +186,6 @@ func planHost(spec HostSpec, env HostEnv, op string, before HostStatus, covered 
 	if spec.ManualReason != "" {
 		return skip(spec.ManualReason)
 	}
-	if before.binaryError != nil {
-		return []HostStep{{Host: spec.ID, Kind: "command", Status: "failed", Detail: before.Reason}}
-	}
 	if before.State == StateNotDetected {
 		return skip(before.Reason)
 	}
@@ -256,7 +253,9 @@ func planHost(spec HostSpec, env HostEnv, op string, before HostStatus, covered 
 	for _, f := range before.Stray {
 		steps = append(steps, HostStep{Host: spec.ID, Kind: "edit", File: f.File, Status: "planned", Detail: "remove stray state: " + f.Detail})
 	}
-	if missingBinary {
+	if missingBinary && before.binaryError != nil {
+		steps = append(steps, HostStep{Host: spec.ID, Kind: "command", Status: "failed", Detail: before.binaryError.Error()})
+	} else if missingBinary {
 		steps = append(steps, HostStep{Host: spec.ID, Kind: "skip", Status: "skipped",
 			Detail: fmt.Sprintf("%s is not on PATH; its registration commands cannot run", spec.Binary)})
 	}

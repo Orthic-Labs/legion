@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -88,15 +87,14 @@ func regularProgram(path string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// reachableProgram is path, or the file its links lead to. Windows does not let
-// a program started over SSH pass through a junction a user made, and does let
-// it read where the junction points.
+// reachableProgram is the file path leads to, with its links read one by one.
+// Windows does not let a program started over SSH pass through a junction a user
+// made, and does let it read where the junction points.
 func reachableProgram(path string) string {
-	if regularProgram(path) {
-		return path
-	}
-	if p := followLinks(path); p != "" && regularProgram(p) {
-		return p
+	for _, p := range []string{followLinks(path), path} {
+		if p != "" && regularProgram(p) {
+			return p
+		}
 	}
 	return ""
 }
@@ -211,70 +209,69 @@ func packageProgram(root string) (string, error) {
 	return fallback, nil
 }
 
-func programOffPath(spec HostSpec, home string) (string, error) {
+// chosenProgram is the program on PATH, or else the installed package in use. A
+// program an earlier installer left in one of BinaryPlaces is taken last, also
+// when PATH names it.
+func chosenProgram(spec HostSpec, env HostEnv) (string, error) {
+	onPath := ""
+	if spec.Binary != "" && env.LookPath != nil {
+		onPath, _ = env.LookPath(spec.Binary)
+	}
+	leftover := false
+	for _, place := range spec.BinaryPlaces {
+		leftover = leftover || strings.EqualFold(filepath.Clean(onPath), filepath.Clean(hostPath(env.Home, place)))
+	}
+	if onPath != "" && !leftover {
+		return onPath, nil
+	}
 	if spec.BinaryCommand != "" {
-		if p := reachableProgram(hostPath(home, spec.BinaryCommand)); p != "" {
+		if p := reachableProgram(hostPath(env.Home, spec.BinaryCommand)); p != "" {
 			return p, nil
 		}
 	}
 	if spec.BinaryPackageRoot != "" {
-		p, err := packageProgram(hostPath(home, spec.BinaryPackageRoot))
-		if err != nil {
-			return "", fmt.Errorf("%s registration cannot select a program: %v; put the intended %s on PATH", spec.DisplayName, err, spec.Binary)
-		}
+		p, err := packageProgram(env.ConfigPath(spec.BinaryPackageRoot))
 		if p != "" {
 			return p, nil
 		}
+		if err != nil && onPath == "" {
+			return "", fmt.Errorf("%s registration cannot select a program: %v; put the intended %s on PATH", spec.DisplayName, err, spec.Binary)
+		}
 	}
 	for _, place := range spec.BinaryPlaces {
-		if p := hostPath(home, place); regularProgram(p) {
+		if p := hostPath(env.Home, place); regularProgram(p) {
 			return p, nil
 		}
 	}
-	return "", nil
+	return onPath, nil
 }
 
-// PathWithPrograms gives a PATH-only release the same off-PATH program
-// selection used by the host probe.
-func PathWithPrograms(home string) (string, error) {
-	path := os.Getenv("PATH")
+// RegistrationPath is PATH with the folder of each chosen program that PATH does
+// not lead to, for a release that looks on PATH only, as 1.0.18 does. unselected
+// are the registered hosts whose program cannot be told; such a release passes
+// over them without a word.
+func RegistrationPath(env HostEnv) (path string, unselected []HostStatus) {
+	path = os.Getenv("PATH")
 	for _, spec := range DefaultHosts() {
 		if len(spec.BinaryPlaces) == 0 && spec.BinaryPackageRoot == "" {
 			continue
 		}
-		if _, err := exec.LookPath(spec.Binary); err == nil {
+		st := ProbeHost(spec, env)
+		if st.binaryError != nil && st.State != StateAbsent {
+			unselected = append(unselected, st)
+		}
+		if onPath, _ := env.LookPath(spec.Binary); st.Binary == "" || st.Binary == onPath {
 			continue
 		}
-		p, err := programOffPath(spec, home)
-		if err != nil {
-			return "", err
-		}
-		if p != "" {
-			if path != "" {
-				path += string(os.PathListSeparator)
-			}
-			path += filepath.Dir(p)
-		}
+		path = strings.TrimSuffix(filepath.Dir(st.Binary)+string(os.PathListSeparator)+path, string(os.PathListSeparator))
 	}
-	return path, nil
+	return path, unselected
 }
 
 // ProbeHost reads a host's registration state from its own files.
 func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 	st := HostStatus{ID: spec.ID, DisplayName: spec.DisplayName, SourceVersion: env.SourceVersion()}
-	if spec.Binary != "" && env.LookPath != nil {
-		if p, err := env.LookPath(spec.Binary); err == nil {
-			st.Binary = p
-		}
-	}
-	if st.Binary == "" {
-		st.Binary, st.binaryError = programOffPath(spec, env.Home)
-		if st.binaryError != nil {
-			st.Detected = true
-			st.State, st.Reason = StateUnreadable, st.binaryError.Error()
-			return st
-		}
-	}
+	st.Binary, st.binaryError = chosenProgram(spec, env)
 	configPresent := false
 	for _, d := range spec.ConfigDirs {
 		if info, err := os.Stat(env.ConfigPath(d)); err == nil && info.IsDir() {
@@ -282,7 +279,7 @@ func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 			st.Evidence = append(st.Evidence, "config directory "+d)
 		}
 	}
-	st.Detected = st.Binary != "" || configPresent
+	st.Detected = st.Binary != "" || st.binaryError != nil || configPresent
 	if spec.ManualReason != "" {
 		st.State, st.Reason = StateUnmanaged, spec.ManualReason
 		return st
@@ -312,6 +309,9 @@ func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 		st.State = StateStale
 	default:
 		st.State = StateCurrent
+	}
+	if st.Reason == "" && st.binaryError != nil {
+		st.Reason = st.binaryError.Error()
 	}
 	return st
 }

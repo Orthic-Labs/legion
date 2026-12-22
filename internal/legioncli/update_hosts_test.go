@@ -416,57 +416,60 @@ func TestRollbackRunsTheSelectedCodexWhenItIsNotOnPath(t *testing.T) {
 	}
 }
 
-func TestAFailedUpgradeRegistersTheOthersWhenCodexCannotBeSelected(t *testing.T) {
-	h := newUpdateHarness(t)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	h.install("1.0.11")
-	for _, family := range []string{"standalone", "app-server-daemon"} {
-		exe := filepath.Join(home, ".codex", "packages", family, "releases", "0.179.0", "bin", "codex.exe")
-		if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(exe, nil, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("PATH", "/usr/bin:/bin")
-	v2 := h.tree("1.0.12")
-	updateScripted(t, v2, "1.0.12", "", `{"status":"failed","hosts":[]}`)
-	code, got, errOut := h.run(h.from(v2)...)
-	if code != 1 || got["status"] != "rolled-back" || h.version("current") != "1.0.11" {
-		t.Fatalf("automatic rollback: %d %v %s", code, got, errOut)
-	}
-	calls, _ := os.ReadFile(filepath.Join(h.base, "calls.log"))
-	if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.11 --json setup refresh --confirm") {
-		t.Fatalf("the restored release did not register the other harnesses:\n%s", calls)
-	}
-	if left := updateStepsNamed(got, "harness not registered"); len(left) != 1 || !strings.Contains(left[0], "put the intended codex on PATH") {
-		t.Fatalf("Codex is not named: %v", left)
-	}
-}
-
-func TestRollbackStopsBeforeSwapIfCodexPackageSelectionIsAmbiguous(t *testing.T) {
-	h := newUpdateHarness(t)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	h.install("1.0.11")
-	h.install("1.0.12")
-	t.Setenv("PATH", "/usr/bin:/bin")
-	for _, family := range []string{"standalone", "app-server-daemon"} {
-		exe := filepath.Join(home, ".codex", "packages", family, "releases", "0.179.0", "bin", "codex.exe")
-		if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(exe, nil, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if code, got, errOut := h.run("--rollback"); code != 1 || got["status"] == "applied" || !strings.Contains(errOut, "nothing was changed") || !strings.Contains(errOut, "--no-hosts") {
-		t.Fatalf("ambiguous rollback: %d %v %s", code, got, errOut)
-	}
-	if h.version("current") != "1.0.12" || h.version("previous") != "1.0.11" {
-		t.Fatal("ambiguous rollback swapped the releases")
+func TestNoRollbackDependsOnACodexThatCannotBeSelected(t *testing.T) {
+	for _, tc := range []string{"explicit", "automatic"} {
+		t.Run(tc, func(t *testing.T) {
+			h := newUpdateHarness(t)
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			h.install("1.0.11")
+			if tc == "explicit" {
+				h.install("1.0.12")
+			}
+			write := func(rel, body string) {
+				full := filepath.Join(home, filepath.FromSlash(rel))
+				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(full, []byte(body), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(".codex/config.toml", "[plugins.\"legion@legion\"]\nenabled = true\n")
+			write(".codex/packages/standalone/releases/0.179.0/bin/codex.exe", "")
+			write(".codex/packages/app-server-daemon/releases/0.179.0/bin/codex.exe", "")
+			t.Setenv("PATH", "/usr/bin:/bin")
+			var code int
+			var got map[string]any
+			var errOut string
+			if tc == "explicit" {
+				if code, got, errOut = h.run("--rollback"); code != 0 || got["status"] != "installed-with-unregistered-hosts" {
+					t.Fatalf("rollback: %d %v %s", code, got, errOut)
+				}
+				if missing := updateUnregisteredOf(got); len(missing) != 1 || missing[0]["id"] != "codex" {
+					t.Fatalf("Codex is not reported: %v", missing)
+				}
+			} else {
+				v2 := h.tree("1.0.12")
+				updateScripted(t, v2, "1.0.12", "", `{"status":"failed","hosts":[]}`)
+				if code, got, errOut = h.run(h.from(v2)...); code != 1 || got["status"] != "rolled-back" {
+					t.Fatalf("automatic rollback: %d %v %s", code, got, errOut)
+				}
+				if done := updateStepsNamed(got, "rollback"); len(done) != 1 || !strings.Contains(done[0], "registered again, except codex") {
+					t.Fatalf("the rollback says %v", done)
+				}
+			}
+			if h.version("current") != "1.0.11" {
+				t.Fatalf("current is %q, want 1.0.11", h.version("current"))
+			}
+			calls, _ := os.ReadFile(filepath.Join(h.base, "calls.log"))
+			if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.11 --json setup refresh --confirm") {
+				t.Fatalf("the restored release did not register the other harnesses:\n%s", calls)
+			}
+			if left := updateStepsNamed(got, "harness not registered"); len(left) != 1 || !strings.Contains(left[0], "put the intended codex on PATH") {
+				t.Fatalf("Codex is not named: %v", left)
+			}
+		})
 	}
 }
 

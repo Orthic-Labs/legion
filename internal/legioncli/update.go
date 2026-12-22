@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -126,7 +127,6 @@ type updateRun struct {
 	root, current, previous string
 	steps                   []updateStep
 	noHosts, noPath         bool
-	registrationPath        string
 	touched                 []string
 	unregistered            []updateUnregistered
 	gitHooks                []updateGitHook
@@ -477,29 +477,9 @@ func (u *updateRun) restoreLegacyCommands() {
 	_ = u.refreshGitHooks()
 }
 
-// prepareRollbackRegistration gives PATH-only releases the resolved host
-// program without changing the updater's own environment.
-func (u *updateRun) prepareRollbackRegistration() error {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil
-	}
-	path, err := host.PathWithPrograms(home)
-	if err != nil {
-		return err
-	}
-	if path != os.Getenv("PATH") {
-		u.registrationPath = path
-	}
-	return nil
-}
-
-func (u *updateRun) runShown(tree, name string, args ...string) (string, string, error) {
+func (u *updateRun) runShown(path, tree, name string, args ...string) (string, string, error) {
 	cmd := exec.Command(updateExe(tree, name), args...)
-	cmd.Env = append(os.Environ(), "LEGION_PROGRESS=1")
-	if u.registrationPath != "" {
-		cmd.Env = append(cmd.Env, "PATH="+u.registrationPath)
-	}
+	cmd.Env = append(os.Environ(), "LEGION_PROGRESS=1", "PATH="+path)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = io.MultiWriter(&stderr, os.Stderr)
@@ -509,7 +489,11 @@ func (u *updateRun) runShown(tree, name string, args ...string) (string, string,
 
 func (u *updateRun) registerHosts(hostOp, name string) error {
 	fmt.Fprintln(os.Stderr, "legion update: registering this release with each harness; a harness command can take up to 3 minutes")
-	out, shown, err := u.runShown(u.current, "legion", "--json", "setup", hostOp, "--confirm")
+	path, unselected := os.Getenv("PATH"), []host.HostStatus(nil)
+	if home, homeErr := os.UserHomeDir(); homeErr == nil {
+		path, unselected = host.RegistrationPath(host.NewOSHostEnv(home, u.current))
+	}
+	out, shown, err := u.runShown(path, u.current, "legion", "--json", "setup", hostOp, "--confirm")
 	u.touched = updateHostsTouched(out)
 	u.unregistered = nil
 	var report updateHostReport
@@ -545,6 +529,11 @@ func (u *updateRun) registerHosts(hostOp, name string) error {
 		ids = append(ids, f.ID)
 		claudeFailed = claudeFailed || f.ID == skillListingHost
 		u.unregistered = append(u.unregistered, updateUnregistered{ID: f.ID, State: f.State, Observed: f.Observed, Repair: "legion setup repair --client " + f.ID + " --confirm"})
+	}
+	for _, h := range unselected {
+		if !slices.Contains(ids, h.ID) {
+			u.unregistered = append(u.unregistered, updateUnregistered{ID: h.ID, State: h.State, Observed: h.Reason, Repair: "legion setup repair --client " + h.ID + " --confirm"})
+		}
 	}
 	if len(ids) > 0 && hostOp == "refresh" && read.Registered == 0 {
 		for _, h := range u.unregistered {
@@ -914,15 +903,14 @@ func (u *updateRun) restore(hadPrevious bool) error {
 	u.restoreLegacyCommands()
 	detail := "the previous release is current again"
 	if !u.noHosts {
-		// One harness without a program does not keep the others from theirs.
-		if err := u.prepareRollbackRegistration(); err != nil {
-			u.step("harness not registered", "failed", err.Error())
-		}
 		if err := u.registerHosts("refresh", "rollback registration"); err != nil {
 			u.step("rollback", "failed", "the previous tree is restored, and its harness registration failed: "+err.Error())
 			return fmt.Errorf("the previous release is current again, but its harness registration failed (%v); run legion setup refresh --confirm", err)
 		}
 		detail += "; harnesses registered again"
+		if len(u.unregistered) > 0 {
+			detail += ", except " + u.unregisteredIDs()
+		}
 	}
 	u.step("rollback", "ok", detail)
 	return nil
@@ -983,12 +971,6 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 		if err != nil {
 			fmt.Fprintf(errOut, "legion update --rollback: there is no previous release under %s\n", root)
 			return 1
-		}
-		if !*noHosts {
-			if err := u.prepareRollbackRegistration(); err != nil {
-				fmt.Fprintf(errOut, "legion update --rollback: %v; nothing was changed (use --no-hosts to restore only Legion)\n", err)
-				return 1
-			}
 		}
 		result["target"] = before
 		result["effects"] = "applied"

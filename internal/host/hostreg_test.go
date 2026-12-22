@@ -876,6 +876,35 @@ func TestAProgramIsReachedByReadingItsLinks(t *testing.T) {
 	}
 }
 
+func TestCodexPackagesAreLookedForInCodexHome(t *testing.T) {
+	f := newHostFixture(t)
+	codexHome := t.TempDir()
+	f.env.ConfigRoots = map[string]string{".codex": codexHome}
+	elsewhere := filepath.Join(f.home, ".codex", "packages", "standalone", "releases", "0.99.0", "bin", "codex.exe")
+	exe := filepath.Join(codexHome, "packages", "standalone", "releases", "0.179.0", "bin", "codex.exe")
+	writeFixtureFile(t, elsewhere, "")
+	writeFixtureFile(t, exe, "")
+	if got := stateOf(t, "codex", f).Binary; got != exe {
+		t.Fatalf("binary = %q, want %q", got, exe)
+	}
+}
+
+func TestTheRegistrationPathNamesACodexThatCannotBeSelected(t *testing.T) {
+	f := newHostFixture(t)
+	t.Setenv("PATH", "/usr/bin")
+	for _, family := range []string{"standalone", "app-server-daemon"} {
+		writeFixtureFile(t, filepath.Join(f.home, ".codex", "packages", family, "current", "bin", "codex.exe"), "")
+	}
+	if path, unselected := RegistrationPath(f.env); path != "/usr/bin" || len(unselected) != 0 {
+		t.Fatalf("Codex never had Legion, so nothing is missing: %q %+v", path, unselected)
+	}
+	writeFixtureFile(t, filepath.Join(f.home, ".codex", "config.toml"), "[plugins.\"legion@legion\"]\nenabled = true\n")
+	path, unselected := RegistrationPath(f.env)
+	if path != "/usr/bin" || len(unselected) != 1 || unselected[0].ID != "codex" || !strings.Contains(unselected[0].Reason, "put the intended codex on PATH") {
+		t.Fatalf("path %q, unselected %+v", path, unselected)
+	}
+}
+
 func TestACurrentWhoseReleaseIsGoneStillNamesItsFamily(t *testing.T) {
 	f := newHostFixture(t)
 	packages := filepath.Join(f.home, ".codex", "packages")
@@ -884,11 +913,11 @@ func TestACurrentWhoseReleaseIsGoneStillNamesItsFamily(t *testing.T) {
 	if err := os.Symlink(filepath.Join("releases", "0.178.0"), filepath.Join(packages, "standalone", "current")); err != nil {
 		t.Skipf("no links here: %v", err)
 	}
-	if got := stateOf(t, "codex", f); got.Binary != release {
+	if got := stateOf(t, "codex", f); got.Binary != followLinks(release) && got.Binary != release {
 		t.Fatalf("binary = %q (%s), want the family's newest release %q", got.Binary, got.Reason, release)
 	}
 	writeFixtureFile(t, filepath.Join(packages, "app-server-daemon", "current", "bin", "codex.exe"), "")
-	if got := stateOf(t, "codex", f); got.Binary != "" || got.State != StateUnreadable {
+	if got := stateOf(t, "codex", f); got.Binary != "" || !strings.Contains(got.Reason, "put the intended codex on PATH") {
 		t.Fatalf("another family was taken instead: %+v", got)
 	}
 }
@@ -910,7 +939,7 @@ func TestCodexProgramSelection(t *testing.T) {
 		want    string
 		blocked string
 		problem bool
-		onPath  bool
+		onPath  string
 	}{
 		{name: "legacy without packages", places: []string{legacy}, want: legacy},
 		{name: "version beats stale timestamp", places: []string{legacy, release, stale}, want: release},
@@ -919,17 +948,22 @@ func TestCodexProgramSelection(t *testing.T) {
 		{name: "current beats archives", places: []string{release, otherRelease, current, stale}, want: current},
 		{name: "competing family releases", places: []string{legacy, release, otherRelease}, problem: true},
 		{name: "competing family currents", places: []string{legacy, current, otherCurrent}, problem: true},
-		{name: "PATH beats ambiguity", places: []string{current, otherCurrent}, onPath: true},
+		{name: "PATH beats ambiguity", places: []string{current, otherCurrent}, onPath: "/opt/tools/codex"},
+		{name: "a leftover on PATH does not hide the package", places: []string{legacy, release}, onPath: legacy, want: release},
+		{name: "a leftover on PATH is better than nothing", places: []string{legacy, current, otherCurrent}, onPath: legacy, want: legacy},
 		{name: "unusable current limits fallback to its family", places: []string{release, otherRelease}, blocked: current, want: release},
 		{name: "unusable current without matching release refuses legacy", places: []string{legacy, otherRelease}, blocked: current, problem: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			var bins []string
-			if tc.onPath {
-				bins = []string{"codex"}
+			f := newHostFixture(t)
+			if tc.onPath != "" {
+				on := tc.onPath
+				if !strings.HasPrefix(on, "/") {
+					on = filepath.Join(f.home, filepath.FromSlash(on))
+				}
+				f.env.LookPath = func(string) (string, error) { return on, nil }
 			}
-			f := newHostFixture(t, bins...)
 			for i, place := range tc.places {
 				p := filepath.Join(f.home, filepath.FromSlash(place))
 				writeFixtureFile(t, p, "")
@@ -945,7 +979,7 @@ func TestCodexProgramSelection(t *testing.T) {
 			}
 			got := stateOf(t, "codex", f)
 			if tc.problem {
-				if got.Binary != "" || got.State != StateUnreadable || !strings.Contains(got.Reason, "put the intended codex on PATH") {
+				if got.Binary != "" || got.State != StateAbsent || !strings.Contains(got.Reason, "put the intended codex on PATH") {
 					t.Fatalf("ambiguous installation did not produce an actionable status: %+v", got)
 				}
 				op, err := RunHostOperation(DefaultHosts(), f.env, OpRefresh, HostOperationOptions{Only: []string{"codex"}, Confirm: true})
@@ -954,11 +988,11 @@ func TestCodexProgramSelection(t *testing.T) {
 				}
 				return
 			}
-			want := filepath.Join(f.home, filepath.FromSlash(tc.want))
-			if tc.onPath {
-				want = filepath.Join("fakebin", "codex")
+			want := tc.onPath
+			if tc.want != "" {
+				want = filepath.Join(f.home, filepath.FromSlash(tc.want))
 			}
-			if got.Binary != want {
+			if got.Binary != want && got.Binary != followLinks(want) {
 				t.Fatalf("binary = %q, want %q", got.Binary, want)
 			}
 		})
