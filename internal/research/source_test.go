@@ -68,6 +68,21 @@ func TestSameRegistrableDomainIsOneOrigin(t *testing.T) {
 	}
 }
 
+// gov.uk and nhs.uk are public suffixes, so with and without www they need the same reading.
+func TestWWWIsNotASecondOriginOnAPublicSuffix(t *testing.T) {
+	dir := t.TempDir()
+	a := recordFile(t, dir, "a", "https://www.gov.uk/guidance/one", textNHS, nil)
+	b := recordFile(t, dir, "b", "https://gov.uk/guidance/two", textPMC, nil)
+	if _, v := runCLI(t, "--query", "q", "--source-record", a, "--source-record", b); v["independentProviders"] != float64(1) {
+		t.Fatalf("one site with and without www is one origin: %v", v["independentProviders"])
+	}
+	c := recordFile(t, dir, "c", "https://www.leeds.gov.uk/one", textNHS, nil)
+	d := recordFile(t, dir, "d", "https://www.york.gov.uk/two", textPMC, nil)
+	if _, v := runCLI(t, "--query", "q", "--source-record", c, "--source-record", d); v["independentProviders"] != float64(2) {
+		t.Fatalf("control: two councils under gov.uk are two origins: %v", v["independentProviders"])
+	}
+}
+
 func TestProviderLabelDoesNotCreateIndependence(t *testing.T) {
 	dir := t.TempDir()
 	a := recordFile(t, dir, "a", "https://www.alpha.example.org/a", textNHS, map[string]any{"provider": "one"})

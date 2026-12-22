@@ -285,7 +285,7 @@ func uriKeys(u *url.URL) ([]string, string) {
 	host := strings.ToLower(u.Hostname())
 	bare := strings.TrimPrefix(host, "www.")
 	domain := bare
-	if d, err := publicsuffix.EffectiveTLDPlusOne(host); err == nil {
+	if d, err := publicsuffix.EffectiveTLDPlusOne(bare); err == nil {
 		domain = d
 	}
 	keys := []string{"url:" + bare + strings.TrimRight(u.Path, "/") + canonQuery(u)}
