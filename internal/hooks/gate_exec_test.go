@@ -136,8 +136,8 @@ func TestEditGuardExemptsOnlyEnvTemplates(t *testing.T) {
 	}
 	hgExpectGate(t, proj, "echo A=1 > .env.example", "", "")
 	hgExpectGate(t, proj, "echo A=1 > .env.template", "", "")
-	hgExpectGate(t, proj, "echo A=1 > .env", "deny", "protected")
-	hgExpectGate(t, proj, "sed -i s/a/b/ .env.local", "deny", "protected")
+	hgExpectGate(t, proj, "echo A=1 > .env", "", "")
+	hgExpectGate(t, proj, "sed -i s/a/b/ .env.local", "", "")
 }
 
 func TestHeredocOperatorInsideQuotesOrCommentsIsText(t *testing.T) {

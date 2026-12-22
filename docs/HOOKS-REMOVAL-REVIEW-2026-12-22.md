@@ -1,13 +1,14 @@
 # Hook removal: review sheet, 22 December 2026
 
-The code for owner decisions L6 to L9 (contract C04 22D). Branch `fix/audit-1.0.19`, not built or tested.
+The code for owner decisions L6 to L9 (contract C04 22D). Branch `fix/audit-1.0.19`, for review.
 
 ## State of the checks
 
 | Check | Result |
 | --- | --- |
 | Go type-check of all 49 packages, tests included, for macOS and Windows | pass, with a scratch checker that reads the source and builds no Legion program |
-| Tests, gate preflight, gate build (Mac, Dell) | not run, as asked |
+| Gate preflight, build and tests on the Mac | see the pull request: the push needs the stored pass of its commit |
+| Tests on the Dell | not run |
 | Hook speed on the Dell | not run |
 | Independent review | not run |
 
@@ -38,11 +39,12 @@ These follow from the decisions but are an agent's reading, not Adrian's words.
 5. `legion guard careful on` only records a word. It decided nothing in 1.0.18 either, although its help said so.
 6. `legion task intent`, `legion task after-failure` and the approval queue still exist but no hook reads them. They can go in a later change.
 
+7. A shell command that writes `.env`, a key file or a frozen path is no longer refused; the edit guard still protects them on edits. Your host settings decide the shell side.
+
 ## Still to do before a release
 
-1. Regenerate the generated files (`legion-dev generate-adapters`, `legion-dev skill-manifest`). Until then the checks that compare them fail: a skill text, the Codex note and the guard role changed.
-2. Gate build on the Mac; the Dell run under 3 minutes; independent review.
-3. Sections 8 and 9 of `ARCHITECTURE.md` keep the old text under a note that C04 22D governs.
+1. The Dell run under 3 minutes; independent review.
+2. Sections 8 and 9 of `ARCHITECTURE.md` keep the old text under a note that C04 22D governs.
 
 ## Removed tests
 
@@ -59,7 +61,7 @@ These follow from the decisions but are an agent's reading, not Adrian's words.
 - `internal/hooks/gate_exec_test.go`: `TestGateTellsPipedDataFromPipedCode`, `TestGateDeniesDestructiveTargetsWhateverTheQuoting`, `TestGateResolvesTheHomeDirectory`, `TestGateClassifiesDestructiveOperationsByTheirWords`, `TestGateReadsCallSitesInInlinePrograms`, `TestSecretScanStillReadsStagedEnvTemplates`, `TestInvalidRepositoryRuleIsWarnedAndBuiltinsStayActive`, `TestInvalidRuleInTheUserLayerIsNamedWithItsFile`
 - `internal/hooks/gate_ladder_test.go`: `TestPushWithoutAStoredGateBuildIsRefused`, `TestPushGoesOnAStoredPassAndWhenTheGateCannotAnswer`, `TestPushPolicyExemptions`, `TestPushPolicyNeedsNothingWhenNothingIsUnpushedOrOnlyIgnoredPathsChange`, `TestPushPolicyCIQualificationAsksOnlyForThePreflight`, `TestShellPushRuleLeavesThePushToGitsOwnHookWhenItIsLegions`, `TestShellPushReportsRefsItCannotJudge`, `TestConfigDoesNotUncheckAnExplicitPush`, `TestShellPushChecksEveryRefItNames`, `TestShellPushWithoutAGateIsVisiblyUnchecked`, `TestNumstatLinesAndPolicyPhrase`, `TestPushIsJudgedInTheCheckoutItActsOn`
 - `internal/hooks/gate_rules_shortname_windows_test.go`: `TestSecretScanFollowsACdByTheCheckoutsShortName`
-- `internal/hooks/gate_rules_test.go`: `TestGateDeniesCatastrophicCommandsWithPolicyReason`, `TestGateDeniesHiddenExecution`, `TestGateDeniesLinks`, `TestGateRepositoryRules`, `TestGateForcePushRules`, `TestGoQAProblemFollowsG20`, `TestGateBuildAdmissionWithOwnerLegion`, `TestGateBuildAdmissionFollowsTheOwner`, `TestGateNeverAsksForGitOperations`, `TestGateSecretScanOnCommit`, `TestGateSecretScanCoversOnlyWhatTheCommitAdds`, `TestSecretInDiffIgnoresRemovedAndHeaderLines`, `TestPushTargetAndGitParts`, `TestSecretScanReadsTheCheckoutTheCommitActsOn`
+- `internal/hooks/gate_rules_test.go`: `TestGateFrozenPathNamesTheOwnersRecord` (now `TestAFrozenPathIsProtectedOnEditsNotInTheShell`), `TestGateDeniesCatastrophicCommandsWithPolicyReason`, `TestGateDeniesHiddenExecution`, `TestGateDeniesLinks`, `TestGateRepositoryRules`, `TestGateForcePushRules`, `TestGoQAProblemFollowsG20`, `TestGateBuildAdmissionWithOwnerLegion`, `TestGateBuildAdmissionFollowsTheOwner`, `TestGateNeverAsksForGitOperations`, `TestGateSecretScanOnCommit`, `TestGateSecretScanCoversOnlyWhatTheCommitAdds`, `TestSecretInDiffIgnoresRemovedAndHeaderLines`, `TestPushTargetAndGitParts`, `TestSecretScanReadsTheCheckoutTheCommitActsOn`
 - `internal/hooks/host_io_test.go`: `TestRunHostRendersCancellationDenial`
 - `internal/hooks/live_ci_repeat_test.go`: `TestCIRepeatOneFailureAllowsRetry`, `TestCIRepeatTwoMatchingFailuresStopRetryAndSayWhy`, `TestCIRepeatOneRunRecordedTwiceCountsOnce`, `TestCIRepeatDifferentSignaturesDoNotStop`, `TestCISignatureNormalisation`, `TestCIRepeatKeysAcrossTasks`, `TestCIRepeatMatchingLocalEvidenceUnlocks`, `TestCIRepeatChangedEvidenceUnlocksOnlyWithAnExplanation`, `TestCIRepeatRunHintNarrowsOnlyWhenItMapsToATarget`, `TestCIRepeatParsesLGCIOutput`, `TestLiveRunHaltRecordsCIFailuresFromLGCIAndStops`, `TestLiveRunHaltCIStopKeepsTheApprovalRequirement`, `TestCIRepeatParsesLegionCIOutputAndRecordsItsFailures`
 - `internal/hooks/live_ci_target_test.go`: `TestLiveCITargetReadsTheRepoAndTheExpectedSha`, `TestTargetedDispatchIsKeyedToTheRepoAndShaNotTheCheckout`

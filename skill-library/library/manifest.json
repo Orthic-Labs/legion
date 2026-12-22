@@ -1752,7 +1752,7 @@
       "id": "debug",
       "version": "1.0.1",
       "path": "library/engineering/debug",
-      "digest": "e6c33194239edceaf74d6e64054896d3506e99fbd7eda1b311cfd167b47440cf",
+      "digest": "34bb325a4d6030ea7fbf28bfbcca9b8f6a4cf5905df4e359558d484d5867edad",
       "domain": "engineering",
       "tier": "always",
       "description": "Something is broken: a build, test or CI run failed, a command errored, output is wrong, something hangs or got slower. Find the root cause with evidence, fix it, add a regression test.",
@@ -1793,8 +1793,8 @@
         },
         {
           "path": "references/method.md",
-          "sha256": "bb38e98b40c7261c239292179090d16b937a2c3e914263d7a1a9b6c87759a7b5",
-          "size": 15692
+          "sha256": "36d4c38cc990dd86d0a6a638024640361281b8e69e0e3bdc6e8c7577018a4b45",
+          "size": 15585
         }
       ]
     },
@@ -2691,7 +2691,7 @@
       "id": "guard",
       "version": "1.0.1",
       "path": "library/core/guard",
-      "digest": "fc865d964721a21426d23cd1cbca49ab0c48843f0e6ed0668adc36a8b838e491",
+      "digest": "5d3ee7bbf1346a731af764366aacbdabccc5c80f3d534c6711ad4ac74c23f08d",
       "domain": "core",
       "tier": "user-only",
       "description": "Session safety switches the hooks enforce: freeze edits to a directory, careful mode, active plan, lane, approvals, status.",
@@ -2714,8 +2714,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "c5ea7adb99045cdb5b8e06aea734caae98df4be4ffb75c72b827fa1f2ff625d7",
-          "size": 2018
+          "sha256": "0f4e470b6e077a9028e9b072983c86c4929b90deda141dfa59ad17c8cd9ef50e",
+          "size": 2012
         },
         {
           "path": "evals/evals.json",
@@ -3747,7 +3747,7 @@
       "id": "learn",
       "version": "1.0.1",
       "path": "library/core/learn",
-      "digest": "b0c6c67acfebbd541e88571e13517a218c4e806814c0bc9ebfd264c07ffea12d",
+      "digest": "6e9471f99cda93dd32925905f5edd23e65ab4e75bc86bf38c0bb292eb3d3bc5f",
       "domain": "core",
       "tier": "always",
       "description": "Turn a lesson or recurring agent failure into structure (test, type, lint rule, config); a gotchas.md entry only last.",
@@ -3770,8 +3770,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "8b869997e8c2e9c82ec307c22760f79c8603b0b44b3784f68800f26aa3f7be49",
-          "size": 2938
+          "sha256": "639c99af4deae1907d12272ed19bf94a82f71c849d9800c1d413563599479ade",
+          "size": 2911
         },
         {
           "path": "evals/evals.json",

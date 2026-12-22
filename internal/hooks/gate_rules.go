@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -478,13 +479,27 @@ func hgPolicyHit(token, proj string, cfg map[string]any) bool {
 	if hgPolicyRx.MatchString(t) {
 		return true
 	}
-	state, _ := hgPathState(t, proj, cfg)
-	return state == "policy" || state == "escape"
+	return hgOwnState(t, proj, cfg)
 }
 
-// hgProtectedWrite is bash_gate._protected_write. frozenRel is non-empty when
-// the write hits a frozen path.
-func hgProtectedWrite(entries []ShellEntry, proj string, cfg map[string]any) (hit bool, frozenRel string) {
+// hgOwnState reports whether a path is Legion's own state or policy, also when
+// a link in the project leads to it from outside.
+func hgOwnState(path, proj string, cfg map[string]any) bool {
+	state, _ := hgPathState(path, proj, cfg)
+	if state != "escape" {
+		return state == "policy"
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(proj, path)
+	}
+	real := filepath.ToSlash(hgRealpath(path))
+	return hgIsUserState(real) || hgUnderGitLegion(real, proj)
+}
+
+// hgProtectedWrite reports whether a command writes Legion's own state or
+// policy. Every other file a command writes is the host's to protect (22D-1);
+// the edit guard keeps its wider list for edits.
+func hgProtectedWrite(entries []ShellEntry, proj string, cfg map[string]any) bool {
 	for _, e := range entries {
 		var tokens []string
 		argsWrite := hgArgsWrite(e)
@@ -503,23 +518,19 @@ func hgProtectedWrite(entries []ShellEntry, proj string, cfg map[string]any) (hi
 		}
 		for _, t := range tokens {
 			if hgPolicyHit(t, proj, cfg) {
-				return true, ""
+				return true
 			}
 		}
 		for _, t := range hgWriteTargets(e) {
 			if t == "" || strings.HasPrefix(t, "-") {
 				continue
 			}
-			state, rel := hgPathState(strings.ReplaceAll(t, "\\", "/"), proj, cfg)
-			switch state {
-			case "policy", "protected", "escape":
-				return true, ""
-			case "frozen":
-				return true, rel
+			if hgOwnState(strings.ReplaceAll(t, "\\", "/"), proj, cfg) {
+				return true
 			}
 		}
 	}
-	return false, ""
+	return false
 }
 
 var hgHookBypassSplit = hgRx(`[;&|\n` + "`" + `)]|\$\(`)
@@ -739,8 +750,8 @@ func hgGateDeny(ctx context.Context, db *sql.DB, env Envelope, reason, code stri
 }
 
 // hgRunGateRules refuses the shell commands that act on Legion itself: one that
-// skips its git hooks, loosens its policy, or writes its state, its policy or a
-// protected file. handled is false for every other command (C04 22D-1).
+// skips its git hooks, loosens its policy, or writes its state or its policy.
+// handled is false for every other command (C04 22D-1).
 func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any, entries []ShellEntry, text string) (result HookResult, handled bool) {
 	proj := env.ProjectRoot
 	if proj == "" {
@@ -756,11 +767,8 @@ func hgRunGateRules(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	if loosening := hgLoosen(code); loosening != "" {
 		return hgGateDeny(ctx, db, env, "`"+loosening+"` loosens a guard or approves a blocked call. Only the owner does that: from their own terminal, or through the enrolled signer (rule changes).", "loosen"), true
 	}
-	if hit, frozenRel := hgProtectedWrite(code, proj, cfg); hit {
-		if frozenRel != "" {
-			return hgGateDeny(ctx, db, env, hgFrozenReason(frozenRel, proj), "frozen_path"), true
-		}
-		return hgGateDeny(ctx, db, env, "This command writes Legion's own state, policy or a protected file. Only Legion's tools write the state; ask the owner to change policy.", "protected"), true
+	if hgProtectedWrite(code, proj, cfg) {
+		return hgGateDeny(ctx, db, env, "This command writes Legion's own state or policy. Only Legion's tools write the state; ask the owner to change policy.", "protected"), true
 	}
 	return HookResult{}, false
 }

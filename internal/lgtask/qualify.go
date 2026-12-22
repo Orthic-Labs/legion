@@ -245,7 +245,7 @@ func (q *qualifyRun) run() {
 	q.hook("prompt", map[string]any{"prompt": "continue"})
 	_ = q.write("src/b.go", "package src\n\nvar late = 1\n")
 	out = q.hook("stop", map[string]any{"last_assistant_message": "Done."})
-	q.check("the stop names each unproven criterion (E14-40)", strings.Contains(out, "nproven criteria: ac1"), out)
+	q.check("the end of a turn judges no criterion (C04 22D)", !strings.Contains(out, "riteri") && !strings.Contains(out, "\"block\""), out)
 
 	if q.host == "claude" {
 		q.hook("prompt", map[string]any{"prompt": "make the build pass"})
@@ -267,17 +267,17 @@ func (q *qualifyRun) run() {
 		raw, _ := os.ReadFile(found[len(found)-1])
 		snapshot = string(raw)
 	}
-	q.check("compaction carries what is open (E14-40)", strings.Contains(snapshot, "## Open at compaction") && strings.Contains(snapshot, "unproven criteria: ac1"), "snapshot: "+snapshot)
+	q.check("compaction carries what is open (E14-40)", strings.Contains(snapshot, "## Unresolved work") && strings.Contains(snapshot, "acceptance criterion ac1"), "snapshot: "+snapshot)
 
 	if q.host == "claude" {
 		out = q.hook("post_compact", map[string]any{"trigger": "auto"})
 		q.check("nothing is written on the event Claude Code takes no context from", !strings.Contains(out, "hookSpecificOutput"), "post_compact -> "+out)
 	}
 	out = q.hook("session_start", map[string]any{"source": "compact"})
-	q.check("the session after compaction is told what is open (E14-14, E14-40)", strings.Contains(out, "context was just compacted") && strings.Contains(out, "unproven criteria: ac1"), out)
+	q.check("the session after compaction is told what is open (E14-14, E14-40)", strings.Contains(out, "context was just compacted") && strings.Contains(out, "qualify"), out)
 
 	types := strings.Join(q.events("cognition"), "\n")
-	q.check("every intervention wrote its row, under this harness (E14-41)", strings.Contains(types, `"type":"retrieve"`) && strings.Contains(types, `"trigger":"waiting_slice"`) && strings.Contains(types, `"trigger":"unproven_criteria"`) && q.unlabelled() == 0,
+	q.check("every intervention wrote its row, under this harness (E14-41)", strings.Contains(types, `"type":"retrieve"`) && strings.Contains(types, `"trigger":"waiting_slice"`) && q.unlabelled() == 0,
 		fmt.Sprintf("%d cognition rows, %d not recorded under %s", len(q.events("cognition")), q.unlabelled(), q.host))
 
 	q.hook("prompt", map[string]any{"prompt": "carry on as far as you can"})
@@ -290,7 +290,7 @@ func (q *qualifyRun) run() {
 		q.check("a named outside blocker is allowed to stop (E14-14)", !strings.Contains(out, "\"block\"") && strings.Contains(shown, "state: blocked"), "stop -> "+out+" | "+shown)
 		_ = q.write("src/a.go", "package src\n\nvar blocked = 2\n")
 		out = q.hook("stop", map[string]any{"last_assistant_message": "Done."})
-		q.check("a change made after the blocker was named ends the turn with the open criterion shown", strings.Contains(out, "Unproven criteria") && !strings.Contains(out, "\"block\""), "stop -> "+out)
+		q.check("a change made after the blocker was named does not hold the turn", !strings.Contains(out, "\"block\""), "stop -> "+out)
 	}
 
 	empty, err := os.MkdirTemp("", "legion-qualify-empty-")

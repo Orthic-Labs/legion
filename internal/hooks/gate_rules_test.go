@@ -93,7 +93,7 @@ func TestGateProtectsLegionStateFromWrites(t *testing.T) {
 	proj := t.TempDir()
 	hgExpectGate(t, proj, "echo x > .legion/state/a.json", "deny", "protected")
 	hgExpectGate(t, proj, "cp x .legion/config.json", "deny", "protected")
-	hgExpectGate(t, proj, "sed -i s/a/b/ .env", "deny", "protected")
+	hgExpectGate(t, proj, "sed -i s/a/b/ .env", "", "")
 	hgExpectGate(t, proj, "cat .legion/state/a.json", "", "")
 	hgExpectGate(t, proj, "git status", "", "")
 }
@@ -139,13 +139,14 @@ func TestGateStillProtectsLegionWhenARedirectOrCompoundIsPresent(t *testing.T) {
 	}
 }
 
-func TestGateFrozenPathNamesTheOwnersRecord(t *testing.T) {
+func TestAFrozenPathIsProtectedOnEditsNotInTheShell(t *testing.T) {
 	proj := t.TempDir()
 	if err := os.WriteFile(filepath.Join(proj, "frozen-paths.json"), []byte(`{"frozen":[{"path":"gen/*","why":"it is generated"}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := hgExpectGate(t, proj, "echo x > gen/a.go", "deny", "frozen_path")
-	if !strings.Contains(got.Reason, "frozen-authorisations.json") {
+	hgExpectGate(t, proj, "echo x > gen/a.go", "", "")
+	got := hgGuardRun(t, nil, hgEditEnv(proj, "write", "Write", map[string]any{"file_path": filepath.Join(proj, "gen", "a.go"), "content": "x"}))
+	if got.Decision != "deny" || got.Code != "frozen_path" || !strings.Contains(got.Reason, "frozen-authorisations.json") {
 		t.Fatalf("reason must name the authorisation record: %q", got.Reason)
 	}
 }
