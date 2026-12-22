@@ -126,6 +126,13 @@ func followLinks(path string) string {
 	return at
 }
 
+// danglingLink reports a link whose target is gone: it still names its family.
+func danglingLink(path string) bool {
+	_, linkErr := os.Lstat(path)
+	_, targetErr := os.Stat(path)
+	return linkErr == nil && os.IsNotExist(targetErr)
+}
+
 // packageProgram uses one readable current pointer or one versioned package
 // family. Filesystem timestamps and versions cannot identify the active family.
 func packageProgram(root string) (string, error) {
@@ -142,8 +149,9 @@ func packageProgram(root string) (string, error) {
 		if !family.IsDir() {
 			continue
 		}
-		p := filepath.Join(root, family.Name(), "current", "bin", "codex.exe")
-		if _, err := os.Stat(p); os.IsNotExist(err) {
+		link := filepath.Join(root, family.Name(), "current")
+		p := filepath.Join(link, "bin", "codex.exe")
+		if _, err := os.Stat(p); os.IsNotExist(err) && !danglingLink(link) {
 			continue
 		}
 		if currentFamily != "" {

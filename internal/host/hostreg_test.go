@@ -876,6 +876,23 @@ func TestAProgramIsReachedByReadingItsLinks(t *testing.T) {
 	}
 }
 
+func TestACurrentWhoseReleaseIsGoneStillNamesItsFamily(t *testing.T) {
+	f := newHostFixture(t)
+	packages := filepath.Join(f.home, ".codex", "packages")
+	release := filepath.Join(packages, "standalone", "releases", "0.179.0-x86_64-pc-windows-msvc", "bin", "codex.exe")
+	writeFixtureFile(t, release, "")
+	if err := os.Symlink(filepath.Join("releases", "0.178.0"), filepath.Join(packages, "standalone", "current")); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	if got := stateOf(t, "codex", f); got.Binary != release {
+		t.Fatalf("binary = %q (%s), want the family's newest release %q", got.Binary, got.Reason, release)
+	}
+	writeFixtureFile(t, filepath.Join(packages, "app-server-daemon", "current", "bin", "codex.exe"), "")
+	if got := stateOf(t, "codex", f); got.Binary != "" || got.State != StateUnreadable {
+		t.Fatalf("another family was taken instead: %+v", got)
+	}
+}
+
 func TestCodexProgramSelection(t *testing.T) {
 	const (
 		legacy       = "AppData/Local/OpenAI/Codex/bin/codex.exe"
