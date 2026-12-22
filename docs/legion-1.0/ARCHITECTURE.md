@@ -225,6 +225,8 @@ Skill selection is not Legion's: Arcane reports the task's conditions and Membra
 
 ### Event-driven procedures
 
+Owner decisions L6 to L9 (C04 22D, 22 December 2026) hold over this section: the host's settings own permissions, and nothing automatic computes depth, rungs, criteria or lifecycle. The rows for `bash_gate`, `run_halt` and depth below describe the old behaviour until that change is built.
+
 | Event | Procedure | Where |
 | --- | --- | --- |
 | Build or test fails | Classify from the saved log; debug method injected; no rerun until something relevant changed | loop_guard, router |
@@ -314,6 +316,8 @@ These are the session-start rules (≤ 1.2 KB):
 ---
 
 ## 8. Guard: the hook engine
+
+Owner decisions L6 to L9 (C04 22D, 22 December 2026) hold over this section: the host's settings own permissions, and nothing automatic computes depth, rungs, criteria or lifecycle. The shell refusals and admission rules below describe the old behaviour until that change is built.
 
 One dispatcher, `legion hook <harness> <event>` (`cmd/lg-hook`; the Python `core/hooks/run.py` was retired on 18 December 2026), normalizes payloads (C04), runs the modules registered for
 the event in a fixed order, and renders the harness's format. Modules are **mandatory** (bash_gate, edit_guard,

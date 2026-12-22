@@ -4,7 +4,8 @@
 Legion provides shared routing, execution, and independent semantic validation as an installable package.
 
 ## Canonical sources
-- Precedence: `docs/LEGION-CANONICAL-SSOT.md` > `AGENTS.md` > `roster/<role>/*` & `docs/legion-1.0/ARCHITECTURE.md` > `skills/<name>/SKILL.md` and the pinned skill library > generated projections. Where the SSOT and the 1.0.1 architecture differ, the architecture governs.
+- Precedence: `docs/LEGION-CANONICAL-SSOT.md` > `AGENTS.md` > `roster/<role>/*` & `docs/legion-1.0/ARCHITECTURE.md` > `skills/<name>/SKILL.md` and the pinned skill library > generated projections. Where the SSOT and the 1.0.1 architecture differ, the architecture governs, except on anything Adrian has decided: his recorded decisions stand above every document here.
+- Read the Legion rows (L1 onward) of `orthic/OWNER-DECISIONS.md` in the workspace before you advise on, design, port or rebuild anything here. Never offer a decided point as an open choice. A document or code that contradicts a decision is a defect to fix.
 - Read `docs/legion-1.0/ARCHITECTURE.md` for system architecture, routing (section 7) and ownership boundaries. Read `docs/LEGION-CANONICAL-SSOT.md` for the global invariants it still carries.
 - Read `roster/legion/DOCTRINE.md` for the lead's routing reference.
 - Read `roster/<role>/SOUL.md` and `roster/<role>/DOCTRINE.md` for role identity, authority, trigger boundary and method. Oracle's Completion Validation method is in `roster/oracle/DOCTRINE.md`; Sage's in `roster/sage/DOCTRINE.md`; Alchemist's in `roster/alchemist/DOCTRINE.md`.
@@ -17,6 +18,8 @@ Legion provides shared routing, execution, and independent semantic validation a
 - `.gate.toml` is the gate's step list for this repository: its Class A checks, the Go build and the tests of the Go workspace. A check added to CI or to this file is added to the other.
 
 ## Locked invariants
+- Permissions belong to the harness (`settings.json`, `config.toml`). Legion hooks add no allow, deny or ask rule for shell commands, and nothing automatic computes depth, rungs, criteria or lifecycle (L6 to L9; C04 22D). Adding one back needs Adrian's own words, quoted in `OWNER-DECISIONS.md` first.
+- Quote Adrian's words when you record a decision as his. Mark everything else as an agent's reading.
 - Use Oracle for any independent review or verification of work Legion did not produce itself; never for its own fix. Routine replies & read-only answers need no Oracle.
 - Keep Completion Validation read-only, semantic, source-first, and free of test reruns or review artifacts.
 - Reconstruct scope from raw user requests rather than implementer summaries.

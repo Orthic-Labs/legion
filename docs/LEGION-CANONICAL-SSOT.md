@@ -323,7 +323,10 @@ Cross-boundary invariants:
   separate enforcer process is part of the package.
 - The Guard may deliver Arcane-owned cognitive policy through a host lifecycle surface such as
   the Stop event, but it never becomes the owner or enforcer of that cognitive policy.
-- The Guard decides only Stop, not tool calls or semantic capability labels. Enforcement failures fail
+- Owner decision (3 November 2026, repeated 18 and 22 December 2026; L6 in `orthic/OWNER-DECISIONS.md`): the host's
+  own settings own permissions. No later document overrides this; the 1.0.1 rebuild did so by mistake.
+- The Guard decides only Stop, not tool calls or semantic capability labels. The exceptions are edits to Legion's own
+  state, frozen files, weakened tests and a worker's scope (L9), and writes while the gate runs in a folder (OD-20). Enforcement failures fail
   closed; mandatory authorization/security gates may never silently no-op; blocking surfaces are
   minimal and effect-scoped; gates must be earnable.
 
