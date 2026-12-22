@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/state"
 )
 
 // gitRun runs git in dir. It returns stdout (raw bytes as a string), the exit
@@ -47,6 +49,9 @@ func gitRun(dir string, timeout time.Duration, input []byte, args []string) (str
 // returns "" when git cannot run or exits non-zero (lg._git and store.git_run).
 // A zero timeout means no timeout.
 func Git(dir string, timeout time.Duration, args ...string) string {
+	if out, ok := state.RepoFact(context.Background(), dir, args); ok {
+		return out
+	}
 	out, _, code, started := gitRun(dir, timeout, nil, args)
 	if !started || code != 0 {
 		return ""
@@ -140,15 +145,8 @@ func HeadSha(proj string) string {
 // (lg._base_branch). It asks git where origin/HEAD points, then tries the
 // usual candidates, and falls back to "HEAD".
 func BaseBranch(proj string) string {
-	if ref := strings.TrimSpace(Git(proj, 5*time.Second, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")); ref != "" {
-		return strings.ReplaceAll(ref, "refs/remotes/", "")
-	}
-	for _, cand := range []string{"origin/main", "origin/master", "main", "master"} {
-		if strings.TrimSpace(Git(proj, 5*time.Second, "rev-parse", "--verify", "--quiet", cand)) != "" {
-			return cand
-		}
-	}
-	return "HEAD"
+	refs := state.BaseRefs(func(args ...string) string { return Git(proj, 5*time.Second, args...) })
+	return append(refs, "HEAD")[0]
 }
 
 // MergeBase returns the merge base of the base branch and HEAD, or HEAD when

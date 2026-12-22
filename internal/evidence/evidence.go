@@ -157,7 +157,8 @@ func EvaluateTask(env ladder.Env, proj string, cfg map[string]any, st *lifecycle
 }
 
 // ApplyOutcome moves the task along the lifecycle toward target and returns
-// the state it reached and a note when it could not.
+// the state it reached and a note when it could not. A check that passes or
+// fails reopens a failed or blocked task, since no hook does (C04 22D-2).
 func ApplyOutcome(st *lifecycle.Store, task *lifecycle.Task, target, why string, evidenceID *int64) (string, string, error) {
 	tid := task.ID
 	cur, err := st.StateOf(tid)
@@ -168,7 +169,16 @@ func ApplyOutcome(st *lifecycle.Store, task *lifecycle.Task, target, why string,
 	opts := lifecycle.TransitionOpts{EvidenceID: evidenceID}
 	err = st.Tx(func() error {
 		switch cur {
-		case "blocked", "halted", "complete", "failed":
+		case "failed", "blocked":
+			if cur == "blocked" && target == "active" { // nothing was decided: the blocker stands
+				note = "state blocked is left by a check that passes or fails"
+				return nil
+			}
+			if _, err := st.Transition(tid, "active", "verified again", opts); err != nil {
+				return err
+			}
+			cur = "active"
+		case "halted", "complete":
 			note = "state " + cur + " is left by its own transition"
 			return nil
 		}
@@ -371,54 +381,6 @@ func ReadStatus(env ladder.Env, proj string, cfg map[string]any, st *lifecycle.S
 		}
 	}
 	return out, nil
-}
-
-// RelevantEdit reports whether an edit to paths could change a result.
-func RelevantEdit(env ladder.Env, proj string, cfg map[string]any, paths []string, tree string) bool {
-	ignore := ladder.IgnoreList(cfg)
-	if tree == "" {
-		tree = env.WorktreeTree(proj, ignore)
-	}
-	for _, path := range paths {
-		p := ladder.Slash(path)
-		if strings.HasPrefix(p, ladder.StateDir+"/") || ladder.Ignored(p, ignore) {
-			continue
-		}
-		aff := env.Affected([]string{p}, tree, proj)
-		if status, _ := aff["status"].(string); status == "ok" {
-			inputs, _ := state.AsStrings(aff["inputs"])
-			if contains(inputs, p) {
-				return true
-			}
-		} else {
-			return true
-		}
-	}
-	return false
-}
-
-// ReopenFrom are the states an edit reopens.
-var ReopenFrom = []string{"implemented", "verifying", "awaiting-run", "verified", "pending-acceptance", "blocked", "failed"}
-
-// InvalidateOnEdit reopens the active task after a relevant edit and returns
-// the state it left ("" when nothing changed). The store's writer must be
-// post_tool.
-func InvalidateOnEdit(env ladder.Env, st *lifecycle.Store, proj string, cfg map[string]any, paths []string) (string, error) {
-	task, err := st.ActiveTask()
-	if err != nil || task == nil {
-		return "", err
-	}
-	cur, err := st.StateOf(task.ID)
-	if err != nil || !contains(ReopenFrom, cur) {
-		return "", err
-	}
-	if !RelevantEdit(env, proj, cfg, paths, "") {
-		return "", nil
-	}
-	if _, err := st.Transition(task.ID, "active", "relevant edit", lifecycle.TransitionOpts{}); err != nil {
-		return "", err
-	}
-	return cur, nil
 }
 
 // NewIntent records the intent to run a build or test (a run_records row).

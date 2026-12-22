@@ -8,11 +8,6 @@ import (
 	"strings"
 )
 
-var liveStopNoReopenStates = map[string]bool{
-	"verified": true, "complete": true, "pending-acceptance": true,
-	"blocked": true, "halted": true, "awaiting-run": true,
-}
-
 // arbitrateLiveStop applies the stop re-entry and blocked-condition rules. A
 // turn is reopened at most once, and only for a recorded finding.
 func arbitrateLiveStop(ctx context.Context, db *sql.DB, env Envelope, results []StopResult) (HookResult, error) {
@@ -27,10 +22,9 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 		return HookResult{}, err
 	}
 	warning := stopVerificationWarning(results)
-	// stop_arbiter.py: no second reopen in one human turn, and no reopen while
-	// the lifecycle is already in a state that holds the stop.
-	reopened, state := liveArbiterFacts(ctx, db, env.Session)
-	if env.StopReentry || reopened >= 1 || liveStopNoReopenStates[state] {
+	// No second reopen in one human turn.
+	reopened := liveTurnReopened(ctx, db, env.Session)
+	if env.StopReentry || reopened >= 1 {
 		if reopened >= 1 && db != nil {
 			var reasons []string
 			for _, result := range results {
@@ -39,7 +33,7 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 				}
 			}
 			if len(reasons) > 0 {
-				payload, _ := json.Marshal(map[string]any{"state": state, "reasons": reasons})
+				payload, _ := json.Marshal(map[string]any{"reasons": reasons})
 				_, _ = db.ExecContext(ctx, "INSERT INTO events (ts, kind, session, harness, task_id, data_json) VALUES (strftime('%s','now'), 'stop_unverified', ?, ?, NULL, ?)", env.Session, env.Host, string(payload))
 			}
 		}
@@ -96,22 +90,13 @@ func blockedStopConditions(env Envelope) map[string]bool {
 	return blocked
 }
 
-// liveArbiterFacts reads what stop_arbiter._read reads: how many times this
-// human turn was already reopened and the active task's lifecycle state. A
-// missing store or row reads as zero and no state.
-func liveArbiterFacts(ctx context.Context, db *sql.DB, session string) (reopened int64, state string) {
-	if db == nil {
-		return 0, ""
-	}
-	if session != "" {
+// liveTurnReopened is how many times this human turn was already reopened. A
+// missing store or row reads as zero.
+func liveTurnReopened(ctx context.Context, db *sql.DB, session string) (reopened int64) {
+	if db != nil && session != "" {
 		_ = db.QueryRowContext(ctx, `SELECT COALESCE(reopened, 0) FROM turns WHERE session = ? ORDER BY turn DESC LIMIT 1`, session).Scan(&reopened)
 	}
-	var s sql.NullString
-	_ = db.QueryRowContext(ctx, `SELECT l.to_state FROM tasks t LEFT JOIN lifecycle_now l ON l.task_id = t.id WHERE t.active = 1 AND t.status = 'open' LIMIT 1`).Scan(&s)
-	if s.Valid {
-		state = s.String
-	}
-	return reopened, state
+	return reopened
 }
 
 func truncateRunes(s string, n int) string {

@@ -141,7 +141,8 @@ what to do when one looks missing.
 
 Before starting: `release/version.json` holds the new version, `docs/CHANGELOG.md` has its entry, the
 commit is on `main` at `origin/main` with a clean tree, and `gate build . --workspace root` passes for
-it. The gate stores `bin/xtask` for that commit; `gate stored . --to build` prints its folder. Below,
+it, on the Mac and on the Dell. The gate reuses the pass of a package nothing changed in, so also run every test
+once on each: `go test -count=1 ./cmd/... ./internal/...`. The gate stores `bin/xtask` for that commit; `gate stored . --to build` prints its folder. Below,
 `xtask` is that program, `$R` is a new empty folder under `/Volumes/D/scratch`, and `$V` is the version.
 Run every step from a clean worktree of the commit (`git worktree add --detach $R/src <commit>`), never
 from the primary checkout: the assembler reads the working tree, and a stale untracked folder under

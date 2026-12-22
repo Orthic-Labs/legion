@@ -58,6 +58,13 @@ func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 			st.Binary = p
 		}
 	}
+	for _, place := range spec.BinaryPlaces {
+		if p := hostPath(env.Home, place); st.Binary == "" {
+			if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() {
+				st.Binary = p
+			}
+		}
+	}
 	configPresent := false
 	for _, d := range spec.ConfigDirs {
 		if info, err := os.Stat(env.ConfigPath(d)); err == nil && info.IsDir() {

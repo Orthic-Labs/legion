@@ -477,7 +477,13 @@ func assembleFlattenLibrary(library, skills string) error {
 				continue
 			}
 			target := filepath.Join(skills, m.Name())
-			if _, err := os.Lstat(target); err == nil {
+			// A folder without SKILL.md is no skill: a checkout keeps the empty
+			// folders of a skill that moved to the library.
+			if _, err := os.Lstat(filepath.Join(target, "SKILL.md")); os.IsNotExist(err) {
+				if err := os.RemoveAll(target); err != nil {
+					return err
+				}
+			} else {
 				return fmt.Errorf("assemble: skill name collision: library skill %s/%s has the name of a skill already in the release; rename one", d.Name(), m.Name())
 			}
 			if err := assembleCopyTree(filepath.Join(domainDir, m.Name()), target, assembleDefaultFilter()); err != nil {
@@ -742,7 +748,9 @@ func assemblePluginSkills(repo, plugin string) error {
 	commands := map[string]bool{}
 	if existing, err := os.ReadDir(skills); err == nil {
 		for _, e := range existing {
-			commands[e.Name()] = true
+			if _, err := os.Lstat(filepath.Join(skills, e.Name(), "SKILL.md")); err == nil {
+				commands[e.Name()] = true
+			}
 		}
 	}
 	sources, err := assembleLibrarySources(library)

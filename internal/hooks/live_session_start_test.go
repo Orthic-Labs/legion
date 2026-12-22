@@ -27,7 +27,7 @@ func TestSessionStartOutsideAGitRepository(t *testing.T) {
 	dir := t.TempDir()
 	text := sessionStartText(t, Envelope{Host: HostClaude, ProjectRoot: dir}, DefaultHookConfig())
 	for _, want := range []string{
-		"[legion] " + filepath.Base(dir) + " (not a git repo: the stop gate and diff checks are off)",
+		"[legion] " + filepath.Base(dir) + " (not a git repo: the diff checks at the end of a turn are off)",
 		"decision model: off (rules only)",
 		"rules: (1) Smallest diff that solves it;",
 		"(7) Pre-digested tools beat raw output",
@@ -53,14 +53,18 @@ func TestSessionStartInARepository(t *testing.T) {
 	text := sessionStartText(t, Envelope{Host: HostCodex, ProjectRoot: repo, Source: "compact"}, DefaultHookConfig())
 	for _, want := range []string{
 		"[legion] " + filepath.Base(repo) + " @ ",
-		" lifecycle=none evidence=unverified",
+		" dirty=",
 		"latest handoff: .legion/handoff/next.md (read it first if continuing)",
 		"context was just compacted: re-read the plan and the latest handoff before continuing.",
 		"legion tools: ",
-		"gate.rules: a command that matches this repository's gate.rules needs the user's OK;",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	for _, gone := range []string{"lifecycle=", "evidence=", "gate.rules", "unproven"} {
+		if strings.Contains(text, gone) {
+			t.Errorf("a session start works out no %q:\n%s", gone, text)
 		}
 	}
 	if strings.Contains(text, "!! task") || strings.Contains(text, "hook error") {

@@ -3,7 +3,6 @@ package lgtask
 import (
 	"regexp"
 
-	"github.com/Orthic-Labs/legion/internal/ladder"
 	"github.com/Orthic-Labs/legion/internal/lifecycle"
 )
 
@@ -16,9 +15,6 @@ import (
 //   - `lg-task new` records the tree and HEAD the task starts from as a
 //     task_baseline event, so edits already in the working tree are not counted
 //     as the task's own churn.
-
-// metaChurnBaselineEvent must match internal/hooks/meta_churn.go.
-const metaChurnBaselineEvent = "task_baseline"
 
 var (
 	metaBugTitle     = regexp.MustCompile(`(?i)\b(bug|bugs|bugfix|fix|fixes|fixing|regression|regressions|crash|crashes|broken|defect|panic|hang|hangs|fails|failing)\b`)
@@ -60,16 +56,4 @@ func taskWarnings(task *lifecycle.Task) []string {
 		return nil
 	}
 	return taskKindWarnings(task.Title, task.Criteria)
-}
-
-// recordTaskBaseline notes the tree and HEAD a new task starts from. It is
-// best-effort: outside a git repository there is nothing to record.
-func (t *taskCmd) recordTaskBaseline(taskID string) {
-	env := t.env.ladderEnv()
-	head := env.HeadSHA(t.proj)
-	tree := env.WorktreeTree(t.proj, ladder.IgnoreList(t.cfg))
-	if head == "" && tree == "" {
-		return
-	}
-	t.st.S.AppendEvent(t.env.ctx(), metaChurnBaselineEvent, map[string]any{"tree": tree, "head": head}, t.env.session(), "", taskID)
 }

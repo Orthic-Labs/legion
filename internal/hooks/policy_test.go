@@ -3,7 +3,7 @@ package hooks
 import "testing"
 
 func TestMandatoryAndOptionalOffPolicy(t *testing.T) {
-	for _, name := range []string{"bash_gate", "edit_guard", "stop_verify", "stop_arbiter", "loop_guard", "run_halt"} {
+	for _, name := range []string{"bash_gate", "edit_guard", "stop_verify", "stop_arbiter", "loop_guard"} {
 		if !IsMandatoryModule(name) || OptionalDisabled(name, name) {
 			t.Fatalf("mandatory module policy failed for %s", name)
 		}
@@ -20,15 +20,13 @@ func TestMandatoryAndOptionalOffPolicy(t *testing.T) {
 }
 
 func TestFailureDecision(t *testing.T) {
-	for _, op := range []OperationClass{OpProtectedEdit, OpBuild, OpDestructive} {
-		if FailureDecision("pre_tool", "bash_gate", op) != DecisionDeny {
-			t.Errorf("%s must deny", op)
-		}
+	if FailureDecision("pre_tool", "edit_guard", OpProtectedEdit) != DecisionDeny {
+		t.Error("an unchecked edit of a protected file must be refused")
 	}
 	if FailureDecision("stop", "stop_verify", OpClaim) != DecisionNone || !StopFailureUnverified("stop_verify") || !StopFailureUnverified("stop_arbiter") || StopFailureUnverified("progress") {
 		t.Error("claim failure must be unverified")
 	}
-	for _, op := range []OperationClass{OpRead, OpEdit, OpClassA} {
+	for _, op := range []OperationClass{OpRead, OpEdit} {
 		if FailureDecision("pre_tool", "bash_gate", op) != DecisionAllow {
 			t.Errorf("%s must fail soft", op)
 		}
@@ -65,7 +63,7 @@ func TestCoreAndOptionalBoundaries(t *testing.T) {
 	if OptionalDisabled("", ",") || OptionalDisabled("progress", " router ,") {
 		t.Fatal("disabled absent module")
 	}
-	if FailureDecision("post_tool", "loop_guard", OpBuild) != DecisionAllow || FailureDecision("pre_tool", "skill_records", OpBuild) != DecisionAllow {
+	if FailureDecision("post_tool", "loop_guard", OpProtectedEdit) != DecisionAllow || FailureDecision("pre_tool", "skill_records", OpProtectedEdit) != DecisionAllow {
 		t.Fatal("unexpected refusal")
 	}
 }

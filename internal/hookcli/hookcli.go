@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/hooks"
+	"github.com/Orthic-Labs/legion/internal/state"
 	"modernc.org/sqlite"
 )
 
@@ -76,9 +76,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		*common = filepath.Clean(*common)
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	started := time.Now()
+	signals, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	ctx, cancel := context.WithTimeout(ctx, *timeout)
+	ctx, cancel := context.WithDeadline(signals, started.Add(hooks.HostLimit(fs.Arg(0), fs.Arg(1), nil, *timeout)))
 	defer cancel()
 	// A host reports its own working directory (agy runs hooks in the plugin
 	// directory), so the project comes from the payload unless --project says
@@ -87,13 +88,17 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		stdin = nil
 	}
 	projectUnavailable := false
-	if !explicitProject && stdin != nil {
+	if stdin != nil {
 		raw, readErr := hooks.ReadHostInput(ctx, stdin)
 		if readErr != nil {
 			stdin = failedReader{readErr}
 		} else {
 			stdin = bytes.NewReader(raw)
-			if cwd := hooks.PayloadCwd(fs.Arg(0), raw); cwd != "" {
+			// The limit is the one of the call just read, still counted from the start.
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithDeadline(signals, started.Add(hooks.HostLimit(fs.Arg(0), fs.Arg(1), raw, *timeout)))
+			defer cancel()
+			if cwd := hooks.PayloadCwd(fs.Arg(0), raw); !explicitProject && cwd != "" {
 				native := filepath.FromSlash(cwd)
 				if !filepath.IsAbs(native) {
 					// The host named a directory that is not a path on this
@@ -114,9 +119,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// modernc's driver is pure Go and its zero-value driver has no optional
 	// registrations; this keeps one process per request and no global state.
 	if *common == "" && *project != "" {
-		cmd := exec.CommandContext(ctx, "git", "-C", *project, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir")
-		if raw, e := cmd.Output(); e == nil {
-			paths := strings.Split(strings.TrimRight(string(raw), "\r\n"), "\n")
+		if raw, ok := state.RepoFact(ctx, *project, []string{"rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"}); ok {
+			paths := strings.Split(strings.TrimRight(raw, "\r\n"), "\n")
 			if len(paths) == 2 && filepath.IsAbs(paths[0]) && filepath.IsAbs(paths[1]) {
 				*project = filepath.Clean(strings.TrimSuffix(paths[0], "\r"))
 				*common = filepath.Clean(paths[1])

@@ -104,3 +104,16 @@ func TestMachinePluginSourceReadsLegionsOwnEntry(t *testing.T) {
 		t.Fatalf("another plugin's folder was taken for Legion's: %q", got)
 	}
 }
+
+func TestTheHelpersReportIsTheResultOfAnUpdate(t *testing.T) {
+	handed := `{"status": "handed-off", "root": "r", "steps": [{"name": "handoff", "status": "ok"}]}` + "\n"
+	if got := machineLastReport(handed); got.registered() {
+		t.Fatalf("a hand-over alone was read as an install: %+v", got)
+	}
+	if got := machineLastReport(handed + `{"status": "failed", "root": "r"}`); got.registered() || len(got.Steps) != 0 {
+		t.Fatalf("a failed helper was read as an install: %+v", got)
+	}
+	if got := machineLastReport(handed + `{"status": "applied", "root": "r"}`); !got.registered() || got.Root != "r" {
+		t.Fatalf("the helper's result was not read: %+v", got)
+	}
+}

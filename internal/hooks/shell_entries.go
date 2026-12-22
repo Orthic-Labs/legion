@@ -39,11 +39,31 @@ var (
 	hgEncoded       = regexp.MustCompile("(?i)\\b(?:powershell|pwsh)(?:\\.exe)?\\b[^|;&\\n]*?\\s-(?:e|ec|enc|encodedcommand)\\s+['\"]?([A-Za-z0-9+/=]+)")
 )
 
-var hgWrappers = map[string]bool{"env": true, "time": true, "nohup": true, "command": true, "exec": true, "sudo": true, "nice": true, "xargs": true, "timeout": true, "gtimeout": true, "doas": true, "ionice": true, "setsid": true}
+var hgWrappers = map[string]bool{"env": true, "time": true, "nohup": true, "command": true, "exec": true, "sudo": true, "nice": true, "xargs": true, "timeout": true, "gtimeout": true, "doas": true, "ionice": true, "setsid": true, "stdbuf": true}
 var hgShellWords = map[string]bool{"sh": true, "bash": true, "zsh": true, "cmd": true, "powershell": true, "pwsh": true}
 var hgScriptRunners = map[string]bool{"sh": true, "bash": true, "zsh": true}
 
 const hgMaxNest = 3
+
+// hgShellLead are the words of the shell's own syntax that stand before a
+// command: what follows is the command. hgShellList are those that stand before
+// a list of values, which is data; the commands of a loop follow its do.
+var hgShellLead = hgSet("if", "then", "else", "elif", "do", "while", "until", "!")
+var hgShellList = hgSet("for", "case", "select")
+
+// hgRedirSource is what may stand before > as part of the redirection: a file
+// number, & and an earlier >. Any other word ends there (a.json>b.json).
+var hgRedirSource = regexp.MustCompile(`^(?:\d*|&)>*$`)
+
+// hgInputSource is the same for <. hgInput is a word that is an input
+// redirection or a here-document's mark, and hgInputOnly one whose file or
+// marker is the next word. A command reads that file and does not write it.
+var (
+	hgInputSource = regexp.MustCompile(`^\d*<*$`)
+	hgInput       = regexp.MustCompile(`^\d*<`)
+	hgInputOnly   = regexp.MustCompile(`^\d*<<?-?$`)
+	hgRedirBoth   = regexp.MustCompile(`^\d*>&$`)
+)
 
 // hgWrapperValueFlags are the options of each wrapper that take the next word as
 // their value: `nice -n 10 legion` runs legion, not a program called 10.
@@ -55,6 +75,7 @@ var hgWrapperValueFlags = map[string]map[string]bool{
 	"time":    hgSet("-f", "-o", "--format", "--output"),
 	"sudo":    hgSet("-u", "-g", "-C", "-h", "-p", "-r", "-t", "-D", "-U", "-T", "--user", "--group", "--host", "--prompt", "--role", "--type", "--chdir", "--other-user", "--command-timeout", "--close-from"),
 	"doas":    hgSet("-u", "-C"),
+	"stdbuf":  hgSet("-i", "-o", "-e", "--input", "--output", "--error"),
 	"ionice":  hgSet("-c", "-n", "-p", "-P", "-u"),
 	"xargs":   hgSet("-n", "-I", "-L", "-P", "-s", "-d", "-E", "-a", "--max-args", "--max-procs", "--max-lines", "--max-chars", "--delimiter", "--arg-file", "--eof"),
 }
@@ -112,16 +133,26 @@ var hgLegionNamed = regexp.MustCompile(`(?i)(^|[^a-z0-9_])legion([^a-z0-9_-]|$)`
 // pair, a ${...}, or a variable called legion): `$HOME/.legion/bin/tool` is a
 // path to a program of its own and is left alone.
 func hgDynamicLegion(w hgWord, exe string) bool {
+	return hgDynamic(w, exe, hgLegionVar, hgLegionNamed)
+}
+
+// hgDynamic is hgDynamicLegion for any program: variable is a variable of its
+// name, and named finds that name in a substitution's text.
+func hgDynamic(w hgWord, exe string, variable, named *regexp.Regexp) bool {
 	v := w.value
 	whole := exe == "" ||
 		strings.HasPrefix(v, "$(") && strings.HasSuffix(v, ")") ||
 		strings.HasPrefix(v, "${") && strings.HasSuffix(v, "}") ||
 		strings.HasPrefix(v, "`") && strings.HasSuffix(v, "`") && len(v) > 1 ||
-		hgLegionVar.MatchString(v)
-	return whole && hgLegionNamed.MatchString(w.dyn+" "+v)
+		variable.MatchString(v)
+	return whole && (variable.MatchString(v) || named.MatchString(w.dyn+" "+v))
 }
 
-var hgLegionVar = regexp.MustCompile(`(?i)^\$\{?legion\}?$`)
+var (
+	hgLegionVar = regexp.MustCompile(`(?i)^\$\{?legion\}?$`)
+	hgGitVar    = regexp.MustCompile(`(?i)^\$\{?git(_?(bin|cmd|exe|path))?\}?$`)
+	hgGitNamed  = regexp.MustCompile(`(?i)(^|[^a-z0-9_])git([^a-z0-9_-]|$)`)
+)
 
 // ParseShellEntries ports checks.parse_shell: heredoc bodies are removed,
 // comments dropped, the text split at command separators, wrappers and
@@ -232,7 +263,17 @@ func hgLex(text string) hgLexed {
 	i := 0
 	for i < n {
 		c := text[i]
+		if in && (c == '>' && rebuilt.String() != "=" || c == '&' && i+1 < n && text[i+1] == '>') && !hgRedirSource.MatchString(rebuilt.String()) {
+			endWord()
+		}
+		if in && c == '<' && !hgInputSource.MatchString(rebuilt.String()) {
+			endWord()
+		}
 		switch {
+		case c == '|' && in && text[i-1] == '>' && hgRedirSource.MatchString(rebuilt.String()):
+			emit("|") // >| writes over a file, whatever noclobber says
+			rebuilt.WriteByte(c)
+			value.WriteByte(c)
 		case c == ' ' || c == '\t' || c == '\r':
 			endWord()
 			emit(" ")
@@ -401,6 +442,18 @@ func hgPullRedirects(words []hgWord) (kept []hgWord, targets []string) {
 	i := 0
 	for i < len(words) {
 		w := words[i]
+		if hgInput.MatchString(w.rebuilt) {
+			i++
+			if hgInputOnly.MatchString(w.rebuilt) && i < len(words) && !hgRedirStart.MatchString(words[i].rebuilt) && !hgInput.MatchString(words[i].rebuilt) {
+				i++
+			}
+			continue
+		}
+		if hgRedirBoth.MatchString(w.rebuilt) && i+1 < len(words) {
+			targets = append(targets, words[i+1].value)
+			i += 2
+			continue
+		}
 		if hgFDDup.MatchString(w.rebuilt) {
 			i++
 			continue
@@ -416,7 +469,7 @@ func hgPullRedirects(words []hgWord) (kept []hgWord, targets []string) {
 		}
 		if strings.Contains(w.rebuilt, ">") && !strings.HasPrefix(w.value, "=") && hgRedirStart.MatchString(w.value) {
 			if m := hgRedirAttached.FindStringSubmatch(w.value); m != nil {
-				targets = append(targets, m[1])
+				targets = append(targets, strings.TrimPrefix(m[1], "&"))
 				i++
 				continue
 			}
@@ -435,8 +488,10 @@ func hgParseShell(text string, depth int) []ShellEntry {
 		i := 0
 		for i < len(words) {
 			name := strings.ToLower(hgExeName(words[i].value))
-			if hgAssign.MatchString(words[i].rebuilt) {
+			if hgAssign.MatchString(words[i].rebuilt) || hgShellLead[words[i].rebuilt] {
 				i++
+			} else if hgShellList[words[i].rebuilt] || i+1 < len(words) && strings.HasPrefix(words[i].rebuilt, "$") && words[i+1].rebuilt == "in" {
+				i = len(words)
 			} else if hgWrappers[name] {
 				var split string
 				i, split = hgSkipWrapper(name, words, i+1)
@@ -464,6 +519,8 @@ func hgParseShell(text string, depth int) []ShellEntry {
 			// $(command -v legion), `which legion`, "${LEGION:-legion}": the word is
 			// computed, and what it computes is legion.
 			exe, first = "legion", "legion"
+		} else if hgDynamic(words[i], exe, hgGitVar, hgGitNamed) {
+			exe, first = "git", "git"
 		}
 		parts := []string{hgExeSuffix.ReplaceAllString(first, "")}
 		argv := make([]string, 0, len(rest))
@@ -529,14 +586,4 @@ func hgDecodeEncoded(blob string) (string, bool) {
 		}
 	}
 	return string(utf16.Decode(units)), true
-}
-
-// hgUndecodableEncoded ports checks.undecodable_encoded.
-func hgUndecodableEncoded(text string) bool {
-	for _, m := range hgEncoded.FindAllStringSubmatch(text, -1) {
-		if _, ok := hgDecodeEncoded(m[1]); !ok {
-			return true
-		}
-	}
-	return false
 }

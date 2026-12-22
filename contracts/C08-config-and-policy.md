@@ -120,7 +120,7 @@ Built-in `budget.expensive`, from `bash_gate.DEFAULT_EXPENSIVE` with `tl-verify`
 | `router.use_model` | boolean | `false` | Tier 1 (C07-R05). Tightloop's default was `true` (defined here) |
 | `router.shadow` | boolean | `true` | Tier 1 logs and does not act (defined here) |
 | `router.min_p` | number | `0.70` | |
-| `ports.orders`, `ports.named_skill`, `ports.progress`, `ports.designer`, `ports.skill_records` | boolean | `true` | Enable the module of that name |
+| `ports.orders`, `ports.named_skill`, `ports.progress`, `ports.designer`, `ports.skill_records` | boolean | `true` | No effect: nothing reads them, and the named-skill module is gone (amendment of 22 December 2026) |
 | `ports.orders_budget_bytes` | integer | `4096` | The order budget (C12). Past it, a warning, never a cut |
 | `squeeze.enabled` | boolean | `true` | |
 | `squeeze.max_chars`, `squeeze.head`, `squeeze.tail` | integer | `6000`, `25`, `60` | |
@@ -358,3 +358,9 @@ Adrian reviewed head `b24b0073` (pull request 182) on 15 December 2026 and found
 - Whether the exclusion of `gate preflight` from run submissions matches how the gate and the broker treat a static check. It follows Adrian's standing order that Class A checks may always run; the gate contract was not run.
 - Blueprint rev 2.1: `conditions.source` and the `blueprint.command` resolution are defined here. The pack names `membrane blueprint` and `pulse blueprint` commands, not a conditions endpoint or a mode switch.
 - Nothing was run.
+
+## Amendment of 22 December 2026: settings without effect
+
+Follows owner decisions L6 to L9 (C04 22D). `gate.rules`, `gate.protected_branches`, `gate.raw_build_owner`, `run_halt.scope`, `run_halt.enforced_by` and `run_halt.submit` are accepted and decide nothing, so an existing configuration still loads. C08-R08 and C08-R16 no longer apply. `legion doctor` warns for each file that sets one: the rule belongs in the host's own permission settings (`settings.json`, `config.toml`). `gate.enabled`, `gate.require_verified_delivery` and `gate.secret_scan_on_commit` still govern git's own hooks.
+
+The same holds for settings of parts that are gone or that the Go port never read: `gate.use_model`, `gate.deny_p`, `gate.ask_p`, `stop_verify.require_full`, `stop_verify.require_commands`, `budget.turn_calls`, `budget.dedupe`, `budget.dedupe_ttl_h`, `budget.dedupe_inputs`, `loops.repeat_n`, `loops.window`, `loops.hard_stop_after`, `ports.*`, `screen.flag_p`, `conditions.source` and `land.health_cmd`. They load and change nothing, and `legion doctor` says so. A test compares that list with the code.

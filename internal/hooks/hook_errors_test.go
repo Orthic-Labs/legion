@@ -32,7 +32,7 @@ func TestHandlerFailuresPlainErrorBecomesDispatcher(t *testing.T) {
 func TestDispatchFailureLoggingPreservesDenial(t *testing.T) {
 	lines := make(chan string, 1)
 	recorder := &FailureRecorder{Log: func(line string) error { lines <- line; return nil }}
-	response, err := Dispatch(context.Background(), DispatchRequest{Host: HostCodex, Hook: "pre_tool", Input: []byte(`{"tool_name":"Bash","tool_input":{"command":"git push"}}`)}, DispatchDependencies{Failures: recorder})
+	response, err := Dispatch(context.Background(), DispatchRequest{Host: HostClaude, Hook: "pre_tool", Input: []byte(`{"tool_name":"Edit","tool_input":{"file_path":".legion/config.json","old_string":"a","new_string":"b"}}`)}, DispatchDependencies{Failures: recorder})
 	if err == nil || response.Result.Decision != "deny" || response.Output == "" {
 		t.Fatalf("lost denial: %#v %v", response, err)
 	}
@@ -47,9 +47,12 @@ func TestDispatchFailureLoggingPreservesDenial(t *testing.T) {
 }
 
 func TestMandatoryFailureOutcomeIsIndependentOfOperationFallback(t *testing.T) {
-	for _, op := range []OperationClass{OpRead, OpEdit, OpClassA, OpBuild, OpProtectedEdit, OpDestructive} {
-		if got := failureOutcome("pre_tool", "bash_gate", op); got != "denied" {
+	for _, op := range []OperationClass{OpRead, OpEdit, OpProtectedEdit} {
+		if got := failureOutcome("pre_tool", "edit_guard", op); got != "denied" {
 			t.Fatalf("mandatory %s outcome %q", op, got)
+		}
+		if got := failureOutcome("pre_tool", "bash_gate", op); got != "allowed" {
+			t.Fatalf("a failed shell check refuses nothing: %s outcome %q", op, got)
 		}
 		if got := failureOutcome("pre_tool", "optional", op); got != "allowed" {
 			t.Fatalf("optional %s outcome %q", op, got)

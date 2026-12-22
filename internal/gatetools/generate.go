@@ -53,15 +53,15 @@ const (
 	genAgentBudget    = 2048
 	genCardBodyBudget = 1536
 	genSoulBudget     = 1024
-	genLibrarySource  = "bogusyogi/pulse membrane/skill-library"
+	genLibrarySource  = "Orthic-Labs/legion skill-library"
 	genLockRel        = "adapters/plugin/library.lock.json"
 	genCodexReadme    = "# Codex plugin boundary\n\n" +
 		"The Legion plugin for Codex carries the ten agent commands in `skills/` and the hooks in `core/hooks/codex.json`.\n" +
 		"It starts no server and no background process.\n\n" +
 		"Install the plugin with `legion setup install --client codex`; `legion update` keeps it current. Codex skips plugin\n" +
 		"hooks until the user trusts the current hook definition in `/hooks`, and a changed definition needs trust again.\n\n" +
-		"Codex has no `ask` answer. A command that matches this repository's gate.rules is denied, and the user grants it from their own terminal\n" +
-		"with `legion guard approve <key>`. The hook events and their matchers are in `contracts/C04-hook-protocol.md`.\n"
+		"Codex's own `config.toml` decides which shell commands run; Legion adds no rule for them.\n" +
+		"The hook events and their matchers are in `contracts/C04-hook-protocol.md`.\n"
 )
 
 // GenerateError carries the generator's error lines.
@@ -761,6 +761,9 @@ func genView(root, libraryRoot string) (*genLibraryView, error) {
 		view.version = pkg.Str("version")
 		if libraryRoot == "" {
 			view.manifest = data
+		} else {
+			// A library of its own has its own version; the plugin has the release's.
+			view.version = LibFlavorTools.ReleaseVersion(root)
 		}
 		return view, nil
 	}

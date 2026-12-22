@@ -32,8 +32,8 @@ func TestDispatchPreToolConvertsAskAfterHandlers(t *testing.T) {
 }
 
 func TestDispatchPreservesHandlerDenialAndDiagnostic(t *testing.T) {
-	response, err := Dispatch(context.Background(), DispatchRequest{Host: HostCodex, Hook: "pre_tool", Input: []byte(`{"tool_name":"Bash"}`)}, DispatchDependencies{
-		Classify: func(Envelope) (OperationClass, error) { return OpBuild, nil },
+	response, err := Dispatch(context.Background(), DispatchRequest{Host: HostCodex, Hook: "pre_tool", Input: []byte(`{"tool_name":"apply_patch"}`)}, DispatchDependencies{
+		Classify: func(Envelope) (OperationClass, error) { return OpProtectedEdit, nil },
 	})
 	if err == nil || response.Result.Decision != "deny" || !strings.Contains(response.Result.Reason, "mandatory hook module failed") || response.Output == "" {
 		t.Fatalf("diagnostic or denial lost: result=%+v output=%q err=%v", response.Result, response.Output, err)
@@ -71,7 +71,7 @@ func TestDispatchUsesResolvedProjectAndDefaultClassification(t *testing.T) {
 	if err == nil {
 		t.Fatal("missing callback failure")
 	}
-	if res.Envelope.ProjectRoot != root || res.Result.Code != "hook_failure" || res.Result.Decision != "deny" || res.Output == "" {
+	if res.Envelope.ProjectRoot != root || res.Result.Decision != "allow" || res.Output == "" {
 		t.Fatalf("unexpected fallback %+v", res)
 	}
 }

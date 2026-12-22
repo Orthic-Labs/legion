@@ -45,7 +45,7 @@ func liveSessionStart(ctx context.Context, db *sql.DB, env Envelope) (HookResult
 }
 
 // liveSessionStartCfg ports session_start.handle: the orientation lines
-// (repository, lifecycle and evidence, hook errors, hooksPath, guards, latest
+// (repository, active task, hook errors, hooksPath, guards, latest
 // handoff and plan), the decision-model line, the rules and the signer notice.
 // It never blocks a session: every read is fail-soft.
 func liveSessionStartCfg(ctx context.Context, stores liveSessionStores, env Envelope, cfg map[string]any) (HookResult, error) {
@@ -70,7 +70,7 @@ func liveSessionStartCfg(ctx context.Context, stores liveSessionStores, env Enve
 			state.ApplyRetention(ctx, stores.Repo, stores.User, 0)
 		}
 	} else {
-		lines = append(lines, fmt.Sprintf("[legion] %s (not a git repo: the stop gate and diff checks are off)", filepath.Base(proj)))
+		lines = append(lines, fmt.Sprintf("[legion] %s (not a git repo: the diff checks at the end of a turn are off)", filepath.Base(proj)))
 	}
 	if env.Host != HostClaude {
 		bin := "bin"
@@ -86,9 +86,6 @@ func liveSessionStartCfg(ctx context.Context, stores liveSessionStores, env Enve
 		lines = append(lines, line)
 	}
 	lines = append(lines, "decision model: "+liveDecisionModel(cfg))
-	if env.Host == HostCodex || env.Host == HostAgy {
-		lines = append(lines, "gate.rules: a command that matches this repository's gate.rules needs the user's OK; the user runs `legion guard approve <key>` in their own terminal, then you retry.")
-	}
 	text := strings.Join(append(lines, sessionRulesLine()), "\n")
 	if lifecycle.SignerMode(cfg) == "unsigned" {
 		text += "\n" + lifecycle.UnsignedNotice
@@ -101,28 +98,10 @@ func liveSessionRepoLines(ctx context.Context, stores liveSessionStores, lenv la
 	base := hgBaseBranch(lenv, proj)
 	counts := append(strings.Fields(lenv.Git(proj, "rev-list", "--left-right", "--count", base+"...HEAD")), "?", "?")
 	dirty := len(hgSplitLines(lenv.Git(proj, "status", "--porcelain")))
-	view := hgEvidenceView(ctx, stores.DB, lenv, proj, cfg)
-	life, depth := "none", 0
-	if view.Task != nil {
-		depth = view.Task.Depth
-		if view.State != "" {
-			life = view.State
-		}
-	}
-	if view.Task != nil || dirty > 0 {
-		depth = max(depth, hgDepthValue(lenv, cfg, lenv.ChangedPaths(proj, "HEAD"), lenv.ChangedLines(proj, "HEAD")))
-	} else {
-		depth = 0
-	}
-	required := ladder.RequiredRungs(max(depth, view.Plan.Depth), cfg, "completion", view.Plan.App, view.Plan.Legacy)
-	status := view.statusText(required)
-	lines := []string{fmt.Sprintf("[legion] %s @ %s (vs %s: +%s -%s) dirty=%d lifecycle=%s evidence=%s",
-		filepath.Base(proj), branch, base, counts[1], counts[0], dirty, life, status)}
-	if view.Task != nil && dirty > 0 && hgContains([]string{"failed", "halted", "blocked", "implemented"}, life) {
-		lines = append(lines, fmt.Sprintf("!! task %s is %s (%s). Resolve that before new work, or tell the user. `legion verify --status`.", view.Task.ID, strings.ToUpper(life), status))
-	}
-	if view.Task != nil {
-		lines = append(lines, fmt.Sprintf("active task %s: %s (%d acceptance criteria; `legion task show`)", view.Task.ID, view.Task.Title, len(view.Task.Criteria)))
+	lines := []string{fmt.Sprintf("[legion] %s @ %s (vs %s: +%s -%s) dirty=%d",
+		filepath.Base(proj), branch, base, counts[1], counts[0], dirty)}
+	if task := activeTask(ctx, stores.DB); task != nil {
+		lines = append(lines, fmt.Sprintf("active task %s: %s (`legion task show`)", task.ID, task.Title))
 	}
 	if n := liveHookErrorCount(ctx, stores.User, proj, 24); n > 0 {
 		lines = append(lines, fmt.Sprintf("!! %d Legion hook error(s) in the last 24h (hooks fail open, so those checks did not run). `legion doctor` lists them.", n))

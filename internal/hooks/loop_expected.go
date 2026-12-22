@@ -14,8 +14,6 @@ type loopFailureClass int
 const (
 	loopFailureActual loopFailureClass = iota
 	loopFailureExpected
-	loopFailurePending
-	loopFailureInfrastructure
 )
 
 func loopCommandSHA(command string) string {
@@ -57,43 +55,12 @@ func loopCriterionNote(ctx context.Context, q loopQuerier, command string, exitC
 	return ""
 }
 
-func classifyLoopFailure(ctx context.Context, q loopQuerier, session, root string, c liveLoopCall) loopFailureClass {
-	return classifyLoopFailureWith(ctx, q, session, c, func() (liveRunIdentity, error) { return readLiveRunIdentity(ctx, root) })
-}
-
-// classifyLoopFailureWith takes the run identity from the caller, so a caller
-// holding a write transaction reads it (a git call) before the transaction
-// opens and never inside it.
-func classifyLoopFailureWith(ctx context.Context, q loopQuerier, session string, c liveLoopCall, readIdentity func() (liveRunIdentity, error)) loopFailureClass {
+func classifyLoopFailure(ctx context.Context, q loopQuerier, c liveLoopCall) loopFailureClass {
 	if c.kind != "shell" {
 		return loopFailureActual
 	}
-	command := liveLoopRawCommand(c.input)
-	if command == "" {
-		return loopFailureActual
-	}
-	if loopExpectedRed(ctx, q, command, c.exitCode) {
+	if command := liveLoopRawCommand(c.input); command != "" && loopExpectedRed(ctx, q, command, c.exitCode) {
 		return loopFailureExpected
-	}
-	var pending int
-	if q.QueryRowContext(ctx, "SELECT 1 FROM runs WHERE session = ? LIMIT 1", session).Scan(&pending) != nil {
-		return loopFailureActual
-	}
-	identity, err := readIdentity()
-	if err != nil {
-		return loopFailureActual
-	}
-	digest := sha256.Sum256([]byte(command + "\x00" + identity.commit))
-	var status string
-	var outcome sql.NullString
-	err = q.QueryRowContext(ctx, "SELECT status, outcome FROM runs WHERE repo_key = ? AND request_digest = ? AND commit_sha = ? ORDER BY id DESC LIMIT 1", identity.repoKey, hex.EncodeToString(digest[:]), identity.commit).Scan(&status, &outcome)
-	switch {
-	case err != nil:
-		return loopFailureActual
-	case status == "submitted":
-		return loopFailurePending
-	case outcome.Valid && outcome.String == "infrastructure":
-		return loopFailureInfrastructure
 	}
 	return loopFailureActual
 }

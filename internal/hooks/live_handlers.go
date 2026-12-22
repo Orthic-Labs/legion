@@ -14,17 +14,25 @@ func LiveDependencies() DispatchDependencies {
 	return DispatchDependencies{live: true, Now: time.Now().Unix()}
 }
 
+// liveEditPolicy is the protected-edit policy that decides an edit when its
+// guard fails or runs out of time: Legion's state and policy, secrets, git's own
+// files, a frozen path, and a link that leads out of the project.
+func liveEditPolicy(project string, cfg map[string]any) ClassificationPolicy {
+	return ClassificationPolicy{ProtectedPath: func(rel string) bool {
+		if liveProtectedPath(rel) {
+			return true
+		}
+		state, _ := hgPathState(rel, project, cfg)
+		return state != ""
+	}}
+}
+
 func bindLiveHandlers(deps *DispatchDependencies) {
 	db := deps.DB
 	cfg := deps.Config
-	deps.Policy.Build = func(candidate string) bool { return hgExpensiveText(cfg, candidate) }
-	deps.Policy.ProtectedPath = func(rel string) bool {
-		return liveProtectedPath(rel) || hgProtectedPolicy(rel) || hgProtectedGlobs(rel, cfg)
-	}
+	deps.Policy = liveEditPolicy(deps.ProjectRoot, cfg)
 	deps.PreTool = func(ctx context.Context, name string, env Envelope) (HookResult, error) {
 		switch name {
-		case "run_halt":
-			return liveRunHaltCfg(ctx, db, env, cfg)
 		case "bash_gate":
 			return liveShellGateCfg(ctx, db, env, cfg)
 		case "skill_records":
@@ -51,8 +59,8 @@ func bindLiveHandlers(deps *DispatchDependencies) {
 		return nil, fmt.Errorf("stop handler %s unavailable", name)
 	}
 	deps.Arbiter = func(ctx context.Context, env Envelope, results []StopResult) (HookResult, error) {
-		if result, handled := supervisionStop(ctx, db, env); handled {
-			return result, nil
+		if note := supervisionNote(ctx, db, env); note != "" {
+			results = append(results, StopResult{Module: "supervision", Kind: "supervision", Reason: note})
 		}
 		return arbitrateConfiguredStop(ctx, db, env, results)
 	}
@@ -83,9 +91,9 @@ func bindLiveHandlers(deps *DispatchDependencies) {
 			return genericResult(liveDesignerPost(ctx, db, env))
 		case "squeeze":
 			failed := env.Tool != nil && env.Tool.Failure
-			var reopenErr error
+			var planErr error
 			if !failed {
-				reopenErr = liveReopenOnEdit(ctx, db, env, cfg)
+				planErr = livePlanOnEdit(ctx, db, env)
 			}
 			result, handled, err := genericResult(liveSqueezePostCfg(ctx, db, env, cfg, deps.Home))
 			if !failed {
@@ -93,7 +101,7 @@ func bindLiveHandlers(deps *DispatchDependencies) {
 					result.Context = strings.TrimSpace(result.Context + "\n" + line)
 				}
 			}
-			return result, handled, errors.Join(err, reopenErr)
+			return result, handled, errors.Join(err, planErr)
 		case "injection_screen":
 			return genericResult(liveInjectionScreenCfg(ctx, db, env, cfg))
 		case "router":
@@ -112,12 +120,6 @@ func bindLiveHandlers(deps *DispatchDependencies) {
 			return genericResult(livePromptOrders(ctx, deps.User, env, 4096))
 		case "record_turn":
 			return HookResult{}, false, livePromptRecordTurn(ctx, db, env)
-		case "run_halt":
-			if env.Event == "post_tool" {
-				result, err := liveRunResult(ctx, db, env)
-				return result, false, err
-			}
-			return HookResult{}, false, nil
 		case "loop_guard":
 			result, err := liveLoopGuardCfg(ctx, db, env, cfg)
 			followRetrieve(ctx, db, env, cfg)

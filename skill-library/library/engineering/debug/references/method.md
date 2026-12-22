@@ -26,7 +26,7 @@ Name the class first; it selects the route, the evidence and the depth.
 
 **Fast path.** When all of these hold (the bug is nameable in one sentence, the fix is local to one file, a regression test takes minutes, no contract or architecture changes), write the failing test, fix it, go green, run the suite, done. No hypothesis table. The ceremony below is for bugs that defeat this path.
 
-**Classify from the saved log.** The saved output of the failing run (the squeezed excerpt and its full-log path) is the first evidence. Read it before running anything again; a rerun needs something relevant to have changed (code, input, environment or a new failure signature). In a managed repository a failed broker run is followed by an after-failure record before any further run.
+**Classify from the saved log.** The saved output of the failing run (the squeezed excerpt and its full-log path) is the first evidence. Read it before running anything again; a rerun needs something relevant to have changed (code, input, environment or a new failure signature).
 
 **Before phase 1, check what is already known.** Cheaply, in this order: the host's durable memory for a standing rule on this symptom, if the host provides one; `git log` and `git blame` on the failing file for a past fix to the same thing; recent audit findings. A hit is a hypothesis seed, never a conclusion: reverify it against the active commit, working tree, environment and reproduction.
 

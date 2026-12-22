@@ -40,21 +40,47 @@ func livePromptRouterCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[
 	if err != nil {
 		return HookResult{}, err
 	}
-	_ = liveEmit(ctx, db, env, "route", map[string]any{
+	hint := map[string]any{
 		"role": routeRole(got.Role), "intent": got.Intent, "risk": got.Risk,
 		"conditions": map[string]any{"domain": got.Conditions.Domain, "critical_path": got.Conditions.CriticalPath, "failure": got.Conditions.Failure},
 		"why":        got.Why, "tier_used": got.TierUsed, "abstained": got.Abstained,
 		"session": env.Session, "harness": env.Host, "peer": peer,
-	})
+	}
+	repeated := routeRepeated(ctx, db, env, hint)
+	_ = liveEmit(ctx, db, env, "route", hint)
 	if tier1 != nil && cfgBool(cfg, "router.shadow", true) {
 		_ = liveEmit(ctx, db, env, "route_shadow", map[string]any{
 			"role": routeRole(tier1.Role), "p": tier1.P, "tier0_role": routeRole(got.Role), "session": env.Session,
 		})
 	}
+	if repeated {
+		return HookResult{}, nil
+	}
 	if got.Role == "" && got.Risk == "L0" && !got.Conditions.CriticalPath && !got.Conditions.Failure {
 		return HookResult{}, nil
 	}
 	return HookResult{Context: route.RouteLine(got)}, nil
+}
+
+// routeRepeated reports that the session's last route was the same one. The
+// session has that hint already, so it is recorded and not shown again.
+func routeRepeated(ctx context.Context, db *sql.DB, env Envelope, hint map[string]any) bool {
+	if db == nil {
+		return false
+	}
+	var raw string
+	if db.QueryRowContext(ctx, "SELECT data_json FROM events WHERE kind = 'route' AND session = ? ORDER BY id DESC LIMIT 1", liveSession(env)).Scan(&raw) != nil {
+		return false
+	}
+	var last map[string]any
+	if json.Unmarshal([]byte(raw), &last) != nil {
+		return false
+	}
+	key := func(m map[string]any) string {
+		b, _ := json.Marshal([]any{m["role"], m["intent"], m["risk"], m["conditions"]})
+		return string(b)
+	}
+	return key(last) == key(hint)
 }
 
 // RouteForProject is prompt_router.route_for: the route of a prompt under the

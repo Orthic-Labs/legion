@@ -2,7 +2,7 @@ package hooks
 
 import (
 	"context"
-	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -88,12 +88,13 @@ func TestStopChecksReportAWeakenedTestAfterATurn(t *testing.T) {
 	repo, head := stopRepoWithTest(t)
 	db := hgGuardDB(t)
 	ctx := context.Background()
-	files := livePromptFiles(ctx, repo)
-	filesJSON, _ := json.Marshal(files)
-	fp := livePromptTree(ctx, repo)
-	if _, err := db.Exec("INSERT INTO turns (session, turn, fp, head, files_json, prompt, reopened, nudges, last_nudge_seq, turn_calls, halted, task_nudged_json, ts) VALUES (?, 1, ?, ?, ?, 'p', 0, 0, -99, 0, 0, '[]', 1)",
-		"s1", fp, head, string(filesJSON)); err != nil {
+	prompt := "p"
+	if err := livePromptRecordTurn(ctx, db, Envelope{Host: HostClaude, Session: "s1", ProjectRoot: repo, Prompt: &prompt}); err != nil {
 		t.Fatal(err)
+	}
+	var recorded string
+	if err := db.QueryRow("SELECT head FROM turns WHERE session = 's1'").Scan(&recorded); err != nil || recorded != head {
+		t.Fatalf("recorded head = %q, %v, want %q", recorded, err, head)
 	}
 	env := Envelope{Host: HostClaude, Session: "s1", ProjectRoot: repo}
 	cfg := DefaultHookConfig()
@@ -114,10 +115,12 @@ func TestStopChecksReportAWeakenedTestAfterATurn(t *testing.T) {
 		items[0].Reason != "Tests weakened: calc_test.go: 1 fewer assertion(s) than before. Restore them, or have the task name each change." {
 		t.Fatalf("items = %+v", items)
 	}
-	// The turn ended with a diff, so an implicit task now sits in "implemented".
-	var life string
-	if err := db.QueryRow("SELECT to_state FROM lifecycle_now").Scan(&life); err != nil || life != "implemented" {
-		t.Fatalf("lifecycle = %q, %v", life, err)
+	// The stop creates no implicit task and moves no lifecycle state (C04 22D-2).
+	for _, table := range []string{"tasks", "lifecycle"} {
+		var n int
+		if err := db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&n); err != nil || n != 0 {
+			t.Fatalf("%s rows = %d, %v", table, n, err)
+		}
 	}
 
 	// The checks can be turned off.
@@ -142,5 +145,192 @@ func TestStopChecksWithoutATurnOrRepositoryReportNothing(t *testing.T) {
 	}
 	if items, err := liveStopChecksCfg(ctx, db, nil, Envelope{Session: "s", ProjectRoot: t.TempDir()}, DefaultHookConfig()); err != nil || len(items) != 0 {
 		t.Fatalf("not a git repository: %+v, %v", items, err)
+	}
+}
+
+// A stop has seconds, and each program start can cost a tenth of one on
+// Windows: the number of git calls may not grow with the changed files.
+func TestFileChangesCostTheSameNumberOfGitCallsForManyFiles(t *testing.T) {
+	repo := hgTestRepo(t)
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var paths []string
+	for i := range 40 {
+		name := fmt.Sprintf("file %02d.go", i)
+		write(name, "one\ntwo\n")
+		paths = append(paths, name)
+	}
+	hgGitIn(t, repo, "add", "-A")
+	hgGitIn(t, repo, "commit", "-q", "-m", "files")
+	head := strings.TrimSpace(hgGitIn(t, repo, "rev-parse", "HEAD"))
+	for i, name := range paths {
+		write(name, fmt.Sprintf("one\nchanged %d\n", i))
+	}
+	write(paths[1], "one\n\n  two\n") // white space only
+	if err := os.Remove(filepath.Join(repo, paths[2])); err != nil {
+		t.Fatal(err)
+	}
+	write("new.go", "fresh\n")
+	paths = append(paths, "new.go")
+	calls := func(paths []string) (map[string]hgChange, int) {
+		trace := filepath.Join(t.TempDir(), "trace")
+		t.Setenv("GIT_TRACE2_EVENT", trace)
+		got := hgFileChanges(context.Background(), repo, head, paths, nil)
+		raw, err := os.ReadFile(trace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got, strings.Count(string(raw), `"event":"start"`)
+	}
+	_, few := calls(paths[:2])
+	got, many := calls(paths)
+	if many != few || few == 0 {
+		t.Fatalf("%d git calls for 2 files, %d for %d", few, many, len(paths))
+	}
+	if c := got[paths[7]]; len(c.added) != 1 || c.added[0].text != "changed 7" || c.added[0].no != 2 || strings.Join(c.removed, "|") != "two" || c.wsOnly || c.beforeText != "one\ntwo\n" {
+		t.Fatalf("an edited file: %+v", c)
+	}
+	if c := got[paths[1]]; !c.wsOnly || len(c.added) == 0 {
+		t.Fatalf("a white space change: %+v", c)
+	}
+	if c := got[paths[2]]; !c.deleted || len(c.removed) != 2 || c.isNew {
+		t.Fatalf("a deleted file: %+v", c)
+	}
+	if c := got["new.go"]; !c.isNew || len(c.added) == 0 {
+		t.Fatalf("a new file: %+v", c)
+	}
+}
+
+// A session with a lane reopens once for a file the turn changed outside it.
+// Without a lane, the same change reopens nothing.
+func TestStopHoldsTheTurnToItsLaneOnce(t *testing.T) {
+	const session = "s1"
+	for _, tc := range []struct {
+		name, guard, env string
+		files            []string
+		outside          string
+	}{
+		{"in the lane", `["src/**"]`, "", []string{"src/a.go"}, ""},
+		{"outside the lane", `["src/**"]`, "", []string{"src/a.go", "docs/b.md"}, "docs/b.md"},
+		{"outside the lane of the environment", "", "src/", []string{"docs/b.md"}, "docs/b.md"},
+		{"no lane", "", "", []string{"docs/b.md"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("LEGION_LANE_SCOPE", tc.env)
+			t.Setenv("LEGION_WORKER", "")
+			db := hgGuardDB(t)
+			repo := hgTestRepo(t)
+			ctx := context.Background()
+			head := strings.TrimSpace(hgGitIn(t, repo, "rev-parse", "HEAD"))
+			if _, err := db.Exec("INSERT INTO turns (session, turn, fp, head, files_json, ts) VALUES (?, 1, '', ?, '{}', 1)", session, head); err != nil {
+				t.Fatal(err)
+			}
+			if tc.guard != "" {
+				if _, err := db.Exec("INSERT INTO guards (key, value, set_by, ts) VALUES ('lane', ?, 'test', 1)", tc.guard); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, name := range tc.files {
+				full := filepath.Join(repo, filepath.FromSlash(name))
+				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(full, []byte("text\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			deps := DispatchDependencies{live: true, DB: db, ProjectRoot: repo, Config: DefaultHookConfig(), Now: 1}
+			bindLiveHandlers(&deps)
+			stop := func() HookResult {
+				got, err := Dispatch(ctx, DispatchRequest{Host: HostClaude, Hook: "stop", Input: []byte(`{"session_id":"s1","hook_event_name":"Stop"}`)}, deps)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return got.Result
+			}
+			first := stop()
+			if tc.outside == "" {
+				if first.Decision == "deny" {
+					t.Fatalf("reopened: %+v", first)
+				}
+				return
+			}
+			if first.Decision != "deny" || !strings.Contains(first.Reason, "outside this session's lane") || !strings.Contains(first.Reason, tc.outside) || strings.Contains(first.Reason, "src/a.go") {
+				t.Fatalf("first stop: %+v", first)
+			}
+			if second := stop(); second.Decision == "deny" {
+				t.Fatalf("a second reopen: %+v", second)
+			}
+		})
+	}
+}
+
+// What a merge brought in is another branch's change; what this session
+// committed or left outside the lane is its own.
+func TestAMergeInTheTurnIsNotALaneFinding(t *testing.T) {
+	repo := hgTestRepo(t)
+	write := func(name string) {
+		t.Helper()
+		full := filepath.Join(repo, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(name+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit := func(name string) {
+		t.Helper()
+		write(name)
+		hgGitIn(t, repo, "add", "-A")
+		hgGitIn(t, repo, "commit", "-q", "-m", name)
+	}
+	// turn starts a turn whose log of HEAD holds nothing earlier: what the side
+	// branches carry by then was committed by someone else.
+	turn := func() string {
+		hgGitIn(t, repo, "reflog", "expire", "--expire=now", "--all")
+		hgGitIn(t, repo, "reset", "-q", "--soft", "HEAD")
+		return strings.TrimSpace(hgGitIn(t, repo, "rev-parse", "HEAD"))
+	}
+	hgGitIn(t, repo, "checkout", "-q", "-b", "other")
+	commit("docs/theirs.md")
+	hgGitIn(t, repo, "checkout", "-q", "-")
+	base := turn()
+	commit("docs/committed.md")
+	all := []string{"docs/committed.md", "docs/theirs.md", "docs/untracked.md"}
+	files := func() string {
+		return strings.Join(hgWithoutMerged(context.Background(), repo, base, append([]string(nil), all...)), " ")
+	}
+	if got := files(); got != strings.Join(all, " ") {
+		t.Fatalf("no merge: %s", got)
+	}
+	hgGitIn(t, repo, "merge", "-q", "--no-ff", "-m", "merge", "other")
+	write("docs/untracked.md")
+	if got := files(); got != "docs/committed.md docs/untracked.md" {
+		t.Fatalf("after a merge: %s", got)
+	}
+	// A fast-forward makes no commit of its own.
+	hgGitIn(t, repo, "checkout", "-q", "-b", "ahead")
+	commit("docs/ahead.md")
+	hgGitIn(t, repo, "checkout", "-q", "-")
+	base = turn()
+	hgGitIn(t, repo, "merge", "-q", "--ff-only", "ahead")
+	all = []string{"docs/ahead.md"}
+	if got := files(); got != "" {
+		t.Fatalf("after a fast-forward: %s", got)
+	}
+	// A commit made here on a side branch is this session's, however it came back.
+	base = turn()
+	hgGitIn(t, repo, "checkout", "-q", "-b", "side")
+	commit("docs/side.md")
+	hgGitIn(t, repo, "checkout", "-q", "-")
+	hgGitIn(t, repo, "merge", "-q", "--ff-only", "side")
+	all = []string{"docs/side.md"}
+	if got := files(); got != "docs/side.md" {
+		t.Fatalf("a commit of this session: %q", got)
 	}
 }

@@ -2,11 +2,9 @@ package lgtask
 
 import (
 	"encoding/json"
-	"fmt"
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/ladder"
@@ -371,30 +369,48 @@ type Problems struct {
 	InvalidKeys    []string
 	UnknownKeys    []string
 	ManagedInvalid bool
-	// InvalidRules names each gate.rules entry whose pattern does not compile,
-	// with the file it is in. The hooks leave such a rule out and keep the
-	// built-in rules, so the rule guards nothing until it is fixed.
-	InvalidRules []string
+	// NoEffect names each setting a layer sets that nothing reads any more, with
+	// the file it is in.
+	NoEffect []string
 }
 
-// invalidRules lists the entries of a layer's gate.rules whose match pattern is
-// not a valid regular expression.
-func invalidRules(layer map[string]any, source string) []string {
-	node, _ := GetPath(layer, "gate.rules")
-	items, _ := node.([]any)
-	var out []string
-	for i, item := range items {
-		rule, _ := item.(map[string]any)
-		match, ok := rule["match"].(string)
-		if !ok {
-			continue
-		}
-		if _, err := regexp.Compile(match); err != nil {
-			out = append(out, fmt.Sprintf("gate.rules[%d] in %s has a pattern that does not compile (%v); the rule is not applied and the built-in rules stay active", i, source, err))
-		}
-	}
-	return out
+// noEffect are the settings nothing reads, with the reason; most are of the shell rules Legion no longer has (C04
+// 22D-1). They are still accepted, so a configuration that sets one loads.
+var noEffect = map[string]string{
+	"gate.rules":                   harnessDecides,
+	"gate.protected_branches":      harnessDecides,
+	"gate.raw_build_owner":         harnessDecides,
+	"gate.use_model":               harnessDecides,
+	"gate.deny_p":                  harnessDecides,
+	"gate.ask_p":                   harnessDecides,
+	"run_halt.submit":              harnessDecides,
+	"run_halt.enforced_by":         harnessDecides,
+	"run_halt.scope":               harnessDecides,
+	"stop_verify.require_full":     stopAsksNoProof,
+	"stop_verify.require_commands": stopAsksNoProof,
+	"budget.dedupe":                noReader,
+	"budget.dedupe_ttl_h":          noReader,
+	"budget.dedupe_inputs":         noReader,
+	"budget.turn_calls":            noReader,
+	"loops.repeat_n":               noReader,
+	"loops.window":                 noReader,
+	"loops.hard_stop_after":        noReader,
+	"ports.orders":                 noReader,
+	"ports.named_skill":            noReader,
+	"ports.progress":               noReader,
+	"ports.designer":               noReader,
+	"ports.skill_records":          noReader,
+	"ports.orders_budget_bytes":    noReader,
+	"screen.flag_p":                noReader,
+	"conditions.source":            noReader,
+	"land.health_cmd":              noReader,
 }
+
+const (
+	harnessDecides  = "Legion decides no shell command. Put the rule in the host's own permission settings."
+	stopAsksNoProof = "the end of a turn asks for no proof; git's own push hook reads the gate's stored result."
+	noReader        = "nothing reads it."
+)
 
 func hasSchemaPrefix(dotted string) bool {
 	for _, k := range schema {
@@ -484,11 +500,11 @@ func (e *Env) LoadConfig(proj string) (map[string]any, Problems) {
 			continue
 		}
 		flat := Sanitize(layer, &problems)
-		if _, valid := flat["gate.rules"]; valid {
-			problems.InvalidRules = append(problems.InvalidRules, invalidRules(layer, path)...)
-		}
 		for _, k := range schema {
 			if v, has := flat[k.Key]; has {
+				if why, inert := noEffect[k.Key]; inert {
+					problems.NoEffect = append(problems.NoEffect, k.Key+" in "+path+" has no effect: "+why)
+				}
 				SetPath(cfg, k.Key, v)
 			}
 		}

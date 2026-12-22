@@ -34,7 +34,7 @@ func TestPreCompactWritesAResumableSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"# Handoff: auto-compact", "## Facts (auto)", "- branch: `", "- lifecycle: none", "- evidence: unverified",
+		"# Handoff: auto-compact", "## Facts (auto)", "- branch: `",
 		"## Snapshot (written automatically before context compaction; no model involved)",
 		"- trigger: manual", "- guards: freeze=off careful=off active plan=none", "## Next action",
 	} {
@@ -75,7 +75,7 @@ func TestPostCompactSummarisesState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(got.Context, "legion: context was compacted. Lifecycle: none; unverified.") {
+	if !strings.HasPrefix(got.Context, "legion: context was compacted.") {
 		t.Fatalf("context = %q", got.Context)
 	}
 	dir := filepath.Join(env.ProjectRoot, ".legion", "handoff")
@@ -112,7 +112,6 @@ func TestCompactRecentEventsKeepsDeadEndsAndPushbacks(t *testing.T) {
 	add("gate", map[string]any{"decision": "deny", "cmd": "rm -rf x"})
 	add("gate", map[string]any{"decision": "allow", "cmd": "ls"})
 	add("stop_unverified", map[string]any{"reasons": []string{"a", "b"}})
-	add("run_halt_deny", map[string]any{"code": "dedupe"})
 	add("edit", map[string]any{"decision": "deny", "paths": []string{"x.go", "y.go"}})
 	add("edit", map[string]any{"decision": "ok", "paths": []string{"z.go"}})
 	add("squeeze", map[string]any{"saved": 3})
@@ -121,13 +120,12 @@ func TestCompactRecentEventsKeepsDeadEndsAndPushbacks(t *testing.T) {
 		"loop-guard trip #2: same call",
 		"command deny: rm -rf x",
 		"stop-gate pushed back: a, b",
-		"run refused: dedupe",
 		"edit deny: x.go, y.go",
 	}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("events = %q, want %q", got, want)
 	}
-	if limited := compactRecentEvents(context.Background(), db, 6, 2, "s1"); len(limited) != 2 || limited[1] != want[4] {
+	if limited := compactRecentEvents(context.Background(), db, 6, 2, "s1"); len(limited) != 2 || limited[1] != want[3] {
 		t.Fatalf("limit keeps the newest: %q", limited)
 	}
 	if compactRecentEvents(context.Background(), nil, 6, 15, "s1") != nil {

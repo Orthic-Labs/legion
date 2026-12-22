@@ -20,8 +20,6 @@ import (
 var supervisedPrompt = regexp.MustCompile(`(?is)^\s*/(?:legion:)?(dispatch|build)(?:\s+(.*)|$)`)
 var parallelBuild = regexp.MustCompile(`(?i)\b(parallel|supervised)\b`)
 var dispatchGuide = regexp.MustCompile(`(?i)^guide\b`)
-var supervisionReport = regexp.MustCompile(`(?i)^\s*(paused|blocked|failed|in progress|incomplete|stopped|expired)\b`)
-var completionClaim = regexp.MustCompile(`(?i)\b(done|finished|delivered|completed?|shipped|verified|passed)\b`)
 
 const supervisedPrefix = "supervised task created/"
 
@@ -147,17 +145,18 @@ func sameProject(a, b string) bool {
 	return err == nil && e == nil && os.SameFile(x, y)
 }
 
-func supervisionStop(ctx context.Context, db *sql.DB, env Envelope) (HookResult, bool) {
+// supervisionNote says at the end of a turn that a supervised dispatch has not
+// passed. It is a note: unverified work does not reopen a turn (C04 22D-3).
+func supervisionNote(ctx context.Context, db *sql.DB, env Envelope) string {
 	if db == nil {
-		return HookResult{}, false
+		return ""
 	}
 	session := sanitizeSession(env.Session)
 	var turn int64
 	var prompt string
-	var reopened int
-	err := db.QueryRowContext(ctx, "SELECT turn,coalesce(prompt,''),coalesce(reopened,0) FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1", session).Scan(&turn, &prompt, &reopened)
+	err := db.QueryRowContext(ctx, "SELECT turn,coalesce(prompt,'') FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1", session).Scan(&turn, &prompt)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return HookResult{}, false
+		return ""
 	}
 	var task, criteria, scope, items string
 	q := "SELECT t.id,t.criteria_digest,t.scope_json,t.criteria_json FROM tasks t JOIN lifecycle l ON t.id=l.task_id WHERE l.from_state IS NULL AND "
@@ -168,7 +167,7 @@ func supervisionStop(ctx context.Context, db *sql.DB, env Envelope) (HookResult,
 	} else {
 		err = db.QueryRowContext(ctx, q+"t.active=1 AND l.reason LIKE ? LIMIT 1", supervisedPrefix+"%").Scan(&task, &criteria, &scope, &items)
 		if errors.Is(err, sql.ErrNoRows) {
-			return HookResult{}, false
+			return ""
 		}
 	}
 	reason := "Supervision unavailable. Completion cannot be verified."
@@ -177,19 +176,9 @@ func supervisionStop(ctx context.Context, db *sql.DB, env Envelope) (HookResult,
 	} else if err == nil {
 		state := supervisionState(ctx, db, env.ProjectRoot, task, criteria, scope, items)
 		if state == "passed" {
-			return HookResult{}, false
+			return ""
 		}
-		reason = "supervision " + state + " prevents completion. Inspect legion task supervision."
+		reason = "Supervision is " + state + ", so this work is not complete. Inspect legion task supervision."
 	}
-	final := ""
-	if env.FinalMessage != nil {
-		final = *env.FinalMessage
-	}
-	if env.StopReentry || reopened > 0 || (supervisionReport.MatchString(final) && !completionClaim.MatchString(final)) {
-		return HookResult{Decision: "allow", UserMessage: reason}, true
-	}
-	if turn > 0 {
-		_, _ = db.ExecContext(ctx, "UPDATE turns SET reopened=1 WHERE session=? AND turn=?", session, turn)
-	}
-	return HookResult{Decision: "deny", Reason: reason + " Report actual status. Do not restart stopped work."}, true
+	return reason
 }

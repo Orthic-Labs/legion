@@ -63,6 +63,7 @@ func runPushCheck(env *Env) int {
 	proj := env.hookRepo(r)
 	cfg, _ := env.LoadConfig(proj)
 	if !cfgFlag(cfg, "gate.require_verified_delivery", true) {
+		fmt.Fprintf(env.Stderr, "legion pre-push: gate.require_verified_delivery is off, so this push was not checked.\n")
 		return 0
 	}
 	var text []byte
@@ -88,6 +89,9 @@ func runPushCheck(env *Env) int {
 	if v.Allow {
 		if len(v.Notes) > 0 {
 			env.deliveryEvent(proj, "pre-push", v)
+		}
+		for _, sha := range v.Passed {
+			fmt.Fprintf(env.Stderr, "legion pre-push: %s has a stored passing gate result.\n", sha)
 		}
 		return 0
 	}

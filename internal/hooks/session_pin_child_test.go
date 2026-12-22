@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Orthic-Labs/legion/internal/testkit"
 	"modernc.org/sqlite"
 )
 
@@ -36,8 +37,10 @@ func TestMain(m *testing.M) {
 		time.Sleep(time.Minute)
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	os.Exit(testkit.Main(m, 6))
 }
+
+func TestInputs(t *testing.T) { testkit.Inputs() }
 
 func pinnedChild(t *testing.T, mode string) SessionPin {
 	t.Helper()

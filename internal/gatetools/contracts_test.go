@@ -209,18 +209,15 @@ func TestRefArbiterAndBlueprintLine(t *testing.T) {
 	results := jl{
 		jm{"module": "stop_verify", "reopen": true, "reason": "A.", "kind": "verification"},
 		jm{"module": "progress", "reopen": true, "reason": "B.", "kind": "progress", "bp_condition": "cond"},
-		jm{"module": "named_skill", "reopen": false, "reason": "C.", "kind": "named_skill"},
+		jm{"module": "designer", "reopen": false, "reason": "C.", "kind": "designer"},
 	}
-	if got := c.refArbiter(results, "implemented", false, 0, nil); !DeepEqual(got, jm{"decision": "deny", "reason": "A. B."}) {
+	if got := c.refArbiter(results, false, 0, nil); !DeepEqual(got, jm{"decision": "deny", "reason": "A. B."}) {
 		t.Errorf("deny text = %v", got)
 	}
-	if got := c.refArbiter(results, "implemented", false, 0, []string{"cond"}); !DeepEqual(got, jm{"decision": "deny", "reason": "A."}) {
+	if got := c.refArbiter(results, false, 0, []string{"cond"}); !DeepEqual(got, jm{"decision": "deny", "reason": "A."}) {
 		t.Errorf("a blocked condition is dropped: %v", got)
 	}
-	if got := c.refArbiter(results, "verified", false, 0, nil); got["decision"] != "allow" {
-		t.Errorf("a verified state never reopens: %v", got)
-	}
-	if got := c.refArbiter(results, "implemented", true, 0, nil); got["decision"] != "allow" {
+	if got := c.refArbiter(results, true, 0, nil); got["decision"] != "allow" {
 		t.Errorf("a re-entry never reopens: %v", got)
 	}
 	long := jm{"status": "ok", "revision": strings.Repeat("r", 40), "stale_paths": int64(1000000),

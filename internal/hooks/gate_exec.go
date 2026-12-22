@@ -1,9 +1,7 @@
 package hooks
 
 import (
-	"path"
-	"path/filepath"
-	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -11,24 +9,13 @@ import (
 // carries. The blocking rules of gate_rules.go match what a command executes;
 // a quoted message, a comment or a document written through a here-document is
 // data, and the same words in it decide nothing. What the shell hands to
-// something that runs it as code (a sh -c payload, an eval argument, an
-// interpreter's inline program, a document or here-string fed to an
-// interpreter, data piped into one) is read again as code.
-
-// hgProg is an inline program of an interpreter. stdin is set when it came in
-// on the interpreter's standard input (a document or a here-string) and not as
-// a -c or -e argument.
-type hgProg struct {
-	lang, text string
-	stdin      bool
-}
+// another shell (a sh -c payload, an eval argument, a document or here-string
+// fed to one, data piped into one) is read again as code.
 
 // hgExecText is the executable syntax of one command text.
 type hgExecText struct {
 	// shell holds the bare text of the command and of every shell payload in it.
 	shell []string
-	// progs holds the inline programs of interpreters.
-	progs []hgProg
 	// entries are the commands of the payloads that ParseShellEntries leaves
 	// out: here-document bodies and here-strings that an interpreter runs,
 	// eval arguments and find -exec commands.
@@ -60,6 +47,9 @@ func hgHuskyOffIn(cmd []hgWord) bool {
 		if lead {
 			if hgHuskyOff.MatchString(w.value) {
 				return true
+			}
+			if hgShellLead[w.rebuilt] {
+				continue
 			}
 			name := strings.ToLower(hgExeName(w.value))
 			if strings.HasPrefix(w.value, "-") {
@@ -118,9 +108,6 @@ func hgSubstitutions(body string) []string {
 // hgPipeToCode finds a pipe whose receiving command may take its program from
 // standard input. Group 2 is the command word, group 3 its arguments.
 var hgPipeToCode = hgRx(`\|&?\s*((?:(?:sudo|env|command|exec|nohup|time|nice)\s+(?:-\S+\s+)*)*)([A-Za-z][\w.+-]*|\.)([^|;&\n)\x60]*)`)
-
-// hgDownloadPipe is a download piped into the next command.
-var hgDownloadPipe = hgRx(`(?is)\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^|;\n]*\|&?\s*((?:(?:sudo|env|command|exec|nohup|time|nice)\s+(?:-\S+\s+)*)*)([A-Za-z][\w.+-]*|\.)([^|;&\n)\x60]*)`)
 
 func (v *hgExecText) scan(text string, entries []ShellEntry, depth int) {
 	if v.seen["s:"+text] || depth > hgMaxNest {
@@ -192,8 +179,6 @@ func (v *hgExecText) scan(text string, entries []ShellEntry, depth int) {
 			for _, lang := range langs {
 				if hgShellish(lang) {
 					v.payload(d, depth)
-				} else {
-					v.addProg(lang, d, true)
 				}
 			}
 		}
@@ -206,10 +191,8 @@ func (v *hgExecText) fed(e ShellEntry, data string, depth int) {
 	if !hgStdinIsProgram(e.Exe, e.Argv) {
 		return
 	}
-	if lang := hgLang(e.Exe); hgShellish(lang) {
+	if hgShellish(hgLang(e.Exe)) {
 		v.payload(data, depth)
-	} else {
-		v.addProg(lang, data, true)
 	}
 }
 
@@ -217,23 +200,10 @@ func (v *hgExecText) payload(text string, depth int) {
 	v.scan(text, nil, depth+1)
 }
 
-func (v *hgExecText) addProg(lang, text string, stdin bool) {
-	key := "p:" + lang + "\x00" + text
-	if v.seen[key] {
-		return
-	}
-	v.seen[key] = true
-	v.progs = append(v.progs, hgProg{lang, text, stdin})
-}
-
 // code reads the code a command runs from its own arguments.
 func (v *hgExecText) code(e ShellEntry, depth int) {
-	if lang, program, ok := hgInlineProgram(e); ok {
-		if hgShellish(lang) {
-			v.payload(program, depth)
-		} else {
-			v.addProg(lang, program, false)
-		}
+	if lang, program, ok := hgInlineProgram(e); ok && hgShellish(lang) {
+		v.payload(program, depth)
 	}
 	switch e.Exe {
 	case "eval":
@@ -258,6 +228,20 @@ func (v *hgExecText) code(e ShellEntry, depth int) {
 				v.payload(hgQuoteJoin(e.Argv[i+1:j]), depth)
 			}
 		}
+	case "git":
+		if g := hgGitPartsOf(e); g.sub == "submodule" {
+			if at := slices.Index(g.args, "foreach"); at >= 0 {
+				words := g.args[at+1:]
+				for len(words) > 0 && strings.HasPrefix(words[0], "-") {
+					words = words[1:]
+				}
+				v.payload(hgCommandLine(words), depth)
+			}
+		}
+	case "xcrun":
+		if at := slices.Index(e.Argv, "git"); at >= 0 && len(hgDropValues(e.Argv[:at], hgSet("--sdk", "-sdk", "--toolchain", "-toolchain"))) == 0 {
+			v.payload(hgQuoteJoin(e.Argv[at:]), depth)
+		}
 	case "su":
 		for i := 0; i+1 < len(e.Argv); i++ {
 			if e.Argv[i] == "-c" || e.Argv[i] == "--command" {
@@ -265,6 +249,15 @@ func (v *hgExecText) code(e ShellEntry, depth int) {
 			}
 		}
 	}
+}
+
+// hgCommandLine is the command a shell is given as its last words: one word is
+// the text itself, and several keep the bounds the quotes gave them.
+func hgCommandLine(words []string) string {
+	if len(words) == 1 {
+		return words[0]
+	}
+	return hgQuoteJoin(words)
 }
 
 func hgQuoteJoin(words []string) string {
@@ -377,6 +370,10 @@ func hgValueFlag(lang, flag string) bool {
 	return hgValueFlags[lang][flag]
 }
 
+// hgTakesRest reports a shell whose command flag takes every word after it:
+// cmd /c git status, pwsh -Command git status.
+func hgTakesRest(lang string) bool { return lang == "cmd" || lang == "pwsh" }
+
 // hgInlineProgram returns the program an interpreter is given in its own
 // arguments (-c, -e, --eval, -r, /c, -Command).
 func hgInlineProgram(e ShellEntry) (lang, program string, ok bool) {
@@ -392,6 +389,9 @@ func hgInlineProgram(e ShellEntry) (lang, program string, ok bool) {
 		switch {
 		case hgInlineFlag(lang, a):
 			if i+1 < len(e.Argv) {
+				if hgTakesRest(lang) {
+					return lang, hgCommandLine(e.Argv[i+1:]), true
+				}
 				return lang, e.Argv[i+1], true
 			}
 			return "", "", false
@@ -451,251 +451,7 @@ func hgStdinIsProgram(exe string, argv []string) bool {
 	return lang != "cmd"
 }
 
-// hgRemotePipe reads the downloads in a command that are piped on. program is
-// set when one feeds an interpreter that runs its standard input; inline when
-// one feeds an interpreter that has its own program, whose stdin is data.
-func hgRemotePipe(bare string) (program, inline bool) {
-	for _, m := range hgDownloadPipe.FindAllStringSubmatch(bare, -1) {
-		exe := strings.ToLower(hgExeName(m[2]))
-		if hgLang(exe) == "" || hgLang(exe) == "cmd" {
-			continue
-		}
-		if hgStdinIsProgram(exe, strings.Fields(m[3])) {
-			program = true
-		} else {
-			inline = true
-		}
-	}
-	return program, inline
-}
-
-// hgStdinExec finds an inline program that runs what it reads: a decoder of
-// the download is data, an exec of the download is the script piped in.
-var hgStdinExec = hgRx(`(?is)\b(?:exec|eval|Function|runIn\w+Context)\b[^;\n]*(?:stdin|readFileSync|\binput\b|open\s*\(\s*0|\.read\b|ARGF)`)
-
-// hgStripLiterals blanks the comments and the contents of string literals of an
-// inline program, so that a call is read where it stands in the code and a
-// word in a comment or a string is not. A string that never ends is dropped
-// with the rest of the program: what cannot be read is not evidence.
-func hgStripLiterals(lang, src string) string {
-	hash := lang == "python" || lang == "ruby" || lang == "perl" || lang == "php"
-	slash := lang == "js" || lang == "php"
-	var b strings.Builder
-	n := len(src)
-	for i := 0; i < n; {
-		c := src[i]
-		switch {
-		case hash && c == '#':
-			for i < n && src[i] != '\n' {
-				i++
-			}
-		case slash && c == '/' && i+1 < n && src[i+1] == '/':
-			for i < n && src[i] != '\n' {
-				i++
-			}
-		case slash && c == '/' && i+1 < n && src[i+1] == '*':
-			if k := strings.Index(src[i+2:], "*/"); k >= 0 {
-				i += k + 4
-			} else {
-				i = n
-			}
-		case c == '"' || c == '\'' || (lang == "js" && c == '`'):
-			b.WriteString(`""`)
-			if lang == "python" && i+2 < n && src[i+1] == c && src[i+2] == c {
-				if k := strings.Index(src[i+3:], strings.Repeat(string(c), 3)); k >= 0 {
-					i += k + 6
-				} else {
-					i = n
-				}
-				continue
-			}
-			j := i + 1
-			for j < n && src[j] != c {
-				if src[j] == '\\' {
-					j++
-				}
-				j++
-			}
-			i = j + 1
-		default:
-			b.WriteByte(c)
-			i++
-		}
-	}
-	return b.String()
-}
-
-// hgProgCalls are the destructive calls of each language that an inline program
-// is read for. They are matched in code, where a call stands, never in a
-// comment or a string.
-var hgProgCalls = map[string]*regexp.Regexp{
-	"python": hgRx(`(?:\brmtree|\bos\.(?:remove|unlink|rmdir|removedirs|rename|truncate)|\bshutil\.move|\.unlink|\.truncate)\s*\(`),
-	"js":     hgRx(`\b(?:rmSync|unlinkSync|rmdirSync|renameSync|truncateSync)\s*\(|\bfs(?:\.promises)?\.(?:rm|unlink|rmdir|rename|truncate)\s*\(|\bDeno\.(?:remove|removeSync|rename|renameSync|truncate|truncateSync)\s*\(|\.unlink\s*\(`),
-	"ruby":   hgRx(`\bFileUtils\.(?:rm|rm_f|rm_r|rm_rf|remove|remove_dir|remove_entry|remove_file|mv|move|rmdir)\b|\bFile\.(?:delete|unlink|rename|truncate)\b|\bDir\.(?:rmdir|delete|unlink)\b|\brm_rf\b`),
-	"perl":   hgRx(`\b(?:unlink|rmtree|remove_tree|rmdir|rename|truncate)\b\s*(?:\(|"|\$|@|\w)`),
-	"php":    hgRx(`\b(?:unlink|rmdir|rename|ftruncate)\s*\(`),
-}
-
-// hgSubStdin is a substitution that reads standard input: $(cat), `cat -`.
-var hgSubStdin = hgRx(`(?:\$\(|\x60)\s*cat(?:\s+-|\s+/dev/(?:stdin|fd/0))?\s*(?:\)|\x60)`)
-
-// hgMatchesCode matches a repository rule against the executable text of a
-// command, the text every other rule reads, and not against its data.
-func hgMatchesCode(rx *regexp.Regexp, view hgExecText) bool {
-	for _, text := range view.shell {
-		if rx.MatchString(text) {
-			return true
-		}
-	}
-	return false
-}
-
-var hgSymlinkProg = hgRx(`\bos\.symlink\b|\bsymlinkSync\b`)
-
-func hgProgDestructive(p hgProg) bool {
-	rx := hgProgCalls[p.lang]
-	return rx != nil && rx.MatchString(hgStripLiterals(p.lang, p.text))
-}
-
 // ---- destructive operations, by what they act on ---------------------------
-
-var hgSystemDirs = hgSet("/etc", "/usr", "/var", "/bin", "/boot", "/lib", "/opt", "/home", "/users")
-var hgDriveRoot = hgRx(`^[a-z]:/?\*?$`)
-var hgHomeWords = []string{"~", "$home", "${home}", "$env:userprofile", "$userprofile", "%userprofile%", "$env:systemroot", "$env:windir", "%systemroot%", "%windir%"}
-
-// hgProtectedOperand reports whether an operand of a destructive command is the
-// filesystem root, the home directory, a drive root or a system directory. It
-// reads the operand's value, with its quotes already resolved, so that "/" and
-// '/' and "$HOME" are what they name; a path that only reaches below one of
-// them is not.
-func hgProtectedOperand(v string) bool {
-	v = strings.TrimFunc(strings.TrimSpace(v), func(r rune) bool { return r == '"' || r == '\'' })
-	// A backslash before a space ties two words together (C:\ -Force).
-	for _, word := range strings.Fields(v) {
-		if hgProtectedWord(strings.Trim(word, `"'`)) {
-			return true
-		}
-	}
-	return false
-}
-
-func hgProtectedWord(v string) bool {
-	l := strings.ToLower(strings.ReplaceAll(v, "\\", "/"))
-	if l == "" {
-		return false
-	}
-	if hgDriveRoot.MatchString(l) {
-		return true
-	}
-	for _, h := range hgHomeWords {
-		if l == h || strings.HasPrefix(l, h+"/") {
-			// Below the home is not the home; above it is.
-			p := path.Clean("/h/" + strings.TrimSuffix(l[len(h):], "*"))
-			return p == "/h" || !strings.HasPrefix(p, "/h/")
-		}
-	}
-	if strings.ContainsAny(l, "$`") {
-		return false
-	}
-	p := path.Clean(strings.TrimSuffix(l, "*"))
-	if p == "/" || hgSystemDirs[p] {
-		return true
-	}
-	if home := hgHomeDir(); home != "" {
-		return p == strings.ToLower(path.Clean(filepath.ToSlash(home)))
-	}
-	return false
-}
-
-var hgDiskDevice = hgRx(`(?i)^/dev/(sd|nvme|disk|rdisk|hd|vd|mmcblk)\w*`)
-var hgHarmlessDevice = hgSet("/dev/null", "/dev/zero", "/dev/stdout", "/dev/stderr", "/dev/tty", "/dev/full")
-var hgFormatDrive = hgRx(`^[A-Za-z]:`)
-
-// hgCatastrophicWhy classifies one command by its executable, its flags and the
-// path it is given, after the shell has resolved the quoting. It returns why
-// the command is refused, or "".
-func hgCatastrophicWhy(e ShellEntry) string {
-	for _, r := range e.Redirs {
-		if hgDiskDevice.MatchString(r) {
-			return "Overwrites a disk device."
-		}
-	}
-	switch e.Exe {
-	case "mkfs", "fdisk", "diskpart", "format-volume", "clear-disk":
-		return "Formats or wipes a disk."
-	case "dd":
-		for _, a := range e.Argv {
-			if dev, ok := strings.CutPrefix(a, "of="); ok && strings.HasPrefix(dev, "/dev/") && !hgHarmlessDevice[dev] {
-				return "Writes to a raw disk device."
-			}
-		}
-	case "format":
-		if len(e.Argv) > 0 && hgFormatDrive.MatchString(e.Argv[0]) {
-			return "Formats or wipes a disk."
-		}
-	case "chmod":
-		recursive, open := false, false
-		for _, a := range e.Argv {
-			if a == "--recursive" || (strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.Contains(a, "R")) {
-				recursive = true
-			}
-			if a == "777" || a == "0777" {
-				open = true
-			}
-		}
-		if recursive && open {
-			for _, a := range e.Argv {
-				if !strings.HasPrefix(a, "-") && a != "777" && a != "0777" && hgProtectedOperand(a) {
-					return "Makes the whole filesystem world-writable."
-				}
-			}
-		}
-	case "rm", "rmdir", "rd", "del", "erase", "remove-item", "ri":
-		if hgRecursiveDelete(e) {
-			windows := e.Exe == "rd" || e.Exe == "rmdir" || e.Exe == "del" || e.Exe == "erase"
-			literal := false
-			for _, a := range e.Argv {
-				if !literal {
-					switch {
-					case a == "--":
-						literal = true
-						continue
-					case strings.HasPrefix(a, "-"), windows && len(a) == 2 && a[0] == '/':
-						continue
-					}
-				}
-				if hgProtectedOperand(a) {
-					return "Recursive delete of the filesystem root, home or a system directory."
-				}
-			}
-		}
-	}
-	if e.Exe == "mkfs" || strings.HasPrefix(e.Exe, "mkfs.") {
-		return "Formats or wipes a disk."
-	}
-	return ""
-}
-
-// hgDestructiveWhy refuses a command that wipes the machine: by its words, and
-// by the fork bomb's shape in the executable text.
-func hgDestructiveWhy(code []ShellEntry, view hgExecText) string {
-	for _, e := range code {
-		if why := hgCatastrophicWhy(e); why != "" {
-			return why
-		}
-		if why := hgDelegatedWhy(e); why != "" {
-			return why
-		}
-	}
-	for _, text := range view.shell {
-		for _, c := range hgCatastrophic {
-			if c.rx.MatchString(text) {
-				return c.why
-			}
-		}
-	}
-	return ""
-}
 
 // hgSSHValueFlags are ssh options that take the next word as their value.
 var hgSSHValueFlags = hgSet("-b", "-c", "-D", "-E", "-e", "-F", "-I", "-i", "-J", "-L", "-l", "-m", "-O", "-o", "-p", "-Q", "-R", "-S", "-W", "-w")
@@ -720,102 +476,7 @@ func hgSSHHost(argv []string) int {
 	return -1
 }
 
-// hgDataHolders are commands whose arguments are text, not a command to run.
-var hgDataHolders = hgSet("echo", "printf", "cat", "tee", "git", "gh", "grep", "egrep", "fgrep", "rg", "sed", "awk", "head", "tail", "less", "more",
-	"diff", "jq", "test", "[", "wc", "sort", "cut", "tr", "uniq", "ls", "man", "type", "which", "touch", "mkdir",
-	"legion", "gate", "pulse", "curl", "wget", "sqlite3",
-	// Tools that take a message, a prompt or a test name as text.
-	"jj", "hg", "say", "notify-send", "claude", "codex", "osascript")
-var hgDeleteExes = hgSet("rm", "rmdir", "rd", "del", "erase", "remove-item", "ri")
-
-// hgDelegatedWhy reads the arguments of a command that is not known to hold
-// data as a command that may run: a wrapper this gate does not know (caffeinate,
-// flock), a remote shell (ssh) or the Windows bridge (win "..."). Only the
-// delete of the root, the home or a drive is looked for here, so that a wrapper
-// does not hide it. A word that is a delete command itself is read with the
-// words after it; a single argument that holds a command line is parsed and its
-// own commands are read.
-func hgDelegatedWhy(e ShellEntry) string {
-	if e.Exe == "" || hgDataHolders[e.Exe] || hgDeleteExes[e.Exe] || hgLang(e.Exe) != "" {
-		return ""
-	}
-	for i, a := range e.Argv {
-		name := strings.ToLower(hgExeName(a))
-		if !strings.ContainsAny(a, " \t\n") {
-			if hgDeleteExes[name] {
-				if why := hgCatastrophicWhy(ShellEntry{Exe: name, Argv: e.Argv[i+1:]}); why != "" {
-					return why
-				}
-			}
-			continue
-		}
-		// A line that ends in a stray quote (win "rd /s /q C:\") is read without it.
-		for _, line := range []string{a, strings.TrimRight(a, "\"'")} {
-			for _, sub := range hgParseShell(line, hgMaxNest) {
-				if hgDeleteExes[sub.Exe] {
-					if why := hgCatastrophicWhy(sub); why != "" {
-						return why
-					}
-				}
-			}
-		}
-	}
-	return ""
-}
-
-func hgRecursiveDelete(e ShellEntry) bool {
-	if hgIsRecursive(e) {
-		return true
-	}
-	for _, a := range e.Argv {
-		if strings.EqualFold(a, "-recurse") {
-			return true
-		}
-	}
-	return false
-}
-
 // ---- inline decoders, links, SQLite ----------------------------------------
-
-var hgBlobStart = hgRx(`^['"]?([A-Za-z0-9+/=]+)`)
-
-// hgUndecodableCommand reports an encoded PowerShell command that cannot be
-// decoded, read from the command's own flags so that quoting does not hide it.
-func hgUndecodableCommand(e ShellEntry) bool {
-	if e.Exe != "powershell" && e.Exe != "pwsh" {
-		return false
-	}
-	for i := 0; i+1 < len(e.Argv); i++ {
-		switch strings.ToLower(e.Argv[i]) {
-		case "-e", "-ec", "-enc", "-encodedcommand":
-			if m := hgBlobStart.FindStringSubmatch(e.Argv[i+1]); m != nil {
-				if _, ok := hgDecodeEncoded(m[1]); !ok {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
-var hgLinkItem = hgRx(`(?i)^(SymbolicLink|Junction|HardLink)$`)
-
-// hgLinkCommand reports a New-Item that makes a link.
-func hgLinkCommand(e ShellEntry) bool {
-	if e.Exe != "new-item" && e.Exe != "ni" {
-		return false
-	}
-	for i, a := range e.Argv {
-		la := strings.ToLower(a)
-		if la == "-itemtype" && i+1 < len(e.Argv) && hgLinkItem.MatchString(e.Argv[i+1]) {
-			return true
-		}
-		if v, ok := strings.CutPrefix(la, "-itemtype:"); ok && hgLinkItem.MatchString(v) {
-			return true
-		}
-	}
-	return false
-}
 
 var hgSqliteDot = hgSet(".tables", ".table", ".schema", ".indexes", ".indices", ".databases", ".headers", ".header", ".mode", ".width",
 	".separator", ".nullvalue", ".help", ".show", ".dbinfo", ".fullschema", ".timer", ".print", ".stats", ".bail", ".echo", ".eqp", ".explain", ".dump")

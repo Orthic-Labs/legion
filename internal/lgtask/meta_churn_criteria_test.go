@@ -2,12 +2,10 @@ package lgtask
 
 import (
 	"encoding/json"
-	"os/exec"
 	"strings"
 	"testing"
 
 	"github.com/Orthic-Labs/legion/internal/lifecycle"
-	"github.com/Orthic-Labs/legion/internal/state"
 )
 
 func critOf(specs ...string) []lifecycle.Criterion {
@@ -95,43 +93,5 @@ func TestTaskNewAndShowWarnButNeverRefuse(t *testing.T) {
 	}
 	if show := te.mustRun(t, RunTask, "show", "--json"); strings.Contains(show, "warnings") {
 		t.Fatalf("show --json has a warnings key with nothing to warn: %q", show)
-	}
-}
-
-func TestTaskNewRecordsTheTreeAndHeadItStartedFrom(t *testing.T) {
-	te := newTestEnv(t)
-	te.repo(t)
-	te.write(t, "already-dirty.txt", "an edit that predates the task\n")
-	te.mustRun(t, RunTask, "new", "work", "--accept", "it holds :: true")
-
-	cmd := exec.Command("git", "rev-parse", "HEAD", "HEAD^{tree}")
-	cmd.Dir = te.proj
-	raw, err := cmd.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	ids := strings.Fields(string(raw))
-
-	st, err := state.OpenRepo(te.Env.ctx(), te.Env.Driver, te.Env.Home, te.proj)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	rows, err := st.Rows(te.Env.ctx(), "SELECT task_id, data_json FROM events WHERE kind = ?", metaChurnBaselineEvent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rows) != 1 || rows[0].Str("task_id") == "" {
-		t.Fatalf("task_baseline events = %d, want one carrying the task id", len(rows))
-	}
-	var data struct{ Tree, Head string }
-	if err := json.Unmarshal([]byte(rows[0].Str("data_json")), &data); err != nil {
-		t.Fatal(err)
-	}
-	if data.Head != ids[0] {
-		t.Fatalf("baseline head %q, want %q", data.Head, ids[0])
-	}
-	if data.Tree == "" || data.Tree == ids[1] {
-		t.Fatalf("baseline tree %q must be the working tree with the dirty file, not HEAD's tree %q", data.Tree, ids[1])
 	}
 }

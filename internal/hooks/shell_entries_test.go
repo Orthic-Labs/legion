@@ -113,10 +113,4 @@ func TestParseShellEntriesEncodedPowerShell(t *testing.T) {
 	if !found {
 		t.Fatal("decoded PowerShell payload was not parsed")
 	}
-	if hgUndecodableEncoded("powershell -EncodedCommand " + blob) {
-		t.Fatal("a valid payload reported as undecodable")
-	}
-	if !hgUndecodableEncoded("powershell -enc AAA") {
-		t.Fatal("an invalid payload must be undecodable")
-	}
 }

@@ -57,6 +57,9 @@ func GitRun(dir string, timeout time.Duration, env []string, input []byte, args 
 // Git runs git in dir and returns stdout as text. ok is false for a
 // non-zero exit, a timeout or a start failure, like store.git_run.
 func Git(dir string, timeout time.Duration, args ...string) (string, bool) {
+	if out, ok := RepoFact(context.Background(), dir, args); ok {
+		return out, true
+	}
 	out, code, err := GitRun(dir, timeout, nil, nil, args...)
 	if err != nil || code != 0 {
 		return "", false

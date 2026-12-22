@@ -251,8 +251,8 @@ func doctorConfig(rep *doctorReport, p Problems) {
 	for _, key := range p.UnknownKeys {
 		rep.add("warn", "config", "unknown key "+key+" (ignored)")
 	}
-	for _, rule := range p.InvalidRules {
-		rep.add("error", "config", rule)
+	for _, setting := range p.NoEffect {
+		rep.add("warn", "config", setting)
 	}
 	if p.ManagedInvalid {
 		rep.add("error", "config", "ladder.mode managed needs R0 source verdict with a verdict_file, and receipt as the source of R2 and R3")

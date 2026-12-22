@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/Orthic-Labs/legion/internal/testkit"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -206,9 +207,7 @@ func TestInstallScriptDownloadsVerifiesAndInstalls(t *testing.T) {
 	if err := os.Remove(filepath.Join(tree, "bin", "legion")); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command("go", "build", "-o", filepath.Join(tree, "bin", "legion"), "../../cmd/legion").CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
+	testkit.CopyProgram(t, filepath.Join(tree, "bin", "legion"))
 	sum := updateArchive(t, tree, archive)
 	script, err := filepath.Abs(filepath.Join("..", "..", "packaging", "install.sh"))
 	if err != nil {

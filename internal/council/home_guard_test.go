@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"testing"
+
+	"github.com/Orthic-Labs/legion/internal/testkit"
 )
 
 func TestMain(m *testing.M) {
@@ -14,7 +16,9 @@ func TestMain(m *testing.M) {
 	}
 	os.Setenv("HOME", home)
 	os.Setenv("USERPROFILE", home)
-	code := m.Run()
+	code := testkit.Main(m, 6)
 	os.RemoveAll(home)
 	os.Exit(code)
 }
+
+func TestInputs(t *testing.T) { testkit.Inputs() }

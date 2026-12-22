@@ -427,6 +427,8 @@ jobs:
           if (-not $identity.sourceRevision) { throw "the build carries no source revision" }
           $record = @{ schemaVersion = 1; kind = "legion-release-archives"; releaseVersion = $identity.releaseVersion; sourceRevision = $identity.sourceRevision; archives = @(@{ file = "legion-0.0.0-windows-x86_64.tar.xz"; goos = "windows"; goarch = "amd64"; sha256 = $sum.ToLower(); bytes = (Get-Item -LiteralPath $xz).Length }) }
           Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "release-archives.json") -Value ($record | ConvertTo-Json -Depth 4)
+          # An update through the installed program downloads the release by its own tag.
+          Copy-Item -Recurse -LiteralPath $folder -Destination (Join-Path $site "download\v$($identity.releaseVersion)")
           $server = Start-Process -FilePath python -ArgumentList "-m", "http.server", "8719", "--bind", "127.0.0.1", "--directory", $site -PassThru -WindowStyle Hidden
           try {
             $up = $false
@@ -490,11 +492,13 @@ jobs:
           $identity = Get-Content -Raw -LiteralPath (Join-Path $env:LEGION_TREE "share\legion\release.json") | ConvertFrom-Json
           $real = $identity.sourceRevision
           if (-not $real) { throw "the build carries no source revision" }
+          # An update through the installed program downloads a release by its own tag, so each tree has its own version.
+          $version = $identity.releaseVersion
           $older = Join-Path $env:RUNNER_TEMP "older release tree"
           Copy-Item -Recurse -LiteralPath $env:LEGION_TREE -Destination $older
           foreach ($name in "share\legion\release.json", "plugin\legion-release.json") {
             $file = Join-Path $older $name
-            Set-Content -NoNewline -LiteralPath $file -Value (Get-Content -Raw -LiteralPath $file).Replace($real, "0000older")
+            Set-Content -NoNewline -LiteralPath $file -Value (Get-Content -Raw -LiteralPath $file).Replace($real, "0000older").Replace("`"$version`"", "`"0.0.1`"")
           }
           # Legion installs only a published release: both trees are published on this machine's loopback address.
           $site = Join-Path $env:RUNNER_TEMP "swap-site"
@@ -511,13 +515,13 @@ jobs:
             $record = @{ schemaVersion = 1; kind = "legion-release-archives"; releaseVersion = $found.releaseVersion; sourceRevision = $found.sourceRevision; archives = @(@{ file = $name; goos = "windows"; goarch = "amd64"; sha256 = $sum; bytes = (Get-Item -LiteralPath (Join-Path $folder $name)).Length }) }
             Set-Content -Encoding ascii -LiteralPath (Join-Path $folder "release-archives.json") -Value ($record | ConvertTo-Json -Depth 4)
           }
-          Publish-Tree $env:LEGION_TREE "v0.0.0-real"
-          Publish-Tree $older "v0.0.0-older"
+          Publish-Tree $env:LEGION_TREE "v$version"
+          Publish-Tree $older "v0.0.1"
           $server = Start-Process -FilePath python -ArgumentList "-m", "http.server", "8720", "--bind", "127.0.0.1", "--directory", $site -PassThru -WindowStyle Hidden
           try {
           $up = $false
           foreach ($try in 1..30) {
-            try { Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8720/download/v0.0.0-real/release-archives.json" | Out-Null; $up = $true; break } catch { Start-Sleep -Seconds 1 }
+            try { Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8720/download/v$version/release-archives.json" | Out-Null; $up = $true; break } catch { Start-Sleep -Seconds 1 }
           }
           if (-not $up) { throw "the local release server did not start" }
           $env:LEGION_RELEASE_BASE = "http://127.0.0.1:8720"
@@ -546,15 +550,15 @@ jobs:
             if (-not $reached) { throw "$label did not leave current at $current and previous at $previous" }
             Start-Sleep -Seconds 4
           }
-          & (Join-Path $env:LEGION_TREE "bin\legion.exe") update --release v0.0.0-real --root $root --no-hosts --no-path | Out-Null
+          & (Join-Path $env:LEGION_TREE "bin\legion.exe") update --release v$version --root $root --no-hosts --no-path | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "the first install exited $LASTEXITCODE" }
-          Invoke-Installed "update --release v0.0.0-older --root `"$root`" --no-hosts --no-path"
+          Invoke-Installed "update --release v0.0.1 --root `"$root`" --no-hosts --no-path"
           Wait-Releases "an update through the installed program" "0000older" $real
           Invoke-Installed "update --rollback --root `"$root`" --no-hosts"
           Wait-Releases "--rollback through the installed program" $real "0000older"
           Invoke-Installed "update --rollback --root `"$root`" --no-hosts"
           Wait-Releases "a second --rollback through the installed program" "0000older" $real
-          Invoke-Installed "update --release v0.0.0-real --root `"$root`" --no-hosts --no-path"
+          Invoke-Installed "update --release v$version --root `"$root`" --no-hosts --no-path"
           Wait-Releases "an update through the installed program, back to the build" $real "0000older"
           Invoke-Installed "update --rollback --discard --root `"$root`" --no-hosts"
           $reached = $false
@@ -565,7 +569,7 @@ jobs:
           if (-not $reached) { throw "--rollback --discard through the installed program did not make the older release current" }
           Start-Sleep -Seconds 4
           if (Test-Path -LiteralPath (Join-Path $root "older")) { throw "the older slot was not moved to previous by --discard" }
-          Invoke-Installed "update --release v0.0.0-real --root `"$root`" --no-hosts --no-path"
+          Invoke-Installed "update --release v$version --root `"$root`" --no-hosts --no-path"
           Wait-Releases "the last update through the installed program" $real "0000older"
           $helpers = @(Get-ChildItem -LiteralPath (Join-Path $root "helper") -ErrorAction SilentlyContinue)
           if ($helpers.Count -gt 2) { throw "helper copies are not cleaned: $($helpers.Count) left" }

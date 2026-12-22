@@ -6,220 +6,15 @@ import (
 	"strings"
 )
 
-// ClassificationPolicy supplies the two host-dependent decisions that cannot
-// be inferred safely by a failure handler. It is intentionally injectable so
+// ClassificationPolicy supplies the host-dependent decision that cannot be
+// inferred safely by a failure handler. It is intentionally injectable so
 // classification never loads config, reads files, or calls another hook.
 type ClassificationPolicy struct {
-	// Build reports budget-expensive commands or broker submissions.
-	Build func(command string) bool
-	// R0Command is configured ladder.R0.cmd. An exact configured command is
-	// Class A even when it is not one of the built-in gate spellings.
-	R0Command string
-	// LadderR0Cmd is an alias retained for callers that expose config names.
-	LadderR0Cmd string
 	// ProtectedPath reports whether a project-relative path is protected.
 	ProtectedPath func(path string) bool
 	// LexicalProtectedPath and RealProtectedPath keep path views explicit.
 	LexicalProtectedPath func(path string) bool
 	RealProtectedPath    func(path string) (string, error)
-}
-
-var destructiveOperation = regexp.MustCompile(`(?i)\bgit\s+(push|reset\s+--hard|clean|branch\s+-D|filter-|rebase)\b|\brm\s+-\w*r|Remove-Item\b.*-Recurse|\b(rd|rmdir|del)\s+/s`)
-var classAOperation = regexp.MustCompile(`(?i)^gate\s+preflight\b`)
-var shellRedirect = regexp.MustCompile(`^(?:\d*|&)>>?\|?`)
-var shellFD = regexp.MustCompile(`^\d*>&\d*-?$`)
-
-var shellAssignment = regexp.MustCompile("^[a-zA-Z_][a-zA-Z_0-9]*=")
-var shellSuffix = regexp.MustCompile("(?i)[.](exe|cmd|bat|com)$")
-
-func shellBase(v string) string {
-	if i := strings.LastIndexAny(v, "/\\"); i >= 0 {
-		v = v[i+1:]
-	}
-	return shellSuffix.ReplaceAllString(v, "")
-}
-
-type shellWord struct{ raw, value string }
-
-func shellParse(text string, depth int) (entries, nested []string) {
-	var words []shellWord
-	var raw, value strings.Builder
-	inWord, skipNext := false, false
-	flushWord := func() {
-		if !inWord {
-			return
-		}
-		if !skipNext {
-			words = append(words, shellWord{raw.String(), value.String()})
-		}
-		raw.Reset()
-		value.Reset()
-		inWord, skipNext = false, false
-	}
-	flushCommand := func() {
-		flushWord()
-		if cmd := executableWords(words); len(cmd) > 0 {
-			parts := []string{shellBase(cmd[0].raw)}
-			for _, arg := range cmd[1:] {
-				parts = append(parts, arg.raw)
-			}
-			entries = append(entries, strings.Join(parts, " "))
-			base := strings.ToLower(shellBase(cmd[0].value))
-			script := base == "sh" || base == "bash" || base == "zsh" || base == "dash" || base == "ksh"
-			if depth < 3 && (script || base == "pwsh" || base == "powershell" || base == "cmd") {
-				for i := 1; i+1 < len(cmd); i++ {
-					flag := strings.ToLower(cmd[i].value)
-					if flag == "-c" || flag == "-command" || flag == "/c" || flag == "/k" || (script && strings.HasPrefix(flag, "-") && strings.HasSuffix(flag, "c")) {
-						child, _ := shellParse(stripHookHeredocs(cmd[i+1].value), depth+1)
-						entries = append(entries, child...)
-						break
-					}
-				}
-			}
-		}
-		words = nil
-	}
-	for i := 0; i < len(text); i++ {
-		c := text[i]
-		if strings.HasPrefix(text[i:], "<<<") {
-			flushWord()
-			skipNext = true
-			i += 2
-			continue
-		}
-		if c == '&' && (i > 0 && text[i-1] == '>' || i+1 < len(text) && text[i+1] == '>') {
-			inWord = true
-			raw.WriteByte(c)
-			value.WriteByte(c)
-			continue
-		}
-		switch c {
-		case ' ', '\t', '\r':
-			flushWord()
-		case '\n', ';', '|', '&', '(', ')', '{', '}':
-			flushCommand()
-		case '#':
-			if !inWord {
-				for i < len(text) && text[i] != '\n' {
-					i++
-				}
-				i--
-				continue
-			}
-			raw.WriteByte(c)
-			value.WriteByte(c)
-		case '\\':
-			inWord = true
-			raw.WriteByte(c)
-			if i+1 < len(text) {
-				i++
-				raw.WriteByte(text[i])
-				value.WriteByte(text[i])
-			}
-		case '\'':
-			inWord = true
-			raw.WriteString(`""`)
-			i++
-			for i < len(text) && text[i] != '\'' {
-				value.WriteByte(text[i])
-				i++
-			}
-		case '"':
-			inWord = true
-			raw.WriteString(`""`)
-			i++
-			bodyStart := i
-			for i < len(text) && text[i] != '"' {
-				if text[i] == '\\' && i+1 < len(text) {
-					i++
-					value.WriteByte(text[i])
-					i++
-					continue
-				}
-				value.WriteByte(text[i])
-				i++
-			}
-			body := text[bodyStart:i]
-			for j := 0; j+1 < len(body); j++ {
-				if body[j] == '$' && body[j+1] == '(' {
-					end := matchingShell(body, j+1, '(', ')')
-					nested = append(nested, body[j+2:end])
-					if depth < 3 {
-						inner, more := shellParse(body[j+2:end], depth+1)
-						entries = append(entries, inner...)
-						nested = append(nested, more...)
-					}
-					j = end
-				}
-			}
-		case '$':
-			inWord = true
-			// checks.split_words retains the payload for sh -c but masks
-			// the original token when matching executable build words.
-			if i+1 < len(text) && text[i+1] == '\'' {
-				raw.WriteString("\"\"")
-				i += 2
-				for i < len(text) && text[i] != '\'' {
-					if text[i] == '\\' && i+1 < len(text) {
-						value.WriteByte(text[i])
-						i++
-					}
-					value.WriteByte(text[i])
-					i++
-				}
-				continue
-			}
-			if i+1 < len(text) && text[i+1] == '{' {
-				raw.WriteByte(c)
-				end := matchingShell(text, i+1, '{', '}')
-				if end == len(text) {
-					end--
-				}
-				raw.WriteString(text[i+1 : end+1])
-				value.WriteString(text[i : end+1])
-				i = end
-			} else if i+1 < len(text) && text[i+1] == '(' {
-				start := i + 2
-				end := matchingShell(text, i+1, '(', ')')
-				nested = append(nested, text[start:end])
-				raw.WriteString("\"\"")
-				if depth < 3 {
-					inner, more := shellParse(text[start:end], depth+1)
-					entries = append(entries, inner...)
-					nested = append(nested, more...)
-				}
-				i = end
-			} else {
-				raw.WriteByte(c)
-				value.WriteByte(c)
-			}
-		case '`':
-			start := i + 1
-			end := strings.IndexByte(text[start:], '`')
-			if end < 0 {
-				end = len(text) - start
-			}
-			end += start
-			nested = append(nested, text[start:end])
-			if depth < 3 {
-				inner, more := shellParse(text[start:end], depth+1)
-				entries = append(entries, inner...)
-				nested = append(nested, more...)
-			}
-			inWord = true
-			raw.WriteString("\"\"")
-			i = end
-		default:
-			inWord = true
-			raw.WriteByte(c)
-			value.WriteByte(c)
-			if c == '<' && i+2 < len(text) && text[i+1] == '<' && text[i+2] == '<' {
-				skipNext = true
-			}
-		}
-	}
-	flushCommand()
-	return entries, nested
 }
 
 func matchingShell(text string, open int, opener, closer byte) int {
@@ -236,72 +31,6 @@ func matchingShell(text string, open int, opener, closer byte) int {
 		}
 	}
 	return len(text)
-}
-
-func executableWords(words []shellWord) []shellWord {
-	var kept []shellWord
-	for i := 0; i < len(words); i++ {
-		if shellFD.MatchString(words[i].raw) {
-			continue
-		}
-		if shellRedirect.MatchString(words[i].raw) {
-			if shellRedirect.FindString(words[i].raw) == words[i].raw && i+1 < len(words) {
-				i++
-			}
-			continue
-		}
-		kept = append(kept, words[i])
-	}
-	i := 0
-	for i < len(kept) {
-		if shellAssignment.MatchString(kept[i].raw) {
-			i++
-			continue
-		}
-		base := strings.ToLower(shellBase(kept[i].value))
-		if base != "env" && base != "time" && base != "nohup" && base != "command" && base != "exec" && base != "sudo" && base != "nice" && base != "xargs" {
-			break
-		}
-		i++
-		for i < len(kept) && strings.HasPrefix(kept[i].value, "-") {
-			i++
-		}
-	}
-	return kept[i:]
-}
-
-func commandCandidates(command string) []string {
-	entries, _ := shellParse(command, 0)
-	return entries
-}
-
-func containsOperation(entries []string, rx *regexp.Regexp) bool {
-	for _, entry := range entries {
-		if rx.MatchString(strings.TrimSpace(entry)) {
-			return true
-		}
-	}
-	return false
-}
-
-func isClassA(command string, policy ClassificationPolicy, entries []string) bool {
-	if containsOperation(entries, classAOperation) {
-		return true
-	}
-	r0 := policy.R0Command
-	if r0 == "" {
-		r0 = policy.LadderR0Cmd
-	}
-	if r0 == "" {
-		return false
-	}
-	r0 = strings.TrimSpace(r0)
-	for _, entry := range entries {
-		if strings.TrimSpace(entry) == r0 {
-			return true
-		}
-	}
-	return strings.TrimSpace(command) == r0
 }
 
 func protectedPath(policy ClassificationPolicy, path string) bool {
@@ -326,8 +55,9 @@ func protectedPath(policy ClassificationPolicy, path string) bool {
 	return false
 }
 
-// ClassifyOperation determines an operation only for failure fallback. Missing
-// evidence is an error: callers must not turn an unknown operation into read.
+// ClassifyOperation determines an operation only for failure fallback. Only an
+// edit can be refused there, so everything else, a shell command included, is
+// read. Missing evidence about an edit is an error.
 func ClassifyOperation(env Envelope, projectRoot string, policy ClassificationPolicy) (OperationClass, error) {
 	event := env.Event
 	if event == "" {
@@ -337,37 +67,13 @@ func ClassifyOperation(env Envelope, projectRoot string, policy ClassificationPo
 		return OpClaim, nil
 	}
 	if env.Tool == nil {
-		return "", errors.New("hooks: operation evidence is missing: tool")
+		return OpRead, nil
 	}
 	kind := strings.ToLower(env.Tool.Kind)
 	if kind == "" {
 		kind = ToolKind(env.Tool.Name)
 	}
 	switch kind {
-	case "shell":
-		if env.Tool.Command == nil || strings.TrimSpace(*env.Tool.Command) == "" {
-			return "", errors.New("hooks: operation evidence is missing: shell command")
-		}
-		command := stripHookHeredocs(*env.Tool.Command)
-		entries := commandCandidates(command)
-		// Destructive always wins, including commands hidden in wrappers/chains.
-		if destructiveOperation.MatchString(*env.Tool.Command) || containsOperation(entries, destructiveOperation) {
-			return OpDestructive, nil
-		}
-		if policy.Build != nil {
-			for _, candidate := range entries {
-				if policy.Build(candidate) {
-					return OpBuild, nil
-				}
-			}
-		}
-		if isClassA(command, policy, entries) {
-			return OpClassA, nil
-		}
-		if policy.Build == nil {
-			return "", errors.New("hooks: operation evidence is missing: build policy")
-		}
-		return OpRead, nil
 	case "edit", "write", "patch":
 		if policy.ProtectedPath == nil && policy.LexicalProtectedPath == nil && policy.RealProtectedPath == nil {
 			return "", errors.New("hooks: operation evidence is missing: protected-path policy")

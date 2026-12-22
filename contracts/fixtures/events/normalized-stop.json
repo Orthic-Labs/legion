@@ -11,14 +11,8 @@
     {
       "module": "stop_verify",
       "reopen": true,
-      "reason": "Verification: tree 4be1d0c is unverified; no rung has passed (lifecycle: implemented). Report each check as pass, fail, blocked or not-run.",
-      "kind": "verification"
-    },
-    {
-      "module": "named_skill",
-      "reopen": false,
-      "reason": "The skill legion:writing was named and has no recorded use.",
-      "kind": "named_skill"
+      "reason": "Weakened tests: src/parser_test.py lost 2 assertions; restore them or tell the user why they went.",
+      "kind": "integrity"
     },
     {
       "module": "progress",
@@ -26,6 +20,12 @@
       "reason": "Recorded: an install command ran this turn; no read-back of the installed version or digest is recorded.",
       "kind": "progress",
       "bp_condition": "bp-cond-install"
+    },
+    {
+      "module": "designer",
+      "reopen": false,
+      "reason": "UI files changed and no rendered capture is recorded.",
+      "kind": "designer"
     }
   ]
 }

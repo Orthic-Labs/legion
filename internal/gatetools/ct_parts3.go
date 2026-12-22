@@ -307,24 +307,23 @@ func (c *ct) partAOrders() {
 		allowIDs["shell-builtin-test"] && allowIDs["heredoc-quoting-a-clippy-command"] && allowIDs["issue-body-naming-cargo-deny"] && allowIDs["script-with-test-in-its-name"])
 	expensive := ctExpensivePatterns()
 	cmdOf := func(r jm) string { return ctStr(ctMap(r["input"])["command"]) }
-	moduleNone := func(r jm) bool { return ctMap(r["input"])["module"] == nil }
-	denyOK := len(deny) >= 4
+	afterRun := func(r jm) string { return ctStr(ctMap(r["input"])["after_run"]) }
+	leftToHost := func(r jm) bool { return strings.HasPrefix(ctStr(r["id"]), "left-to-the-host-") }
+	denyOK := len(deny) >= 3
 	for _, r := range deny {
-		if !(Truthy(ctMap(r["expect"])["code"]) || (ctRefMatching(expensive, cmdOf(r)) != "" && moduleNone(r))) {
+		if !libContains([]string{"hook_bypass", "protected", "loosen"}, ctStr(ctMap(r["expect"])["code"])) {
 			denyOK = false
 		}
 	}
-	R.check("C04-R05", "every deny case names a code, except a build admission, which C04 gives no code", denyOK)
+	R.check("C04-R05", "every deny case protects Legion itself and names its code (22D-1)", denyOK)
 	cargoRE := regexp.MustCompile(`cargo (build|test|clippy)`)
 	var quoted, matching []jm
 	for _, r := range allow {
-		if moduleNone(r) && cargoRE.MatchString(cmdOf(r)) {
-			quoted = append(quoted, r)
-		}
-	}
-	for _, r := range deny {
-		if moduleNone(r) && ctRefMatching(expensive, cmdOf(r)) != "" {
+		switch {
+		case leftToHost(r) && ctRefMatching(expensive, cmdOf(r)) != "":
 			matching = append(matching, r)
+		case !leftToHost(r) && cargoRE.MatchString(cmdOf(r)):
+			quoted = append(quoted, r)
 		}
 	}
 	quotedNone := true
@@ -340,32 +339,29 @@ func (c *ct) partAOrders() {
 	for _, rv := range gate {
 		r := ctMap(rv)
 		gateID[ctStr(r["id"])] = true
-		if strings.Contains(cmdOf(r), "bash -c") && ctStr(ctMap(r["expect"])["decision"]) == "deny" {
+		if strings.Contains(cmdOf(r), "bash -c") && leftToHost(r) {
 			bashC = true
 		}
 	}
 	R.check("C04-R47", "the 3 Dec cat heredoc and echo cases are present", gateID["heredoc-quoting-a-build-command"] && gateID["echo-quoting-a-build-command"] && bashC)
-	modsOK := true
+	commandsOK := true
 	for _, rv := range gate {
-		input := ctMap(ctMap(rv)["input"])
-		_, isStr := input["command"].(string)
-		mod := input["module"]
-		if !isStr || !(mod == nil || mod == any("bash_gate") || mod == any("run_halt")) {
-			modsOK = false
+		if _, isStr := ctMap(ctMap(rv)["input"])["command"].(string); !isStr {
+			commandsOK = false
 		}
 	}
-	R.check("C04-R32", "every case has a command and a module of bash_gate or run_halt", modsOK)
-	var halt []jm
-	for _, rv := range gate {
-		if ctMap(ctMap(rv)["input"])["module"] == any("run_halt") {
-			halt = append(halt, ctMap(rv))
+	R.check("C04-R32", "every case has a command", commandsOK)
+	var after []jm
+	for _, r := range allow {
+		if afterRun(r) != "" {
+			after = append(after, r)
 		}
 	}
 	mfx, _ := c.load("C08-R19", "config/managed-repo.json", "json")
 	r0cmd := ctStr(ctMap(ctMap(ctMap(mfx)["ladder"])["R0"])["cmd"])
 	afterSet := map[string]bool{}
-	for _, r := range halt {
-		afterSet[ctStr(ctMap(r["input"])["after_run"])] = true
+	for _, r := range after {
+		afterSet[afterRun(r)] = true
 	}
 	failedKinds := map[string]any{}
 	for _, a := range sortedKeys(afterSet) {
@@ -385,14 +381,13 @@ func (c *ct) partAOrders() {
 			statusOK = false
 		}
 	}
-	R.check("C04-R27", "every run_halt case names a failed run fixture that exists and is a failure", kindsOK && statusOK, fmt.Sprint(failedKinds))
-	var checksAfter, halted []jm
-	for _, r := range halt {
-		switch ctStr(ctMap(r["expect"])["decision"]) {
-		case "allow":
+	R.check("C04-R27", "every case after a run names a failed run fixture that exists and is a failure", kindsOK && statusOK, fmt.Sprint(failedKinds))
+	var checksAfter, buildsAfter []jm
+	for _, r := range after {
+		if leftToHost(r) {
+			buildsAfter = append(buildsAfter, r)
+		} else {
 			checksAfter = append(checksAfter, r)
-		case "deny":
-			halted = append(halted, r)
 		}
 	}
 	checksOK := len(checksAfter) >= 2
@@ -409,18 +404,13 @@ func (c *ct) partAOrders() {
 		}
 	}
 	R.check("C04-R27", "one of the allowed checks is the exact ladder.R0.cmd of the managed fixture", exact)
-	haltedOK := len(halted) > 0
-	var kindsShown []string
-	for _, r := range halted {
-		exp := ctMap(r["expect"])
-		got := ctRefSubmission(cmdOf(r), r0cmd, nil)
-		kindsShown = append(kindsShown, got)
-		if !(exp["code"] == any("run_halt") && exp["event"] == any("run_halt_deny") && DeepEqual(exp["runs_added"], int64(0)) &&
-			got != "" && any(got) == failedKinds[ctStr(ctMap(r["input"])["after_run"])]) {
-			haltedOK = false
+	buildsOK := len(buildsAfter) > 0
+	for _, r := range buildsAfter {
+		if got := ctRefSubmission(cmdOf(r), r0cmd, nil); got == "" || any(got) != failedKinds[afterRun(r)] {
+			buildsOK = false
 		}
 	}
-	R.check("C04-R22", "the paired case: a submission of the failed kind after the failure is denied with code run_halt as an events row", haltedOK, PyRepr(kindsShown))
+	R.check("C04-R22", "the paired case: a build of the failed kind after the failure is the host's to decide (22D-1)", buildsOK)
 	var plain []jm
 	for _, rv := range gate {
 		if ctStr(ctMap(rv)["id"]) == "class-a-check-is-allowed" {

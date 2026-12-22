@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 )
 
 const maxHostInputBytes = 1 << 20
@@ -32,7 +34,7 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		raw, err = readHostInput(ctx, stdin)
 		if err != nil {
 			if ctx != nil && ctx.Err() != nil {
-				response := canceledHostResponse(host, hook, ctx.Err())
+				response := canceledHostResponse(host, hook, nil, ctx.Err(), home, project)
 				return emitHostResponse(stdout, stderr, response, ctx.Err())
 			}
 			fmt.Fprintln(stderr, "hooks: cannot read request")
@@ -56,10 +58,9 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		response, err = DispatchWithRuntime(ctx, DispatchRequest{Host: host, Hook: hook, Input: raw}, deps, sqlite, home, project, commonDir)
 	}
 	// A cancellation can happen before stores open (or while they close), so
-	// there may be no rendered result to deliver. Hosts still need an explicit
-	// refusal; never let an interrupted hook look like an allow.
+	// there may be no rendered result to deliver.
 	if response.Output == "" && ctx != nil && ctx.Err() != nil {
-		response = canceledHostResponse(host, hook, ctx.Err())
+		response = canceledHostResponse(host, hook, raw, ctx.Err(), home, project)
 	}
 	return emitHostResponse(stdout, stderr, response, err)
 }
@@ -67,10 +68,13 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 // readHostInput bounds host payloads and observes cancellation even when a
 // host's stdin implementation blocks. The worker is intentionally detached:
 // one-shot host processes exit after the decision, while the caller receives
-// its refusal immediately.
+// its answer immediately.
 func readHostInput(ctx context.Context, stdin io.Reader) ([]byte, error) {
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if held, ok := stdin.(interface{ Len() int }); ok && held.Len() <= maxHostInputBytes {
+		return io.ReadAll(stdin) // already in memory: a request that arrived is never lost to a deadline
 	}
 	type result struct {
 		data []byte
@@ -92,15 +96,67 @@ func readHostInput(ctx context.Context, stdin io.Reader) ([]byte, error) {
 	}
 }
 
-func canceledHostResponse(host, hook string, cause error) DispatchResponse {
-	env, _ := DecodeEnvelope(host, hook, nil)
+// canceledHostResponse answers for a hook that was cut off. The protected-edit
+// policy still decides an edit whose path the payload gives: a protected one is
+// refused, an ordinary one goes on. Nothing else is refused, a shell command or
+// the end of a turn included (C04 22D-1, 22D-3). Every answer says that the
+// checks did not run, and a payload that could not be read says that instead of
+// naming a check.
+func canceledHostResponse(host, hook string, raw []byte, cause error, home, project string) DispatchResponse {
+	env, _ := DecodeEnvelope(host, hook, raw)
 	reason, code := "hook canceled", "hook_canceled"
 	if errors.Is(cause, context.DeadlineExceeded) {
 		reason, code = "hook timed out", "hook_timeout"
 	}
-	result := HookResult{Decision: "deny", Reason: reason, Code: code}
+	note := "legion: " + reason + "; " + checksDidNotRun + "."
+	if len(raw) == 0 {
+		note = "legion: " + reason + " before it could read the request; nothing was checked, not even whether an edit is to a protected file."
+	}
+	result := HookResult{Decision: "allow", Context: note, Code: code}
+	switch {
+	case hook == "stop" || hook == "subagent_stop":
+		result = HookResult{Decision: "allow", UserMessage: note, Code: code}
+	case env.Tool != nil && HookKey(env.Event, env.Tool.Kind) == "pre_tool_edit":
+		if why := unguardedEdit(env, home, project); why != "" {
+			result = HookResult{Decision: "deny", Reason: "[legion] " + reason + "; " + why, Code: code}
+		}
+	}
+	if result.Decision == "allow" && hook == "pre_tool" {
+		// The context reaches the agent; this line reaches the person.
+		result.UserMessage = note
+	}
 	output, _ := Render(host, hook, result)
 	return DispatchResponse{Envelope: env, Result: result, Output: output}
+}
+
+// unguardedEdit says why an edit is refused when the edit guard did not run, or
+// "" for an ordinary edit. It opens no store and runs no program.
+func unguardedEdit(env Envelope, home, project string) string {
+	project = checkoutRoot(project)
+	op, err := ClassifyOperation(env, project, liveEditPolicy(project, LoadHookConfig(home, project)))
+	switch {
+	case err != nil:
+		return "the edit's path could not be read, so it cannot be told from an edit to a protected file."
+	case op == OpProtectedEdit:
+		return "this edits a protected file, whose guard did not run."
+	}
+	return ""
+}
+
+// checkoutRoot is the checkout that holds dir, found by its .git entry, or dir.
+// The command asks git for it, and a hook can be cut off while git runs.
+func checkoutRoot(dir string) string {
+	for at := dir; at != ""; {
+		if _, err := os.Lstat(filepath.Join(at, ".git")); err == nil {
+			return at
+		}
+		parent := filepath.Dir(at)
+		if parent == at {
+			break
+		}
+		at = parent
+	}
+	return dir
 }
 
 func emitHostResponse(stdout, stderr io.Writer, response DispatchResponse, err error) int {
@@ -114,6 +170,10 @@ func emitHostResponse(stdout, stderr io.Writer, response DispatchResponse, err e
 			fmt.Fprintln(stderr, "hooks: cannot deliver decision")
 			return 1
 		}
+	}
+	if said := response.Result.UserMessage; strings.Contains(said, checksDidNotRun) || strings.Contains(said, "nothing was checked") {
+		// Grok shows nothing with an allow; the line is in its hook log.
+		fmt.Fprintln(stderr, response.Result.UserMessage)
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, "hooks: dispatch reported a failure")

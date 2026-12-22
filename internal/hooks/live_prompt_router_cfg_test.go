@@ -70,6 +70,31 @@ func TestPromptRouterRecordsRouteAndReadsFailureFacts(t *testing.T) {
 	}
 }
 
+// A hint the session already has is not shown again; a different one is.
+func TestPromptRouterShowsARepeatedRouteOnce(t *testing.T) {
+	db := hgGuardDB(t)
+	ask := func(session, prompt string) string {
+		t.Helper()
+		got, err := livePromptRouterCfg(context.Background(), db, Envelope{Host: HostClaude, Session: session, Prompt: &prompt}, DefaultHookConfig())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Context
+	}
+	if ask("s1", "fix the code in src/app.go") == "" {
+		t.Fatal("the first hint is shown")
+	}
+	if got := ask("s1", "fix the code in src/other.go"); got != "" {
+		t.Fatalf("the same hint again: %q", got)
+	}
+	if ask("s2", "fix the code in src/app.go") == "" {
+		t.Fatal("another session has not had the hint")
+	}
+	if ask("s1", "review the code in internal/auth/login.go for security problems") == "" {
+		t.Fatal("a different hint is shown")
+	}
+}
+
 func TestPromptRouterRoutesAMessageFromAnotherChatByItsBody(t *testing.T) {
 	cfg := DefaultHookConfig()
 	for name, prompt := range map[string]string{

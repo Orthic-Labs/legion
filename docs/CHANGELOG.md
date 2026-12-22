@@ -2,6 +2,31 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.19] — 2026-12-22
+
+- Shell commands: Legion decides none. Its rules for builds, pushes, deletes, secrets in a commit and runs after a
+  failure are removed; `settings.json` and `config.toml` decide. It still refuses a command that writes its own
+  state, loosens its policy or skips its git hooks. A repository's `gate.rules` have no effect: move them to the
+  host's settings. `legion doctor` names each file that sets them.
+- End of turn: nothing works out depth, rungs, criteria or lifecycle. A turn is reopened once, only for a weakened
+  test, a changed quality gate, an added suppression or a change outside its scope. The rest are notes.
+- A hook that runs out of time refuses only an edit to a protected file; anything else goes on, and it says that its
+  checks did not run.
+- The frozen-path records at the repository root are protected as Legion's policy, on edits and in the shell. An
+  agent could write itself an authorisation before.
+- End of turn: a session with a lane is held to it, also for files a command changed.
+- Git push: the check says whether the commit passed or was not checked. A repository without a gate step list
+  went unchecked in silence.
+- `legion doctor` names every setting that nothing reads.
+- `legion verify` can be run again on a failed or blocked task, which reopens it.
+- Skill routing: the same hint is not repeated in a session.
+- End of turn: the checks start a fixed number of `git` programs, where they started up to three for each
+  changed file. A turn that changed many files ran out of time on Windows and ended unchecked.
+- Update: a Claude Code profile whose marketplace names an old folder is pointed at the installed release.
+  Before, it kept its old Legion. Codex is found where its Windows app installs it, also when it is not on PATH.
+- `legion setup status` no longer lists `clientProjections`. They named folders Legion does not install into and
+  called a current harness stale; `hosts` is the one answer.
+
 ## [1.0.18] — 2026-12-22
 
 - Loop guard: the same failure is counted per task across sessions again. Once it has

@@ -18,3 +18,6 @@ func ShellCommand(ctx context.Context, dir, line string) *exec.Cmd {
 	cmd.Dir = dir
 	return cmd
 }
+
+// FullSpeed does nothing: only Windows slows a program that has no window.
+func FullSpeed() {}

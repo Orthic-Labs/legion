@@ -1,5 +1,7 @@
 package hooks
 
+import "time"
+
 // HookPlan is the pure dispatch plan for one canonical hook event.
 // It describes work for a caller; it does not execute handlers.
 type HookPlan struct {
@@ -12,10 +14,10 @@ type HookPlan struct {
 
 var hookOrder = map[string][]string{
 	"session_start":   {"session_start", "orders", "blueprint_status"},
-	"prompt":          {"record_turn", "run_halt", "orders", "skill_records", "router"},
-	"pre_tool_shell":  {"bash_gate", "run_halt", "skill_records"},
+	"prompt":          {"record_turn", "orders", "skill_records", "router"},
+	"pre_tool_shell":  {"bash_gate", "skill_records"},
 	"pre_tool_edit":   {"edit_guard"},
-	"post_tool":       {"run_halt", "skill_records", "progress", "designer", "loop_guard", "squeeze", "injection_screen"},
+	"post_tool":       {"skill_records", "progress", "designer", "loop_guard", "squeeze", "injection_screen"},
 	"post_tool_batch": {"loop_guard"},
 	"stop":            {"stop_verify", "progress", "designer"},
 	"pre_compact":     {"precompact"},
@@ -84,4 +86,22 @@ func PlanEnvelope(env Envelope, disabled string) HookPlan {
 		plan.StopArbiter = true
 	}
 	return plan
+}
+
+// HostLimit is how long the whole hook program may run, at most most: a second
+// less than the host waits, so its answer arrives before the host stops it. A
+// tool call that was not read yet may be an edit, which has the shorter limit.
+func HostLimit(host, hook string, raw []byte, most time.Duration) time.Duration {
+	env, err := DecodeEnvelope(host, hook, raw)
+	if err != nil {
+		return most
+	}
+	seconds := PlanEnvelope(env, "").TimeoutSeconds
+	if env.Event == "pre_tool" && (env.Tool == nil || env.Tool.Kind == "none") {
+		seconds = hookTimeouts["pre_tool_edit"]
+	}
+	if seconds == 0 {
+		return most
+	}
+	return min(most, time.Duration(max(1, seconds-1))*time.Second)
 }

@@ -1,9 +1,9 @@
 schema: 3
 id: legion:guard
 kind: module
-revision: 1
+revision: 3
 name: Guard
-summary: The enforcement engine for third-party harnesses. Decides allow deny ask or halt and arbitrates every stop.
+summary: The enforcement engine for third-party harnesses. Protects Legion itself on edits and commands and arbitrates every stop.
 lifecycle: task
 modes: []
 extendable: false

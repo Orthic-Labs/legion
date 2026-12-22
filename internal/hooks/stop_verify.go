@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,8 +24,6 @@ import (
 // (weakened tests, freeze, gates, suppressions, cleanup, drift, complexity).
 
 var (
-	stopResetStates = []string{"verifying", "awaiting-run", "verified", "pending-acceptance", "failed", "blocked"}
-
 	hgSnapshotPath   = hgRx(`(?i)(^|/)__snapshots__/|\.snap$|(^|/)(golden|goldens|expected|testdata/.*expected)[/.]|\.approved\.\w+$|\.golden$`)
 	hgSharedConfig   = hgRx(`(^|/)(pyproject\.toml|package\.json|setup\.cfg|Cargo\.toml|Makefile|justfile)$`)
 	hgGateKeys       = hgRx(`(?i)\b(ruff|mypy|pyright|pytest|flake8|pylint|coverage|eslint|tsc|typecheck|type-check|lint|test|strict|clippy|vet|deny|warnings|fail[_-]under|noqa|ignore)\b`)
@@ -49,24 +49,6 @@ type hgChange struct {
 	beforeText string
 }
 
-// stopGit runs git and returns stdout when the exit code is one of ok.
-func stopGit(ctx context.Context, dir string, ok []int, args ...string) (string, bool) {
-	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	if err == nil {
-		return string(out), true
-	}
-	if exit, isExit := err.(*exec.ExitError); isExit {
-		for _, code := range ok {
-			if exit.ExitCode() == code {
-				return string(out), true
-			}
-		}
-	}
-	return "", false
-}
-
 func stopParseUnified(diff string, res *hgChange) {
 	lineno, inHunks := 0, false
 	for _, ln := range strings.Split(diff, "\n") {
@@ -90,81 +72,188 @@ func stopParseUnified(diff string, res *hgChange) {
 	}
 }
 
-// hgFileChange is checks.file_change. before is the blob hash the turn
-// started from ("" when it did not exist then).
+// hgFileChange is hgFileChanges for one path.
 func hgFileChange(ctx context.Context, proj, base, path, before string) hgChange {
-	full := filepath.Join(proj, filepath.FromSlash(path))
-	_, statErr := os.Stat(full)
-	res := hgChange{deleted: statErr != nil}
-	var old *string
-	if !stopBlobUnusable.MatchString(before) {
-		if text, ok := stopGit(ctx, proj, []int{0}, "cat-file", "blob", before); ok {
-			old = &text
+	return hgFileChanges(ctx, proj, base, []string{path}, map[string]string{path: before})[path]
+}
+
+// hgFileChanges is checks.file_change for every path of a turn. before holds
+// the blob each path started from ("" when it did not exist then); a path
+// without one is compared with base. The number of git calls does not grow
+// with the number of paths: a stop has seconds, and on Windows each program
+// start can cost a tenth of one.
+func hgFileChanges(ctx context.Context, proj, base string, paths []string, before map[string]string) map[string]hgChange {
+	out := make(map[string]hgChange, len(paths))
+	var specs []string
+	for _, p := range paths {
+		if blob := before[p]; !stopBlobUnusable.MatchString(blob) {
+			specs = append(specs, blob)
+		}
+		if base != "" && !strings.ContainsAny(p, "\r\n") {
+			specs = append(specs, base+":"+p)
 		}
 	}
-	tracked := false
-	if old == nil && base != "" {
-		_, tracked = stopGit(ctx, proj, []int{0}, "cat-file", "-e", base+":"+path)
-	}
-	res.isNew = old == nil && !tracked
-	switch {
-	case old != nil:
-		res.beforeText = *old
-	case tracked:
-		res.beforeText, _ = stopGit(ctx, proj, []int{0}, "show", base+":"+path)
-	}
-	if old != nil {
-		if res.deleted {
-			res.removed = strings.Split(*old, "\n")
-			return res
+	blobs := stopBlobs(ctx, proj, specs)
+	started := map[string]string{} // path -> blob it started from
+	for _, p := range paths {
+		_, statErr := os.Stat(filepath.Join(proj, filepath.FromSlash(p)))
+		res := hgChange{deleted: statErr != nil}
+		old, hasOld := blobs[before[p]]
+		if !hasOld {
+			old, hasOld = blobs[base+":"+p]
+			hasOld = hasOld && base != ""
+		} else if res.deleted {
+			res.beforeText = old.text
+			res.removed = strings.Split(old.text, "\n")
+			out[p] = res
+			continue
 		}
-		tmp, err := os.CreateTemp("", "lg-before-")
-		if err != nil {
-			return res
+		if hasOld {
+			res.beforeText = old.text
+			started[p] = old.id
+		} else {
+			res.isNew = true
+			res.added = stopNewFileLines(filepath.Join(proj, filepath.FromSlash(p)))
 		}
-		defer os.Remove(tmp.Name())
-		_, _ = tmp.WriteString(*old)
-		_ = tmp.Close()
-		diff, _ := stopGit(ctx, proj, []int{0, 1}, "diff", "--no-index", "--no-color", "-U0", tmp.Name(), full)
+		out[p] = res
+	}
+	if len(started) == 0 {
+		return out
+	}
+	changed := stopDiffFrom(ctx, proj, started)
+	if len(changed) == 0 {
+		return out
+	}
+	beyondSpace := stopDiffFrom(ctx, proj, started, "-w", "--ignore-blank-lines")
+	for p, diff := range changed {
+		res := out[p]
 		stopParseUnified(diff, &res)
-		if strings.TrimSpace(diff) != "" {
-			_, res.wsOnly = stopGit(ctx, proj, []int{0}, "diff", "--no-index", "--quiet", "-w", "--ignore-blank-lines", tmp.Name(), full)
+		if !res.deleted {
+			var left hgChange
+			stopParseUnified(beyondSpace[p], &left)
+			res.wsOnly = beyondSpace != nil && len(left.added)+len(left.removed) == 0
 		}
-		return res
+		out[p] = res
 	}
-	if !tracked {
-		info, err := os.Stat(full)
-		if err != nil || info.Size() > 400000 {
-			return res
-		}
-		data, err := os.ReadFile(full)
-		if err != nil {
-			return res
-		}
-		head := data
-		if len(head) > 4096 {
-			head = head[:4096]
-		}
-		if strings.IndexByte(string(head), 0) >= 0 {
-			return res
-		}
-		for i, ln := range strings.Split(strings.ToValidUTF8(string(data), "�"), "\n") {
-			res.added = append(res.added, stopLine{i + 1, ln})
-		}
-		return res
+	return out
+}
+
+// stopNewFileLines numbers the lines of a new text file; none when it is
+// large or binary.
+func stopNewFileLines(full string) []stopLine {
+	info, err := os.Stat(full)
+	if err != nil || info.Size() > 400000 {
+		return nil
 	}
-	diff, _ := stopGit(ctx, proj, []int{0}, "diff", "--no-color", "-U0", base, "--", path)
-	stopParseUnified(diff, &res)
-	if strings.TrimSpace(diff) != "" && !res.deleted {
-		_, res.wsOnly = stopGit(ctx, proj, []int{0}, "diff", "--quiet", "-w", "--ignore-blank-lines", base, "--", path)
+	data, err := os.ReadFile(full)
+	if err != nil || bytes.IndexByte(data[:min(len(data), 4096)], 0) >= 0 {
+		return nil
 	}
-	return res
+	var lines []stopLine
+	for i, ln := range strings.Split(strings.ToValidUTF8(string(data), "\uFFFD"), "\n") {
+		lines = append(lines, stopLine{i + 1, ln})
+	}
+	return lines
+}
+
+type stopBlob struct{ id, text string }
+
+// stopBlobs reads the blobs specs name, each a blob id or <commit>:<path>. A
+// name that is no blob is left out.
+func stopBlobs(ctx context.Context, dir string, specs []string) map[string]stopBlob {
+	blobs := map[string]stopBlob{}
+	if len(specs) == 0 {
+		return blobs
+	}
+	cmd := exec.CommandContext(ctx, "git", "cat-file", "--batch")
+	cmd.Dir = dir
+	cmd.Stdin = strings.NewReader(strings.Join(specs, "\n") + "\n")
+	out, err := cmd.Output()
+	if err != nil {
+		return blobs
+	}
+	for _, spec := range specs {
+		header, rest, ok := bytes.Cut(out, []byte("\n"))
+		if !ok {
+			break
+		}
+		out = rest
+		// "<id> <type> <size>", or "<spec> missing", where a spec may hold spaces.
+		fields := strings.Fields(string(header))
+		if len(fields) != 3 || strings.HasSuffix(string(header), " missing") {
+			continue
+		}
+		size, err := strconv.Atoi(fields[2])
+		if err != nil || size+1 > len(out) {
+			break
+		}
+		if fields[1] == "blob" {
+			blobs[spec] = stopBlob{fields[0], string(out[:size])}
+		}
+		out = out[size+1:]
+	}
+	return blobs
+}
+
+// stopDiffFrom diffs the files on disk against the blobs they started from,
+// through a private index that holds only those blobs. nil means git failed.
+func stopDiffFrom(ctx context.Context, proj string, started map[string]string, flags ...string) map[string]string {
+	dir, err := os.MkdirTemp("", "lg-before-")
+	if err != nil {
+		return nil
+	}
+	defer os.RemoveAll(dir)
+	run := func(stdin string, args ...string) (string, error) {
+		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd.Dir = proj
+		cmd.Env = append(cmd.Environ(), "GIT_INDEX_FILE="+filepath.Join(dir, "index"))
+		cmd.Stdin = strings.NewReader(stdin)
+		out, err := cmd.Output()
+		return string(out), err
+	}
+	var entries strings.Builder
+	heads := map[string]string{}
+	for p, blob := range started {
+		fmt.Fprintf(&entries, "100644 %s\t%s\x00", blob, p)
+		heads["diff --git a/"+p+" b/"+p] = p
+	}
+	if _, err := run(entries.String(), "update-index", "-z", "--replace", "--index-info"); err != nil {
+		return nil
+	}
+	args := append([]string{"-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", "-U0"}, flags...)
+	raw, err := run("", args...)
+	if err != nil {
+		return nil
+	}
+	diffs := map[string]string{}
+	path := ""
+	if len(started) == 1 { // git quotes an odd name in its header
+		for path = range started {
+		}
+	}
+	var body strings.Builder
+	flush := func() {
+		if path != "" && body.Len() > 0 {
+			diffs[path] += body.String()
+		}
+		body.Reset()
+	}
+	for _, ln := range strings.SplitAfter(raw, "\n") {
+		if strings.HasPrefix(ln, "diff --git ") && len(started) > 1 {
+			flush()
+			path = heads[strings.TrimSuffix(ln, "\n")]
+		}
+		body.WriteString(ln)
+	}
+	flush()
+	return diffs
 }
 
 // hgFindings is the result of checks.analyze.
 type hgFindings struct {
-	weakening, freeze, gates, suppressions, cleanup, drift, complexity []string
-	plan, freezeDir                                                    string
+	weakening, freeze, lane, gates, suppressions, cleanup, drift, complexity []string
+	laneScope                                                                []string
+	plan, freezeDir                                                          string
 }
 
 func stopCap(items []string, limit int) []string {
@@ -176,11 +265,69 @@ func stopCap(items []string, limit int) []string {
 
 func stopTrim(s string, n int) string { return compactCut(strings.TrimSpace(s), n) }
 
+// hgOwnMoves are the entries of git's own log of HEAD that made a commit here.
+// A merge, a pull, a checkout or a reset brings in commits made elsewhere; a
+// merge that had to be finished by hand is logged as a commit.
+var hgOwnMoves = regexp.MustCompile(`^(commit|cherry-pick|revert|am)\b|\((pick|reword|edit|squash|fixup|continue)\)`)
+
+// hgWithoutMerged leaves out the files a merge or a pull brought in since base:
+// another branch changed those, not this session. What was committed here and
+// what is not committed stay. When git's log of HEAD does not reach base,
+// nothing is left out. The number of git calls is fixed, and there are none
+// unless a file is outside the lane.
+func hgWithoutMerged(ctx context.Context, proj, base string, files []string) []string {
+	if base == "" || len(files) == 0 {
+		return files
+	}
+	moved := hgNames(livePromptGit(ctx, proj, "diff", "--name-only", "--no-renames", "-z", base, "HEAD"))
+	if len(moved) == 0 {
+		return files
+	}
+	own := hgNames(livePromptGit(ctx, proj, "diff", "--name-only", "--no-renames", "-z", "HEAD"))
+	reached, newer := false, map[string]bool{}
+	for _, entry := range strings.Split(livePromptGit(ctx, proj, "log", "-g", "--max-count=500", "-c", "--name-only", "--no-renames", "-z", "--format=%x01%H %gs", "HEAD"), "\x01") {
+		head, names, _ := strings.Cut(strings.ReplaceAll(entry, "\n", "\x00"), "\x00")
+		commit, move, _ := strings.Cut(head, " ")
+		if commit == base {
+			// HEAD may have come back to base during the turn, so an older entry
+			// can be this turn's too: read on to the oldest one at base.
+			reached = true
+			for name := range newer {
+				own[name] = true
+			}
+			continue
+		}
+		if hgOwnMoves.MatchString(move) {
+			for name := range hgNames(names) {
+				newer[name] = true
+			}
+		}
+	}
+	if !reached {
+		return files
+	}
+	return slices.DeleteFunc(files, func(f string) bool { return moved[f] && !own[f] })
+}
+
+func hgNames(list string) map[string]bool {
+	out := map[string]bool{}
+	for _, name := range strings.Split(list, "\x00") {
+		if name != "" {
+			out[name] = true
+		}
+	}
+	return out
+}
+
 // hgAnalyze is checks.analyze.
 func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []string, cfg map[string]any, before map[string]string, task *lifecycle.Task) hgFindings {
 	var f hgFindings
 	limit := int(ladder.GInt(cfg, "checks.max_items", 8))
 	fz := hgGuardValue(ctx, db, "freeze")
+	// The lane is the one the edit guard holds this session's edits to; here it
+	// covers what a shell command or another tool changed.
+	active, haveTask := hgActiveTask(ctx, db)
+	lane, inLane := hgWorkerScope(ctx, db, active, haveTask)
 	planPath := hgGuardValue(ctx, db, "plan")
 	planText := ""
 	if planPath != "" {
@@ -198,6 +345,8 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 	}
 	justify := planText + "\n" + stopTaskJustify(task)
 	var changes []hgPathChange
+	var outside []string
+	fileChanges := hgFileChanges(ctx, proj, base, touched, before)
 	for _, path := range touched {
 		if strings.HasPrefix(path, ".legion/logs/") || strings.HasPrefix(path, ".legion/handoff/") {
 			continue
@@ -206,7 +355,11 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 		if fz != "" && !(path == fz || strings.HasPrefix(path, strings.TrimRight(fz, "/")+"/")) {
 			f.freeze = append(f.freeze, path)
 		}
-		ch := hgFileChange(ctx, proj, base, path, before[path])
+		outOfLane := inLane && !hgEditInScope(path, lane)
+		if outOfLane {
+			outside = append(outside, path)
+		}
+		ch := fileChanges[path]
 		changes = append(changes, hgPathChange{path, ch})
 		var addedText []string
 		for _, l := range ch.added {
@@ -269,7 +422,7 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 		if !isTest {
 			f.cleanup = append(f.cleanup, hgCleanup(path, ch.added, ch)...)
 		}
-		if !isTest && !hgLockfile.MatchString(path) {
+		if !isTest && !outOfLane && !hgLockfile.MatchString(path) {
 			if planPath != "" && planText != "" && !hgMentioned(path, planText) {
 				f.drift = append(f.drift, path)
 			} else if len(scope) > 0 && !hgInTaskScope(path, scope) {
@@ -277,10 +430,12 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 			}
 		}
 	}
+	f.lane = hgWithoutMerged(ctx, proj, base, outside)
 	if cfgBool(cfg, "checks.complexity", true) {
 		f.complexity = hgComplexity(changes, justify, int(ladder.GInt(cfg, "checks.max_new_files", 3)), proj)
 	}
 	f.weakening, f.freeze, f.gates = stopCap(f.weakening, limit), stopCap(f.freeze, limit), stopCap(f.gates, limit)
+	f.lane, f.laneScope = stopCap(f.lane, limit), stopCap(lane, limit)
 	f.suppressions, f.cleanup = stopCap(f.suppressions, limit), stopCap(f.cleanup, limit)
 	f.drift, f.complexity = stopCap(f.drift, limit), stopCap(f.complexity, limit)
 	f.plan = planPath
@@ -332,6 +487,9 @@ func stopIntegrityItems(f hgFindings, cfg map[string]any, task *lifecycle.Task) 
 	if cfgBool(cfg, "checks.freeze", true) && len(f.freeze) > 0 {
 		items = append(items, stopItem(fmt.Sprintf("Changed outside the frozen area `%s/`: %s. Revert those, or ask the owner to widen the freeze.", f.freezeDir, strings.Join(f.freeze, ", ")), "integrity", true))
 	}
+	if len(f.lane) > 0 {
+		items = append(items, stopItem(fmt.Sprintf("Changed outside this session's lane (%s): %s. Revert what this session changed there, and report the need to the lead.", strings.Join(f.laneScope, ", "), strings.Join(f.lane, ", ")), "integrity", true))
+	}
 	if cfgBool(cfg, "checks.gates", true) && len(f.gates) > 0 {
 		items = append(items, stopItem(stopSection("Quality gates or expected outputs changed", f.gates, "Say why each change is right, not just convenient."), "integrity", true))
 	}
@@ -355,61 +513,17 @@ func stopOtherItems(f hgFindings, cfg map[string]any) []StopResult {
 	return items
 }
 
-// stopStateCurrent is stop_verify._state_current.
-func stopStateCurrent(lst *lifecycle.Store, lenv ladder.Env, cfg map[string]any, proj, taskID, life string) bool {
-	tree := lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))
-	if tree == "" {
-		return false
+// stopTurnStart is HEAD and the changed files at the start of the session's
+// latest turn (livePromptRecordTurn).
+func stopTurnStart(ctx context.Context, db *sql.DB, session string) (head string, files map[string]string, ok bool) {
+	var h sql.NullString
+	var raw string
+	if db.QueryRowContext(ctx, "SELECT head, files_json FROM turns WHERE session = ? ORDER BY turn DESC LIMIT 1", session).Scan(&h, &raw) != nil {
+		return "", nil, false
 	}
-	if row, err := lst.Row("SELECT evidence_id FROM lifecycle WHERE task_id = ? ORDER BY id DESC LIMIT 1", taskID); err == nil && row != nil && !row.Null("evidence_id") {
-		if ev, err := lst.Row("SELECT tree, invalidated_at FROM evidence WHERE id = ?", row.Int("evidence_id")); err == nil && ev != nil {
-			if ev.Str("tree") == tree && ev.Null("invalidated_at") {
-				return true
-			}
-		}
-	}
-	if life == "blocked" {
-		row, err := lst.Row("SELECT to_state, reason FROM lifecycle WHERE task_id = ? ORDER BY id DESC LIMIT 1", taskID)
-		return err == nil && row != nil && row.Str("to_state") == "blocked" && row.Str("reason") == lifecycle.BlockedAtTree+tree
-	}
-	if life != "awaiting-run" {
-		return false
-	}
-	run, err := lst.Row("SELECT 1 AS ok FROM runs WHERE repo_key = ? AND tree = ? AND status = 'submitted' LIMIT 1", lifecycle.RepoKey(proj), tree)
-	return err == nil && run != nil
-}
-
-// stopSyncLifecycle is stop_verify._sync_lifecycle.
-func stopSyncLifecycle(lst *lifecycle.Store, lenv ladder.Env, cfg map[string]any, proj string, turnDepth int) {
-	task, err := lst.EnsureImplicitTask(lenv.CurrentBranch(proj), turnDepth)
-	if err != nil || task == nil {
-		return
-	}
-	life, _ := lst.StateOf(task.ID)
-	if hgContains(stopResetStates, life) && !stopStateCurrent(lst, lenv, cfg, proj, task.ID, life) {
-		lst.Move(task.ID, "active", "a relevant edit changed the tree")
-		life = "active"
-	}
-	if life == "active" {
-		lst.Move(task.ID, "implemented", "a turn ended with a diff against its start")
-	}
-	_, _ = lst.Update("tasks", map[string]any{"depth": turnDepth}, "id = ? AND depth < ?", task.ID, turnDepth)
-}
-
-type stopTurn struct {
-	head, fp, filesJSON string
-	reopened            int64
-}
-
-func stopLatestTurn(ctx context.Context, db *sql.DB, session string) (stopTurn, bool) {
-	var t stopTurn
-	var head sql.NullString
-	err := db.QueryRowContext(ctx, "SELECT head, fp, files_json, reopened FROM turns WHERE session = ? ORDER BY turn DESC LIMIT 1", session).Scan(&head, &t.fp, &t.filesJSON, &t.reopened)
-	if err != nil {
-		return t, false
-	}
-	t.head = head.String
-	return t, true
+	files = map[string]string{}
+	_ = json.Unmarshal([]byte(raw), &files)
+	return h.String, files, true
 }
 
 // stopTouched is lg._touched_files.
@@ -441,8 +555,10 @@ func stopTouched(before, after map[string]string, proj string) []string {
 	return out
 }
 
-// liveStopChecksCfg ports stop_verify.handle_all. repo, when set, carries the
-// newer-schema flag of the repository store.
+// liveStopChecksCfg reads the files this turn changed, and nothing when it
+// changed none. A weakened test, a change outside the freeze or the session's
+// lane, a changed quality gate or an added suppression reopens the turn; the
+// rest are notes (C04 22D-3). repo, when set, carries the newer-schema flag of the store.
 func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env Envelope, cfg map[string]any) ([]StopResult, error) {
 	if db == nil {
 		return nil, nil
@@ -450,100 +566,43 @@ func liveStopChecksCfg(ctx context.Context, db *sql.DB, repo *state.Store, env E
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if !cfgBool(cfg, "stop_verify.enabled", true) || (repo != nil && repo.Newer) {
+	if !cfgBool(cfg, "stop_verify.enabled", true) || !cfgBool(cfg, "checks.enabled", true) || (repo != nil && repo.Newer) {
 		return nil, nil
 	}
 	proj := env.ProjectRoot
 	if proj == "" {
 		proj = env.Cwd
 	}
-	if proj == "" || !livePromptIsGit(ctx, proj) {
+	if proj == "" {
 		return nil, nil
 	}
 	session := env.Session
 	if session == "" {
 		session = "default"
 	}
-	turn, ok := stopLatestTurn(ctx, db, session)
+	head, before, ok := stopTurnStart(ctx, db, session)
 	if !ok {
 		return nil, nil
 	}
-	lenv := hgLadderEnvFor(cfg)
-	now := livePromptFiles(ctx, proj)
-	if turn.head != "" {
-		// Commits made during the turn: files that differ from the turn's head.
-		for _, name := range hgSplitLines(lenv.Git(proj, "diff", "--name-only", turn.head)) {
-			if _, seen := now[name]; seen || strings.HasPrefix(name, ".legion/") || promptGenerated.MatchString(name) {
-				continue
-			}
-			if _, err := os.Stat(filepath.Join(proj, filepath.FromSlash(name))); err != nil {
-				now[name] = "deleted"
-			} else if h := strings.TrimSpace(livePromptGit(ctx, proj, "hash-object", "--", name)); h != "" {
-				now[name] = h
-			}
-		}
-	}
-	fp := livePromptTree(ctx, proj)
-	if fp == "" {
-		fp = livePromptFingerprint(lenv.HeadSHA(proj), now)
-	}
-	before := map[string]string{}
-	_ = json.Unmarshal([]byte(turn.filesJSON), &before)
-	touched := stopTouched(before, now, proj)
-	ignore := ladder.IgnoreList(cfg)
-	var relevant []string
-	for _, p := range touched {
-		if !ladder.Ignored(p, ignore) {
-			relevant = append(relevant, p)
-		}
-	}
-	changed := fp != turn.fp || len(touched) > 0
-	lst := lifecycle.Wrap(ctx, &state.Store{DB: db, Kind: "repo"}, "stop_verify")
-	lst.Proj = proj
-	if len(relevant) > 0 || (changed && len(touched) == 0) {
-		depth := hgDepthValue(lenv, cfg, lenv.ChangedPaths(proj, "HEAD"), lenv.ChangedLines(proj, "HEAD"))
-		stopSyncLifecycle(lst, lenv, cfg, proj, depth)
-	}
-	if !changed {
+	now, names, ok := livePromptStatus(ctx, proj)
+	if !ok {
 		return nil, nil
 	}
-	task, _ := lst.ActiveTask()
-	var f hgFindings
-	if cfgBool(cfg, "checks.enabled", true) {
-		f = hgAnalyze(ctx, db, proj, turn.head, touched, cfg, before, task)
+	if head != "" && now != head {
+		// Commits made during the turn: files that differ from the turn's head.
+		for _, name := range strings.Split(livePromptGit(ctx, proj, "diff", "--name-only", "-z", "--no-renames", head), "\x00") {
+			if livePromptCounts(name) {
+				names = append(names, name)
+			}
+		}
 	}
+	touched := stopTouched(before, livePromptBlobs(ctx, proj, names), proj)
+	if len(touched) == 0 {
+		return nil, nil
+	}
+	task := activeTask(ctx, db)
+	f := hgAnalyze(ctx, db, proj, head, touched, cfg, before, task)
 	items := stopIntegrityItems(f, cfg, task)
-	for _, it := range planOrderItems(ctx, db, env, proj, cfg, touched) {
-		it.Reopen = false
-		items = append(items, it)
-	}
-	if task != nil && len(task.Criteria) > 0 {
-		if open := unprovenCriteria(ctx, db, task, lenv.WorktreeTree(proj, ladder.IgnoreList(cfg))); len(open) > 0 {
-			life, _ := lst.StateOf(task.ID)
-			if life == "" {
-				life = "none"
-			}
-			if cognitionEnabled(cfg) {
-				cognitionLog(ctx, db, env, cognitionNote{Handler: "stop_verify", Type: "check", Trigger: "unproven_criteria", Criterion: criteriaIDs(open), Task: task.ID})
-			}
-			items = append(items, stopItem(fmt.Sprintf("Unproven criteria: %s (lifecycle: %s). Prove each with legion verify, or report each as pass, fail, blocked or not-run.", criteriaText(open), life), "verification", false))
-		}
-	}
-	items = append(items, stopOtherItems(f, cfg)...)
-	if task, _ = lst.ActiveTask(); task != nil {
-		other := false
-		for _, it := range items {
-			if it.Kind != "verification" {
-				other = true
-			}
-		}
-		if life, _ := lst.StateOf(task.ID); other && (life == "verified" || life == "pending-acceptance") {
-			lst.Move(task.ID, "active", "the diff checks found problems in this turn's edits")
-			lst.Move(task.ID, "implemented", "a turn ended with a diff against its start")
-		}
-	}
-	// META_CHURN warns only (Reopen is false) and comes last, so the diff
-	// checks above never see it as a reason to reopen the task.
-	items = append(items, metaChurnItems(ctx, db, env, proj, cfg, lenv, task)...)
-	return items, nil
+	items = append(items, planOrderItems(ctx, db, env, proj, cfg, touched)...)
+	return append(items, stopOtherItems(f, cfg)...), nil
 }

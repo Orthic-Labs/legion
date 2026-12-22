@@ -2,6 +2,7 @@ package gatetools
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
@@ -309,5 +310,24 @@ func TestGenFillAndScalarSafe(t *testing.T) {
 		if got := genScalarSafe(in); got != want {
 			t.Errorf("genScalarSafe(%q) = %v, want %v", in, got, want)
 		}
+	}
+}
+
+// Pinning a library changes the lock, never the release the plugin names: the
+// library has a version of its own.
+func TestPinningALibraryKeepsTheReleaseVersion(t *testing.T) {
+	repo := repoRootForTest(t)
+	gen, err := Generate(repo, repo, nil, filepath.Join(repo, "skill-library"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plugin struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(gen.Outputs[".claude-plugin/plugin.json"], &plugin); err != nil {
+		t.Fatal(err)
+	}
+	if want := LibFlavorTools.ReleaseVersion(repo); plugin.Version != want || want == "" {
+		t.Fatalf("plugin version %q, release %q", plugin.Version, want)
 	}
 }

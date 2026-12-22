@@ -94,6 +94,9 @@ type HostSpec struct {
 	// directories whose presence shows the host is installed.
 	Binary     string
 	ConfigDirs []string
+	// BinaryPlaces are home-relative files tried when Binary is not on PATH: a
+	// desktop app can install its CLI without adding it there.
+	BinaryPlaces []string
 	// SharesStoreWith names a host whose plugin store this host reads, so a
 	// run that already registered that host covers this one.
 	SharesStoreWith string
@@ -123,6 +126,7 @@ func DefaultHosts() []HostSpec {
 	claude.SessionEnv = [][]string{{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID"}}
 	claude.Repair = claude.Refresh
 	claude.Refresh = []HostCommand{
+		{Argv: []string{"claude", "plugin", "marketplace", "add", "{current}"}, Tolerate: true, Note: "keep the marketplace pointed at the stable current; an update alone would keep an older folder"},
 		{Argv: []string{"claude", "plugin", "marketplace", "update", claudeMarketplaceName}, Tolerate: true},
 		{Argv: []string{"claude", "plugin", "update", claudePluginKey, "--scope", "user"}, Note: "Claude Code's own update records the new version; it reads the plugin from current"},
 	}
@@ -134,6 +138,7 @@ func DefaultHosts() []HostSpec {
 		Aliases:    []string{"openai-codex"},
 		SessionEnv: [][]string{{"CODEX_THREAD_ID"}, {"CODEX_SESSION_ID"}},
 		Binary:     "codex", ConfigDirs: []string{".codex"},
+		BinaryPlaces: []string{"AppData/Local/OpenAI/Codex/bin/codex.exe"},
 		Install: []HostCommand{
 			{Argv: []string{"codex", "plugin", "marketplace", "add", "{current}"}, Tolerate: true, Note: "register the Legion marketplace"},
 			{Argv: []string{"codex", "plugin", "add", codexPluginKey}, Note: "install the plugin"},

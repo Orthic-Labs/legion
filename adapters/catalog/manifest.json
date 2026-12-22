@@ -3,7 +3,7 @@
   "package": {
     "kind": "agent-catalog",
     "name": "legion-agents",
-    "version": "1.0.18",
+    "version": "1.0.19",
     "source_commit": null,
     "stand_in": "rightkit-schema-3"
   },
@@ -123,27 +123,27 @@
     {
       "id": "legion:guard",
       "kind": "module",
-      "revision": 1,
-      "digest": "a5164219d0a3806f2081e53352db1d340bdf4d12fbc98957b65bf94e153de26a",
+      "revision": 3,
+      "digest": "8e0130fa0038cc3c1d7fdfd5a187588a181c3d9eee5908cbf36f520e98769319",
       "modes": [],
       "files": [
         {
           "role": "agent",
           "path": "roster/guard/agent.yaml",
-          "sha256": "233966922e441a95761673d66830e272f5c31e9124c7726368fe824b7bb5e6f2",
-          "size": 902
+          "sha256": "bf2d71a9f489144245514732ba65a34b3893418600670aa1fd89130af2f54a82",
+          "size": 916
         },
         {
           "role": "soul",
           "path": "roster/guard/SOUL.md",
-          "sha256": "c862140a253bc355377e5a67a4c07e2e56efbf0c512b0bdbd86cadbf18e61a85",
-          "size": 453
+          "sha256": "a59c433038af7acda47c0aacaf72a318b2dea4a3a71c1c213afae030180da206",
+          "size": 448
         },
         {
           "role": "doctrine",
           "path": "roster/guard/DOCTRINE.md",
-          "sha256": "43db49212a359f352da521bfcd38ba1af85d20c7e337c8867b135dc441386d5c",
-          "size": 8901
+          "sha256": "502f951ed0c95c39ba5bb94965a3f13d7d3948dc7896cee2443498ace69302b8",
+          "size": 7124
         }
       ]
     },

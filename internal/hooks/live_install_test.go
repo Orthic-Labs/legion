@@ -72,14 +72,14 @@ func installKinds(t *testing.T, db *sql.DB) []string {
 	return kinds
 }
 
-func TestInstallWithNoReadBackReopens(t *testing.T) {
+func TestInstallWithNoReadBackIsNoted(t *testing.T) {
 	db, root := installDB(t), t.TempDir()
 	installPost(t, db, root, "s1", "cp -R build/App.app /Applications/", 0)
 	if got := installKinds(t, db); len(got) != 1 || got[0] != "install_attempt" {
 		t.Fatalf("kinds = %v", got)
 	}
 	got := installStop(t, db, root, "s1", "Working.")
-	if !got.Reopen || got.Reason != installAttemptReason || got.Kind != "progress" {
+	if got.Reopen || got.Reason != installAttemptReason || got.Kind != "progress" {
 		t.Fatalf("stop = %#v", got)
 	}
 }
@@ -91,7 +91,7 @@ func TestReadBackOfTheSameTargetClearsIt(t *testing.T) {
 	if got := installKinds(t, db); len(got) != 2 || got[1] != "install_readback" {
 		t.Fatalf("kinds = %v", got)
 	}
-	if got := installStop(t, db, root, "s1", "Working."); got.Reopen {
+	if got := installStop(t, db, root, "s1", "Working."); got.Reason != "" {
 		t.Fatalf("stop = %#v", got)
 	}
 }
@@ -100,7 +100,7 @@ func TestReadBackOfAnotherTargetDoesNotClearIt(t *testing.T) {
 	db, root := installDB(t), t.TempDir()
 	installPost(t, db, root, "s1", "cp -R build/App.app /Applications/", 0)
 	installPost(t, db, root, "s1", "/usr/local/bin/other --version", 0)
-	if got := installStop(t, db, root, "s1", "Working."); !got.Reopen {
+	if got := installStop(t, db, root, "s1", "Working."); got.Reason != installAttemptReason {
 		t.Fatalf("a read-back of another target cleared the install: %#v", got)
 	}
 }
@@ -112,11 +112,11 @@ func TestReadBackBeforeTheInstallDoesNotCount(t *testing.T) {
 	}
 	installPost(t, db, root, "s1", "legion --version", 0)
 	installPost(t, db, root, "s1", "cargo install --path .", 0)
-	if got := installStop(t, db, root, "s1", "Working."); !got.Reopen {
+	if got := installStop(t, db, root, "s1", "Working."); got.Reason != installAttemptReason {
 		t.Fatalf("stop = %#v", got)
 	}
 	installPost(t, db, root, "s1", "legion --version", 0)
-	if got := installStop(t, db, root, "s1", "Working."); got.Reopen {
+	if got := installStop(t, db, root, "s1", "Working."); got.Reason != "" {
 		t.Fatalf("read-back of the cargo target did not clear it: %#v", got)
 	}
 }
@@ -155,8 +155,8 @@ func TestAnInstallInAnEarlierTurnIsNotReported(t *testing.T) {
 	db, root := installDB(t), t.TempDir()
 	installPost(t, db, root, "s1", "cargo install --path .", 0)
 	seedInstallTurn(t, db, "s1", 2)
-	if got := installStop(t, db, root, "s1", "Working."); got.Reopen {
-		t.Fatalf("a prior turn's install reopened this turn: %#v", got)
+	if got := installStop(t, db, root, "s1", "Working."); got.Reason != "" {
+		t.Fatalf("a prior turn's install was noted in this turn: %#v", got)
 	}
 }
 
@@ -164,14 +164,14 @@ func TestAnotherSessionOrRepoIsNotReported(t *testing.T) {
 	db, root := installDB(t), t.TempDir()
 	seedInstallTurn(t, db, "other", 1)
 	installPost(t, db, root, "other", "cargo install --path .", 0)
-	if got := installStop(t, db, root, "s1", "Working."); got.Reopen {
-		t.Fatalf("another session reopened this one: %#v", got)
+	if got := installStop(t, db, root, "s1", "Working."); got.Reason != "" {
+		t.Fatalf("another session was noted in this one: %#v", got)
 	}
 	installPost(t, db, root, "s1", "cargo install --path .", 0)
-	if got := installStop(t, db, t.TempDir(), "s1", "Working."); got.Reopen {
-		t.Fatalf("another repository reopened this one: %#v", got)
+	if got := installStop(t, db, t.TempDir(), "s1", "Working."); got.Reason != "" {
+		t.Fatalf("another repository was noted in this one: %#v", got)
 	}
-	if got := installStop(t, db, root, "s1", "Working."); !got.Reopen {
+	if got := installStop(t, db, root, "s1", "Working."); got.Reason != installAttemptReason {
 		t.Fatalf("the install in this repository was lost: %#v", got)
 	}
 }
