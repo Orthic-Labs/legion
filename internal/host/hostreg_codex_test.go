@@ -41,7 +41,7 @@ func TestCodexHoldingLegionsHooksBackIsSaid(t *testing.T) {
 func TestCodexOldLegionHooksAreEmptiedInPlace(t *testing.T) {
 	f := newHostFixture(t, "codex")
 	file := filepath.Join(f.home, ".codex", "hooks.json")
-	dead, _ := json.Marshal(`sh "` + f.current + `/core/hooks/lg-hook" codex pre_tool`)
+	dead, _ := json.Marshal(`sh "` + f.current + `/core/hooks/gone" codex pre_tool`)
 	writeFixtureFile(t, file, `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":`+string(dead)+`}]},{"hooks":[{"type":"command","command":"other <a> & b"}]}]}}`)
 	spec, _ := FindHost(DefaultHosts(), "codex")
 	if found := FindStray(spec, f.env); len(found) != 1 {
