@@ -22,6 +22,11 @@ var datedRecordRe = regexp.MustCompile(`(?:^|[^0-9])20[0-9]{2}-[01][0-9]-[0-3][0
 
 // deadCitations states, once per document, the paths it cites that the audited tree does not hold. The scan proves
 // that by itself, so there is no question left for a reviewer.
+// liveDatedRe matches decision records. They carry a date in the name and still govern the code.
+var liveDatedRe = regexp.MustCompile(`(?i)(?:^|/)(?:adrs?|decisions?|rfcs?)/`)
+
+func datedRecord(p string) bool { return datedRecordRe.MatchString(p) && !liveDatedRe.MatchString(p) }
+
 func deadCitations(items []any) []ToolFinding {
 	type document struct {
 		line  int
@@ -34,7 +39,7 @@ func deadCitations(items []any) []ToolFinding {
 		if n, ok := row["line"].(int); ok {
 			line = n
 		}
-		if name == "" || datedRecordRe.MatchString(name) {
+		if name == "" || datedRecord(name) {
 			continue
 		}
 		if docs[name] == nil {

@@ -111,7 +111,7 @@ func unreviewedReason(p string) string {
 	}
 	switch strings.ToLower(path.Ext(p)) {
 	case ".md", ".json", ".jsonl", ".csv", ".txt":
-		if recordPathRe.MatchString(p) || datedRecordRe.MatchString(p) {
+		if recordPathRe.MatchString(p) || datedRecord(p) {
 			return skipRecord
 		}
 	}

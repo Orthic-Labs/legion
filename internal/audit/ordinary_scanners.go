@@ -189,7 +189,10 @@ func besideTool(env []string, bin string) []string {
 	}
 	for i, e := range env {
 		if rest, ok := strings.CutPrefix(e, "PATH="); ok {
-			env[i] = "PATH=" + filepath.Dir(bin) + string(os.PathListSeparator) + rest
+			env[i] = "PATH=" + filepath.Dir(bin)
+			if rest != "" { // an empty entry would mean the current folder, which is the audited one
+				env[i] += string(os.PathListSeparator) + rest
+			}
 		}
 	}
 	return env

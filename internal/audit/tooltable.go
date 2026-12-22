@@ -766,6 +766,7 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 	}
 	type resolved struct {
 		path, version string
+		skipped       int
 		err           error
 	}
 	exes := map[string]*resolved{}
@@ -811,14 +812,14 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 					probeTimeout = 30 * time.Second
 				}
 				if q := qualifyToolIn(ctx, exe, candidate, versionArgs, probeTimeout, root); q.Version != nil {
-					r.path, r.version = candidate, *q.Version
+					r.path, r.version, r.skipped = candidate, *q.Version, i
 					if exe != "knip" || r.version == scannerKnipVersion {
 						break
 					}
 				}
 			}
 		}
-		record.Version = r.version
+		record.Version, record.Skipped = r.version, r.skipped
 		if r.err != nil {
 			record.Status = "missing-executable"
 			res.records = append(res.records, record)

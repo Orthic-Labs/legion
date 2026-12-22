@@ -35,11 +35,15 @@ func infraDockerRule(s, _ string) bool { return infraDocker(s) }
 func infraYaml(s, _ string) bool       { return infraExt(s, ".yaml", ".yml") }
 func infraTerraform(s, _ string) bool  { return strings.HasSuffix(s, ".tf") }
 func infraRelease(s, _ string) bool {
-	// A JSON file downloads nothing unless a package manager or installer reads it as instructions.
-	return infraExt(s, ".sh", ".ps1", ".mjs", ".cjs", ".js", ".py", ".rb", ".yml", ".yaml", ".toml") || infraReleaseJSON.MatchString(strings.ToLower(s))
+	return infraExt(s, ".sh", ".ps1", ".mjs", ".cjs", ".js", ".py", ".rb", ".yml", ".yaml", ".toml", ".json")
 }
 
-var infraReleaseJSON = regexp.MustCompile(`(?:^|/)(?:package|[^/]*(?:release|install|updat|tauri)[^/]*)\.json$`)
+// documentationURL reports a page to read: "latest" there names the current edition of a manual, not a file to run.
+func documentationURL(u string) bool {
+	u = strings.ToLower(u)
+	return !strings.Contains(u, "/releases/latest") && !strings.Contains(u, "/download/latest") &&
+		(strings.HasSuffix(u, ".html") || strings.Contains(u, "/documentation/") || strings.Contains(u, "//docs."))
+}
 
 func infraReleaseNarrow(s, _ string) bool {
 	return infraExt(s, ".sh", ".ps1", ".mjs", ".cjs", ".js", ".py", ".rb")
@@ -169,6 +173,9 @@ func RunInfrastructureSuite(root string, inventory []byte, digest string) (map[s
 				continue
 			}
 			for _, m := range re.FindAllStringIndex(text, -1) {
+				if rule.id == "release-mutable-download" && documentationURL(text[m[0]:m[1]]) {
+					continue
+				}
 				line := 1 + strings.Count(text[:m[0]], "\n")
 				candidates = append(candidates, map[string]any{"id": infraID(rule.id, entry.Path, line), "ruleId": rule.id, "severityHint": infraSeverity(rule.level), "claim": rule.message, "file": entry.Path, "line": line, "evidence": []any{map[string]any{"file": entry.Path, "line": line, "endLine": line}}})
 			}

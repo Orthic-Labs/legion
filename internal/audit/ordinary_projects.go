@@ -12,7 +12,9 @@ import (
 
 // fixturePathRe matches a path inside a test-fixture folder; testCodePathRe also matches test source.
 var (
-	fixturePathRe  = regexp.MustCompile(`(?:^|/)(?:fixtures?|testdata|__fixtures__|corpora|corpus)/`)
+	// testdata and __fixtures__ mean one thing. The other names can also be a product's own package, so they count only
+	// at the top level or under a folder that holds tests, benchmarks or evaluations.
+	fixturePathRe  = regexp.MustCompile(`(?:^|/)(?:testdata|__fixtures__)/|^fixtures?/|(?:^|/)(?:tests?|__tests__|testing|specs?|e2e|qa|bench|benches|benchmarks?|evals?)/(?:.*/)?(?:fixtures?|corpora|corpus)/`)
 	testCodePathRe = regexp.MustCompile(`(?:^|/)(?:tests?|__tests__)/|(?:_test|\.test|\.spec|(?:^|[-_/.])fixtures?)\.[A-Za-z0-9]+(?::\d+)?$`)
 )
 

@@ -54,9 +54,11 @@ type ToolRecord struct {
 	Name      string   `json:"name"`
 	Status    string   `json:"status"`
 	Version   string   `json:"version,omitempty"`
-	Command   []string `json:"command"`
-	ExitCode  *int     `json:"exitCode"`
-	Output    string   `json:"output,omitempty"`
+	// Skipped counts copies earlier on PATH that could not state a usable version.
+	Skipped  int      `json:"skippedCopies,omitempty"`
+	Command  []string `json:"command"`
+	ExitCode *int     `json:"exitCode"`
+	Output   string   `json:"output,omitempty"`
 }
 
 // OrdinaryCheckInput is everything the status table is built from.

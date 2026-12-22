@@ -15,15 +15,19 @@ import (
 
 func TestSQLInterpolationNeedsAStatement(t *testing.T) {
 	for text, want := range map[string]int{
-		"if selection[f.Path] && format(x) {":                      0,
-		"const msg = `updated ${count} rows`":                      0,
-		"please select one: ${name}":                               0,
-		"db.query(`SELECT * FROM users WHERE id = ${id}`)":         1,
-		"db.query(`SELECT ${cols}\n FROM users`)":                  1,
-		"cur.execute(f\"SELECT * FROM t WHERE id = {uid}\")":       1,
-		"cur.execute(\"DELETE FROM t WHERE id = {}\".format(uid))": 1,
-		"db.run('UPDATE users SET name = ' + input)":               1,
-		"db.query('SELECT * FROM users WHERE id = ?', [id])":       0,
+		"if selection[f.Path] && format(x) {":                       0,
+		"const msg = `updated ${count} rows`":                       0,
+		"please select one: ${name}":                                0,
+		"db.query(`SELECT * FROM users WHERE id = ${id}`)":          1,
+		"db.query(`SELECT ${cols}\n FROM users`)":                   1,
+		"cur.execute(f\"SELECT * FROM t WHERE id = {uid}\")":        1,
+		"cur.execute(\"DELETE FROM t WHERE id = {}\".format(uid))":  1,
+		"db.run('UPDATE users SET name = ' + input)":                1,
+		"db.query('SELECT * FROM users WHERE id = ?', [id])":        0,
+		"db.run(`INSERT OR REPLACE INTO users VALUES ('${name}')`)": 1,
+		"db.run(`REPLACE INTO users VALUES ('${name}')`)":           1,
+		"db.run(`UPDATE OR IGNORE users SET name = '${name}'`)":     1,
+		"db.run(`DROP TRIGGER ${name}`)":                            1,
 	} {
 		var out []any
 		dataSuiteSQL(text, "a.js", &out)
@@ -46,8 +50,16 @@ func TestReleaseDownloadNeedsAnArtifact(t *testing.T) {
 			t.Errorf("%q: %d candidates, want %d", text, len(out), want)
 		}
 	}
-	if infraRelease("config/source-manifest.json", "") || !infraRelease("package.json", "") {
-		t.Error("JSON selection is wrong")
+	for u, want := range map[string]bool{
+		"https://docs.swift.org/latest/documentation/x/":           true,
+		"https://mozilla.github.io/uniffi-rs/latest/gradle.html":   true,
+		"https://github.com/o/r/releases/latest/download/t.tgz":    false,
+		"https://docs.example.com/releases/latest/download/t.html": false,
+		"https://example.com/latest/tool":                          false,
+	} {
+		if documentationURL(u) != want {
+			t.Errorf("%s: want documentation %v", u, want)
+		}
 	}
 }
 
@@ -120,7 +132,9 @@ func TestFetchedLinterMustMatchItsPin(t *testing.T) {
 
 func TestReviewSkipsSamplesBundlesAndRecords(t *testing.T) {
 	for p, want := range map[string]string{
-		"internal/a/testdata/x.go": skipSample, "web/app.min.js": skipBundle, "docs/provenance/old.md": skipRecord,
+		"internal/corpus/store.go": "", "app/fixtures/load.go": "", "bench/corpora/js/a.ts": skipSample, "tests/a/fixtures/b.json": skipSample,
+		"docs/adr/2024-03-01-auth.md": "",
+		"internal/a/testdata/x.go":    skipSample, "web/app.min.js": skipBundle, "docs/provenance/old.md": skipRecord,
 		"docs/plans/2026-12-14-x/P.md": skipRecord, "archive/tool.go": "", "db/2026-12-14-users.sql": "", "docs/guide.md": "", "a_test.go": "",
 	} {
 		if got := unreviewedReason(p); got != want {
@@ -137,5 +151,47 @@ func TestScannersFindTheGoModuleCache(t *testing.T) {
 	want := "GOMODCACHE=" + filepath.Join(filepath.SplitList(build.Default.GOPATH)[0], "pkg", "mod")
 	if env := scannerEnv(t.TempDir(), ""); !slices.Contains(env, want) {
 		t.Fatalf("%s is not in the scanner environment", want)
+	}
+}
+
+func TestSQLiteTimeoutRuleReadsCallsNotProse(t *testing.T) {
+	for text, want := range map[string]int{
+		"dispatch(sqlite)\n// before stores open (or while they close)": 0,
+		"db = sqlite3.connect('app.db')":                                1,
+		"sql.Open(\"sqlite\", path)":                                    1,
+		"sql.Open(\"sqlite\", \":memory:\")":                            0,
+		"from sqlite3 import connect\ndb = connect(path)":               1,
+		"sqlite3.connect(path)\nfallback = ':memory:'":                  1,
+		"sqlite3.connect('app.db', timeout=5)":                          0,
+	} {
+		var out []any
+		dataSuiteSQLiteTimeout(text, "a.py", &out)
+		if len(out) != want {
+			t.Errorf("%q: %d candidates, want %d", text, len(out), want)
+		}
+	}
+}
+
+func TestHoverRuleReadsTheWholeTag(t *testing.T) {
+	const hover = "<div onMouseEnter={e => { lift(e) }}"
+	for text, want := range map[string]int{hover + " onFocus={e => { lift(e) }}>x</div>": 0, hover + ">x</div>": 1} {
+		var found []any
+		accessibilityScan("a.jsx", text, &found, map[string]bool{})
+		n := 0
+		for _, f := range found {
+			if row, ok := f.(map[string]any); ok && row["ruleId"] == "a11y.hover-without-focus" {
+				n++
+			}
+		}
+		if n != want {
+			t.Errorf("%s: %d findings, want %d", text, n, want)
+		}
+	}
+}
+
+func TestToolFolderNeverAddsTheCurrentFolder(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "tool")
+	if got := besideTool([]string{"PATH="}, bin)[0]; got != "PATH="+filepath.Dir(bin) {
+		t.Fatal(got)
 	}
 }
