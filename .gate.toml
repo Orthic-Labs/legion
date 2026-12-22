@@ -8,8 +8,7 @@ cmd = "pnpm exec rightkit-lint comments check"
 
 [[check]]
 id = "gofmt"
-systems = ["macos", "linux"]
-cmd = "test -z \"$(gofmt -l cmd internal)\""
+cmd = "gofmt -d cmd internal"
 
 [workspace.root]
 toolchain = "go1.27.5"
