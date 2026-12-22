@@ -95,6 +95,7 @@ func liveClient(rt http.RoundTripper) *http.Client {
 type providerAnswer struct {
 	provider, sha, err string
 	retracted          bool
+	about              []string // set when the DOI is itself a notice: the papers it names
 }
 
 func providerName(host string) string {
@@ -114,43 +115,60 @@ func lookupURL(host, doi string) string {
 	return u.String()
 }
 
-// readAnswer returns the retracted flag, or why the answer cannot be used.
-func readAnswer(provider, doi string, m map[string]any) (bool, string) {
+// withdraws covers retraction, partial_retraction, withdrawal and removal, and the misspelt retraction types
+// Crossref holds.
+func withdraws(kind string) bool {
+	return strings.Contains(kind, "retra") || strings.Contains(kind, "withdraw") || kind == "removal"
+}
+
+// readAnswer returns the retracted flag, the papers this DOI is a notice about, or why the answer cannot be used.
+// Crossref lists a paper's notices in updated-by, and the papers a notice is about in update-to. A notice published
+// on the paper's own page names itself there, and then the paper is the retracted one.
+func readAnswer(provider, doi string, m map[string]any) (retracted bool, about []string, why string) {
 	const mismatch = "the DOI in the answer does not match the DOI asked"
 	if provider == "openalex" {
 		if normDOI(idString(m["doi"])) != doi {
-			return false, mismatch
+			return false, nil, mismatch
 		}
 		flag, ok := m["is_retracted"].(bool)
 		if !ok {
-			return false, "the answer has no is_retracted flag"
+			return false, nil, "the answer has no is_retracted flag"
 		}
-		return flag, ""
+		return flag, nil, ""
 	}
 	msg, ok := m["message"].(map[string]any)
 	if !ok || normDOI(idString(msg["DOI"])) != doi {
-		return false, mismatch
+		return false, nil, mismatch
 	}
-	const malformed = "the answer's updated-by list is malformed"
-	raw, present := msg["updated-by"]
-	updates, isList := raw.([]any)
-	if present && !isList {
-		return false, malformed
-	}
+	const malformed = "the answer's update records are malformed"
 	unreadable := false
-	for _, u := range updates {
-		um, _ := u.(map[string]any)
-		switch kind := strings.ToLower(idString(um["type"])); kind {
-		case "retraction", "withdrawal", "removal":
-			return true, ""
-		case "":
-			unreadable = true
+	for _, field := range []string{"updated-by", "update-to"} {
+		raw, present := msg[field]
+		updates, isList := raw.([]any)
+		if present && !isList {
+			return false, nil, malformed
+		}
+		for _, u := range updates {
+			um, _ := u.(map[string]any)
+			kind, target := strings.ToLower(idString(um["type"])), normDOI(idString(um["DOI"]))
+			switch {
+			case kind == "":
+				unreadable = true
+			case !withdraws(kind):
+				continue
+			case field == "updated-by" || target == doi:
+				return true, nil, ""
+			case !validDOI(target):
+				unreadable = true
+			default:
+				addTo(&about, target)
+			}
 		}
 	}
-	if unreadable {
-		return false, malformed
+	if unreadable && len(about) == 0 {
+		return false, nil, malformed
 	}
-	return false, ""
+	return false, about, ""
 }
 
 func fetchProvider(ctx context.Context, client *http.Client, host, doi string) providerAnswer {
@@ -190,17 +208,13 @@ func fetchProvider(ctx context.Context, client *http.Client, host, doi string) p
 		ans.err = "response is not a JSON object"
 		return ans
 	}
-	retracted, why := readAnswer(ans.provider, doi, m)
-	if why != "" {
-		ans.err = why
-		return ans
-	}
-	ans.retracted = retracted
+	ans.retracted, ans.about, ans.err = readAnswer(ans.provider, doi, m)
 	return ans
 }
 
-// liveRow asks both providers. One of them can establish a retraction, but only both together can say that no
-// notice was found; with one missing the row is partial and says who answered.
+// liveRow asks both providers. One of them can establish a retraction or a notice, but only both together can say
+// that no notice was found; with one missing the row is partial and says who answered. OpenAlex's flag has no
+// direction, so where Crossref names the DOI as the notice the row is a notice, and retracted stays null.
 func liveRow(ctx context.Context, client *http.Client, doi string, row map[string]any) {
 	var answers []providerAnswer
 	for _, host := range retractionHosts {
@@ -210,7 +224,7 @@ func liveRow(ctx context.Context, client *http.Client, doi string, row map[strin
 		}
 		answers = append(answers, fetchProvider(ctx, client, host, doi))
 	}
-	answered, retracted := []string{}, false
+	answered, about, retracted := []string{}, []string{}, false
 	errs := []string{}
 	provenance := []any{}
 	for _, a := range answers {
@@ -218,6 +232,10 @@ func liveRow(ctx context.Context, client *http.Client, doi string, row map[strin
 		if a.err != "" {
 			p["status"], p["error"] = "error", a.err
 			errs = append(errs, a.provider+": "+a.err)
+		} else if len(a.about) > 0 {
+			p["retracted"], p["notice_about"], p["payload_sha256"] = nil, a.about, a.sha
+			answered = append(answered, a.provider)
+			about = a.about
 		} else {
 			p["retracted"], p["payload_sha256"] = a.retracted, a.sha
 			answered = append(answered, a.provider)
@@ -231,7 +249,17 @@ func liveRow(ctx context.Context, client *http.Client, doi string, row map[strin
 	switch {
 	case len(answered) == 0:
 		row["status"], row["retracted"], row["errors"] = "unknown", nil, errs
+	case len(about) > 0:
+		row["disposition"], row["notice_about"] = "retraction_notice", about
+		row["status"], row["retracted"], row["sources"], row["scope"] = "verified", nil, answered, "this DOI is itself a retraction notice"
+		if retracted {
+			errs = append(errs, "openalex flags this DOI as retracted; crossref records it as the notice")
+		}
+		if len(errs) > 0 {
+			row["warnings"] = errs
+		}
 	case retracted:
+		row["disposition"] = "retracted"
 		row["status"], row["retracted"], row["sources"], row["scope"] = "verified", true, answered, "retraction notice recorded"
 		if len(errs) > 0 {
 			row["warnings"] = errs
@@ -240,6 +268,7 @@ func liveRow(ctx context.Context, client *http.Client, doi string, row map[strin
 		row["status"], row["retracted"], row["sources"] = "partial", nil, answered
 		row["scope"], row["errors"] = none, append([]string{none}, errs...)
 	default:
+		row["disposition"] = "no_notice_found"
 		row["status"], row["retracted"], row["sources"], row["scope"] = "verified", false, answered, none
 	}
 }
@@ -251,7 +280,7 @@ func settled(row map[string]any) bool {
 	case "verified":
 		return true
 	case "fixture":
-		return row["retracted"] == true
+		return row["disposition"] != "unknown"
 	}
 	return false
 }
@@ -315,7 +344,7 @@ func runRetraction(o Options) (map[string]any, *Error) {
 			continue
 		}
 		seen[doi] = true
-		row := map[string]any{"doi": doi}
+		row := map[string]any{"doi": doi, "disposition": "unknown"}
 		if !validDOI(doi) {
 			invalid++
 			row["status"] = "invalid"
@@ -362,13 +391,18 @@ func runRetraction(o Options) (map[string]any, *Error) {
 						for k, value := range obj {
 							row[k] = value
 						}
+						row["disposition"] = "unknown"
+						if retracted == true {
+							row["disposition"] = "retracted"
+						} else if obj["disposition"] == "retraction_notice" {
+							row["disposition"], retracted = "retraction_notice", nil
+						} else {
+							unknown++
+						}
 						row["doi"] = doi
 						row["retracted"] = retracted
 						row["status"] = "fixture"
 						row["sources"] = []string{"fixture"}
-						if retracted != true {
-							unknown++
-						}
 						h := sha256.Sum256(mustJSON(v))
 						row["provenance"] = map[string]any{"kind": "fixture", "provider": "caller-supplied", "payload_sha256": hex.EncodeToString(h[:])}
 					}
@@ -388,9 +422,9 @@ func runRetraction(o Options) (map[string]any, *Error) {
 			row["errors"] = []string{"unavailable:network-step-not-run"}
 			unknown++
 		}
-		retracted, _ := row["retracted"].(bool)
+		hit := row["disposition"] == "retracted" || row["disposition"] == "retraction_notice"
 		dis := ds[doi]
-		block := (retracted && !dis) || (!o.AllowUnknown && !settled(row)) || row["status"] == "invalid"
+		block := (hit && !dis) || (!o.AllowUnknown && !settled(row)) || row["status"] == "invalid"
 		row["disclosed"] = dis
 		row["block"] = block
 		if block {
@@ -413,7 +447,7 @@ func runRetraction(o Options) (map[string]any, *Error) {
 		code = &Error{2, "retraction verification unavailable"}
 	} else if invalid > 0 || blocked {
 		status = "failed"
-		code = &Error{2, "invalid, retracted, or unknown DOI blocks brief"}
+		code = &Error{2, "an invalid, retracted, notice or unknown DOI blocks the brief"}
 	}
 	return envelope("retraction", status, result), code
 }

@@ -53,6 +53,14 @@ func stringRefs(v any) []string {
 	return out
 }
 
+// supportingSpans are the passages an evidence row names as its support, given as one string or a list.
+func supportingSpans(row map[string]any) []string {
+	if one, _ := row["supporting_span"].(string); one != "" {
+		return []string{one}
+	}
+	return stringRefs(row["supporting_span"])
+}
+
 func trimDigest(s string) string {
 	return strings.TrimPrefix(strings.ToLower(strings.TrimSpace(s)), "sha256:")
 }
@@ -154,6 +162,8 @@ func reviewReasons(rv any, c map[string]any, refs []string, rows map[string]map[
 			out = append(out, "semantic_review must quote the passage it judged")
 		} else if !strings.Contains(sourceText(rows[sid]), passage) {
 			out = append(out, "stale semantic_review: the passage is not in the source text")
+		} else if spans := supportingSpans(rows[sid]); len(spans) > 0 && !contains(spans, passage) {
+			out = append(out, "stale semantic_review: the passage is not the source's current supporting_span")
 		}
 		if at, _ := m["locator"].(string); at != idString(rows[sid]["locator"]) {
 			out = append(out, "stale semantic_review: locator differs from the source's locator")

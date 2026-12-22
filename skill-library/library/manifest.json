@@ -5389,7 +5389,7 @@
       "id": "research",
       "version": "1.0.1",
       "path": "library/research/research",
-      "digest": "ff308d17fbedaf8b4510450a00e01d863966f753af165759fb3cb986897da897",
+      "digest": "306642b41266d1258b26b1e8ac0e094656a8ef032f812837ebf7cb86ce780cfc",
       "domain": "research",
       "tier": "domain",
       "description": "Research an external question into a cited, dated brief with stated uncertainty, when outside sources must be searched and opened.",
@@ -5565,8 +5565,8 @@
         },
         {
           "path": "references/router.md",
-          "sha256": "d173369cb833e2bbc4af6612e546fe23680d139aacfa938cb0124921b497ff75",
-          "size": 15501
+          "sha256": "6d91ce7cb3e4ca05f652bfb5637208ab9ea30537922a944f5e068a40c1cb67ba",
+          "size": 15836
         },
         {
           "path": "references/scale/README.md",

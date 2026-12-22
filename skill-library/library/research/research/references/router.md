@@ -140,10 +140,10 @@ claim, and an `authority` without `controls` changes nothing.
   studies; a recommendation cannot exceed its `supporting_claim_ids`. A claim's
   `semantic_review` (`verdict`, `source_id`, `source_sha256`, `claim_text_sha256`, `passage`,
   `locator`) is valid only while the claim text and the source text still hash to those values, the
-  passage is still in the source and the locator is the source's; an edit makes it stale and blocks
-  until the review is redone. `support` per claim is `supported` only with a current review; else it
+  passage is still in the source, is one of the row's `supporting_span` values when it names any, and
+  the locator is the source's; an edit makes it stale and blocks until the review is redone. `support` per claim is `supported` only with a current review; else it
   is `unreviewed`, and `unreviewed_claims` lists them. A source with `primary_for` is primary only for
-  those claim types.
+  those claim types. A rendered brief gives the day it was rendered and each claim's own `as_of`.
 - `citecheck` splits the draft into sentences outside `Sources` and `References`. A factual
   sentence with no `[+id]` is `unbound`, an unknown id is `dangling`. For cited sentences it checks
   that numbers, their units and comparators, and negation and direction words agree with the cited
@@ -157,8 +157,10 @@ claim, and an `authority` without `controls` changes nothing.
 - `retraction --dois <file>` makes live lookups to `api.openalex.org` and `api.crossref.org` (https,
   port 443, no redirects, 5 s a request, 30 s for the sweep, 2 MiB a response, the DOI in the answer
   must match) unless `--offline` or `--retraction-fixture` is given, in which case it opens no
-  connection. `fetch_mode` is `live`, `fixture-offline` or `offline`. One provider can establish a
-  retraction. `verified` with `retracted: false` needs a usable answer from both and says only that no
+  connection. `fetch_mode` is `live`, `fixture-offline` or `offline`. Each row's `disposition` is
+  `retracted`, `retraction_notice` (the DOI is itself the notice; `notice_about` names the paper),
+  `no_notice_found` or `unknown`; the first two block unless disclosed. One provider can establish
+  either. `verified` with `retracted: false` needs a usable answer from both and says only that no
   notice was found there at that time (`scope`). One answer alone is `partial`, none is `unknown`, a
   prepared answer is `fixture`; in all three `retracted` is not a clear and the step is `unavailable`
   (exit 2) unless `--allow-unknown`.

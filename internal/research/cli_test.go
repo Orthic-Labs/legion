@@ -70,6 +70,34 @@ func TestRouteQueryMustEqualTheQuery(t *testing.T) {
 	}
 }
 
+func TestNestedRouteExtensionsAreKeptAndBoundToTheDigest(t *testing.T) {
+	dir := t.TempDir()
+	run := func(threshold float64) (any, any) {
+		path := routeFile(t, dir, func(r map[string]any) {
+			r["domain"] = "medical"
+			r["subject"] = map[string]any{"query": "q", "issue": "q",
+				"subject_extension": map[string]any{"enabled": true, "items": []any{nil, 7, "nested"}},
+				"patient":           map[string]any{"kind": "anonymous", "patient_extension": map[string]any{"enabled": false, "threshold": threshold}}}
+		})
+		code, v := runCLI(t, "--query", "q", "--route-json", path)
+		if code != 2 || v["status"] != "unproven" {
+			t.Fatalf("exit %d %v", code, v)
+		}
+		return dig(v, "route", "subject"), dig(v, "receipt", "route_digest")
+	}
+	subject, first := run(1.25)
+	want := `{"issue":"q","patient":{"kind":"anonymous","patient_extension":{"enabled":false,"threshold":1.25}},"query":"q","subject_extension":{"enabled":true,"items":[null,7,"nested"]}}`
+	if got := string(mustJSON(subject)); got != want {
+		t.Errorf("subject = %s", got)
+	}
+	if _, again := run(1.25); again != first {
+		t.Errorf("the same route must keep its digest: %v %v", first, again)
+	}
+	if _, changed := run(1.5); changed == first {
+		t.Error("a change inside a nested extension must change the digest")
+	}
+}
+
 func TestCommaListEqualsRepeatedFlag(t *testing.T) {
 	p := threeRecords(t, t.TempDir())
 	code, v := runCLI(t, "--query", "q", "--source-record", strings.Join(p, ","))

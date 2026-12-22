@@ -2,10 +2,12 @@ package research
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func rowReasons(t *testing.T, result map[string]any, section, id string) string {
@@ -214,6 +216,44 @@ func TestAClaimNobodyReviewedIsNeverSupported(t *testing.T) {
 	} {
 		if r, _, _ := ledger(mutate); r["overall_ok"] != false || supportOf(t, r, "c1") != "unreviewed" {
 			t.Errorf("%s: the judgment must fall: %v", name, r["verdicts"])
+		}
+	}
+}
+
+func TestMovingTheSupportingSpanVoidsTheReview(t *testing.T) {
+	const a, b = "advised to reduce salt intake", "before medicines are considered"
+	e, c := goodEvidence("e1", textNHS), goodClaim("c1", "e1")
+	c["semantic_review"] = map[string]any{"verdict": "supported", "source_id": "e1", "passage": a, "locator": "section 1", "source_sha256": digest([]byte(textNHS)), "claim_text_sha256": digest([]byte(c["text"].(string)))}
+	for name, step := range map[string]struct {
+		span    any
+		current bool
+	}{
+		"no span named":  {nil, true},
+		"reviewed span":  {a, true},
+		"one of several": {[]any{b, a}, true},
+		"other span":     {b, false},
+		"wider span":     {textNHS, false},
+	} {
+		e["supporting_span"] = step.span
+		r := CheckLedger([]map[string]any{e}, []map[string]any{c})
+		if (r["overall_ok"] == true) != step.current || (supportOf(t, r, "c1") == "supported") != step.current {
+			t.Errorf("%s: %v", name, r["verdicts"])
+		}
+		if !step.current && !strings.Contains(rowReasons(t, r, "claims", "c1"), "current supporting_span") {
+			t.Errorf("%s: the reason must name the span: %v", name, r["verdicts"])
+		}
+	}
+}
+
+func TestRenderingAgainDoesNotMoveAClaimsDate(t *testing.T) {
+	keep := renderClock
+	t.Cleanup(func() { renderClock = keep })
+	evidence, claims := []map[string]any{goodEvidence("e1", textNHS)}, []map[string]any{goodClaim("c1", "e1")}
+	for _, day := range []int{21, 22} {
+		renderClock = func() time.Time { return time.Date(2026, 12, day, 9, 0, 0, 0, time.UTC) }
+		brief, err := renderLedger(evidence, claims, "Brief")
+		if err != nil || !strings.Contains(brief, fmt.Sprintf("_rendered 2026-12-%d_", day)) || strings.Count(brief, "[as of: 2026-12-20]") != 1 || strings.Contains(brief, "_as of") {
+			t.Errorf("day %d: %v\n%s", day, err, brief)
 		}
 	}
 }

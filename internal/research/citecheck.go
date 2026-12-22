@@ -18,9 +18,9 @@ var (
 	sourcesRE   = regexp.MustCompile(`(?i)^(sources|references|bibliography)\b`)
 	listMarkRE  = regexp.MustCompile(`^\s*(?:[-*+]|\d+[.)])\s+`)
 	typeTagRE   = regexp.MustCompile(`^\[[A-Z][A-Z-]*\]\s+`)
-	asOfRE      = regexp.MustCompile(`^_as of \d{4}-\d{2}-\d{2}_$`)
+	renderedRE  = regexp.MustCompile(`^_rendered \d{4}-\d{2}-\d{2}_$`)
 	tableRuleRE = regexp.MustCompile(`^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$`)
-	statusTagRE = regexp.MustCompile(`\[(?:confidence|status): [a-z-]+\]`)
+	statusTagRE = regexp.MustCompile(`\[(?:(?:confidence|status): [a-z-]+|as of: \d{4}-\d{2}-\d{2})\]`)
 	tokenRE     = regexp.MustCompile(`\d+(?:[.,]\d+)*|[\p{L}µ]+|[<>≤≥%]`)
 	abbrevs     = []string{"e.g", "i.e", "vs", "et al", "fig", "dr", "cf", "approx"}
 	apostrophes = strings.NewReplacer("can't", "cannot", "won't", "will not", "n't", " not")
@@ -200,7 +200,7 @@ func draftSentences(draft string) (out []draftLine, skipped []string) {
 			skip = sourcesRE.MatchString(m[1])
 			continue
 		}
-		if skip || trim == "" || asOfRE.MatchString(trim) {
+		if skip || trim == "" || renderedRE.MatchString(trim) {
 			continue
 		}
 		if fenced || (strings.HasPrefix(trim, "_") && strings.HasSuffix(trim, "_")) {
@@ -284,12 +284,8 @@ type passage struct {
 func passageFor(id string, row map[string]any, claim []string) (p passage, missing []string) {
 	source := sourceText(row)
 	p = passage{id: id, sentences: sentencesOf(source)}
-	spans := stringRefs(row["supporting_span"])
-	if one, _ := row["supporting_span"].(string); one != "" {
-		spans = []string{one}
-	}
 	var found []string
-	for _, span := range spans {
+	for _, span := range supportingSpans(row) {
 		if span != "" && strings.Contains(source, span) {
 			found = append(found, around(p.sentences, span))
 		} else {

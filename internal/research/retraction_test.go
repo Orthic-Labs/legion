@@ -129,6 +129,56 @@ func TestCrossrefAloneCanReportARetraction(t *testing.T) {
 	}
 }
 
+// The pair 10.1000/original and 10.1000/notice is made up. Crossref links the two in both directions.
+func TestARetractionNoticeIsNotTheRetractedPaper(t *testing.T) {
+	flag := func(doi, value string) func() (*http.Response, error) {
+		return func() (*http.Response, error) {
+			return reply(200, `{"doi":"https://doi.org/`+doi+`","is_retracted":`+value+`}`)
+		}
+	}
+	record := func(doi, field, kind, target string) func() (*http.Response, error) {
+		return func() (*http.Response, error) {
+			return reply(200, `{"message":{"DOI":"`+doi+`","`+field+`":[{"type":"`+kind+`","DOI":"`+target+`"}]}}`)
+		}
+	}
+	down := func() (*http.Response, error) { return nil, errors.New("openalex down") }
+	const original, notice = "10.1000/original", "10.1000/notice"
+	for name, c := range map[string]struct {
+		doi              string
+		openalex, answer func() (*http.Response, error)
+		disposition      string
+		retracted        any
+	}{
+		"original":                     {original, flag(original, "true"), record(original, "updated-by", "retraction", notice), "retracted", true},
+		"notice":                       {notice, flag(notice, "false"), record(notice, "update-to", "retraction", original), "retraction_notice", nil},
+		"notice, openalex flags it":    {notice, flag(notice, "true"), record(notice, "update-to", "retraction", original), "retraction_notice", nil},
+		"notice, openalex down":        {notice, down, record(notice, "update-to", "retraction", original), "retraction_notice", nil},
+		"notice on the paper's page":   {original, flag(original, "false"), record(original, "update-to", "withdrawal", original), "retracted", true},
+		"partial retraction":           {original, flag(original, "false"), record(original, "updated-by", "partial_retraction", notice), "retracted", true},
+		"misspelt type":                {original, flag(original, "false"), record(original, "updated-by", "Retration", notice), "retracted", true},
+		"notice that names no paper":   {notice, flag(notice, "false"), record(notice, "update-to", "retraction", ""), "unknown", nil},
+		"control: a correction notice": {notice, flag(notice, "false"), record(notice, "update-to", "correction", original), "no_notice_found", false},
+	} {
+		res, err := retractionRun(t, providers(c.openalex, c.answer), c.doi+"\n", nil)
+		row := firstRow(t, res)
+		if row["disposition"] != c.disposition || row["retracted"] != c.retracted {
+			t.Errorf("%s: %v", name, row)
+		}
+		if clear := c.disposition == "no_notice_found"; (err == nil) != clear || row["block"] == clear {
+			t.Errorf("%s: only a full negative may pass: %v %v", name, err, row)
+		}
+		if about, _ := row["notice_about"].([]string); (len(about) == 1 && about[0] == original) != (c.disposition == "retraction_notice") {
+			t.Errorf("%s: notice_about %v", name, about)
+		}
+	}
+	none := &fakeTransport{answer: func(*http.Request) (*http.Response, error) { return reply(500, "") }}
+	prepared := writeTemp(t, t.TempDir(), "n.json", `{"10.1000/notice":{"retracted":false,"disposition":"retraction_notice"}}`)
+	res, err := retractionRun(t, none, notice+"\n", func(o *Options) { o.RetractionFixture = prepared })
+	if row := firstRow(t, res); err == nil || res["status"] != "failed" || row["status"] != "fixture" || row["disposition"] != "retraction_notice" || row["block"] != true {
+		t.Errorf("a prepared notice blocks and stays marked as prepared: %v %v", res, err)
+	}
+}
+
 func TestOneMissingProviderLeavesANegativePartial(t *testing.T) {
 	ok := func() (*http.Response, error) { return reply(200, `{"message":{"DOI":"10.1000/abc"}}`) }
 	down := func() (*http.Response, error) { return nil, errors.New("openalex down") }
