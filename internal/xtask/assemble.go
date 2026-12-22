@@ -796,11 +796,9 @@ func assembleRootManifest(plugin, version string) error {
 	})
 }
 
-// assembleWindowsClaudeHooks rewrites Claude Code's hook registration for a
-// Windows tree. The source registers `sh <launcher> <host> <event>`, and
-// Claude Code starts a hook command without a shell, so on Windows that needs
-// sh.exe on PATH. cmd.exe always is, and legion-hook.cmd is the same launcher.
-func assembleWindowsClaudeHooks(plugin string) error {
+// assembleEditClaudeHooks calls edit for each hook of Claude Code's registration
+// that starts the Legion launcher through sh, and writes the file if there is one.
+func assembleEditClaudeHooks(plugin string, edit func(hook map[string]any, launcher string, args []any)) error {
 	path := filepath.Join(plugin, filepath.FromSlash(assembleClaudeHooksRel))
 	raw, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -830,8 +828,7 @@ func assembleWindowsClaudeHooks(plugin string) error {
 				if !strings.HasSuffix(launcher, "/core/hooks/legion-hook") {
 					continue
 				}
-				hook["command"] = "cmd"
-				hook["args"] = append([]any{"/d", "/c", strings.ReplaceAll(launcher, "/", `\`) + ".cmd"}, args[1:]...)
+				edit(hook, launcher, args)
 				changed = true
 			}
 		}
@@ -840,6 +837,26 @@ func assembleWindowsClaudeHooks(plugin string) error {
 		return nil
 	}
 	return assembleWriteJSON(path, doc)
+}
+
+// assembleStampClaudeHooks puts the release after the event of each Legion hook.
+// Claude Code keeps its hook commands until a reload or a new process, so the
+// stamp a hook arrives with names the release the session has loaded.
+func assembleStampClaudeHooks(plugin, version string) error {
+	return assembleEditClaudeHooks(plugin, func(hook map[string]any, _ string, args []any) {
+		hook["args"] = append(args, version)
+	})
+}
+
+// assembleWindowsClaudeHooks rewrites Claude Code's hook registration for a
+// Windows tree. The source registers `sh <launcher> <host> <event>`, and
+// Claude Code starts a hook command without a shell, so on Windows that needs
+// sh.exe on PATH. cmd.exe always is, and legion-hook.cmd is the same launcher.
+func assembleWindowsClaudeHooks(plugin string) error {
+	return assembleEditClaudeHooks(plugin, func(hook map[string]any, launcher string, args []any) {
+		hook["command"] = "cmd"
+		hook["args"] = append([]any{"/d", "/c", strings.ReplaceAll(launcher, "/", `\`) + ".cmd"}, args[1:]...)
+	})
 }
 
 // assembleCheckWindowsCodexHooks refuses a Windows tree whose Codex hooks would
@@ -1032,6 +1049,9 @@ func assemblePlugin(repo, out, version, platform string) error {
 	identity := map[string]any{"schemaVersion": 1, "kind": "legion-plugin-release", "releaseVersion": version}
 	if revision := assembleGitHead(repo); revision != "" {
 		identity["sourceRevision"] = revision
+	}
+	if err := assembleStampClaudeHooks(plugin, version); err != nil {
+		return err
 	}
 	if platform == "windows" {
 		if err := assembleWindowsClaudeHooks(plugin); err != nil {

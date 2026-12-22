@@ -30,6 +30,8 @@ type SessionPin struct {
 	SHA256     string   `json:"runtime_sha256"`
 	Assets     string   `json:"assets_sha256"`
 	Current    string   `json:"current_version"`
+	// Notice is added once to the pinned program's own answer.
+	Notice string `json:"-"`
 }
 
 type SessionPinner func(ctx context.Context, db *sql.DB, env Envelope) (SessionPin, bool)
@@ -158,7 +160,7 @@ func ResolveSessionPin(ctx context.Context, db *sql.DB, env Envelope, exe string
 		return SessionPin{}, false
 	}
 	self, pins := sessionPinCandidates(exe)
-	if len(pins) == 0 {
+	if len(pins) == 0 || env.LoadedRelease == self.ReleaseVersion {
 		return SessionPin{}, false
 	}
 	var raw string
@@ -178,6 +180,7 @@ func ResolveSessionPin(ctx context.Context, db *sql.DB, env Envelope, exe string
 		if db.QueryRowContext(ctx, "SELECT 1 FROM events WHERE kind='hook_pinned' AND session=? LIMIT 1", env.Session).Scan(&seen) != nil {
 			_ = liveEmit(ctx, db, env, "hook_pinned", pin)
 		}
+		pin.Notice = updateWaitingNotice(ctx, db, env, pin)
 		return pin, true
 	}
 	return SessionPin{}, false
@@ -235,7 +238,11 @@ func runPinnedProgram(ctx context.Context, pin SessionPin, host, hook string, ra
 	if ctx.Err() != nil || (exit != nil && exit.ExitCode() < 0) {
 		return 0, false
 	}
-	_, _ = stdout.Write(out.Bytes())
+	answer := out.Bytes()
+	if pin.Notice != "" && exit == nil {
+		answer = withSystemMessage(answer, pin.Notice)
+	}
+	_, _ = stdout.Write(answer)
 	_, _ = stderr.Write(errs.Bytes())
 	if exit != nil {
 		return exit.ExitCode(), true

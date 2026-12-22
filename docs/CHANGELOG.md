@@ -2,6 +2,13 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.17] — 2026-12-22
+
+- Update: an open Claude Code session moves to the installed Legion when the user types `/reload-plugins`; no
+  restart is needed. The first prompt after an update says so once. The first prompt after the reload carries
+  the new rules. Until the reload, the session keeps the release it started with.
+- Update: a Claude Code session resumed after an update runs the installed release, and gets its rules.
+
 ## [1.0.16] — 2026-12-22
 
 - Audit: `legion audit tools fetch` downloads the pinned Biome and Oxlint, checks them against their pins and

@@ -99,6 +99,9 @@ type Envelope struct {
 	TranscriptPath string
 	Extra          map[string]json.RawMessage
 	Native         map[string]json.RawMessage
+	// LoadedRelease is the release whose hook registration the host has loaded:
+	// the build stamps it on Claude's hook commands. Empty on every other host.
+	LoadedRelease string
 }
 
 func KnownHost(name string) bool {

@@ -20,6 +20,8 @@ type DispatchRequest struct {
 	Host  string
 	Hook  string
 	Input []byte
+	// Loaded is the release stamp after the hook name, if there is one.
+	Loaded string
 }
 
 // DispatchDependencies contains all effect and policy seams for one request.
@@ -32,6 +34,7 @@ type DispatchDependencies struct {
 	Failures    *FailureRecorder // Separate user database, never the repository store.
 	ProjectRoot string
 	Home        string // The user's home; its .legion folder holds user-level logs.
+	Reloaded    string // Context for the first prompt after a session loads this release.
 	Notice      string // One visible message added to this dispatch's result.
 	Now         int64
 	Config      map[string]any
@@ -144,6 +147,9 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 		result, runErr = RunGeneric(runCtx, env, deps.Disabled, handler)
 	}
 
+	if deps.Reloaded != "" {
+		result.Context = strings.TrimPrefix(result.Context+"\n"+deps.Reloaded, "\n")
+	}
 	if deps.Notice != "" {
 		if result.UserMessage != "" {
 			result.UserMessage += "\n"

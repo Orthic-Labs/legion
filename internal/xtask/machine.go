@@ -362,6 +362,93 @@ func (m *machineRun) turn(claude, repo, prompt string, extra ...string) (machine
 	return got, ""
 }
 
+// machineSession is one Claude Code process that stays open across an upgrade.
+type machineSession struct {
+	cmd    *exec.Cmd
+	cancel context.CancelFunc
+	stdin  io.WriteCloser
+	turns  chan machineTurn
+	wait   time.Duration
+	closed bool
+}
+
+func (m *machineRun) open(claude, repo, session string) (*machineSession, error) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cmd := exec.CommandContext(ctx, claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--resume", session)
+	cmd.Dir = repo
+	cmd.Env = m.env
+	cmd.WaitDelay = 5 * time.Second
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		cancel()
+		return nil, err
+	}
+	s := &machineSession{cmd: cmd, cancel: cancel, stdin: stdin, turns: make(chan machineTurn, 16), wait: m.opts.Wait}
+	go func() {
+		defer close(s.turns)
+		lines := json.NewDecoder(stdout)
+		for {
+			var line struct {
+				Type string `json:"type"`
+				machineTurn
+			}
+			if lines.Decode(&line) != nil {
+				return
+			}
+			if line.Type == "result" {
+				s.turns <- line.machineTurn
+			}
+		}
+	}()
+	return s, nil
+}
+
+// ask sends one prompt and waits for its result; it returns what went wrong.
+func (s *machineSession) ask(prompt string) string {
+	raw, err := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": prompt}})
+	if err == nil {
+		_, err = s.stdin.Write(append(raw, '\n'))
+	}
+	if err != nil {
+		return err.Error()
+	}
+	select {
+	case turn, ok := <-s.turns:
+		switch {
+		case !ok:
+			return "the session ended"
+		case turn.IsError:
+			return "error: " + turn.Result
+		}
+		return ""
+	case <-time.After(s.wait):
+		return "no result after " + s.wait.String()
+	}
+}
+
+func (s *machineSession) close() {
+	if s.closed {
+		return
+	}
+	s.closed = true
+	_ = s.stdin.Close()
+	timer := time.AfterFunc(10*time.Second, s.cancel)
+	defer timer.Stop()
+	for range s.turns {
+	}
+	_ = s.cmd.Wait()
+	s.cancel()
+}
+
 func (m *machineRun) read(repo string) []string {
 	out, _, _ := m.exec(time.Minute, m.opts.Work, "", machineProgram(m.current, "legion"), "doctor", "qualify", "--read", repo)
 	var lines []string
@@ -599,29 +686,42 @@ func QualifyMachine(opts MachineOptions, run CommandRunner) (MachineReport, erro
 		m.add(pinned, machineFail, "the second build could not be published: "+err.Error())
 		return m.report, nil
 	}
+	open, err := m.open(claude, live, first.Session)
+	if err != nil {
+		m.add(pinned, machineFail, "the open session: "+err.Error())
+		return m.report, nil
+	}
+	defer open.close()
+	if turnErr := open.ask("Reply with the single word again."); turnErr != "" {
+		m.add(pinned, machineNotRun, "the open session's turn did not finish: "+turnErr)
+		return m.report, nil
+	}
 	upgraded, detail := m.update(variantTree, "--release", variantTag)
 	if !upgraded.registered() {
 		m.add(pinned, machineFail, "the upgrade to "+next+": "+detail)
 	} else {
-		second, turnErr := m.turn(claude, live, "Reply with the single word again.", "--resume", first.Session)
-		want := fmt.Sprintf("session %s: kept on release %s (previous) after the upgrade to %s", first.Session, built.ReleaseVersion, next)
-		var kept string
-		lines = m.read(live)
-		for _, line := range lines {
-			if strings.Contains(line, want) {
-				kept = line
+		readFor := func(name, turnErr string, want ...string) {
+			lines := m.read(live)
+			for _, line := range lines {
+				found := true
+				for _, part := range want {
+					found = found && strings.Contains(line, part)
+				}
+				if found && turnErr == "" {
+					m.add(name, machinePass, line)
+					return
+				}
 			}
+			m.add(name, machineFail, fmt.Sprintf("turn: %q. No line with %q. Read back: %s", turnErr, want, strings.Join(lines, " | ")))
 		}
-		switch {
-		case turnErr != "":
-			m.add(pinned, machineFail, "the resumed turn did not finish: "+turnErr)
-		case second.Session != first.Session:
-			m.add(pinned, machineFail, fmt.Sprintf("the resumed turn ran as session %s, not %s", second.Session, first.Session))
-		case kept == "":
-			m.add(pinned, machineFail, "no line \""+want+"\". Read back: "+strings.Join(lines, " | "))
-		default:
-			m.add(pinned, machinePass, kept)
+		readFor(pinned, open.ask("Reply with the single word again."),
+			fmt.Sprintf("session %s: kept on release %s (previous) after the upgrade to %s", first.Session, built.ReleaseVersion, next))
+		turnErr := open.ask("/reload-plugins")
+		if turnErr == "" {
+			turnErr = open.ask("Reply with the single word again.")
 		}
+		readFor("an open session moves to the new release on /reload-plugins", turnErr, first.Session, "runtime "+next, "match")
+		open.close()
 		restored, detail := m.update(m.current, "--rollback", "--discard")
 		nowVersion, _ := machineRelease(m.current)
 		_, afterID := machineRelease(filepath.Join(filepath.Dir(m.current), "previous"))
