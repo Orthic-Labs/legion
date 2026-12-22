@@ -82,7 +82,7 @@ func TestPushIsJudgedByTheOutgoingCommitNotTheCheckout(t *testing.T) {
 	if bad.Allow || bad.Code != "not-built" || !strings.Contains(bad.Reason, "refs/heads/b at bbbbbbbbbb") || !strings.Contains(bad.Reason, "root test:1") {
 		t.Fatalf("the unbuilt ref is named: %+v", bad)
 	}
-	if bad.Remedy != "run: gate preflight ., then gate build . --workspace root" {
+	if bad.Remedy != "run: gate build . --workspace root" {
 		t.Fatalf("remedy: %q", bad.Remedy)
 	}
 }
@@ -120,7 +120,7 @@ func TestStoredFailureRefusesAndCIQualificationAsksOnlyForPreflight(t *testing.T
 	}
 	f.stored[tipA], f.asked = unbuilt, nil
 	v = DecidePush(f.runner(), "/r", []Ref{{"", tipA, "refs/heads/a", zero}}, Options{Qualification: "ci"})
-	if v.Allow || v.Remedy != "run: gate preflight ." || !strings.HasSuffix(f.asked[0], "--to preflight") || len(f.asked) != 1 {
+	if v.Allow || !strings.HasPrefix(v.Remedy, "run: gate preflight . (") || !strings.HasSuffix(f.asked[0], "--to preflight") || len(f.asked) != 1 {
 		t.Fatalf("ci qualification: %+v asked %v", v, f.asked)
 	}
 	f.stored[tipA] = `{"class_a":"pass","tests_status":"missing","workspaces":{"root":{"not_stored":["test:1"]}}}`
@@ -249,5 +249,14 @@ func TestSecretInDiffReadsAddedLinesOnly(t *testing.T) {
 	}
 	if name, sample, found := SecretInDiff("+aws=" + key + "\n"); !found || name != "AWS access key" || sample != "AKIAABCDEFGH..." {
 		t.Fatalf("added key: %q %q %v", name, sample, found)
+	}
+}
+
+func TestTheRemedyNamesTheWorkspacesWhoseChecksAreMissing(t *testing.T) {
+	f := &fake{fresh: map[string]bool{tipA: true}, paths: map[string]string{tipA: "crates/crate-b/src/lib.rs\n"}, plans: map[string]string{tipA: rightkitLike},
+		stored: map[string]string{tipA: `{"class_a":"none","tests_status":"pass","workspaces":{"crate-a":{"not_stored":[]},"crate-b":{"not_stored":[]},"crate-c":{"not_stored":[]}}}`}}
+	v := DecidePush(f.runner(), "/r", []Ref{{"", tipA, "refs/heads/a", zero}}, Options{})
+	if v.Allow || v.Remedy != "run: gate build . --workspace crate-b" {
+		t.Fatalf("a build that is stored without its checks: %+v", v)
 	}
 }

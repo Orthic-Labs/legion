@@ -115,7 +115,7 @@ func TestPushCheckJudgesTheRefsGitHandsIt(t *testing.T) {
 	if code := RunGuard(te.Env, []string{"push-check"}); code != 1 {
 		t.Fatalf("an unbuilt outgoing commit is refused: %d %s", code, te.errOut.String())
 	}
-	for _, want := range []string{"legion pre-push: refused: refs/heads/x at " + head[:10], "remedy: run: gate preflight ., then gate build . --workspace root, then push again.", "git push --no-verify"} {
+	for _, want := range []string{"legion pre-push: refused: refs/heads/x at " + head[:10], "remedy: run: gate build . --workspace root, then push again.", "git push --no-verify"} {
 		if !strings.Contains(te.errOut.String(), want) {
 			t.Errorf("message lacks %q:\n%s", want, te.errOut.String())
 		}

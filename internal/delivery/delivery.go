@@ -303,10 +303,12 @@ func judge(s stored, to string, affected []string) (problem, remedy string, fail
 		return fmt.Sprintf("the gate's stored result is a failure (preflight %s, tests %s)", s.ClassA, s.TestsStatus),
 			"fix what failed and run the gate again", true
 	}
-	var problems, remedies []string
+	var problems, build []string
 	if s.ClassA != "pass" {
 		problems = append(problems, "no stored passing gate preflight (preflight "+s.ClassA+")")
-		remedies = append(remedies, "gate preflight .")
+		if to == "build" {
+			build = affected
+		}
 	}
 	if to == "build" {
 		var missing, ids []string
@@ -324,20 +326,26 @@ func judge(s stored, to string, affected []string) (problem, remedy string, fail
 		}
 		if len(ids) > 0 {
 			problems = append(problems, fmt.Sprintf("%d of the %d workspaces this push touches have no stored passing build or tests: %s", len(ids), len(affected), capList(missing)))
-			build := "gate build ."
-			for _, id := range ids[:min(len(ids), listLimit)] {
-				build += " --workspace " + id
+			if len(build) == 0 {
+				build = ids
 			}
-			if len(ids) > listLimit {
-				build += fmt.Sprintf(" (plus --workspace for the other %d; gate preflight . --dry-run --json lists them)", len(ids)-listLimit)
-			}
-			remedies = append(remedies, build)
 		}
 	}
 	if len(problems) == 0 {
 		return "", "", false
 	}
-	return strings.Join(problems, "; "), "run: " + strings.Join(remedies, ", then "), false
+	if len(build) == 0 {
+		return strings.Join(problems, "; "), "run: gate preflight . (if the repository has several workspaces, with --workspace for each one changed)", false
+	}
+	// gate build runs the preflight itself, for the workspaces it is given.
+	remedy = "run: gate build ."
+	for _, id := range build[:min(len(build), listLimit)] {
+		remedy += " --workspace " + id
+	}
+	if len(build) > listLimit {
+		remedy += fmt.Sprintf(" (plus --workspace for the other %d; gate preflight . --dry-run --json lists them)", len(build)-listLimit)
+	}
+	return strings.Join(problems, "; "), remedy, false
 }
 
 func capList(items []string) string {

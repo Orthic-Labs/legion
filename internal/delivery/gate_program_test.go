@@ -18,10 +18,13 @@ func init() {
 	case "silent":
 		time.Sleep(time.Minute)
 	case "answers":
-		if os.Args[1] == "preflight" {
+		switch {
+		case os.Args[1] == "preflight":
 			fmt.Println(onePlan)
-		} else {
+		case strings.Contains(os.Getenv("PATH"), "the-compiler") && os.Getenv("CARGO_HOME") == "the-cargo-home":
 			fmt.Println(built)
+		default:
+			fmt.Println(unbuilt)
 		}
 	}
 	os.Exit(0)
@@ -44,7 +47,8 @@ func pushThroughAGateProgram(t *testing.T, ctx context.Context, does string) Ver
 	if err := os.WriteFile(filepath.Join(dir, name), program, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", dir)
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+filepath.Join(t.TempDir(), "the-compiler"))
+	t.Setenv("CARGO_HOME", "the-cargo-home")
 	t.Setenv("LEGION_TEST_AS_GATE", does)
 	f := &fake{fresh: map[string]bool{tipA: true}, paths: map[string]string{tipA: "a.go\n"}}
 	r := RunnerWithin(ctx)
@@ -62,11 +66,9 @@ func TestAPushGoesUncheckedWhenTheGateStaysSilent(t *testing.T) {
 	}
 }
 
-func TestAStoredPassCountsUnderAnotherHome(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("USERPROFILE", t.TempDir())
+func TestTheGateIsAskedInThePushersOwnEnvironment(t *testing.T) {
 	v := pushThroughAGateProgram(t, context.Background(), "answers")
 	if !v.Allow || len(v.Passed) != 1 || len(v.Notes) != 0 {
-		t.Fatalf("the gate's stored pass was not taken: %+v", v)
+		t.Fatalf("the gate did not see the pusher's PATH and CARGO_HOME, so its stored pass was lost: %+v", v)
 	}
 }
