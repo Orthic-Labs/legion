@@ -188,6 +188,11 @@ func liveIsCheckCommand(words []string) bool {
 	if len(words) == 0 {
 		return false
 	}
+	for _, w := range words[1:] {
+		if w == "--help" || w == "-h" {
+			return false
+		}
+	}
 	p := strings.ToLower(filepath.Base(words[0]))
 	if p == "cargo" {
 		for _, w := range words[1:] {
