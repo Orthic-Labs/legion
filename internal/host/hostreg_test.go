@@ -859,18 +859,21 @@ func TestCodexProgramSelection(t *testing.T) {
 		otherCurrent = ".codex/packages/app-server-daemon/current/bin/codex.exe"
 	)
 	tests := []struct {
-		name      string
-		places    []string
-		want      string
-		ambiguity bool
-		onPath    bool
+		name    string
+		places  []string
+		want    string
+		blocked string
+		problem bool
+		onPath  bool
 	}{
 		{name: "legacy without packages", places: []string{legacy}, want: legacy},
 		{name: "version beats stale timestamp", places: []string{legacy, release, stale}, want: release},
 		{name: "current beats archives", places: []string{release, otherRelease, current, stale}, want: current},
-		{name: "competing family releases", places: []string{legacy, release, otherRelease}, ambiguity: true},
-		{name: "competing family currents", places: []string{legacy, current, otherCurrent}, ambiguity: true},
+		{name: "competing family releases", places: []string{legacy, release, otherRelease}, problem: true},
+		{name: "competing family currents", places: []string{legacy, current, otherCurrent}, problem: true},
 		{name: "PATH beats ambiguity", places: []string{current, otherCurrent}, onPath: true},
+		{name: "unusable current limits fallback to its family", places: []string{release, otherRelease}, blocked: current, want: release},
+		{name: "unusable current without matching release refuses legacy", places: []string{legacy, otherRelease}, blocked: current, problem: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -887,8 +890,13 @@ func TestCodexProgramSelection(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			if tc.blocked != "" {
+				if err := os.MkdirAll(filepath.Join(f.home, filepath.FromSlash(tc.blocked)), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
 			got := stateOf(t, "codex", f)
-			if tc.ambiguity {
+			if tc.problem {
 				if got.Binary != "" || got.State != StateUnreadable || !strings.Contains(got.Reason, "put the intended codex on PATH") {
 					t.Fatalf("ambiguous installation did not produce an actionable status: %+v", got)
 				}
