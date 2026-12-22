@@ -10,10 +10,12 @@ import (
 )
 
 // HostFile is a registration that is one file Legion owns whole. The harness
-// reads it by itself, so no harness command runs.
+// reads it by itself, so no harness command runs. The content is made for the
+// installed release each time, and a file that differs is written again: an
+// update that moves the launcher replaces the path.
 type HostFile struct {
-	Rel     string
-	Content func(env HostEnv) ([]byte, error)
+	Rel     string                            `json:"rel"`
+	Content func(env HostEnv) ([]byte, error) `json:"-"`
 }
 
 // grokHooks is Grok Build's user hook file. Grok reads Claude Code's plugins and

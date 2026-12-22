@@ -82,10 +82,15 @@ func (j *pinJourney) release(slot, version, digest string, schema int) {
 func (j *pinJourney) fire(session, event, source string) {
 	j.t.Helper()
 	payload := map[string]any{"session_id": session, "cwd": j.project}
-	if event == "session_start" {
+	switch event {
+	case "session_start":
 		payload["hook_event_name"] = "SessionStart"
 		payload["source"] = source
-	} else {
+	case "pre_tool":
+		payload["hook_event_name"] = "PreToolUse"
+		payload["tool_name"] = "Bash"
+		payload["tool_input"] = map[string]any{"command": "true"}
+	default:
 		payload["hook_event_name"] = "UserPromptSubmit"
 		payload["prompt"] = "carry on"
 	}
@@ -137,7 +142,7 @@ func (j *pinJourney) lastIdentity(session string) hooks.HookIdentity {
 	return id
 }
 
-func TestARunningSessionKeepsTheReleaseItStartedWith(t *testing.T) {
+func TestARunningTurnKeepsItsReleaseAndTheNextPromptMovesTheSession(t *testing.T) {
 	j := newPinJourney(t)
 	j.release("current", "1.0.11", "aaaa", 1)
 	j.fire("before", "session_start", "startup")
@@ -150,16 +155,20 @@ func TestARunningSessionKeepsTheReleaseItStartedWith(t *testing.T) {
 	}
 	j.release("current", "1.0.12", "bbbb", 1)
 
-	j.fire("before", "prompt", "")
+	j.fire("before", "pre_tool", "")
 	pinned := j.rows("hook_pinned", "before")
 	if len(pinned) != 1 || !strings.Contains(pinned[0], `"slot":"previous"`) || !strings.Contains(pinned[0], `"version":"1.0.11"`) || !strings.Contains(pinned[0], `"current_version":"1.0.12"`) {
 		t.Fatalf("hook_pinned rows = %v", pinned)
 	}
-	j.fire("before", "session_start", "compact")
-	id := j.lastIdentity("before")
-	if id.RuntimeVersion != "1.0.11" || id.PluginVersion != "1.0.11" || id.Match != "match" || !strings.Contains(id.Exe, "/previous/bin/") {
-		t.Fatalf("after the upgrade the running session was answered by %+v", id)
+	if id := j.lastIdentity("before"); id.RuntimeVersion != "1.0.11" {
+		t.Fatalf("the running turn moved the session: %+v", id)
 	}
+	j.fire("before", "prompt", "")
+	id := j.lastIdentity("before")
+	if id.RuntimeVersion != "1.0.12" || id.PluginVersion != "1.0.12" || id.Match != "match" || !strings.Contains(id.Exe, "/current/bin/") {
+		t.Fatalf("after the upgrade the next prompt was answered by %+v", id)
+	}
+	j.fire("before", "pre_tool", "")
 	if again := j.rows("hook_pinned", "before"); len(again) != 1 {
 		t.Fatalf("the pin is recorded once per session, got %d rows", len(again))
 	}
@@ -208,6 +217,7 @@ func TestASessionWhoseReleaseIsGoneRunsTheCurrentOne(t *testing.T) {
 	}
 
 	j.release("previous", "1.0.11", "aaaa", 0)
+	j.fire("schema", "pre_tool", "")
 	j.fire("schema", "session_start", "compact")
 	if id := j.lastIdentity("schema"); id.RuntimeVersion != "1.0.12" {
 		t.Fatalf("a release with another state schema is never started, got %+v", id)

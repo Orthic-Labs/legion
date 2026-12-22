@@ -169,7 +169,11 @@ func DecodeEnvelope(host, hook string, input []byte) (Envelope, error) {
 	}
 	switch host {
 	case HostCodeRight:
-		decodeNative(&env, m)
+		if state == InputEmpty && codeRightByEnv() {
+			decodeCodeRightEnv(&env)
+		} else {
+			decodeNative(&env, m)
+		}
 	case HostAgy:
 		decodeAgy(&env, m)
 	case HostGrok:
