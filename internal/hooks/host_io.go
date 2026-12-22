@@ -27,6 +27,9 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		fmt.Fprintln(stderr, "hooks: unknown host")
 		return 1
 	}
+	if host == HostCodeRight && codeRightByEnv() {
+		stdin = nil // CodeRight writes nothing to the pipe and may leave it open.
+	}
 	var raw []byte
 	if stdin != nil {
 		raw, err = readHostInput(ctx, stdin)
