@@ -32,7 +32,9 @@ build = [
 ]
 tests = [
   "go vet ./cmd/... ./internal/...",
-  # Go stops a package after 10 minutes by default. The journey tests start many
-  # programs and need longer on a Windows machine that scans each start.
-  "go test -count=1 -timeout 30m ./cmd/... ./internal/...",
+  { systems = ["macos", "linux"], cmd = "go test -count=1 ./cmd/... ./internal/..." },
+  # The journey tests start many programs, and Windows scans each start. One
+  # package per core makes hooks miss their own time limits, and a package can
+  # need more than Go's default of 10 minutes.
+  { systems = ["windows"], cmd = "go test -count=1 -p 4 -timeout 30m ./cmd/... ./internal/..." },
 ]

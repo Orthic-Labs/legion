@@ -17,7 +17,7 @@ func TestQualifyToolAvailable(t *testing.T) {
 	} else {
 		exe, args = "/bin/sh", []string{"-c", "printf 'tool 1.2.3\\n'"}
 	}
-	got := QualifyTool(context.Background(), "tool", exe, args, time.Second)
+	got := QualifyTool(context.Background(), "tool", exe, args, 5*time.Second)
 	if got.Status != ToolAvailable || got.Version == nil || !strings.Contains(*got.Version, "tool 1.2.3") {
 		t.Fatalf("unexpected qualification: %+v", got)
 	}
