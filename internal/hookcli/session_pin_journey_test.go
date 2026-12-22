@@ -211,6 +211,10 @@ func TestASessionWhoseReleaseIsGoneRunsTheCurrentOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	j.release("current", "1.0.12", "bbbb", 1)
+	j.fire("gone", "pre_tool", "")
+	if rows := j.rows("hook_pinned", "gone"); len(rows) != 0 {
+		t.Fatalf("a release that is gone cannot answer: %v", rows)
+	}
 	j.fire("gone", "session_start", "compact")
 	if id := j.lastIdentity("gone"); id.RuntimeVersion != "1.0.12" {
 		t.Fatalf("with no older release on disk the current one answers, got %+v", id)

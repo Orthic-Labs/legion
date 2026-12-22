@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/host"
@@ -107,7 +108,11 @@ func runSetupHosts(op string, args []string, out, errOut io.Writer, jsonOut bool
 		opts.Only = strings.Split(*clients, ",")
 	}
 	env := setupHostEnv(home, current, *homeFlag)
-	result, err := host.RunHostOperation(setupHostSpecs(), env, hostOp, opts)
+	specs := setupHostSpecs()
+	if *clients == "" && hostOp == host.OpRefresh && setupProfileRemoved() {
+		specs = slices.DeleteFunc(specs, func(s host.HostSpec) bool { return s.ID == skillListingHost })
+	}
+	result, err := host.RunHostOperation(specs, env, hostOp, opts)
 	if err != nil {
 		fmt.Fprintf(errOut, "legion setup %s: %v\n", op, err)
 		if strings.Contains(err.Error(), "unsupported client") {
@@ -211,6 +216,14 @@ func setupRememberProfile(hostOp string, result host.HostOperation) {
 			_ = updateProfileRemember(root, dir)
 		}
 	}
+}
+
+// setupProfileRemoved reports whether the user uninstalled Legion from the Claude
+// Code profile this command runs in. Every update refreshes, and a refresh
+// installs what is absent, so without this an update would undo the uninstall.
+func setupProfileRemoved() bool {
+	root, err := updateInstallRoot("")
+	return err == nil && setupRunsFromInstall(root) && updateProfileRemoved(root)
 }
 
 func setupRunsFromInstall(root string) bool {

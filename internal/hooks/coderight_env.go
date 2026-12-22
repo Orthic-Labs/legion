@@ -16,7 +16,6 @@ func codeRightByEnv() bool { return os.Getenv(codeRightEnvPrefix+"EVENT") != "" 
 func decodeCodeRightEnv(env *Envelope) {
 	get := func(name string) string { return os.Getenv(codeRightEnvPrefix + name) }
 	env.Input = InputObject
-	env.Native = map[string]json.RawMessage{}
 	env.Session = sanitizeSession(get("SESSION"))
 	if cwd, err := os.Getwd(); err == nil {
 		env.Cwd = slash(cwd)

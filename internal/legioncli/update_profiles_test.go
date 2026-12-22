@@ -135,9 +135,9 @@ func TestUpdateFindsEveryClaudeProfileUnderTheHome(t *testing.T) {
 	for _, path := range []string{
 		".claude/sessions/", ".claude/backups/old/.claude.json", ".claude/backups/old/projects/",
 		"ClaudeProfiles/b/claude-config/.claude.json", "ClaudeProfiles/b/claude-config/projects/",
-		"ClaudeProfiles/b-home/.claude/projects/", ".claude-work/.claude.json", ".claude-work/sessions/",
+		"ClaudeProfiles/b-home/.claude/projects/", "ClaudeProfiles/b-home/.claude.json", ".claude-work/.claude.json", ".claude-work/sessions/",
 		"Library/x/.claude.json", "Library/x/projects/", ".other/.claude.json", ".other/projects/",
-		"repo/.claude/settings.json", "ClaudeProfiles/b/.claude.json",
+		"repo/.claude/settings.json", "repo/.claude/sessions/", "ClaudeProfiles/b/.claude.json",
 	} {
 		full := filepath.Join(home, filepath.FromSlash(path))
 		dir := filepath.Dir(full)

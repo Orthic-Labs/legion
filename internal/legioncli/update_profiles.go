@@ -122,9 +122,9 @@ var updateProfileSkip = map[string]bool{
 }
 
 // updateProfilesFind looks for Claude Code configuration folders under the home
-// folder. One holds .claude.json beside sessions or projects; a folder named
-// .claude needs only the latter, because the default one keeps .claude.json
-// beside itself. The user's own default profile is "".
+// folder. One holds sessions or projects, and .claude.json with them or, for a
+// .claude folder in a home folder, beside it. That file is what tells a profile
+// from the .claude folder of a repository. The user's own default profile is "".
 func updateProfilesFind(home string) []string {
 	var found []string
 	left := updateProfileDirs
@@ -138,7 +138,7 @@ func updateProfilesFind(home string) []string {
 		for _, e := range entries {
 			has[e.Name()] = true
 		}
-		if dir != home && (has[".claude.json"] || filepath.Base(dir) == ".claude") && (has["sessions"] || has["projects"]) {
+		if dir != home && (has["sessions"] || has["projects"]) && (has[".claude.json"] || dir == filepath.Join(home, ".claude") || filepath.Base(dir) == ".claude" && updateFileExists(filepath.Join(filepath.Dir(dir), ".claude.json"))) {
 			if dir == filepath.Join(home, ".claude") {
 				dir = ""
 			}
@@ -163,6 +163,17 @@ func updateProfilesFind(home string) []string {
 	}
 	walk(filepath.Clean(home), updateProfileDepth)
 	return found
+}
+
+func updateFileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// updateProfileRemoved reports whether the user took Legion out of the profile
+// this process runs in.
+func updateProfileRemoved(root string) bool {
+	return slices.Contains(updateProfilesRecordOf(root).Removed, updateProfileKey(os.Getenv("CLAUDE_CONFIG_DIR")))
 }
 
 // updateProfilesAll are the recorded profiles and the ones found on this

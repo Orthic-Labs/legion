@@ -32,3 +32,28 @@ func TestCodeRightEventOnStdinIsUnchanged(t *testing.T) {
 		t.Fatalf("%+v %v", env, err)
 	}
 }
+
+func TestCodeRightEditsFromTheEnvironmentReachTheEditGuard(t *testing.T) {
+	t.Setenv("CODERIGHT_HOOK_EVENT", "PreToolUse")
+	t.Setenv("CODERIGHT_HOOK_SESSION", "cr-1")
+	proj := t.TempDir()
+	for tool, args := range map[string]string{
+		"edit_file":   `{"path":"a.go","old_string":"x","new_string":"y"}`,
+		"write_file":  `{"path":"a.go","content":"y"}`,
+		"apply_patch": `{"patch":"*** Begin Patch\n*** Update File: a.go\n@@\n-x\n+y\n*** End Patch\n"}`,
+	} {
+		t.Setenv("CODERIGHT_HOOK_TOOL", tool)
+		t.Setenv("CODERIGHT_HOOK_ARGS_JSON", args)
+		env, err := DecodeEnvelope(HostCodeRight, "pre_tool", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		env.ProjectRoot = proj
+		if paths, err := NormalizedEditPaths(env, proj); err != nil || strings.Join(paths, ",") != "a.go" {
+			t.Errorf("%s: paths %v %v", tool, paths, err)
+		}
+		if got, err := liveEditGuardCfg(t.Context(), nil, env, nil); err != nil || got.Decision == "deny" || got.Decision == "ask" {
+			t.Errorf("%s: an ordinary edit is refused: %+v %v", tool, got, err)
+		}
+	}
+}
