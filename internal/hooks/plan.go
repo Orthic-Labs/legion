@@ -34,6 +34,12 @@ var hookTimeouts = map[string]int{
 	"model_switch": 5, "pre_invocation": 8,
 }
 
+// hostTimeouts holds the hooks a host is registered for with less time than
+// hookTimeouts says.
+var hostTimeouts = map[string]map[string]int{
+	HostAgy: {"post_tool": 8}, HostGrok: {"post_tool": 8, "pre_compact": 10}, HostCodeRight: {"pre_compact": 10},
+}
+
 // HookKey applies run.py's pre-tool split. Other events retain their name.
 func HookKey(event, toolKind string) string {
 	if event == "pre_tool" {
@@ -68,8 +74,12 @@ func PlanEnvelope(env Envelope, disabled string) HookPlan {
 		key = event
 	}
 	plan := HookPlan{Key: key, TimeoutSeconds: hookTimeouts[key]}
-	if event == "post_web" {
-		plan.TimeoutSeconds = hookTimeouts[event]
+	if seconds, ok := hostTimeouts[env.Host][key]; ok {
+		plan.TimeoutSeconds = seconds
+	}
+	// Claude Code has an entry of its own for web and MCP tools.
+	if event == "post_web" || env.Host == HostClaude && key == "post_tool" && (toolKind == "web" || toolKind == "mcp") {
+		plan.TimeoutSeconds = hookTimeouts["post_web"]
 	}
 	if event == "pre_invocation" {
 		plan.OnNewPrompt = PlanFor("prompt", "", disabled).Handlers
@@ -90,15 +100,20 @@ func PlanEnvelope(env Envelope, disabled string) HookPlan {
 
 // HostLimit is how long the whole hook program may run, at most most: a second
 // less than the host waits, so its answer arrives before the host stops it. A
-// tool call that was not read yet may be an edit, which has the shorter limit.
+// tool call that was not read yet may be the kind with the shortest limit.
 func HostLimit(host, hook string, raw []byte, most time.Duration) time.Duration {
 	env, err := DecodeEnvelope(host, hook, raw)
 	if err != nil {
 		return most
 	}
 	seconds := PlanEnvelope(env, "").TimeoutSeconds
-	if env.Event == "pre_tool" && (env.Tool == nil || env.Tool.Kind == "none") {
-		seconds = hookTimeouts["pre_tool_edit"]
+	if env.Tool == nil || env.Tool.Kind == "none" {
+		switch {
+		case env.Event == "pre_tool":
+			seconds = hookTimeouts["pre_tool_edit"]
+		case env.Event == "post_tool" && host == HostClaude:
+			seconds = hookTimeouts["post_web"]
+		}
 	}
 	if seconds == 0 {
 		return most
