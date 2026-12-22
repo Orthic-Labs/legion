@@ -116,12 +116,8 @@ func liveRouteFacts(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 			facts.TaskDepth = int(depth.Int64)
 		}
 		facts.Paths = liveStringList(scope.String)
-	} else if env.ProjectRoot != "" {
-		branch := strings.TrimSpace(hgLadderEnvFor(cfg).CurrentBranch(env.ProjectRoot))
-		if branch == "" {
-			branch = "detached"
-		}
-		key = "branch:" + branch
+	} else {
+		key = liveBranchKey(env.ProjectRoot, cfg)
 	}
 	if key == "" {
 		return facts
