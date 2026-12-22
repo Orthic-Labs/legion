@@ -1,6 +1,6 @@
 # Drafting Standards — Consumer Complaint Pack
 
-The house style for a District Commission filing pack, distilled from prior consumer-complaint drafting practice. The former Python pack generator was retired in the 2026-09-25 Rust port and has no native replacement, so this file is the spec a human follows to assemble and review the pack by hand.
+The house style for a District Commission filing pack, distilled from prior consumer-complaint drafting practice. There is no pack generator in this package, so this file is the spec a human or agent follows to assemble and review the pack by hand; the cross-references listed below are mandatory derived invariants, computed from the actual paragraph and annexure counts.
 
 ---
 
@@ -59,16 +59,16 @@ The house style for a District Commission filing pack, distilled from prior cons
   Advocate / Notary Stamp & Seal Below:
   ```
 
-## Cross-references the generator must derive (never hand-type)
+## Cross-references are derived invariants (never hand-type)
 
-These drifted in prior manually-drafted packs and caused real defects. The generator computes them from the case YAML:
+These drifted in prior hand-drafted packs and caused real defects. Whoever assembles the pack, human or agent, computes each one from the actual counts of paragraphs and annexures in the draft (or in the case template when one exists), and rechecks it after every edit:
 
 - **"paragraphs 1 to N"** in the Verification and the Affidavit — N = the actual count of numbered complaint paragraphs.
 - **"Annexures A-1 to A-N"** in the Affidavit — N = the actual count of annexures in the Index.
-- **Index rows** — generated from the annexure list, not typed twice.
+- **Index rows** — built from the annexure list, not typed twice.
 - **Affidavit averment** about annexures being true copies — the count must match the Index.
 
-If facts change, **regenerate** — do not hand-patch one document.
+If facts change, recompute every derived item across all six documents — do not hand-patch one document.
 
 ## Blanks — what stays empty and who fills it
 
@@ -102,7 +102,7 @@ Never overstate status. If it is the "argued" path, say so to the user and recom
 - The **Prayer** must ask only for reliefs a District Commission can actually grant (refund, removal of deficiency, compensation, interest, costs, direction to correct an unfair practice). Map it to S.39. See `cp-act-2019.md`.
 - **Never fabricate** a fact, date, amount, quote, docket, or annexure. If a fact is not in the case YAML and not in the user's evidence, it does not go in the draft.
 
-## Review checklist (run on generator output)
+## Review checklist (run on the assembled pack)
 
 ```
 [ ] Cause title correct; complaint number left blank

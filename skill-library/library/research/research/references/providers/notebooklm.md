@@ -14,13 +14,12 @@ highly-sensitive, or medical uploads still require the applicable per-run approv
 The installed `legion research` command does not perform NotebookLM search, notebook creation,
 upload, generation, or download. It consumes host-opened source records. For evidence processing,
 open the underlying source, locate the passage, and supply a record that passes current
-`legion-research` validation as `--source-record <record.json>`. Preserve the actual opened-source
+`legion research` record validation as `--source-record <record.json>`. Preserve the actual opened-source
 provider and URI; records whose provider is `notebooklm`, or whose content is a NotebookLM answer,
 are lead-only and cannot enter the evidence ledger.
 
 If the current host exposes no callable `notebooklm` adapter, keep the requested route and report
-`unavailable` with the missing host capability. Do not claim to have checked status, listed
-notebooks, uploaded sources, generated an artifact, or downloaded output. The retired Python
-prototype adapter is not installed, and `engine/crates/legion-research/src/source.rs` defines source
-concepts rather than a stateful NotebookLM adapter. Keep OAuth state and `NOTEBOOKLM_AUTH_JSON`
+`unavailable` with the missing host capability (a route with `provider: notebooklm` returns that
+typed result, exit 2). Do not claim to have checked status, listed notebooks, uploaded sources,
+generated an artifact, or downloaded output. Keep OAuth state and `NOTEBOOKLM_AUTH_JSON`
 secret. NotebookLM remains internal to the Research router, not a public skill or activation command.

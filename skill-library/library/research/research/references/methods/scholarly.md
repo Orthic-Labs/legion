@@ -4,13 +4,15 @@ Loaded when `ResearchRoute.methods` contains `scholarly`.
 
 ## Mechanics
 
-- The built-in provider searches Crossref and opens DOI landing pages. A configured provider bridge
-  may add PubMed, Europe PMC, OpenAlex, arXiv, SSRN, or licensed indexes without changing the
-  Research Core contract.
+- `legion research` ships no search provider: the host searches (PubMed, Europe PMC, Crossref,
+  OpenAlex, arXiv, SSRN, or a licensed index) and opens the landing pages with its own tools.
 - A search result or abstract summary is a lead. The source must be opened and the supporting
   passage located before evidence admission.
-- Every cited DOI in `verified` assurance is checked fresh through OpenAlex and Crossref at the ship
-  gate. Unknown status blocks unless the operator explicitly accepts degraded assurance.
+- Every cited DOI in `verified` assurance is checked fresh with `legion research --step retraction`
+  (OpenAlex and Crossref). Unknown status blocks unless the operator explicitly accepts it
+  (`--allow-unknown`).
+- Give each record of one paper its `metadata.doi`, `pmid` and `pmcid`, so the copies at PubMed,
+  PMC and Europe PMC count as one origin.
 - Primary studies, registrations, regulator documents, corrections, and retraction notices are
   proposition-fit evidence. Reviews are tagged as reviews and do not independently establish an
   effect size.

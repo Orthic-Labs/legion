@@ -15,10 +15,11 @@ evidence with applicability limits.
 
 ## Personal route
 
-`self|other-identified` queues explicit route approval. After approval, read only the history
-source the consuming project configures for personal medical context (a path or file the
-project points this route to). If no such source is configured, or it is unreadable, block
-rather than infer drugs, doses, labs, diagnoses, or investigations.
+`self|other-identified` needs the user's explicit approval first. `legion research` returns
+`unavailable` for such a route (exit 2) and reads no history. The host may continue only after the
+approval, reading only the history source the consuming project configures for personal medical
+context (a path or file the project points this route to). If no such source is configured, or it
+is unreadable, block rather than infer drugs, doses, labs, diagnoses, or investigations.
 
 Where the consuming project maintains its own medical-research engine, that engine remains
 authoritative for PICO framing, red flags, evidence verification, privacy linting, and

@@ -32,15 +32,17 @@ approval receipt; the resolver never silently drops a gate.
 
 - every load-bearing claim has opened, passage-located evidence;
 - domain verifier passes;
-- citation-to-sentence support checker passes;
+- the deterministic `citecheck` has no `suspicious`, `needs_review`, `unbound` or `dangling`
+  finding, and the host's semantic review of each material claim against its passage is recorded;
 - cited DOI retraction status is freshly verified; unknown status blocks unless explicitly
   degraded by the operator;
 - corrections issue a receipt with `legion research --step issue-patch --draft <draft>
   --run-id <id> --key-file <existing-key> --out <receipt>`, then apply one diff with
   `legion research --step apply-patch --draft <draft> --run-id <id> --key-file <existing-key>
-  --receipt <receipt> --diff <single-file.diff>`. The native CLI receipt binds run ID,
-  canonical draft path and source hash, grants exactly `Read` + `Edit`, and caps patches at
-  eight hunks and 4096 UTF-8 bytes per hunk. The key file must already contain at least 32
+  --receipt <receipt> --diff <single-file.diff>`. The CLI receipt binds run ID
+  (no whitespace), canonical draft path and source hash, grants exactly `Read` + `Edit`, and
+  carries signed `max_hunks` and `max_hunk_bytes` (at most eight and 4096 UTF-8 bytes) that
+  `apply-patch` enforces. The key file must already contain at least 32
   raw bytes created from OS cryptographic randomness outside this CLI. This is ambient CLI
   integrity evidence; it does not attest hook execution or
   provide a general single-use authorization.

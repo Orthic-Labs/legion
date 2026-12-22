@@ -548,10 +548,10 @@ logs stay files.
 
 | Kind | Rule | Examples |
 | --- | --- | --- |
-| Core and small helpers | Go, no pip installs (the Python 3.9+ stdlib core was retired on 18 December 2026) | `lg-*`, council, foundation and brand-identity helpers (Go commands `legion council`, `legion foundation`, `legion brand-identity`; the Python helpers in `tools/<name>/` were retired on 18 December 2026) |
+| Core and small helpers | Go, no pip installs (the Python 3.9+ stdlib core was retired on 18 December 2026) | `lg-*`, council, foundation and brand-identity helpers (Go commands `legion council`, `legion foundation`, `legion brand-identity`, `legion research` in `internal/research`; the Python helpers in `tools/<name>/` were retired on 18 December 2026) |
 | Browser tooling | `.mjs`, pinned, fetched on demand | designer gate (Lighthouse, axe), designer (`tools/designer`, launched by `bin/lg-designer`); web QA runs through RightKit QA scenarios and `legion audit visual` |
 | Has an upstream | Install and call the upstream's CLI | SEO (`bogusyogi/SEO` CLI behind a thin skill), Apple build/test/simulator (MobileBuildMCP CLI, telemetry off) |
-| Compiled and working | Kept in Rust, called as a command | `legion audit/verify/report/fix/rules/providers/languages/coverage/explain/research/quality/inspect/targets/components/stacks/controls`, all `legion apple` commands |
+| Compiled and working | Kept in Rust, called as a command | `legion audit/verify/report/fix/rules/providers/languages/coverage/explain/quality/inspect/targets/components/stacks/controls`, all `legion apple` commands |
 | Long-running processes | None in the plugin | — |
 
 The no-comments ratchet and the agent-prose ratchet live once, in `@rightkit/lint` (`rightkit-lint comments`, `rightkit-lint docs`), so every app gate runs them without Legion installed; the `prune` skill (`prune comments`, `prune docs`, `prune report`, `prune ablate`) is how a failure is fixed. `legion comments` stays in Rust only until `@rightkit/lint` 0.2.0 is published and pulse, coderight and legion call it; then it and its tests are deleted with retirement rows.
