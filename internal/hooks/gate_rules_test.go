@@ -334,16 +334,16 @@ func TestGateProtectsTheFrozenPathRecordsInEveryForm(t *testing.T) {
 	}
 	for _, record := range []string{"frozen-paths.json", "frozen-authorisations.json", "frozen-paths.lock"} {
 		for _, form := range []string{
-			"echo '{}' > R", "echo '{}' >R", "echo x >> ./R", "echo x | tee R", "cat > R <<'EOF'\n{}\nEOF",
-			"rm R", "rm -f a.txt R", "mv R old.json", "mv new.json R", "mv /tmp/R .", "cp new.json R", "cp /tmp/R .", "cp -t . /tmp/R", "cp -vt . /tmp/R",
-			"cp --target-directory=. /tmp/R", "install new.json R -m 644", "rsync -t new.json R", "sed -i s/a/b/ R", "perl -pi -e s/a/b/ R", "dd if=a of=R", "truncate -s 0 R",
-			"curl -o R https://example.com/x", "sort -o R a.txt", "find . -name R -delete", "find . -name R -exec rm {} +",
-			"git checkout HEAD~1 -- R", "git restore R", "git rm R", "git mv R x", "git -C docs rm ../R",
-			"Set-Content -Path R -Value x", "Copy-Item new.json -Destination R", "Remove-Item R",
-			`bash -c "echo x > R"`, "sh <<'EOF'\nrm R\nEOF", "bash <<< 'rm R'", "echo 'rm R' | sh", `eval "rm R"`, "sudo rm R", "env A=1 rm R", "timeout 5 rm R",
-			"echo $(rm R)", "echo `rm R`", "find . -exec rm R ';'", "true && rm R", "(rm R)", "cd docs && rm ../R", "bash -c 'cd docs'; rm R",
+			"echo '{}' > §", "echo '{}' >§", "echo x >> ./§", "echo x | tee §", "cat > § <<'EOF'\n{}\nEOF",
+			"rm §", "rm -f a.txt §", "mv § old.json", "mv new.json §", "mv /tmp/§ .", "cp new.json §", "cp /tmp/§ .", "cp -t . /tmp/§", "cp -vt . /tmp/§",
+			"cp --target-directory=. /tmp/§", "install new.json § -m 644", "rsync -t new.json §", "sed -i s/a/b/ §", "perl -pi -e s/a/b/ §", "dd if=a of=§", "truncate -s 0 §",
+			"curl -o § https://example.com/x", "sort -o § a.txt", "find . -name § -delete", "find . -name § -exec rm {} +",
+			"git checkout HEAD~1 -- §", "git restore §", "git rm §", "git mv § x", "git -C docs rm ../§",
+			"Set-Content -Path § -Value x", "Copy-Item new.json -Destination §", "Remove-Item §",
+			`bash -c "echo x > §"`, "sh <<'EOF'\nrm §\nEOF", "bash <<< 'rm §'", "echo 'rm §' | sh", `eval "rm §"`, "sudo rm §", "env A=1 rm §", "timeout 5 rm §",
+			"echo $(rm §)", "echo `rm §`", "find . -exec rm § ';'", "true && rm §", "(rm §)", "cd docs && rm ../§", "bash -c 'cd docs'; rm §",
 		} {
-			hgExpectGate(t, proj, strings.ReplaceAll(form, "R", record), "deny", "protected")
+			hgExpectGate(t, proj, strings.ReplaceAll(form, "§", record), "deny", "protected")
 		}
 		hgExpectGate(t, proj, "rm "+filepath.ToSlash(filepath.Join(proj, record)), "deny", "protected")
 	}
@@ -359,13 +359,13 @@ func TestGateAllowsLiteralMentionsOfLegionsPolicy(t *testing.T) {
 	proj := t.TempDir()
 	for _, name := range []string{"frozen-paths.json", "frozen-authorisations.json", ".legion/config.json", ".legion/state/a.json"} {
 		for _, form := range []string{
-			"cat R", "jq . R", "grep -n path R 2>/dev/null", "git diff -- R", "git add R", "git log -- R", "git show HEAD:R", "echo R", "echo 'rm R'",
-			`git commit -m "change R"`, `git commit -m R`, "git commit -F - <<'EOF'\nrm R\nEOF", "cat > notes.md <<'EOF'\necho x > R\nEOF", "echo 'see R' > notes.md",
-			`gh pr create --title R --body "R is policy; do not rm R"`, "gh pr comment 1 -b R", `curl -d '{"path":"R"}' https://example.com`, "curl https://example.com/blob/main/R",
-			`printf '%s\n' "echo > R"`, `bash -c "cat R"`, `ssh mac "cat R"`, "find . -name R -exec cat {} +", "sed -i 's/x/see R/' notes.md",
-			`python3 -c "print('R')"`, "python3 - <<'EOF'\nprint('R')\nEOF", "rg R docs", "ls # rm R",
+			"cat §", "jq . §", "grep -n path § 2>/dev/null", "git diff -- §", "git add §", "git log -- §", "git show HEAD:§", "echo §", "echo 'rm §'",
+			`git commit -m "change §"`, `git commit -m §`, "git commit -F - <<'EOF'\nrm §\nEOF", "cat > notes.md <<'EOF'\necho x > §\nEOF", "echo 'see §' > notes.md",
+			`gh pr create --title § --body "§ is policy; do not rm §"`, "gh pr comment 1 -b §", `curl -d '{"path":"§"}' https://example.com`, "curl https://example.com/blob/main/§",
+			`printf '%s\n' "echo > §"`, `bash -c "cat §"`, `ssh mac "cat §"`, "find . -name § -exec cat {} +", "sed -i 's/x/see §/' notes.md",
+			`python3 -c "print('§')"`, "python3 - <<'EOF'\nprint('§')\nEOF", "rg § docs", "ls # rm §",
 		} {
-			hgExpectGate(t, proj, strings.ReplaceAll(form, "R", name), "", "")
+			hgExpectGate(t, proj, strings.ReplaceAll(form, "§", name), "", "")
 		}
 	}
 	hgExpectAll(t, proj, "", "", "rm docs/frozen-paths.json", "echo x > docs/frozen-paths.json", "cp frozen-paths.json /tmp/copy.json", "python3 -m json.tool frozen-paths.json", "rm frozen-paths.json.bak", "echo x > my-frozen-paths.json", "legion-dev frozen-paths check")

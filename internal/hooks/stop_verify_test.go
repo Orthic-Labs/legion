@@ -230,7 +230,7 @@ func TestStopHoldsTheTurnToItsLaneOnce(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.guard != "" {
-				if _, err := db.Exec("INSERT INTO guards (key, value) VALUES ('lane', ?)", tc.guard); err != nil {
+				if _, err := db.Exec("INSERT INTO guards (key, value, set_by, ts) VALUES ('lane', ?, 'test', 1)", tc.guard); err != nil {
 					t.Fatal(err)
 				}
 			}

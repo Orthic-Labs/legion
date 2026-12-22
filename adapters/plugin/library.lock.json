@@ -2,7 +2,7 @@
   "schema": 2,
   "kind": "skill-library",
   "name": "legion-skills",
-  "source": "bogusyogi/pulse membrane/skill-library",
+  "source": "Orthic-Labs/legion skill-library",
   "library_version": "1.0.1",
   "manifest_sha256": "6a435dfd0c7d9ae0f9919d632904f883007065c115e66aebaff8cc145f59105a",
   "skills": 45,

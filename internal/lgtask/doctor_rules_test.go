@@ -40,17 +40,18 @@ func TestDoctorReportsAGateRuleThatHasNoEffect(t *testing.T) {
 // no program names is called inert: neither list can drift from the code.
 func TestTheInertSettingsAreTheOnesNoCodeReads(t *testing.T) {
 	// These name settings without acting on them: the schemas, the owner-only
-	// rule of `legion guard config`, and the digest of the policy.
-	declares := map[string]bool{"hooks/hook_config.go": true, "lgtask/config.go": true, "gatetools/ct_refs.go": true, "gatetools/ct_parts3.go": true, "lifecycle/signer.go": true, "evidence/record.go": true}
+	// rule of `legion guard config`, the digest of the policy, and gatetools,
+	// which holds the contracts to their text.
+	declares := map[string]bool{"hooks/hook_config.go": true, "lgtask/config.go": true, "lifecycle/signer.go": true, "evidence/record.go": true}
 	// Settings read under another spelling: a whole section, or a joined name.
-	joined := []string{"decide.", "update.", "ladder.R", "interrupt.policy"}
+	joined := []string{"decide.", "update.", "ladder.R", "ladder.freshness_s", "interrupt.policy"}
 	var source strings.Builder
 	err := filepath.WalkDir("..", func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}
 		rel, _ := filepath.Rel("..", path)
-		if declares[filepath.ToSlash(rel)] {
+		if declares[filepath.ToSlash(rel)] || strings.HasPrefix(filepath.ToSlash(rel), "gatetools/") {
 			return nil
 		}
 		raw, err := os.ReadFile(path)
