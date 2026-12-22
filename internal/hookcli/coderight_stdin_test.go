@@ -9,6 +9,9 @@ import (
 
 func TestACodeRightHookDoesNotWaitForAPipeThatStaysOpen(t *testing.T) {
 	t.Chdir(t.TempDir())
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
+	t.Setenv("LEGION_PROJECT_DIR", "")
+	t.Setenv("LEGION_HOOK_OFF", "")
 	t.Setenv("CODERIGHT_HOOK_EVENT", "PreToolUse")
 	t.Setenv("CODERIGHT_HOOK_SESSION", "cr-1")
 	t.Setenv("CODERIGHT_HOOK_TOOL", "shell")
