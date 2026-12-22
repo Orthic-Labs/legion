@@ -133,7 +133,7 @@ var (
 // maxInvocationGuides apply; the rest are listed as omitted, never dropped silently.
 var guideSpecs = []guideSpec{
 	{id: "pattern-cards", file: "references/pattern-cards.md", cards: true,
-		lenses: []string{"a11y", "architecture", "correctness", "data-safety", "performance", "release-readiness", "resilience", "security"},
+		lenses: []string{"a11y", "architecture", "correctness", "data-safety", "doc-drift", "performance", "release-readiness", "resilience", "security"},
 		match:  func([]string, guideSignals) bool { return true }},
 	{id: "desktop-tauri", file: "references/desktop-tauri-checklist.md", lenses: desktopSeam,
 		match: func(_ []string, s guideSignals) bool { return s.tauri }},
@@ -328,15 +328,27 @@ func clipText(s string, n int) string {
 	return cut + "..."
 }
 
-// cardExcerpt lists the pattern cards a lens owns with trigger, trace and clean control.
+// cardExcerpt lists the pattern cards a lens owns with trigger, trace and clean
+// control. Each part is shortened only as far as the excerpt limit needs.
 func cardExcerpt(content []byte, lens string) string {
+	out := cardList(content, lens, 500)
+	for _, width := range []int{200, 100} {
+		if len(out) <= maxGuideExcerpt {
+			break
+		}
+		out = cardList(content, lens, width)
+	}
+	return out
+}
+
+func cardList(content []byte, lens string, width int) string {
 	var b strings.Builder
 	for _, line := range strings.Split(string(content), "\n") {
 		m := cardRow.FindStringSubmatch(line)
 		if m == nil || m[2] != lens {
 			continue
 		}
-		fmt.Fprintf(&b, "- %s: %s Trace: %s Clean control: %s\n", m[1], clipText(strings.TrimSpace(m[3]), 100), clipText(strings.TrimSpace(m[4]), 100), clipText(strings.TrimSpace(m[5]), 100))
+		fmt.Fprintf(&b, "- %s: %s Trace: %s Clean control: %s\n", m[1], clipText(strings.TrimSpace(m[3]), width), clipText(strings.TrimSpace(m[4]), width), clipText(strings.TrimSpace(m[5]), width))
 	}
 	if b.Len() == 0 {
 		return noCardExcerpt

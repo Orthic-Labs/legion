@@ -34,6 +34,11 @@ func TestGuideRoutingNamesRealFilesOfTheCurrentSkill(t *testing.T) {
 	if err != nil || !strings.Contains(cardExcerpt(cards.data, "correctness"), "return-key-consumer-migration") {
 		t.Fatalf("the pattern card table no longer parses: %v", err)
 	}
+	for _, line := range strings.Split(string(cards.data), "\n") {
+		if m := cardRow.FindStringSubmatch(line); m != nil && lensPlans[m[2]].Lens != "" && !slices.Contains(guideSpecByID("pattern-cards").lenses, m[2]) {
+			t.Fatalf("card %s belongs to %s, which receives no cards", m[1], m[2])
+		}
+	}
 	if cardExcerpt(cards.data, "naming") != noCardExcerpt {
 		t.Fatal("a lens without cards must say so")
 	}

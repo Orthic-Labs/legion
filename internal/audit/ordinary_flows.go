@@ -60,10 +60,11 @@ type Counterpart struct {
 
 var (
 	jsFlowExts    = []string{".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".vue", ".svelte"}
-	invokeLiteral = regexp.MustCompile("\\binvoke\\s*(?:<[^>()]*>)?\\s*\\(\\s*[\"'`]([A-Za-z0-9_]+)[\"'`]")
-	invokeAny     = regexp.MustCompile(`\binvoke\s*(?:<[^>()]*>)?\s*\(`)
-	rustCommand   = regexp.MustCompile(`#\[tauri::command[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)`)
-	handlerList   = regexp.MustCompile(`generate_handler!\s*\[([^\]]*)\]`)
+	invokeLiteral = regexp.MustCompile("\\binvoke\\s*(?:<[^();]*>)?\\s*\\(\\s*[\"'`]([A-Za-z0-9_]+)[\"'`]")
+	invokeAny     = regexp.MustCompile(`\binvoke\s*(?:<[^();]*>)?\s*\(`)
+	rustCommand   = regexp.MustCompile(`#\[(?:tauri::)?command\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)`)
+	handlerList   = regexp.MustCompile(`\bgenerate_handler!\s*\[`)
+	rustNoise     = regexp.MustCompile(`(?s)//[^\n]*|/\*.*?\*/|#\[[^\]]*\]`)
 	qualifiedCall = regexp.MustCompile(`\b([a-z_][a-z0-9_]*)::([a-z_][a-z0-9_]*)\s*\(`)
 	// Crates every Tauri app uses; following them would only add noise.
 	commonCrates = []string{"crate", "self", "super", "std", "core", "alloc", "tauri", "serde", "serde_json", "tokio", "log", "anyhow", "thiserror", "chrono", "uuid", "futures", "once_cell", "regex", "url"}
@@ -97,6 +98,15 @@ func fnBody(text string, off int) string {
 		}
 	}
 	return text[start:min(len(text), start+8192)]
+}
+
+// listBody returns the names inside a macro's square brackets. A #[cfg(...)] on
+// one entry must not end the list early.
+func listBody(text string, start int) string {
+	end := min(len(text), start+(64<<10))
+	clean := rustNoise.ReplaceAllString(text[start:end], "")
+	body, _, _ := strings.Cut(clean, "]")
+	return body
 }
 
 type handlerCalls struct {
@@ -167,9 +177,9 @@ func scanFlows(root string, files FrozenFiles, depRoot string) flowScan {
 			}
 			calls = append(calls, hc)
 		}
-		for _, m := range handlerList.FindAllStringSubmatchIndex(text, -1) {
+		for _, m := range handlerList.FindAllStringIndex(text, -1) {
 			line := lineAt(text, m[0])
-			for _, name := range strings.Split(text[m[2]:m[3]], ",") {
+			for _, name := range strings.Split(listBody(text, m[1]), ",") {
 				name = strings.TrimSpace(name)
 				if i := strings.LastIndex(name, "::"); i >= 0 {
 					name = name[i+2:]
@@ -200,6 +210,8 @@ func scanFlows(root string, files FrozenFiles, depRoot string) flowScan {
 			hc.flow.Deps = append(hc.flow.Deps, pkg.Prefix)
 			if site, ok := resolver.findFn(pkg, fn); ok {
 				hc.flow.Sites = append(hc.flow.Sites, site)
+			} else if gap := "no implementation of " + mod + "::" + fn + " was found in the source of " + pkg.Name + "@" + pkg.Version; pkg.Available && !slices.Contains(hc.flow.Missing, gap) {
+				hc.flow.Missing = append(hc.flow.Missing, gap)
 			}
 		}
 	}
@@ -259,18 +271,21 @@ func (fl *flow) settle() {
 	}
 }
 
-// groups maps each first-party file of a multi-file flow to its group, so files
-// of one flow are packed together and a reused handler joins its callers.
-func (s flowScan) groups() map[string]int {
-	parent := map[string]string{}
-	var find func(string) string
-	find = func(p string) string {
-		if parent[p] == "" || parent[p] == p {
-			parent[p] = p
-			return p
+// groups decides which files are packed together. A flow's callers, handler and
+// effect form one group, and flows that share a file join only while the group
+// still fits one unit. The file that registers every command never joins two
+// flows, or a whole app would become one group.
+func (s flowScan) groups(limits ReviewLimits, sizeOf func(string) (int64, error)) (map[string]int, error) {
+	type group struct {
+		files []string
+		bytes int64
+	}
+	of := map[string]*group{}
+	fits := func(g group) bool { return len(g.files) <= limits.Files && g.bytes <= limits.Bytes }
+	place := func(g group) {
+		for _, p := range g.files {
+			of[p] = &g
 		}
-		parent[p] = find(parent[p])
-		return parent[p]
 	}
 	names := make([]string, 0, len(s.flows))
 	for name := range s.flows {
@@ -278,41 +293,87 @@ func (s flowScan) groups() map[string]int {
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		first := ""
+		var loose group
+		var held []*group
 		for _, site := range s.flows[name].Sites {
-			if site.Role == "dependency" {
-				continue
+			switch g := of[site.Path]; {
+			case site.Role == "dependency" || site.Role == "registration" || slices.Contains(loose.files, site.Path):
+			case g != nil:
+				if !slices.Contains(held, g) {
+					held = append(held, g)
+				}
+			default:
+				size, err := sizeOf(site.Path)
+				if err != nil {
+					return nil, err
+				}
+				loose.files, loose.bytes = append(loose.files, site.Path), loose.bytes+size
 			}
-			if first == "" {
-				first = site.Path
-				find(first)
-				continue
+		}
+		merged := loose
+		merged.files = slices.Clone(loose.files)
+		for _, g := range held {
+			merged.files, merged.bytes = append(merged.files, g.files...), merged.bytes+g.bytes
+		}
+		if fits(merged) {
+			place(merged)
+			continue
+		}
+		// The whole flow does not fit with what it shares. Its own files stay together, beside a shared group with room.
+		if len(loose.files) == 0 {
+			continue
+		}
+		joined := false
+		for _, g := range held {
+			next := group{append(slices.Clone(g.files), loose.files...), g.bytes + loose.bytes}
+			if fits(next) {
+				place(next)
+				joined = true
+				break
 			}
-			parent[find(site.Path)] = find(first)
+		}
+		if !joined && fits(loose) {
+			place(loose)
 		}
 	}
-	ids := map[string]int{}
-	size := map[string]int{}
-	for p := range parent {
-		size[find(p)]++
+	// A registration file joins the first of its flows that has room.
+	for _, name := range names {
+		sites := s.flows[name].Sites
+		at := slices.IndexFunc(sites, func(x flowSite) bool { return x.Role != "registration" && of[x.Path] != nil })
+		if at < 0 {
+			continue
+		}
+		for _, site := range sites {
+			if site.Role != "registration" || of[site.Path] != nil {
+				continue
+			}
+			size, err := sizeOf(site.Path)
+			if err != nil {
+				return nil, err
+			}
+			g := of[sites[at].Path]
+			if next := (group{append(slices.Clone(g.files), site.Path), g.bytes + size}); fits(next) {
+				place(next)
+			}
+		}
 	}
-	out := map[string]int{}
-	paths := make([]string, 0, len(parent))
-	for p := range parent {
+	paths := make([]string, 0, len(of))
+	for p := range of {
 		paths = append(paths, p)
 	}
 	sort.Strings(paths)
+	ids, out := map[*group]int{}, map[string]int{}
 	for _, p := range paths {
-		r := find(p)
-		if size[r] < 2 {
+		g := of[p]
+		if len(g.files) < 2 {
 			continue
 		}
-		if _, ok := ids[r]; !ok {
-			ids[r] = len(ids) + 1
+		if ids[g] == 0 {
+			ids[g] = len(ids) + 1
 		}
-		out[p] = ids[r]
+		out[p] = ids[g]
 	}
-	return out
+	return out, nil
 }
 
 // clusterFlows keeps the files of one flow next to each other, at the position of the first.

@@ -346,3 +346,37 @@ func TestNarrowUnitGetsTheMissingCounterpartAsContextWithoutCredit(t *testing.T)
 		t.Fatalf("a changed counterpart was accepted: %d %s", code, diag)
 	}
 }
+
+// Every command of a Tauri app is registered in one file. That file must not pull all flows into one group.
+func TestFlowsRegisteredInOneFileKeepTheirOwnUnits(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"package.json":              `{"name":"mail","dependencies":{"@tauri-apps/api":"2.0.0"}}` + "\n",
+		"src-tauri/Cargo.toml":      "[package]\nname = \"mail\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+		"src-tauri/tauri.conf.json": `{"productName":"mail","identifier":"dev.example.mail"}` + "\n",
+		"src-tauri/src/main.rs": "mod archive;\nmod archive_rows;\nmod search;\nmod search_rows;\n\nfn main() {\n    tauri::Builder::default()\n        .invoke_handler(tauri::generate_handler![\n            archive::archive_mail, // moves\n" +
+			"            #[cfg(debug_assertions)]\n            archive::dump_mail,\n            search::search_mail\n        ])\n        .run(tauri::generate_context!())\n        .expect(\"run\");\n}\n",
+	}
+	for _, name := range []string{"archive", "search"} {
+		files["src/"+name+".ts"] = "import { invoke } from \"@tauri-apps/api/core\";\n\nexport const run = () => invoke<Array<Record<string, number>>>(\"" + name + "_mail\");\n"
+		files["src-tauri/src/"+name+".rs"] = "#[tauri::command]\npub fn " + name + "_mail() -> Vec<u8> {\n    " + name + "_rows::load()\n}\n"
+		files["src-tauri/src/"+name+"_rows.rs"] = "pub fn load() -> Vec<u8> {\n    Vec::new()\n}\n"
+	}
+	writeTree(t, root, files)
+	run := newRun(t, root, noShellCheck(t)...)
+	lens := "reasoning.correctness"
+	plan := planUnits(t, run, "--lens", lens, "--unit-files", "3", "--skill-dir", auditSkillDir(t))
+	for _, name := range []string{"archive", "search"} {
+		unit := recordUnit(t, plan, lens, "src-tauri/src/"+name+".rs")
+		for _, p := range []string{"src/" + name + ".ts", "src-tauri/src/" + name + "_rows.rs"} {
+			if lensReads(t, run, lens, p) && !hasFile(unit, p) {
+				t.Fatalf("the %s flow was split: %s is missing from %v", name, p, unit["files"])
+			}
+		}
+		for _, f := range readInvocation(t, run, lens, unit["id"].(string)).Flows {
+			if f.Command == name+"_mail" && len(f.Missing) != 0 {
+				t.Fatalf("a working flow is reported as broken: %+v", f)
+			}
+		}
+	}
+}

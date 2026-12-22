@@ -209,7 +209,10 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 		return info.Size(), nil
 	}
 	scan := scanFlows(root, files, opts.DependencyRoot)
-	groupOf := scan.groups()
+	groupOf, err := scan.groups(limits, sizeOf)
+	if err != nil {
+		return ReviewPlan{}, err
+	}
 	for _, id := range lensIDs {
 		lens := ReviewLens{ID: id, Contract: scopes.Lenses[id].Contract, Units: []string{}}
 		lens.Questions, err = reviewQuestions(id)

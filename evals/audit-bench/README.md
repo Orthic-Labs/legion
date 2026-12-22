@@ -13,6 +13,9 @@ evals/audit-bench/
   fixtures/
     <name>.bundle                git bundle of the fixture repository
     <name>.cases.json            planted and clean cases for that bundle
+  apps/
+    tauri-mail/                  one small app with planted defects that cross files, a clean
+                                 counterpart for each and a pinned dependency (see its README)
 ```
 
 Seed corpus: `rust-ledger`, `ts-orders`, `py-inventory`, `audit-behavior`, `heldout-controls` (see
