@@ -1025,7 +1025,9 @@ func resolveTools(root, exe string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !outsideCustodyRun(root, first) {
+	// Without an audited folder there is nothing a tool could be inside.
+	outside := func(p string) bool { return root == "" || outsideCustodyRun(root, p) }
+	if !outside(first) {
 		return nil, errors.New("the tool is inside the audited folder")
 	}
 	found := []string{first}
@@ -1033,7 +1035,7 @@ func resolveTools(root, exe string) ([]string, error) {
 		if !filepath.IsAbs(dir) {
 			continue
 		}
-		if p, err := resolveToolPath(filepath.Join(dir, exe)); err == nil && !slices.Contains(found, p) && outsideCustodyRun(root, p) {
+		if p, err := resolveToolPath(filepath.Join(dir, exe)); err == nil && !slices.Contains(found, p) && outside(p) {
 			found = append(found, p)
 		}
 	}
