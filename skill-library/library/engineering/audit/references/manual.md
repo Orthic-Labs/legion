@@ -30,6 +30,7 @@ With no scope flags, plan all applicable lenses over all judged files. Do not st
 | Bounded reviewer context | `--unit-files N --unit-bytes N` defaults to 12 files & 65,536 bytes. Limits are 256 files & 2,097,152 bytes. One larger file stays whole. |
 | Withhold a private file | Repeat `--isolate-file <relative-path>`. The file stays in scope. An unavailable reader leaves a gap. |
 | Deliver the guides | `--skill-dir <audit skill folder>` names the skill whose guides are excerpted into `invocations/`. The folder must hold a `SKILL.md` of version 1.1.0 or later and every guide the plan selects, or the command exits 2. Without the option the audit tries `LEGION_PLUGIN_ROOT` and `CLAUDE_PLUGIN_ROOT`; finding none, it records that no guides were delivered and the report says so. |
+| Read dependency source | `--dependency-root <folder>` names a folder of unpacked Cargo registry sources (`<name>-<version>`). The audit reads a package only when `Cargo.lock` binds it to a version whose `Cargo.toml` in that folder declares the same name and version, and never follows a link out of it. It runs nothing and fetches nothing. A package without verified source is a limitation in the invocation and the report, never a finding. Dependency files are counted apart from the app's files. |
 
 Measure with representative inputs. Count instructions, applicable standards & response space before raising limits. Split large workloads across fresh contexts. If a unit cannot fit, start a new run with smaller limits. Do not truncate the source & mark it read.
 

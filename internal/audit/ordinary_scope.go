@@ -31,6 +31,8 @@ type ReviewOptions struct {
 	Limits      ReviewLimits
 	// SkillDir is the audit skill folder whose guides reviewers receive.
 	SkillDir string
+	// DependencyRoot holds dependency sources named <package>-<version>. Only it is read.
+	DependencyRoot string
 }
 
 func (o ReviewOptions) limits() (ReviewLimits, error) {

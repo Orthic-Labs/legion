@@ -184,7 +184,11 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 		}
 		for _, l := range plan.Lenses {
 			for _, id := range l.Units {
-				if err := plan.checkInvocation(run, l, units[id]); err != nil {
+				inv, err := plan.checkInvocation(run, l, units[id])
+				if err == nil {
+					_, err = plan.counterpartSources(root, byPath, inv)
+				}
+				if err != nil {
 					problems = append(problems, err.Error())
 				}
 			}
@@ -202,6 +206,16 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 		if err != nil {
 			problems = append(problems, err.Error())
 			continue
+		}
+		if plan != nil {
+			deps, err := plan.recordDependencies(run, root, byPath, rec)
+			if err != nil {
+				problems = append(problems, err.Error())
+				continue
+			}
+			for name, raw := range deps {
+				src[name] = raw
+			}
 		}
 		if err := validateRecordedFindings(rec, src); err != nil {
 			problems = append(problems, err.Error())

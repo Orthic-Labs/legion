@@ -57,8 +57,10 @@ type ReviewPlan struct {
 	GuidanceVersion int             `json:"guidanceVersion,omitempty"`
 	GuideSource     *GuideSource    `json:"guideSource,omitempty"`
 	Invocations     []InvocationRef `json:"invocations,omitempty"`
-	Lenses          []ReviewLens    `json:"lenses"`
-	Units           []ReviewUnit    `json:"units"`
+	// Dependencies are counted apart from the app's files.
+	Dependencies []DependencyPackage `json:"dependencies,omitempty"`
+	Lenses       []ReviewLens        `json:"lenses"`
+	Units        []ReviewUnit        `json:"units"`
 }
 
 type unitFile struct {
@@ -195,6 +197,19 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 	}
 	units := map[string]string{}
 	sizes := map[string]int64{}
+	sizeOf := func(p string) (int64, error) {
+		if size, ok := sizes[p]; ok {
+			return size, nil
+		}
+		info, statErr := os.Lstat(filepath.Join(root, filepath.FromSlash(p)))
+		if statErr != nil || !info.Mode().IsRegular() {
+			return 0, fmt.Errorf("%s cannot be read as a regular file", p)
+		}
+		sizes[p] = info.Size()
+		return info.Size(), nil
+	}
+	scan := scanFlows(root, files, opts.DependencyRoot)
+	groupOf := scan.groups()
 	for _, id := range lensIDs {
 		lens := ReviewLens{ID: id, Contract: scopes.Lenses[id].Contract, Units: []string{}}
 		lens.Questions, err = reviewQuestions(id)
@@ -206,6 +221,7 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 			if len(current.Files) == 0 {
 				return
 			}
+			sort.Strings(current.Files)
 			key := unitDigest("", current.Files, digests)
 			uid, exists := units[key]
 			if !exists {
@@ -219,15 +235,28 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 			current = ReviewUnit{}
 		}
 		for _, batch := range boundaries[id].batches(scopes.Lenses[id].Paths, inScope) {
-			for _, p := range batch {
-				size, ok := sizes[p]
-				if !ok {
-					info, statErr := os.Lstat(filepath.Join(root, filepath.FromSlash(p)))
-					if statErr != nil || !info.Mode().IsRegular() {
-						return ReviewPlan{}, fmt.Errorf("%s cannot be read as a regular file", p)
+			batch = clusterFlows(batch, groupOf)
+			for i, p := range batch {
+				size, err := sizeOf(p)
+				if err != nil {
+					return ReviewPlan{}, err
+				}
+				// A known flow stays in one unit when it fits in an empty one.
+				if g, grouped := groupOf[p]; grouped && (i == 0 || groupOf[batch[i-1]] != g) {
+					n, total, whole := 0, int64(0), true
+					for _, q := range batch[i:] {
+						if groupOf[q] != g {
+							break
+						}
+						qs, err := sizeOf(q)
+						if err != nil {
+							return ReviewPlan{}, err
+						}
+						n, total, whole = n+1, total+qs, whole && !isolate[q]
 					}
-					size = info.Size()
-					sizes[p] = size
+					if whole && n <= limits.Files && total <= limits.Bytes && (len(current.Files)+n > limits.Files || current.Bytes+total > limits.Bytes) {
+						flush()
+					}
 				}
 				if isolate[p] || len(current.Files) >= limits.Files || current.Bytes+size > limits.Bytes {
 					flush()
@@ -246,7 +275,7 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 	if plan.Units == nil {
 		plan.Units = []ReviewUnit{}
 	}
-	invocations, err := plan.freezeGuidance(root, files, opts.SkillDir)
+	invocations, err := plan.freezeGuidance(root, files, opts.SkillDir, scan)
 	if err != nil {
 		return ReviewPlan{}, err
 	}
@@ -488,7 +517,12 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 	if err := plan.checkPacket(run, *unit, digests); err != nil {
 		return ReviewRecord{}, err
 	}
-	if err := plan.checkInvocation(run, *lens, *unit); err != nil {
+	inv, err := plan.checkInvocation(run, *lens, *unit)
+	if err != nil {
+		return ReviewRecord{}, err
+	}
+	deps, err := plan.counterpartSources(root, byPath, inv)
+	if err != nil {
 		return ReviewRecord{}, err
 	}
 	if err := plan.checkContext(root, byPath); err != nil {
@@ -501,6 +535,9 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 	sources, err := ReadJudgedSources(root, unitFiles)
 	if err != nil {
 		return ReviewRecord{}, err
+	}
+	for name, raw := range deps {
+		sources[name] = raw
 	}
 	var top struct {
 		Findings []map[string]json.RawMessage `json:"findings"`

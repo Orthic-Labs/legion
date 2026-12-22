@@ -119,6 +119,13 @@ func ResumeReviews(run, previous string) (int, error) {
 		if err != nil {
 			return count, err
 		}
+		deps, err := next.recordDependencies(run, root, byPath, ReviewRecord{Lens: rec.Lens, Unit: u.ID})
+		if err != nil {
+			return count, err
+		}
+		for name, raw := range deps {
+			src[name] = raw
+		}
 		if err := validateRecordedFindings(rec, src); err != nil {
 			return count, err
 		}

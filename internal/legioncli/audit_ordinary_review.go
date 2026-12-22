@@ -60,7 +60,7 @@ func ordinaryArgs(cmd string, args []string, errOut io.Writer, many ...string) (
 }
 
 func runAuditUnits(args []string, out, errOut io.Writer) int {
-	run, flags, code := ordinaryArgs("units", args, errOut, "--lens", "--sample", "--changed-from", "--resume", "--unit-files", "--unit-bytes", "--isolate-file", "--context-file", "--skill-dir")
+	run, flags, code := ordinaryArgs("units", args, errOut, "--lens", "--sample", "--changed-from", "--resume", "--unit-files", "--unit-bytes", "--isolate-file", "--context-file", "--skill-dir", "--dependency-root")
 	if code != 0 {
 		return code
 	}
@@ -90,6 +90,8 @@ func runAuditUnits(args []string, out, errOut io.Writer) int {
 			previous = abs(values[0])
 		case "--skill-dir":
 			opts.SkillDir = abs(values[0])
+		case "--dependency-root":
+			opts.DependencyRoot = abs(values[0])
 		case "--unit-files", "--unit-bytes":
 			n, err := strconv.Atoi(values[0])
 			if err != nil || n < 1 {

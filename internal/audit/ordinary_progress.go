@@ -109,6 +109,18 @@ func renderLensCoverage(b *strings.Builder, r *OrdinaryRun) {
 	default:
 		fmt.Fprintf(b, "\nGuides: frozen from audit skill %s as bounded excerpts with the digest of each guide, in %s.\n\n", reportText(g.Version), reportLink("invocations", "invocations/"))
 	}
+	if len(r.Plan.Dependencies) == 0 {
+		return
+	}
+	b.WriteString("Dependency surface, counted apart from the app's files. A package that is not available is a recorded limitation, not a finding.\n\n")
+	for _, d := range r.Plan.Dependencies {
+		if d.Available {
+			fmt.Fprintf(b, "- %s %s: source read, %d files in reviewer context.\n", reportCode(d.Name), reportText(d.Version), d.Included)
+		} else {
+			fmt.Fprintf(b, "- %s %s: not available. %s.\n", reportCode(d.Name), reportText(d.Version), reportText(d.Limitation))
+		}
+	}
+	b.WriteString("\n")
 }
 
 // renderCommandLedger separates what ran from what was imported or only proposed.
