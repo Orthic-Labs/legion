@@ -194,10 +194,7 @@ func accessibilityScan(file, text string, findings *[]any, seen map[string]bool)
 	for _, needle := range []string{"onmouseover", "onmouseenter", "@mouseover", "@mouseenter"} {
 		for _, offset := range accessibilityOccurrences(text, needle) {
 			start := strings.LastIndex(text[:offset], "<")
-			end := offset
-			if i := strings.IndexByte(text[offset:], '>'); i >= 0 {
-				end += i
-			}
+			end := offset + openTagEnd(text[offset:])
 			if start < 0 || !accessibilityHasAttr(text[start:end], "onfocus", "@focus") {
 				push("a11y.hover-without-focus", "medium", offset)
 			}
@@ -269,4 +266,23 @@ func RunAccessibilitySuite(root string, inventory []byte, digest string) (map[st
 		status = "fail"
 	}
 	return map[string]any{"schemaVersion": 1, "provider": "accessibility.internal-suite", "providerVersion": "1.0.0", "ownerProvider": "accessibility.internal-suite", "phase": "static-source", "role": "candidate-generator", "status": status, "complete": len(gaps) == 0, "applicable": len(scanned) > 0, "required": len(scanned) > 0, "coverage": map[string]any{"expectedFiles": len(inv.Entries), "scannedFiles": len(scanned), "scanned": scanned, "pathCount": examined, "examined": examined}, "candidates": findings, "findings": []any{}, "receipts": []any{}, "coverageGaps": gaps, "degradation": []any{}}, nil
+}
+
+// openTagEnd finds the '>' that closes an opening tag from inside it. One inside {...} belongs to an expression, such as
+// the arrow of a JSX handler.
+func openTagEnd(rest string) int {
+	depth := 0
+	for i := 0; i < len(rest); i++ {
+		switch rest[i] {
+		case '{':
+			depth++
+		case '}':
+			depth--
+		case '>':
+			if depth <= 0 {
+				return i
+			}
+		}
+	}
+	return 0
 }

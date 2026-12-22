@@ -108,12 +108,12 @@ func dataSuiteAssignInstances(candidates []any) {
 }
 
 var (
-	sqlStatementRe   = regexp.MustCompile(`(?i)\b(?:SELECT\s|INSERT\s+INTO\b|UPDATE\s+\S+\s+SET\b|DELETE\s+FROM\b|(?:ALTER|DROP)\s+(?:TABLE|COLUMN|DATABASE|INDEX|VIEW|SCHEMA)\b)[^\n;]*`)
+	sqlStatementRe   = regexp.MustCompile(`(?i)\b(?:SELECT\s|(?:INSERT|REPLACE)\b[^\n;]{0,40}?\bINTO\b|UPDATE\s+[^\n;]{1,80}?\sSET\b|DELETE\s+FROM\b|TRUNCATE\s+TABLE\b|(?:ALTER|DROP|CREATE)\s+(?:(?:OR\s+REPLACE|TEMP|TEMPORARY|UNIQUE|MATERIALIZED)\s+)*(?:TABLE|COLUMN|DATABASE|INDEX|VIEW|SCHEMA|TRIGGER|FUNCTION|PROCEDURE|SEQUENCE|TYPE|USER|ROLE|POLICY|EXTENSION|CONSTRAINT)\b)[^\n;]*`)
 	sqlFromRe        = regexp.MustCompile(`(?i)\bFROM\b`)
 	sqlInterpolateRe = regexp.MustCompile(`(?i)\$\{|\+\s*(?:req|request|input|user|params|query)|\bformat!?\s*\(|(?:^|[\s(,+])f['"]`)
 	sqlFStringRe     = regexp.MustCompile(`(?i)\bf(?:"""|'''|"|')[^"'\n]*$`)
-	sqliteOpenRe     = regexp.MustCompile(`(?i)\bsqlite\w*(?:\.|::)(?:\w+(?:\.|::))?(?:connect|open)\w*\s*\(|\b(?:connect|open)\s*\(\s*(?:['"]sqlite|\{[^}]{0,200}sqlite)`)
-	redisTextRe      = regexp.MustCompile(`(?i)redis`)
+	sqliteOpenRe     = regexp.MustCompile(`(?i)\bsqlite\w*(?:\.|::)(?:\w+(?:\.|::))?(?:connect|open)\w*\s*\(|\b(?:connect|open)\s*\(\s*(?:['"]sqlite|\{[^}]{0,200}sqlite)|\bfrom\s+sqlite3\s+import\s+[^\n]*\bconnect\b`)
+	redisTextRe      = regexp.MustCompile("(?i)redis|\\.keys\\s*\\(\\s*['\"][^'\"]*[*]")
 )
 
 // dataSuiteSQL reports a SQL statement whose own line carries interpolation or concatenation. The statement must have
@@ -159,8 +159,12 @@ func dataSuiteSQLiteTimeout(text, file string, out *[]any) {
 		if end > len(text) {
 			end = len(text)
 		}
-		// Nothing else can open a private in-memory database, so it never waits for a lock.
-		if !regexp.MustCompile(`(?i)busy_timeout|timeout|:memory:`).MatchString(text[m[1]:end]) {
+		// Nothing else can open a private in-memory database, so it never waits for a lock. Only this call's own line counts.
+		call, _, _ := strings.Cut(text[m[0]:end], "\n")
+		if strings.Contains(call, ":memory:") {
+			continue
+		}
+		if !regexp.MustCompile(`(?i)busy_timeout|timeout`).MatchString(text[m[1]:end]) {
 			*out = append(*out, dataSuiteCandidate("data.sqlite-no-busy-timeout", "note", "SQLite connection is configured without a visible busy timeout; assess lock contention.", file, dataSuiteLine(text, m[0])))
 		}
 	}
