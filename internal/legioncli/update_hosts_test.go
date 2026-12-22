@@ -416,6 +416,36 @@ func TestRollbackRunsTheSelectedCodexWhenItIsNotOnPath(t *testing.T) {
 	}
 }
 
+func TestAFailedUpgradeRegistersTheOthersWhenCodexCannotBeSelected(t *testing.T) {
+	h := newUpdateHarness(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	h.install("1.0.11")
+	for _, family := range []string{"standalone", "app-server-daemon"} {
+		exe := filepath.Join(home, ".codex", "packages", family, "releases", "0.179.0", "bin", "codex.exe")
+		if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(exe, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", "/usr/bin:/bin")
+	v2 := h.tree("1.0.12")
+	updateScripted(t, v2, "1.0.12", "", `{"status":"failed","hosts":[]}`)
+	code, got, errOut := h.run(h.from(v2)...)
+	if code != 1 || got["status"] != "rolled-back" || h.version("current") != "1.0.11" {
+		t.Fatalf("automatic rollback: %d %v %s", code, got, errOut)
+	}
+	calls, _ := os.ReadFile(filepath.Join(h.base, "calls.log"))
+	if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.11 --json setup refresh --confirm") {
+		t.Fatalf("the restored release did not register the other harnesses:\n%s", calls)
+	}
+	if left := updateStepsNamed(got, "harness not registered"); len(left) != 1 || !strings.Contains(left[0], "put the intended codex on PATH") {
+		t.Fatalf("Codex is not named: %v", left)
+	}
+}
+
 func TestRollbackStopsBeforeSwapIfCodexPackageSelectionIsAmbiguous(t *testing.T) {
 	h := newUpdateHarness(t)
 	home := t.TempDir()

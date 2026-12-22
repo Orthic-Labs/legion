@@ -914,11 +914,11 @@ func (u *updateRun) restore(hadPrevious bool) error {
 	u.restoreLegacyCommands()
 	detail := "the previous release is current again"
 	if !u.noHosts {
-		err := u.prepareRollbackRegistration()
-		if err == nil {
-			err = u.registerHosts("refresh", "rollback registration")
+		// One harness without a program does not keep the others from theirs.
+		if err := u.prepareRollbackRegistration(); err != nil {
+			u.step("harness not registered", "failed", err.Error())
 		}
-		if err != nil {
+		if err := u.registerHosts("refresh", "rollback registration"); err != nil {
 			u.step("rollback", "failed", "the previous tree is restored, and its harness registration failed: "+err.Error())
 			return fmt.Errorf("the previous release is current again, but its harness registration failed (%v); run legion setup refresh --confirm", err)
 		}
