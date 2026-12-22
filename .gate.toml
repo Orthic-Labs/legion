@@ -37,9 +37,9 @@ tests = [
   # see, so they run each time. A release runs every test (packaging/README.md).
   { systems = ["macos", "linux"], cmd = "go test ./cmd/... ./internal/..." },
   # The journey tests start many programs, and Windows scans each start. One
-  # package per core makes hooks miss their own time limits, and a package can
-  # need more than Go's default of 10 minutes.
-  { systems = ["windows"], cmd = "go test -p 8 -timeout 30m ./cmd/... ./internal/..." },
+  # package per core makes hooks miss their own time limits. The three longest
+  # packages start first, so that none of them is left running alone at the end.
+  { systems = ["windows"], cmd = "go test -p 5 -timeout 30m ./internal/lgtask ./internal/hookcli ./internal/hooks ./cmd/... ./internal/..." },
   "go test -count=1 ./internal/gatetools ./internal/devcli",
   "go test -count=1 -run TestNoTrackedFileNamesTheOldLauncher ./internal/hookcli",
 ]
