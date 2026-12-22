@@ -11,6 +11,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 const updateProfilesName = "claude-profiles.json"
@@ -108,68 +110,6 @@ func updateProfileRemove(root, dir string) error {
 	return updateProfilesWrite(root, record.ConfigDirs, append(record.Removed, dir))
 }
 
-const (
-	updateProfileDepth = 4
-	updateProfileDirs  = 20000
-)
-
-// updateProfileSkip are folders that hold no Claude Code profile. Reading some of
-// them makes macOS ask the user for access.
-var updateProfileSkip = map[string]bool{
-	"Library": true, "AppData": true, "Applications": true, "Desktop": true, "Documents": true, "Downloads": true,
-	"Movies": true, "Music": true, "Pictures": true, "Public": true, "Videos": true, "node_modules": true,
-	"backups": true, "cache": true, "plugins": true, "go": true,
-}
-
-// updateProfilesFind looks for Claude Code configuration folders under the home
-// folder. One holds sessions or projects, and .claude.json with them or, for a
-// .claude folder in a home folder, beside it. That file is what tells a profile
-// from the .claude folder of a repository. The user's own default profile is "".
-func updateProfilesFind(home string) []string {
-	var found []string
-	left := updateProfileDirs
-	var walk func(dir string, depth int)
-	walk = func(dir string, depth int) {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			return
-		}
-		has := map[string]bool{}
-		for _, e := range entries {
-			has[e.Name()] = true
-		}
-		if dir != home && (has["sessions"] || has["projects"]) && (has[".claude.json"] || dir == filepath.Join(home, ".claude") || filepath.Base(dir) == ".claude" && updateFileExists(filepath.Join(filepath.Dir(dir), ".claude.json"))) {
-			if dir == filepath.Join(home, ".claude") {
-				dir = ""
-			}
-			found = append(found, dir)
-			if dir == "" {
-				return
-			}
-		}
-		if depth == 0 {
-			return
-		}
-		for _, e := range entries {
-			name := e.Name()
-			if left--; left < 0 {
-				return
-			}
-			hidden := strings.HasPrefix(name, ".") && name != ".claude" && !strings.HasPrefix(name, ".claude-")
-			if e.IsDir() && !hidden && !updateProfileSkip[name] {
-				walk(filepath.Join(dir, name), depth-1)
-			}
-		}
-	}
-	walk(filepath.Clean(home), updateProfileDepth)
-	return found
-}
-
-func updateFileExists(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && info.Mode().IsRegular()
-}
-
 // updateProfileRemoved reports whether the user took Legion out of the profile
 // this process runs in.
 func updateProfileRemoved(root string) bool {
@@ -182,7 +122,7 @@ func updateProfilesAll(root string) []string {
 	record := updateProfilesRecordOf(root)
 	all := slices.Clone(record.ConfigDirs)
 	if home, err := os.UserHomeDir(); err == nil {
-		all = append(all, updateProfilesFind(home)...)
+		all = append(all, plugininstall.FindClaudeProfiles(home)...)
 	}
 	slices.Sort(all)
 	all = slices.Compact(all)

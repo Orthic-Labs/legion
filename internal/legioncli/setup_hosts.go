@@ -10,12 +10,14 @@ import (
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/host"
+
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 // setupHostEnvFactory builds the environment host registration runs in.
 // Tests replace it so no real CLI runs and no real home is read.
-var setupHostEnvFactory = func(home, current string) host.HostEnv {
-	return host.NewOSHostEnv(home, current)
+var setupHostEnvFactory = func(home, current string) plugininstall.HostEnv {
+	return plugininstall.NewOSHostEnv(host.Product(), home, current)
 }
 
 // setupHostSpecs is the descriptor list registration is driven from.
@@ -44,13 +46,13 @@ func hostOperationRequested(op string, args []string) bool {
 
 // canonicalHostID maps a client alias (agy, claude, ...) to its descriptor id.
 func canonicalHostID(id string) string {
-	if spec, ok := host.FindHost(setupHostSpecs(), id); ok {
+	if spec, ok := plugininstall.FindHost(setupHostSpecs(), id); ok {
 		return spec.ID
 	}
 	return id
 }
 
-func setupHostEnv(home, current, homeFlag string) host.HostEnv {
+func setupHostEnv(home, current, homeFlag string) plugininstall.HostEnv {
 	env := setupHostEnvFactory(home, current)
 	if homeFlag != "" {
 		env.ConfigRoots = nil
@@ -90,29 +92,29 @@ func runSetupHosts(op string, args []string, out, errOut io.Writer, jsonOut bool
 	var hostOp string
 	switch op {
 	case "install":
-		hostOp = host.OpInstall
+		hostOp = plugininstall.OpInstall
 	case "repair":
-		hostOp = host.OpRepair
+		hostOp = plugininstall.OpRepair
 	case "refresh":
-		hostOp = host.OpRefresh
+		hostOp = plugininstall.OpRefresh
 	default:
-		hostOp = host.OpUninstall
+		hostOp = plugininstall.OpUninstall
 	}
 	home, current, ok := resolveHostRoots(*homeFlag, *currentFlag)
 	if !ok || current == "" {
 		fmt.Fprintln(errOut, "legion setup "+op+": cannot find the installed payload; run the installed legion or pass --current and --home")
 		return 2
 	}
-	opts := host.HostOperationOptions{Confirm: *confirm}
+	opts := plugininstall.HostOperationOptions{Confirm: *confirm}
 	if *clients != "" {
 		opts.Only = strings.Split(*clients, ",")
 	}
 	env := setupHostEnv(home, current, *homeFlag)
 	specs := setupHostSpecs()
-	if *clients == "" && hostOp == host.OpRefresh && setupProfileRemoved() {
-		specs = slices.DeleteFunc(specs, func(s host.HostSpec) bool { return s.ID == skillListingHost })
+	if *clients == "" && hostOp == plugininstall.OpRefresh && setupProfileRemoved() {
+		specs = slices.DeleteFunc(specs, func(s plugininstall.HostSpec) bool { return s.ID == skillListingHost })
 	}
-	result, err := host.RunHostOperation(specs, env, hostOp, opts)
+	result, err := plugininstall.RunHostOperation(specs, env, hostOp, opts)
 	if err != nil {
 		fmt.Fprintf(errOut, "legion setup %s: %v\n", op, err)
 		if strings.Contains(err.Error(), "unsupported client") {
@@ -174,19 +176,19 @@ func setupHostReport(clientID, homeFlag, currentFlag string) map[string]any {
 	}
 	specs := setupHostSpecs()
 	if clientID != "" {
-		spec, found := host.FindHost(specs, clientID)
+		spec, found := plugininstall.FindHost(specs, clientID)
 		if !found {
 			return map[string]any{"registrationStatus": "unavailable", "registrationReason": "unsupported client " + clientID}
 		}
-		specs = []host.HostSpec{spec}
+		specs = []plugininstall.HostSpec{spec}
 	}
-	statuses := host.HostStatuses(specs, setupHostEnv(home, current, homeFlag))
+	statuses := plugininstall.HostStatuses(specs, setupHostEnv(home, current, homeFlag))
 	overall := "none-detected"
 	for _, st := range statuses {
-		if st.State == host.StateUnmanaged || st.State == host.StateNotDetected {
+		if st.State == plugininstall.StateUnmanaged || st.State == plugininstall.StateNotDetected {
 			continue
 		}
-		if st.State == host.StateCurrent && len(st.Stray) == 0 {
+		if st.State == plugininstall.StateCurrent && len(st.Stray) == 0 {
 			if overall == "none-detected" {
 				overall = "current"
 			}
@@ -197,7 +199,7 @@ func setupHostReport(clientID, homeFlag, currentFlag string) map[string]any {
 	return map[string]any{"hosts": statuses, "registrationStatus": overall}
 }
 
-func setupRememberProfile(hostOp string, result host.HostOperation) {
+func setupRememberProfile(hostOp string, result plugininstall.HostOperation) {
 	root, err := updateInstallRoot("")
 	if err != nil {
 		return
@@ -210,7 +212,7 @@ func setupRememberProfile(hostOp string, result host.HostOperation) {
 			continue
 		}
 		dir := updateProfileKey(os.Getenv("CLAUDE_CONFIG_DIR"))
-		if hostOp == host.OpUninstall {
+		if hostOp == plugininstall.OpUninstall {
 			_ = updateProfileRemove(root, dir)
 		} else {
 			_ = updateProfileRemember(root, dir)

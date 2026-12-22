@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/host"
+
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 type updateProgress struct {
@@ -30,7 +32,7 @@ func updateProgressOut(errOut io.Writer) io.Writer {
 	if !ok {
 		return nil
 	}
-	return host.ProgressWriter(os.Getenv, file)
+	return plugininstall.ProgressWriter(os.Getenv, host.Product().ProgressVariable, file)
 }
 
 func updateMegabytes(n int64) float64 {

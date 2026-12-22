@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/Orthic-Labs/legion/internal/host"
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 const (
@@ -115,10 +115,10 @@ func skillListingNumber(f float64) string {
 	return strconv.FormatFloat(f, 'f', -1, 64)
 }
 
-func skillListingStep(home, configDir, hostOp string, confirm bool) host.HostStep {
+func skillListingStep(home, configDir, hostOp string, confirm bool) plugininstall.HostStep {
 	settings := filepath.Join(configDir, "settings.json")
 	record := filepath.Join(home, ".legion", skillListingRecord)
-	step := host.HostStep{Host: skillListingHost, Kind: "edit", File: settings, Status: "skipped"}
+	step := plugininstall.HostStep{Host: skillListingHost, Kind: "edit", File: settings, Status: "skipped"}
 	raw, err := os.ReadFile(settings)
 	if err != nil && !os.IsNotExist(err) {
 		step.Detail = "skill listing budget left alone: " + err.Error()
@@ -143,7 +143,7 @@ func skillListingStep(home, configDir, hostOp string, confirm bool) host.HostSte
 		}
 		at, current, stated = i, value, true
 	}
-	apply := func(next []skillListingMember, detail string, after func() error) host.HostStep {
+	apply := func(next []skillListingMember, detail string, after func() error) plugininstall.HostStep {
 		step.Detail = detail
 		if !confirm {
 			step.Status = "planned"
@@ -164,7 +164,7 @@ func skillListingStep(home, configDir, hostOp string, confirm bool) host.HostSte
 		step.Status = "ok"
 		return step
 	}
-	if hostOp == host.OpUninstall {
+	if hostOp == plugininstall.OpUninstall {
 		noteRaw, err := os.ReadFile(record)
 		if err != nil {
 			step.Detail = "skill listing budget was not set by Legion; left alone"

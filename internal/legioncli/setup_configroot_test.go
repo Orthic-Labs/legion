@@ -4,15 +4,15 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Orthic-Labs/legion/internal/host"
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 func useConfigRootsFromEnvironment(t *testing.T) {
 	t.Helper()
 	fake := setupHostEnvFactory
-	setupHostEnvFactory = func(h, c string) host.HostEnv {
+	setupHostEnvFactory = func(h, c string) plugininstall.HostEnv {
 		env := fake(h, c)
-		env.ConfigRoots = host.ConfigRootsFromEnvironment()
+		env.ConfigRoots = plugininstall.ConfigRootsFromEnvironment()
 		return env
 	}
 	t.Cleanup(func() { setupHostEnvFactory = fake })
@@ -31,7 +31,7 @@ func TestSetupInstallReadsBackUnderClaudeConfigDir(t *testing.T) {
 		t.Fatalf("install under CLAUDE_CONFIG_DIR: code=%d got=%+v diag=%s", code, got, diag)
 	}
 	status, code, diag := runSetupJSON(t, "status", "--client", "claude-code", "--current", current)
-	if code != 0 || len(status.Hosts) != 1 || status.Hosts[0].State != host.StateCurrent {
+	if code != 0 || len(status.Hosts) != 1 || status.Hosts[0].State != plugininstall.StateCurrent {
 		t.Fatalf("status under CLAUDE_CONFIG_DIR: code=%d got=%+v diag=%s", code, status, diag)
 	}
 }

@@ -1,8 +1,10 @@
 package host
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -95,5 +97,81 @@ func TestRegistrationPreservesMixedContentAndPreflightsRollback(t *testing.T) {
 	current := map[string][]byte{"a": block, "b": []byte("user")}
 	if Rollback(plan, current) == nil || current["a"] == nil {
 		t.Fatal("partially rolled back after conflict")
+	}
+}
+
+func TestDiscoverIncludesMuseWithoutSessionMarker(t *testing.T) {
+	var museFound bool
+	for _, c := range Discover(Evidence{Environment: map[string]string{"CODEX_THREAD_ID": "t"}}) {
+		if c.ID == "muse" {
+			museFound = true
+			if c.Detected {
+				t.Fatal("muse detected without a session marker")
+			}
+		}
+		if c.ID == "codex" && !c.Detected {
+			t.Fatal("codex session marker not honored")
+		}
+	}
+	if !museFound {
+		t.Fatal("muse missing from discovery")
+	}
+}
+
+func TestTheInstallerAcceptsLegionForEveryHarness(t *testing.T) {
+	if err := Product().Check(); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, spec := range DefaultHosts() {
+		ids = append(ids, spec.ID)
+	}
+	if got, want := strings.Join(ids, " "), "claude-code codex cursor pi antigravity devin muse grok coderight"; got != want {
+		t.Fatalf("harnesses %q, want %q", got, want)
+	}
+}
+
+func TestDetectCurrentFromExecutable(t *testing.T) {
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, "bin"), 0o755)
+	os.MkdirAll(filepath.Join(root, "plugin"), 0o755)
+	if got := DetectCurrentFromExecutable(filepath.Join(root, "bin", "legion.exe")); got != root {
+		t.Fatalf("got %q", got)
+	}
+	if got := DetectCurrentFromExecutable(filepath.Join(root, "elsewhere", "legion.exe")); got != "" {
+		t.Fatalf("non-bin executable accepted: %q", got)
+	}
+	other := t.TempDir()
+	os.MkdirAll(filepath.Join(other, "bin"), 0o755)
+	if got := DetectCurrentFromExecutable(filepath.Join(other, "bin", "legion.exe")); got != "" {
+		t.Fatalf("payload without plugin accepted: %q", got)
+	}
+}
+
+// The installer's own tests run on a product of theirs, so this is what holds the
+// names and hooks Legion is registered with. A change here changes what every
+// harness runs.
+func TestWhatLegionTellsTheInstaller(t *testing.T) {
+	const want = `{"id":"legion","displayName":"Legion","claudeMarketplace":"orthic-labs","codexMarketplace":"legion",
+"releaseFile":"share/legion/release.json","progressVariable":"LEGION_PROGRESS",
+"fingerprint":{"antigravity":[".antigravity-plugin/plugin.json","hooks.json","rules/AGENTS.md"],
+"claude-code":[".claude-plugin/plugin.json","hooks/claude-hooks.json","rules/AGENTS.md"],
+"codex":[".codex-plugin/plugin.json","core/hooks/codex.json","hooks.json"]},
+"hookLauncher":"core/hooks/legion-hook",
+"grokHooks":[{"event":"SessionStart","name":"session_start","timeout":10},{"event":"UserPromptSubmit","name":"prompt","timeout":8},
+{"event":"PreToolUse","name":"pre_tool","timeout":8},{"event":"PostToolUse","name":"post_tool","timeout":8},
+{"event":"PostToolUseFailure","name":"post_tool","timeout":8},{"event":"PreCompact","name":"pre_compact","timeout":10},
+{"event":"SubagentStart","name":"subagent_start","timeout":5}],
+"codeRightHooks":[{"event":"SessionStart","name":"session_start","timeout":10},{"event":"UserPromptSubmit","name":"prompt","timeout":8},
+{"event":"PreToolUse","name":"pre_tool","matcher":"shell|powershell","timeout":8},{"event":"Stop","name":"stop","timeout":60},
+{"event":"PreCompact","name":"pre_compact","timeout":10},{"event":"SubagentStart","name":"subagent_start","timeout":5}],
+"codexKeep":["core/hooks/legion-hook","core/hooks/legion-hook.cmd","legion-release.json"],
+"deadCodexHooks":"core/hooks","deadMcpCommand":["mcp","server"]}`
+	got, err := json.Marshal(Product())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if flat := strings.ReplaceAll(want, "\n", ""); string(got) != flat {
+		t.Fatalf("got  %s\nwant %s", got, flat)
 	}
 }
