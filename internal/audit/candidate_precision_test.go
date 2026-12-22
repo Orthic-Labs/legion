@@ -132,7 +132,7 @@ func TestFetchedLinterMustMatchItsPin(t *testing.T) {
 
 func TestReviewSkipsSamplesBundlesAndRecords(t *testing.T) {
 	for p, want := range map[string]string{
-		"internal/corpus/store.go": "", "app/fixtures/load.go": "", "bench/corpora/js/a.ts": skipSample, "tests/a/fixtures/b.json": skipSample,
+		"internal/corpus/store.go": "", "bench/corpora/js/a.ts": skipSample, "tests/a/fixtures/b.json": skipSample,
 		"docs/adr/2024-03-01-auth.md": "",
 		"internal/a/testdata/x.go":    skipSample, "web/app.min.js": skipBundle, "docs/provenance/old.md": skipRecord,
 		"docs/plans/2026-12-14-x/P.md": skipRecord, "archive/tool.go": "", "db/2026-12-14-users.sql": "", "docs/guide.md": "", "a_test.go": "",

@@ -2,6 +2,21 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.16] — 2026-12-22
+
+- Audit: `legion audit tools fetch` downloads the pinned Biome and Oxlint, checks them against their pins and
+  keeps them in the user's cache, where the audit finds them without a flag.
+- Audit: the Go scanners find the module cache. Before, govulncheck failed on a project with dependencies
+  unless `GOMODCACHE` was set.
+- Audit: a stale copy of a scanner that comes first on `PATH` no longer hides a working one; the tool record
+  counts the copies passed over. A launcher finds the engine beside it.
+- Audit: a document that cites paths outside the tree gets one low finding that lists them, in place of a
+  decision per citation. The SQL, SQLite, download and hover rules need a real statement, call or tag.
+- Audit: reviewers do not read test samples, minified bundles or dated and archived records. The report counts
+  them by reason, and the scanners still read them. A `corpus/` folder counts as a sample only among tests,
+  benchmarks or evaluations.
+- Audit: an unusable `.audit` folder is refused before the scanners run.
+
 ## [1.0.15] — 2026-12-22
 
 - Audit: a manifest kept as test input (`fixtures/`, `testdata/`, `__fixtures__/`, `corpora/`) is no longer

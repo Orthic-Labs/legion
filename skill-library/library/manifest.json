@@ -1048,7 +1048,7 @@
       "id": "audit",
       "version": "1.1.0",
       "path": "library/engineering/audit",
-      "digest": "4c563358dbde626fbf08f402728b5cf90d1941586751e0980885072fa6cfb204",
+      "digest": "7de47fa8f76d1e189c68adb129cd9a3493c545253f7ff1adc7b94480789c2b1b",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
@@ -1143,8 +1143,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "e4b7d31f76a3396cff967942f04f1c3c578b518b56d5963b95c50beea63f42d4",
-          "size": 8301
+          "sha256": "fca1da771b09221cb517b1801b80d0799e61778f7ab1b1bc86195442b62af84a",
+          "size": 8281
         },
         {
           "path": "references/migration-safety.md",
