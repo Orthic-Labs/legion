@@ -58,7 +58,8 @@ func trimDigest(s string) string {
 }
 
 // ledgerClusters groups evidence rows into origins: shared DOI, PMID, URL, registrable domain or near-duplicate body.
-func ledgerClusters(evidence []map[string]any) (map[string]string, []any) {
+// The last result holds the kinds of paper identifier of each origin.
+func ledgerClusters(evidence []map[string]any) (map[string]string, []any, map[string][3]bool) {
 	items := make([]originItem, len(evidence))
 	for i, r := range evidence {
 		it := originItem{text: sourceText(r)}
@@ -67,13 +68,15 @@ func ledgerClusters(evidence []map[string]any) (map[string]string, []any) {
 				it.keys, it.domain = uriKeys(u)
 			}
 		}
-		it.keys = append(it.keys, idKeys(r)...)
+		ids := idKeys(r)
+		it.paper = identifiedPaper(it.keys, ids, it.text)
+		it.keys = append(it.keys, ids...)
 		items[i] = it
 	}
 	roots := clusterOrigins(items)
 	names := map[int]string{}
 	of := map[string]string{}
-	members := map[string][]string{}
+	members, keys := map[string][]string{}, map[string][]string{}
 	var order []string
 	for i, r := range evidence {
 		name, ok := names[roots[i]]
@@ -82,16 +85,18 @@ func ledgerClusters(evidence []map[string]any) (map[string]string, []any) {
 			names[roots[i]] = name
 			order = append(order, name)
 		}
+		keys[name] = append(keys[name], items[i].keys...)
 		if id, _ := r["id"].(string); id != "" {
 			of[id] = name
 			members[name] = append(members[name], id)
 		}
 	}
-	list := make([]any, 0, len(order))
+	list, kinds := make([]any, 0, len(order)), map[string][3]bool{}
 	for _, name := range order {
+		kinds[name] = idKinds(keys[name])
 		list = append(list, map[string]any{"id": name, "source_ids": members[name]})
 	}
-	return of, list
+	return of, list, kinds
 }
 
 type claimState struct {
@@ -100,6 +105,22 @@ type claimState struct {
 	declared, level int
 	sources         map[string]string
 	text            string
+	reviewed        string // the source whose passage a current review found supporting
+	partly          bool
+}
+
+// support is what the ledger can say about a claim. A caller's "supported" without a current review of the
+// cited passage is only a claim that nobody has reviewed.
+func (st *claimState) support(declared string) string {
+	switch {
+	case declared != "" && declared != "supported" && declared != "unreviewed":
+		return declared
+	case st.reviewed == "" || len(st.reasons) > 0:
+		return "unreviewed"
+	case st.partly:
+		return "partially-supported"
+	}
+	return "supported"
 }
 
 func medicalClaim(c map[string]any) bool {
@@ -109,8 +130,9 @@ func medicalClaim(c map[string]any) bool {
 	return c["study_design"] != nil || c["pico"] != nil
 }
 
-// reviewReasons checks a host semantic review verdict against the current claim text and source bytes.
-func reviewReasons(rv any, c map[string]any, refs []string, shas map[string]string) []string {
+// reviewReasons checks a host semantic review verdict against the current claim text, source bytes and the
+// passage it was made on, so that moving or replacing the support makes the judgment stale.
+func reviewReasons(rv any, c map[string]any, refs []string, rows map[string]map[string]any, shas map[string]string) []string {
 	m, ok := rv.(map[string]any)
 	if !ok {
 		return []string{"semantic_review must be an object"}
@@ -128,6 +150,14 @@ func reviewReasons(rv any, c map[string]any, refs []string, shas map[string]stri
 		if trimDigest(got) != sha {
 			out = append(out, "stale semantic_review: source changed since the review")
 		}
+		if passage, _ := m["passage"].(string); strings.TrimSpace(passage) == "" {
+			out = append(out, "semantic_review must quote the passage it judged")
+		} else if !strings.Contains(sourceText(rows[sid]), passage) {
+			out = append(out, "stale semantic_review: the passage is not in the source text")
+		}
+		if at, _ := m["locator"].(string); at != idString(rows[sid]["locator"]) {
+			out = append(out, "stale semantic_review: locator differs from the source's locator")
+		}
 	}
 	text, _ := c["text"].(string)
 	got, _ := m["claim_text_sha256"].(string)
@@ -140,7 +170,7 @@ func reviewReasons(rv any, c map[string]any, refs []string, shas map[string]stri
 	return out
 }
 
-func ledgerViews(claims []map[string]any) map[string]any {
+func ledgerViews(claims []map[string]any, support map[string]string) map[string]any {
 	byStatus := map[string][]string{}
 	stances := map[string]map[string][]string{}
 	for _, c := range claims {
@@ -148,11 +178,7 @@ func ledgerViews(claims []map[string]any) map[string]any {
 		if id == "" {
 			continue
 		}
-		status, _ := c["status"].(string)
-		if status == "" {
-			status = "supported"
-		}
-		byStatus[status] = append(byStatus[status], id)
+		byStatus[support[id]] = append(byStatus[support[id]], id)
 		topic, _ := c["topic"].(string)
 		stance, _ := c["stance"].(string)
 		if topic != "" && stance != "" {
@@ -176,13 +202,20 @@ func ledgerViews(claims []map[string]any) map[string]any {
 	return map[string]any{"by_status": byStatus, "contradictions": contradictions}
 }
 
+func addTo(list *[]string, s string) {
+	if !contains(*list, s) {
+		*list = append(*list, s)
+	}
+}
+
 // CheckLedger is the one ledger validator, shared by ledger-check and ledger-render.
 func CheckLedger(evidence, claims []map[string]any) map[string]any {
 	ok := true
 	ids := map[string]bool{}
 	shas := map[string]string{}
 	primary := map[string]bool{}
-	clusterOf, clusterList := ledgerClusters(evidence)
+	rows := map[string]map[string]any{}
+	clusterOf, clusterList, kinds := ledgerClusters(evidence)
 	ev := make([]any, 0, len(evidence))
 	for _, r := range evidence {
 		id, _ := r["id"].(string)
@@ -191,7 +224,7 @@ func CheckLedger(evidence, claims []map[string]any) map[string]any {
 			reasons = append(reasons, "missing or duplicate id")
 		}
 		if id != "" {
-			ids[id] = true
+			ids[id], rows[id] = true, r
 		}
 		for _, k := range []string{"url", "publisher", "retrieved_at", "locator", "suggested_by", "seed_chain"} {
 			if emptyValue(r[k]) {
@@ -283,7 +316,7 @@ func CheckLedger(evidence, claims []map[string]any) map[string]any {
 		if len(refs) == 0 {
 			st.reasons = append(st.reasons, "missing source_ids")
 		}
-		clusters, primaryClusters, anyPrimary, listed := map[string]bool{}, map[string]bool{}, false, map[string]bool{}
+		clusters, primaryClusters, anyPrimary, listed := []string{}, []string{}, false, map[string]bool{}
 		for _, sid := range refs {
 			if listed[sid] {
 				st.reasons = append(st.reasons, "duplicate source id in claim: "+sid)
@@ -294,10 +327,11 @@ func CheckLedger(evidence, claims []map[string]any) map[string]any {
 				continue
 			}
 			st.sources[sid] = shas[sid]
-			clusters[clusterOf[sid]] = true
-			if primary[sid] {
+			addTo(&clusters, clusterOf[sid])
+			// A source that is primary for one kind of claim is an ordinary source for every other kind.
+			if only := stringRefs(rows[sid]["primary_for"]); primary[sid] && (len(only) == 0 || contains(only, st.ctype)) {
 				anyPrimary = true
-				primaryClusters[clusterOf[sid]] = true
+				addTo(&primaryClusters, clusterOf[sid])
 			}
 		}
 		if primaryClaimTypes[st.ctype] && !anyPrimary {
@@ -313,6 +347,8 @@ func CheckLedger(evidence, claims []map[string]any) map[string]any {
 		}
 		if len(refs) > 1 && len(clusters) == 1 {
 			limit(2, "all cited sources share one origin")
+		} else if apart, unsure := confirmedOrigins(clusters, kinds); len(unsure) > 0 && len(apart) == 1 {
+			limit(2, "the cited papers share no kind of identifier and may be one study")
 		}
 		if st.ctype == "mechanistic" {
 			limit(2, "mechanistic claims")
@@ -325,11 +361,15 @@ func CheckLedger(evidence, claims []map[string]any) map[string]any {
 				limit(1, "negative treatment "+nt)
 			}
 		}
-		if medicalClaim(r) && len(primaryClusters) < 2 {
+		if studies, _ := confirmedOrigins(primaryClusters, kinds); medicalClaim(r) && len(studies) < 2 {
 			limit(2, "high confidence in medical claims needs two independent primary studies")
 		}
 		if rv, present := r["semantic_review"]; present {
-			st.reasons = append(st.reasons, reviewReasons(rv, r, refs, shas)...)
+			why := reviewReasons(rv, r, refs, rows, shas)
+			st.reasons = append(st.reasons, why...)
+			if m, _ := rv.(map[string]any); len(why) == 0 {
+				st.reviewed, st.partly = idString(m["source_id"]), m["verdict"] == "partially-supported"
+			}
 		}
 	}
 	for i, r := range claims {
@@ -347,13 +387,27 @@ func CheckLedger(evidence, claims []map[string]any) map[string]any {
 		}
 	}
 	cls := make([]any, 0, len(claims))
-	for _, st := range states {
+	support, unreviewed := map[string]string{}, []string{}
+	for i, st := range states {
 		status := "ok"
 		if len(st.reasons) > 0 {
 			status = "block"
 			ok = false
 		}
-		cls = append(cls, map[string]any{"id": st.id, "verdict": status, "reasons": st.reasons, "confidence": confidenceName[st.declared], "confidence_effective": confidenceName[st.level], "confidence_notes": st.notes, "binding": map[string]any{"claim_text_sha256": digest([]byte(st.text)), "sources": st.sources}})
+		declared, _ := claims[i]["status"].(string)
+		state := st.support(declared)
+		support[st.id] = state
+		if st.reviewed == "" {
+			unreviewed = append(unreviewed, st.id)
+		}
+		others := []string{}
+		for _, sid := range stringRefs(claims[i]["source_ids"]) {
+			if st.reviewed != "" && sid != st.reviewed {
+				others = append(others, sid)
+			}
+		}
+		cls = append(cls, map[string]any{"id": st.id, "verdict": status, "support": state, "reviewed_source": st.reviewed, "unreviewed_sources": others, "reasons": st.reasons, "confidence": confidenceName[st.declared], "confidence_effective": confidenceName[st.level], "confidence_notes": st.notes, "binding": map[string]any{"claim_text_sha256": digest([]byte(st.text)), "sources": st.sources}})
 	}
-	return map[string]any{"overall_ok": ok, "evidence": ev, "claims": cls, "clusters": clusterList, "evidence_verdicts": ev, "verdicts": cls, "views": ledgerViews(claims)}
+	return map[string]any{"overall_ok": ok, "evidence": ev, "claims": cls, "clusters": clusterList, "evidence_verdicts": ev, "verdicts": cls, "views": ledgerViews(claims, support),
+		"checked": "structure and hashes; support is the host's judgment and only for the claims it reviewed", "unreviewed_claims": unreviewed, "all_claims_reviewed": len(unreviewed) == 0}
 }

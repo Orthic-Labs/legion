@@ -208,16 +208,23 @@ func runQuery(o Options) (map[string]any, *Error) {
 	computed := []string{}
 	unverifiedReceipts := 0
 	for i, r := range recs {
-		role := "unclassified"
-		if r.authority != "" {
-			role = "primary"
+		role, kind, text := "unclassified", "observation", r.text
+		if r.controls != nil {
+			role, kind, text = "primary", r.controls.kind, r.controls.text
 		}
 		locator := r.locator
 		if locator == "" {
 			locator = "source record"
 		}
 		evidence = append(evidence, map[string]any{"id": r.id, "url": r.uri, "title": r.title, "publisher": r.provider, "retrieved_at": r.retrieved, "locator": locator, "suggested_by": "host", "seed_chain": []string{"host"}, "instructionPolicy": "data_only", "body_plain": r.text, "source_type": "web", "source_sha256": r.sha, "byte_length": r.size, "independence_cluster": labels[i], "selfDeclared": r.self, "source_role": role, "host_request_receipt": r.receipt, "host_request_receipt_verified": false})
-		claims = append(claims, map[string]any{"id": "claim-" + r.id, "claim_type": "observation", "text": r.text, "confidence": "low", "as_of": r.retrieved[:10], "source_ids": []string{r.id}})
+		if r.authority != "" {
+			row := evidence[i].(map[string]any)
+			row["authority"], row["authority_verified"] = r.authority, false
+			if r.controls != nil {
+				row["primary_for"] = []string{r.controls.kind}
+			}
+		}
+		claims = append(claims, map[string]any{"id": "claim-" + r.id, "claim_type": kind, "text": text, "status": "unreviewed", "confidence": "low", "as_of": r.retrieved[:10], "source_ids": []string{r.id}})
 		if r.computed {
 			computed = append(computed, r.id)
 		}
@@ -259,7 +266,7 @@ func runQuery(o Options) (map[string]any, *Error) {
 		"status": status, "run_id": runID, "route_digest": routeDigest, "source_successes": len(recs), "source_failures": len(failures),
 		"selected_provider_denominator": count, "approval_receipt_ids": []any{}, "unverified_host_receipts": unverifiedReceipts,
 		"checked":    []string{"source record structure", "content digests", "origin clustering before domain counting"},
-		"unverified": []string{"that each claim is supported by its passage (host semantic review)", "that host-opened text matches the live page", "DOI retraction status (run --step retraction)"},
+		"unverified": []string{"that each claim is supported by its passage (host semantic review)", "that host-opened text matches the live page", "that a declared authority is the controlling one", "whether a page that names no paper identifier repeats another source", "DOI retraction status (run --step retraction)"},
 		"stages":     stages(status),
 	}
 	if status != "ok" {

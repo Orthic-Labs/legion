@@ -30,7 +30,7 @@ func threeRecords(t *testing.T, dir string) []string {
 	t.Helper()
 	return []string{
 		recordFile(t, dir, "a", "https://www.nhs.uk/conditions/hypertension/", textNHS, nil),
-		recordFile(t, dir, "b", "https://pmc.ncbi.nlm.nih.gov/articles/PMC1111111/", textPMC, nil),
+		recordFile(t, dir, "b", "https://pmc.ncbi.nlm.nih.gov/articles/PMC1111111/", textPMC, map[string]any{"metadata": map[string]any{"pmid": "11111112"}}),
 		recordFile(t, dir, "c", "https://europepmc.org/article/MED/22222222", textEPMC, nil),
 	}
 }
@@ -268,19 +268,60 @@ func TestDigestIsComputedOnlyWhenBothAreOmitted(t *testing.T) {
 	}
 }
 
-func TestSingleAuthorityNeedsOneOrigin(t *testing.T) {
+func TestAnAuthoritySettlesOnlyTheClaimItIsBoundTo(t *testing.T) {
 	dir := t.TempDir()
-	statute := recordFile(t, dir, "s", "https://www.legislation.gov.uk/ukpga/1998/42/section/3", "So far as it is possible to do so, primary legislation must be read and given effect in a way which is compatible with the Convention rights.", map[string]any{"metadata": map[string]any{"authority": "statute"}})
+	const law = "So far as it is possible to do so, primary legislation must be read and given effect in a way which is compatible with the Convention rights."
+	page := func(id, uri, text, authority string, controls map[string]any) string {
+		meta := map[string]any{"authority": authority}
+		if controls != nil {
+			meta["controls"] = controls
+		}
+		return recordFile(t, dir, id, uri, text, map[string]any{"metadata": meta})
+	}
+	const act = "https://www.legislation.gov.uk/ukpga/1998/42/section/3"
+	statute := page("s", act, law, "statute", map[string]any{"claim_type": "legal", "text": "primary legislation must be read and given effect"})
 	code, v := runCLI(t, "--query", "q", "--source-record", statute)
 	if code != 0 || v["status"] != "ok" || v["requiredIndependentProviders"] != float64(1) || v["requiredBasis"] != "single-authority" {
-		t.Fatalf("one official statute must be enough by itself: exit %d %v", code, v)
+		t.Fatalf("one statute is enough for what it says: exit %d %v", code, v)
+	}
+	claim, ev := v["claims"].([]any)[0], v["evidence"].([]any)[0]
+	if dig(claim, "claim_type") != "legal" || dig(claim, "text") != "primary legislation must be read and given effect" || dig(ev, "source_role") != "primary" || dig(ev, "authority_verified") != false {
+		t.Fatalf("the claim must be the bound one and the label must stay unverified: %v %v", claim, ev)
 	}
 	code, v = runCLI(t, "--query", "q", "--min-independent-providers", "2", "--source-record", statute)
 	if code != 2 || v["status"] != "unproven" {
 		t.Fatalf("an explicit requirement overrides the authority default: exit %d %v", code, v["status"])
 	}
+	bare := page("bare", act, law, "statute", nil)
+	code, v = runCLI(t, "--query", "q", "--source-record", bare)
+	if code != 2 || v["requiredIndependentProviders"] != float64(2) || dig(v["evidence"].([]any)[0], "source_role") != "unclassified" {
+		t.Fatalf("a label without a claim keeps the ordinary floor: exit %d %v", code, v)
+	}
+	local := recordFile(t, dir, "local", "https://www.legislation.gov.uk/notes", textNHS, nil)
+	if code, v = runCLI(t, "--query", "q", "--source-record", statute, "--source-record", local); code != 2 || v["requiredIndependentProviders"] != float64(2) {
+		t.Fatalf("a bound statute must not lower the floor for a record beside it: exit %d %v", code, v)
+	}
+	const price = "The plan costs 20 dollars a month. Customers who switch lose 5 kg in a year."
+	for name, bad := range map[string]string{
+		"causal claim":     page("p1", "https://vendor.example.com/pricing", price, "vendor-official", map[string]any{"claim_type": "causal", "text": "Customers who switch lose 5 kg in a year."}),
+		"not in the text":  page("p2", "https://vendor.example.com/pricing", price, "vendor-official", map[string]any{"claim_type": "price", "text": "The plan costs 10 dollars a month."}),
+		"no such power":    page("p3", "https://vendor.example.com/pricing", price, "publisher-of-record", map[string]any{"claim_type": "price", "text": "The plan costs 20 dollars a month."}),
+		"no authority set": recordFile(t, dir, "p4", "https://vendor.example.com/pricing", price, map[string]any{"metadata": map[string]any{"controls": map[string]any{"claim_type": "price", "text": "The plan costs 20 dollars a month."}}}),
+	} {
+		if code, v = runCLI(t, "--query", "q", "--source-record", bad); code != 2 || len(v["failures"].([]any)) != 1 {
+			t.Errorf("%s: the binding must be refused: exit %d %v", name, code, v)
+		}
+	}
+	good := page("p5", "https://vendor.example.com/pricing", price, "vendor-official", map[string]any{"claim_type": "price", "text": "The plan costs 20 dollars a month."})
+	if code, _ = runCLI(t, "--query", "q", "--source-record", good); code != 0 {
+		t.Errorf("positive control: a vendor page settles its own price, exit %d", code)
+	}
+}
+
+func TestQuickAssuranceNeedsOneOrigin(t *testing.T) {
+	dir := t.TempDir()
 	blog := recordFile(t, dir, "b", "https://www.example.org/blog", textNHS, nil)
-	code, v = runCLI(t, "--query", "q", "--source-record", blog)
+	code, v := runCLI(t, "--query", "q", "--source-record", blog)
 	if code != 2 || v["status"] != "unproven" || v["requiredIndependentProviders"] != float64(2) {
 		t.Fatalf("control: one ordinary page must stay unproven: exit %d %v", code, v["status"])
 	}

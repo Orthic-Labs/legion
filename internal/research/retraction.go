@@ -131,14 +131,24 @@ func readAnswer(provider, doi string, m map[string]any) (bool, string) {
 	if !ok || normDOI(idString(msg["DOI"])) != doi {
 		return false, mismatch
 	}
-	updates, _ := msg["updated-by"].([]any)
+	const malformed = "the answer's updated-by list is malformed"
+	raw, present := msg["updated-by"]
+	updates, isList := raw.([]any)
+	if present && !isList {
+		return false, malformed
+	}
+	unreadable := false
 	for _, u := range updates {
-		if um, isMap := u.(map[string]any); isMap {
-			switch strings.ToLower(idString(um["type"])) {
-			case "retraction", "withdrawal", "removal":
-				return true, ""
-			}
+		um, _ := u.(map[string]any)
+		switch kind := strings.ToLower(idString(um["type"])); kind {
+		case "retraction", "withdrawal", "removal":
+			return true, ""
+		case "":
+			unreadable = true
 		}
+	}
+	if unreadable {
+		return false, malformed
 	}
 	return false, ""
 }
@@ -189,7 +199,8 @@ func fetchProvider(ctx context.Context, client *http.Client, host, doi string) p
 	return ans
 }
 
-// liveRow asks both providers; one valid answer settles the row, and no valid answer leaves it unknown.
+// liveRow asks both providers. One of them can establish a retraction, but only both together can say that no
+// notice was found; with one missing the row is partial and says who answered.
 func liveRow(ctx context.Context, client *http.Client, doi string, row map[string]any) {
 	var answers []providerAnswer
 	for _, host := range retractionHosts {
@@ -214,15 +225,35 @@ func liveRow(ctx context.Context, client *http.Client, doi string, row map[strin
 		}
 		provenance = append(provenance, p)
 	}
-	row["provenance"] = map[string]any{"kind": "live", "providers": provenance}
-	if len(answered) == 0 {
+	at := time.Now().UTC().Format(time.RFC3339)
+	row["provenance"] = map[string]any{"kind": "live", "checked_at": at, "providers": provenance}
+	none := "no notice found at " + strings.Join(answered, " and ") + " at " + at
+	switch {
+	case len(answered) == 0:
 		row["status"], row["retracted"], row["errors"] = "unknown", nil, errs
-		return
+	case retracted:
+		row["status"], row["retracted"], row["sources"], row["scope"] = "verified", true, answered, "retraction notice recorded"
+		if len(errs) > 0 {
+			row["warnings"] = errs
+		}
+	case len(errs) > 0:
+		row["status"], row["retracted"], row["sources"] = "partial", nil, answered
+		row["scope"], row["errors"] = none, append([]string{none}, errs...)
+	default:
+		row["status"], row["retracted"], row["sources"], row["scope"] = "verified", false, answered, none
 	}
-	row["status"], row["retracted"], row["sources"] = "verified", retracted, answered
-	if len(errs) > 0 {
-		row["warnings"] = errs
+}
+
+// settled is false for every row that does not answer the question, a prepared negative answer included:
+// a fixture stands in for a provider in a test and never clears a live check.
+func settled(row map[string]any) bool {
+	switch row["status"] {
+	case "verified":
+		return true
+	case "fixture":
+		return row["retracted"] == true
 	}
+	return false
 }
 
 func runRetraction(o Options) (map[string]any, *Error) {
@@ -333,8 +364,11 @@ func runRetraction(o Options) (map[string]any, *Error) {
 						}
 						row["doi"] = doi
 						row["retracted"] = retracted
-						row["status"] = "verified"
+						row["status"] = "fixture"
 						row["sources"] = []string{"fixture"}
+						if retracted != true {
+							unknown++
+						}
 						h := sha256.Sum256(mustJSON(v))
 						row["provenance"] = map[string]any{"kind": "fixture", "provider": "caller-supplied", "payload_sha256": hex.EncodeToString(h[:])}
 					}
@@ -345,7 +379,7 @@ func runRetraction(o Options) (map[string]any, *Error) {
 				client = liveClient(o.transport)
 			}
 			liveRow(sweep, client, doi, row)
-			if row["status"] == "unknown" {
+			if !settled(row) {
 				unknown++
 			}
 		} else {
@@ -356,7 +390,7 @@ func runRetraction(o Options) (map[string]any, *Error) {
 		}
 		retracted, _ := row["retracted"].(bool)
 		dis := ds[doi]
-		block := (retracted && !dis) || (!o.AllowUnknown && row["status"] == "unknown") || row["status"] == "invalid"
+		block := (retracted && !dis) || (!o.AllowUnknown && !settled(row)) || row["status"] == "invalid"
 		row["disclosed"] = dis
 		row["block"] = block
 		if block {
@@ -370,8 +404,11 @@ func runRetraction(o Options) (map[string]any, *Error) {
 	if unknown > 0 && !o.AllowUnknown {
 		status = "unavailable"
 		result["reason"] = "unavailable:network-step-not-run"
-		if mode == "live" {
+		switch mode {
+		case "live":
 			result["reason"] = "unavailable:live-lookup-incomplete"
+		case "fixture-offline":
+			result["reason"] = "unavailable:fixture-is-not-a-live-check"
 		}
 		code = &Error{2, "retraction verification unavailable"}
 	} else if invalid > 0 || blocked {

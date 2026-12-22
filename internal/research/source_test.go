@@ -126,8 +126,45 @@ func TestLedgerClustersTheSamePaper(t *testing.T) {
 	b["url"] = "https://europepmc.org/article/MED/66666666"
 	c := goodEvidence("c", textNHS)
 	c["url"] = "https://www.nhs.uk/conditions/other/"
-	of, list := ledgerClusters([]map[string]any{a, b, c})
+	of, list, _ := ledgerClusters([]map[string]any{a, b, c})
 	if of["a"] != of["b"] || of["a"] == of["c"] || len(list) != 2 {
 		t.Fatalf("clusters = %v %v", of, list)
+	}
+}
+
+func TestPapersOfOnePublisherStayApart(t *testing.T) {
+	dir := t.TempDir()
+	one := recordFile(t, dir, "one", "https://www.nejm.org/doi/full/10.1056/example1", textPMC, nil)
+	two := recordFile(t, dir, "two", "https://www.nejm.org/doi/10.1056/example2", textEPMC, nil)
+	if _, v := runCLI(t, "--query", "q", "--source-record", one, "--source-record", two); v["independentProviders"] != float64(2) {
+		t.Fatalf("two papers of one journal are two studies: %v", v["independence"])
+	}
+	page := recordFile(t, dir, "page", "https://www.nejm.org/about", textNHS, nil)
+	if _, v := runCLI(t, "--query", "q", "--source-record", one, "--source-record", page); v["independentProviders"] != float64(1) {
+		t.Fatalf("a page that names no paper adds nothing beside one from its publisher: %v", v["independence"])
+	}
+	label := func(id, doi string) string {
+		return recordFile(t, dir, id, "https://blog.example.org/"+id, map[string]string{"x": textPMC, "y": textEPMC}[id], map[string]any{"metadata": map[string]any{"doi": doi}})
+	}
+	if _, v := runCLI(t, "--query", "q", "--source-record", label("x", "10.1000/x"), "--source-record", label("y", "10.1000/y")); v["independentProviders"] != float64(1) {
+		t.Fatalf("a DOI that only the caller supplied must not split one site: %v", v["independence"])
+	}
+}
+
+func TestPapersWithoutASharedKindOfIdentifierAreNotConfirmedApart(t *testing.T) {
+	dir := t.TempDir()
+	pubmed := func(meta map[string]any) string {
+		return recordFile(t, dir, "p", "https://pubmed.ncbi.nlm.nih.gov/77777777/", textPMC, meta)
+	}
+	journal := recordFile(t, dir, "j", "https://www.thelancet.com/doi/10.1016/example7", textEPMC, nil)
+	code, v := runCLI(t, "--query", "q", "--source-record", pubmed(nil), "--source-record", journal)
+	if unresolved, _ := dig(v, "independence", "unresolvedKeys").([]any); code != 2 || v["independentProviders"] != float64(1) || len(unresolved) != 1 {
+		t.Fatalf("a PMID and a DOI may be one study: exit %d %v", code, v["independence"])
+	}
+	for doi, want := range map[string]float64{"10.1016/example7": 1, "10.1016/other8": 2} {
+		_, v = runCLI(t, "--query", "q", "--source-record", pubmed(map[string]any{"metadata": map[string]any{"doi": doi}}), "--source-record", journal)
+		if v["independentProviders"] != want {
+			t.Errorf("with DOI %s the pair is resolved: got %v, want %v", doi, v["independentProviders"], want)
+		}
 	}
 }

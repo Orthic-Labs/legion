@@ -125,7 +125,37 @@ func TestCrossrefAloneCanReportARetraction(t *testing.T) {
 	res, _ := retractionRun(t, ft, "10.1000/abc\n", nil)
 	row := firstRow(t, res)
 	if row["status"] != "verified" || row["retracted"] != true || row["warnings"] == nil {
-		t.Fatalf("one valid answer settles the row and the outage is kept as a warning: %v", row)
+		t.Fatalf("one provider can establish a retraction and the outage is kept as a warning: %v", row)
+	}
+}
+
+func TestOneMissingProviderLeavesANegativePartial(t *testing.T) {
+	ok := func() (*http.Response, error) { return reply(200, `{"message":{"DOI":"10.1000/abc"}}`) }
+	down := func() (*http.Response, error) { return nil, errors.New("openalex down") }
+	res, err := retractionRun(t, providers(down, ok), "10.1000/abc\n", nil)
+	row := firstRow(t, res)
+	scope, _ := row["scope"].(string)
+	if err == nil || res["status"] != "unavailable" || row["status"] != "partial" || row["retracted"] != nil || row["block"] != true || !strings.HasPrefix(scope, "no notice found at crossref at 2") {
+		t.Fatalf("one negative answer is not a clear: %v %v", res["status"], row)
+	}
+	flag := func() (*http.Response, error) {
+		return reply(200, `{"doi":"https://doi.org/10.1000/abc","is_retracted":false}`)
+	}
+	for _, list := range []string{`"retraction"`, `["retraction"]`, `[{"label":"Retraction"}]`} {
+		bad := func() (*http.Response, error) {
+			return reply(200, `{"message":{"DOI":"10.1000/abc","updated-by":`+list+`}}`)
+		}
+		res, _ = retractionRun(t, providers(flag, bad), "10.1000/abc\n", nil)
+		if row = firstRow(t, res); row["status"] != "partial" || row["retracted"] != nil {
+			t.Errorf("malformed updated-by %s must not count as a negative: %v", list, row)
+		}
+	}
+	corrected := func() (*http.Response, error) {
+		return reply(200, `{"message":{"DOI":"10.1000/abc","updated-by":[{"type":"correction"}]}}`)
+	}
+	res, err = retractionRun(t, providers(flag, corrected), "10.1000/abc\n", nil)
+	if row = firstRow(t, res); err != nil || row["status"] != "verified" || row["retracted"] != false || row["scope"] == nil {
+		t.Errorf("positive control: a correction is not a retraction and both providers answered: %v %v", row, err)
 	}
 }
 
@@ -238,9 +268,15 @@ func TestFixtureRunsNeverUseTheNetwork(t *testing.T) {
 	fixture := writeTemp(t, t.TempDir(), "f.json", `{"10.1000/abc":{"retracted":false}}`)
 	for _, offline := range []bool{false, true} {
 		res, err := retractionRun(t, ft, "10.1000/abc\n", func(o *Options) { o.RetractionFixture, o.Offline = fixture, offline })
-		if err != nil || res["status"] != "ok" || dig(res, "result", "fetch_mode") != "fixture-offline" || firstRow(t, res)["status"] != "verified" {
-			t.Fatalf("offline=%v: fixture answer must verify: %v %v", offline, res, err)
+		row := firstRow(t, res)
+		if err == nil || res["status"] != "unavailable" || dig(res, "result", "fetch_mode") != "fixture-offline" || row["status"] != "fixture" || row["retracted"] != false || row["block"] != true {
+			t.Fatalf("offline=%v: a prepared negative answer must not clear a DOI: %v %v", offline, res, err)
 		}
+	}
+	positive := writeTemp(t, t.TempDir(), "p.json", `{"10.1000/abc":{"retracted":true}}`)
+	res, _ := retractionRun(t, ft, "10.1000/abc\n", func(o *Options) { o.RetractionFixture = positive })
+	if res["status"] != "failed" || firstRow(t, res)["retracted"] != true {
+		t.Fatalf("a prepared retraction still blocks: %v", res)
 	}
 	res, err := retractionRun(t, ft, "10.1000/zzz\n", func(o *Options) { o.RetractionFixture = fixture })
 	if err == nil || res["status"] != "unavailable" || firstRow(t, res)["status"] != "unknown" {

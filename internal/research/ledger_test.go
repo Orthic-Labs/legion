@@ -124,7 +124,7 @@ func TestConfidenceCeilings(t *testing.T) {
 func TestSemanticReviewIsBoundToClaimAndSourceHashes(t *testing.T) {
 	e, c := goodEvidence("e1", textNHS), goodClaim("c1", "e1")
 	review := func() map[string]any {
-		return map[string]any{"verdict": "supported", "source_id": "e1", "source_sha256": digest([]byte(textNHS)), "claim_text_sha256": digest([]byte(c["text"].(string)))}
+		return map[string]any{"verdict": "supported", "source_id": "e1", "passage": "advised to reduce salt intake", "locator": "section 1", "source_sha256": digest([]byte(textNHS)), "claim_text_sha256": digest([]byte(c["text"].(string)))}
 	}
 	c["semantic_review"] = review()
 	if r := CheckLedger([]map[string]any{e}, []map[string]any{c}); r["overall_ok"] != true {
@@ -147,6 +147,86 @@ func TestSemanticReviewIsBoundToClaimAndSourceHashes(t *testing.T) {
 	c["semantic_review"] = bad
 	if r = CheckLedger([]map[string]any{e}, []map[string]any{c}); r["overall_ok"] != false {
 		t.Fatalf("a contradicting verdict must block: %v", r)
+	}
+}
+
+func supportOf(t *testing.T, r map[string]any, id string) string {
+	t.Helper()
+	for _, v := range r["verdicts"].([]any) {
+		if m := v.(map[string]any); m["id"] == id {
+			return m["support"].(string)
+		}
+	}
+	t.Fatalf("no verdict for %s", id)
+	return ""
+}
+
+func TestAClaimNobodyReviewedIsNeverSupported(t *testing.T) {
+	review := map[string]any{"verdict": "supported", "source_id": "e1", "source_sha256": digest([]byte(textNHS)), "passage": "advised to reduce salt intake", "locator": "section 1"}
+	ledger := func(mutate func(e, c, rv map[string]any)) (map[string]any, []map[string]any, []map[string]any) {
+		e, c, rv := goodEvidence("e1", textNHS), goodClaim("c1", "e1", "e2"), map[string]any{}
+		for k, v := range review {
+			rv[k] = v
+		}
+		rv["claim_text_sha256"] = digest([]byte(c["text"].(string)))
+		c["semantic_review"] = rv
+		if mutate != nil {
+			mutate(e, c, rv)
+		}
+		evidence, claims := []map[string]any{e, goodEvidence("e2", textPMC)}, []map[string]any{c}
+		return CheckLedger(evidence, claims), evidence, claims
+	}
+	for name, status := range map[string]any{"absent": nil, "declared": "supported", "unreviewed": "unreviewed"} {
+		r, evidence, claims := ledger(func(_, c, _ map[string]any) {
+			delete(c, "semantic_review")
+			if c["status"] = status; status == nil {
+				delete(c, "status")
+			}
+		})
+		if r["overall_ok"] != true || supportOf(t, r, "c1") != "unreviewed" || r["all_claims_reviewed"] != false {
+			t.Errorf("%s: %v", name, r["verdicts"])
+		}
+		if by := dig(r, "views", "by_status").(map[string][]string); len(by["supported"]) != 0 || len(by["unreviewed"]) != 1 {
+			t.Errorf("%s: views %v", name, by)
+		}
+		brief, err := renderLedger(evidence, claims, "Brief")
+		if err != nil || strings.Contains(brief, "[status: supported]") || !strings.Contains(brief, "[status: unreviewed]") || !strings.Contains(brief, "_Not reviewed against the cited passage: c1._") {
+			t.Errorf("%s: %v\n%s", name, err, brief)
+		}
+	}
+	r, evidence, claims := ledger(nil)
+	if supportOf(t, r, "c1") != "supported" || r["all_claims_reviewed"] != true || !strings.Contains(string(mustJSON(r["verdicts"])), `"unreviewed_sources":["e2"]`) {
+		t.Fatalf("positive control: a current review supports the claim and names the source it did not judge: %v", r["verdicts"])
+	}
+	if brief, err := renderLedger(evidence, claims, "Brief"); err != nil || !strings.Contains(brief, "[status: supported]") {
+		t.Errorf("%v\n%s", err, brief)
+	}
+	if r, _, _ = ledger(func(_, _, rv map[string]any) { rv["verdict"] = "partially-supported" }); supportOf(t, r, "c1") != "partially-supported" {
+		t.Errorf("a partial verdict must stay partial: %v", r["verdicts"])
+	}
+	for name, mutate := range map[string]func(e, c, rv map[string]any){
+		"no passage":       func(_, _, rv map[string]any) { delete(rv, "passage") },
+		"other passage":    func(_, _, rv map[string]any) { rv["passage"] = "advised to eat more salt" },
+		"passage moved":    func(e, _, _ map[string]any) { e["locator"] = "section 9" },
+		"passage replaced": func(e, _, _ map[string]any) { e["body_plain"] = textEPMC },
+		"other source":     func(_, c, _ map[string]any) { c["source_ids"] = []any{"e2"} },
+		"claim changed":    func(_, c, _ map[string]any) { c["text"] = "The page reports something else." },
+	} {
+		if r, _, _ := ledger(mutate); r["overall_ok"] != false || supportOf(t, r, "c1") != "unreviewed" {
+			t.Errorf("%s: the judgment must fall: %v", name, r["verdicts"])
+		}
+	}
+}
+
+func TestAPrimarySourceForOneKindOfClaimIsOrdinaryForOthers(t *testing.T) {
+	e := goodEvidence("e1", textNHS)
+	e["source_role"], e["primary_for"] = "primary", []any{"price"}
+	for kind, want := range map[string]bool{"price": true, "benchmark": false} {
+		c := goodClaim("c1", "e1")
+		c["claim_type"] = kind
+		if r := CheckLedger([]map[string]any{e}, []map[string]any{c}); r["overall_ok"] != want {
+			t.Errorf("%s: %v", kind, r["verdicts"])
+		}
 	}
 }
 

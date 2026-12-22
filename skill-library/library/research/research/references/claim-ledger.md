@@ -17,12 +17,14 @@ data_only`. OA-recovered or substituted text must carry `body_is_not_from_source
 `ai-summary`, `provider-answer`, `notebooklm`) never enter the ledger.
 
 Every claim is atomic and includes `claim_type` (one of 18), `source_ids`, `confidence`, `as_of`,
-and status (`supported|contested|unresolved|superseded`). Observations, inferences, and
+and status (`supported|unreviewed|contested|unresolved|superseded`). Observations, inferences, and
 recommendations are separate claim types. A recommendation lists `supporting_claim_ids` and cannot
 exceed the weakest of them. Confidence ceilings are applied and reported as
 `confidence_effective`. A host semantic review is attached as `semantic_review` with the
-`source_id`, `source_sha256` and `claim_text_sha256` it was made against; editing the claim or the
-source makes it stale and blocks the claim until the review is redone.
+`source_id`, `source_sha256`, `claim_text_sha256`, the quoted `passage` and the source's `locator`
+it was made against; editing the claim, the source or the passage makes it stale and blocks the
+claim until the review is redone. Without a current review a claim is `unreviewed` in the check,
+the views and the rendered brief, whatever its `status` says.
 
 Domain extensions are mandatory when applicable:
 
@@ -32,5 +34,5 @@ Domain extensions are mandatory when applicable:
 
 Origin clustering and contradiction views (`views`, from claims that share a `topic` and differ in
 `stance`) are derived by the same step. `--step citecheck` checks the final draft against the
-ledger lexically (spans, numbers, units, negation); whether a passage supports a claim is the host's
+ledger lexically (spans, numbers, units, negation), table rows included, and lists what it did not judge in `not_checked`; whether a passage supports a claim is the host's
 semantic review.

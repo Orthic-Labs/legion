@@ -33,7 +33,7 @@ func TestCitecheckBlocksUnknownDraftCitation(t *testing.T) {
 }
 
 func TestCitecheckAcceptsPlusEvidenceCitation(t *testing.T) {
-	result := citecheck("Supported [+e1]", []map[string]any{{"id": "e1"}})
+	result := citecheck("Supported [+e1]", []map[string]any{{"id": "e1", "body_plain": "Supported by the trial."}})
 	if result["ok"] != true {
 		t.Fatalf("plus evidence citation should resolve: %#v", result)
 	}

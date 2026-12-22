@@ -23,20 +23,35 @@ type srcRec struct {
 	computed, self                                                                    bool
 	keys                                                                              []string
 	domain                                                                            string
+	paper                                                                             bool
+	controls                                                                          *controlledClaim
 }
+
+// controlledClaim is the one documentary statement a controlling source settles by itself.
+type controlledClaim struct{ kind, text string }
 
 var (
 	recordKeys       = map[string]bool{"schema_version": true, "source_id": true, "kind": true, "provider": true, "uri": true, "title": true, "retrieved_at": true, "content_digest": true, "byte_length": true, "text": true, "metadata": true, "source_type": true, "evidence_status": true}
 	leadOnlyValues   = map[string]bool{"lead": true, "search-hit": true, "search-snippet": true, "ai-summary": true, "provider-answer": true, "notebooklm": true}
 	authorityClasses = []string{"statute", "regulator", "court", "official-guideline", "vendor-official", "publisher-of-record"}
-	fetchErrorRE     = regexp.MustCompile(`(?i)\b(403 forbidden|404 not found|access denied|just a moment|checking your browser|enable javascript and cookies|attention required|verify you are human|are you a robot|captcha|cf-chl|error 1020|too many requests)\b`)
-	schemeRE         = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
-	driveRE          = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
-	pubmedRE         = regexp.MustCompile(`^/(\d+)/?$`)
-	pmcRE            = regexp.MustCompile(`(?i)/articles/(PMC\d+)`)
-	epmcRE           = regexp.MustCompile(`(?i)^/(?:article|abstract)/(MED|PMC)/([A-Za-z0-9]+)`)
-	digitsRE         = regexp.MustCompile(`^\d+$`)
-	pmcidRE          = regexp.MustCompile(`^PMC\d+$`)
+	// authorityClaims lists what each class can settle alone. Everything else needs independent origins.
+	authorityClaims = map[string][]string{
+		"statute":            {"legal", "regulatory"},
+		"regulator":          {"legal", "regulatory", "guideline"},
+		"court":              {"legal", "case-law"},
+		"official-guideline": {"guideline"},
+		"vendor-official":    {"price", "feature"},
+	}
+	fetchErrorRE = regexp.MustCompile(`(?i)\b(403 forbidden|404 not found|access denied|just a moment|checking your browser|enable javascript and cookies|attention required|verify you are human|are you a robot|captcha|cf-chl|error 1020|too many requests)\b`)
+	schemeRE     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+	driveRE      = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
+	pubmedRE     = regexp.MustCompile(`^/(\d+)/?$`)
+	pmcRE        = regexp.MustCompile(`(?i)/articles/(PMC\d+)`)
+	epmcRE       = regexp.MustCompile(`(?i)^/(?:article|abstract)/(MED|PMC)/([A-Za-z0-9]+)`)
+	digitsRE     = regexp.MustCompile(`^\d+$`)
+	pmcidRE      = regexp.MustCompile(`^PMC\d+$`)
+	doiInPathRE  = regexp.MustCompile(`10\.\d{4,9}/[^/]+`)
+	doiPageRE    = regexp.MustCompile(`/(?:full|abstract|pdf|epdf|fulltext|html)$`)
 )
 
 func metaStr(meta map[string]any, k string) string {
@@ -131,14 +146,36 @@ func parseRecord(path string) (*srcRec, string) {
 	if u != nil {
 		r.keys, r.domain = uriKeys(u)
 	}
-	r.keys = append(r.keys, idKeys(meta)...)
+	ids := idKeys(meta)
+	r.paper = identifiedPaper(r.keys, ids, r.text)
+	r.keys = append(r.keys, ids...)
 	r.authority = strings.ToLower(metaStr(meta, "authority"))
 	if r.authority != "" && !contains(authorityClasses, r.authority) {
 		return nil, "invalid source record: metadata.authority " + r.authority + " is not a recognised authority class"
 	}
+	if v, present := meta["controls"]; present {
+		if r.controls, why = readControls(v, r.authority, r.text); why != "" {
+			return nil, "invalid source record: " + why
+		}
+	}
 	r.receipt = metaStr(meta, "request_receipt")
 	r.locator = metaStr(meta, "locator")
 	return r, ""
+}
+
+// readControls accepts only a documentary claim the class can settle, quoted from the opened text.
+func readControls(v any, authority, text string) (*controlledClaim, string) {
+	m, _ := v.(map[string]any)
+	c := &controlledClaim{kind: metaStr(m, "claim_type"), text: metaStr(m, "text")}
+	switch {
+	case authority == "":
+		return nil, "metadata.controls needs metadata.authority"
+	case !contains(authorityClaims[authority], c.kind):
+		return nil, "a " + authority + " source cannot settle a claim of type " + strconv.Quote(c.kind) + " by itself"
+	case c.text == "" || !strings.Contains(text, c.text):
+		return nil, "metadata.controls.text must be quoted from the record's text"
+	}
+	return c, ""
 }
 
 func looksLikeFetchError(text string) bool {
@@ -206,6 +243,41 @@ func pmcid(id string) string {
 	return ""
 }
 
+func isPaperKey(k string) bool {
+	return strings.HasPrefix(k, "doi:") || strings.HasPrefix(k, "pmid:") || strings.HasPrefix(k, "pmcid:")
+}
+
+// identifiedPaper is true when the page itself shows which paper it is: its URL names the identifier, or the
+// opened text does. An identifier that only the caller supplied can join two records but never separate them.
+func identifiedPaper(pageKeys, ids []string, text string) bool {
+	for _, k := range pageKeys {
+		if isPaperKey(k) {
+			return true
+		}
+	}
+	lower := strings.ToLower(text)
+	for _, k := range ids {
+		if _, id, _ := strings.Cut(k, ":"); !strings.HasPrefix(k, "pmid:") && strings.Contains(lower, strings.ToLower(id)) {
+			return true
+		}
+	}
+	return false
+}
+
+// pathDOI reads the DOI out of a publisher's page address. A path with more after the DOI is left alone,
+// because a wrong reading would split one paper into two.
+func pathDOI(path string) string {
+	at := doiInPathRE.FindStringIndex(path)
+	if at == nil {
+		return ""
+	}
+	rest := strings.TrimSuffix(doiPageRE.ReplaceAllString(strings.TrimRight(path[at[0]:], "/"), ""), ".pdf")
+	if d := normDOI(rest); strings.Count(d, "/") == 1 && validDOI(d) {
+		return d
+	}
+	return ""
+}
+
 // uriKeys returns the identity keys of a page and its registrable domain (eTLD+1).
 // A paper found through an index (doi.org, PubMed, PMC, Europe PMC) has no domain:
 // the index did not publish it, so two papers on PubMed are two origins.
@@ -241,7 +313,10 @@ func uriKeys(u *url.URL) ([]string, string) {
 		}
 	}
 	if len(keys) > pageKeys {
-		domain = ""
+		return keys, ""
+	}
+	if d := pathDOI(u.Path); d != "" {
+		keys = append(keys, "doi:"+d)
 	}
 	return keys, domain
 }
@@ -275,6 +350,7 @@ type originItem struct {
 	keys   []string
 	domain string
 	text   string
+	paper  bool
 }
 
 func words(s string) []string {
@@ -320,6 +396,7 @@ func nearDuplicate(a, b map[string]bool) bool {
 }
 
 // clusterOrigins merges items that share an identity key, a registrable domain or a near-duplicate body.
+// Two identified papers of one publisher stay apart; a page there that names no paper joins the first.
 // The label of each item is the lowest index in its cluster.
 func clusterOrigins(items []originItem) []int {
 	parent := make([]int, len(items))
@@ -343,15 +420,24 @@ func clusterOrigins(items []originItem) []int {
 	}
 	seen := map[string]int{}
 	for i, it := range items {
-		keys := append([]string{}, it.keys...)
-		if it.domain != "" {
-			keys = append(keys, "domain:"+it.domain)
-		}
-		for _, k := range keys {
+		for _, k := range it.keys {
 			if j, ok := seen[k]; ok {
 				join(i, j)
 			} else {
 				seen[k] = i
+			}
+		}
+	}
+	onDomain := map[string]int{}
+	for _, papers := range []bool{true, false} {
+		for i, it := range items {
+			if it.domain == "" || it.paper != papers {
+				continue
+			}
+			if j, ok := onDomain[it.domain]; !ok {
+				onDomain[it.domain] = i
+			} else if !papers {
+				join(i, j)
 			}
 		}
 	}
@@ -373,7 +459,46 @@ func clusterOrigins(items []originItem) []int {
 	return out
 }
 
-// requiredOrigins is 1 for quick assurance or a host-declared single controlling authority, else 2.
+// paperIDs are the kinds of identifier, in the order they name a paper.
+var paperIDs = []string{"doi:", "pmid:", "pmcid:"}
+
+// idKinds marks which kinds of paper identifier a cluster carries.
+func idKinds(keys []string) (kinds [3]bool) {
+	for i, prefix := range paperIDs {
+		for _, k := range keys {
+			kinds[i] = kinds[i] || strings.HasPrefix(k, prefix)
+		}
+	}
+	return kinds
+}
+
+// confirmedOrigins drops the papers that cannot be told apart. A paper known by its DOI and one known by its
+// PMID may be the same study, so only papers that carry the same kind of identifier count beside each other.
+func confirmedOrigins(names []string, kinds map[string][3]bool) (confirmed, unresolved []string) {
+	best, most := 0, 0
+	for i := range paperIDs {
+		n := 0
+		for _, name := range names {
+			if kinds[name][i] {
+				n++
+			}
+		}
+		if n > most {
+			best, most = i, n
+		}
+	}
+	for _, name := range names {
+		if kinds[name] == [3]bool{} || kinds[name][best] {
+			confirmed = append(confirmed, name)
+		} else {
+			unresolved = append(unresolved, name)
+		}
+	}
+	return confirmed, unresolved
+}
+
+// requiredOrigins is 1 for quick assurance, or when every accepted record is a declared authority bound to the
+// documentary claim it settles; else 2. One such record never lowers the floor for anything beside it.
 func requiredOrigins(o Options, route map[string]any, recs []*srcRec) (int, string) {
 	if o.MinIndependent > 0 {
 		return o.MinIndependent, "min-independent-providers"
@@ -382,18 +507,21 @@ func requiredOrigins(o Options, route map[string]any, recs []*srcRec) (int, stri
 		return 1, "quick-assurance"
 	}
 	for _, r := range recs {
-		if r.authority != "" && !r.self {
-			return 1, "single-authority"
+		if r.controls == nil || r.self {
+			return 2, "default"
 		}
 	}
-	return 2, "default"
+	if len(recs) == 0 {
+		return 2, "default"
+	}
+	return 1, "single-authority"
 }
 
 // assessOrigins clusters the accepted records into origins before counting domains.
 func assessOrigins(recs []*srcRec, allowSelf bool) (int, map[string]any, []string) {
 	items := make([]originItem, len(recs))
 	for i, r := range recs {
-		items[i] = originItem{keys: r.keys, domain: r.domain, text: r.text}
+		items[i] = originItem{keys: r.keys, domain: r.domain, text: r.text, paper: r.paper}
 		if r.self {
 			items[i].keys = append(append([]string{}, r.keys...), "self:"+r.id)
 		}
@@ -403,7 +531,7 @@ func assessOrigins(recs []*srcRec, allowSelf bool) (int, map[string]any, []strin
 	labels := make([]string, len(recs))
 	members := map[string][]string{}
 	var order []string
-	counted := map[string]bool{}
+	eligible := map[string]bool{}
 	repKeys := map[string][]string{}
 	for i, r := range recs {
 		name, ok := names[roots[i]]
@@ -415,20 +543,33 @@ func assessOrigins(recs []*srcRec, allowSelf bool) (int, map[string]any, []strin
 		labels[i] = name
 		members[name] = append(members[name], r.id)
 		if !r.self || allowSelf {
-			counted[name] = true
+			eligible[name] = true
 		}
 		repKeys[name] = append(repKeys[name], items[i].keys...)
 		if r.domain != "" {
 			repKeys[name] = append(repKeys[name], "domain:"+r.domain)
 		}
 	}
-	originKeys := []string{}
+	kinds := map[string][3]bool{}
+	var candidates []string
+	for _, name := range order {
+		kinds[name] = idKinds(repKeys[name])
+		if eligible[name] {
+			candidates = append(candidates, name)
+		}
+	}
+	confirmed, unresolved := confirmedOrigins(candidates, kinds)
+	originKeys, unresolvedKeys := []string{}, []string{}
 	clusters := []any{}
 	for _, name := range order {
-		clusters = append(clusters, map[string]any{"id": name, "source_ids": members[name], "counted": counted[name]})
-		if counted[name] {
+		counted := contains(confirmed, name)
+		clusters = append(clusters, map[string]any{"id": name, "source_ids": members[name], "counted": counted})
+		if counted {
 			originKeys = append(originKeys, representative(repKeys[name]))
 		}
+	}
+	for _, name := range unresolved {
+		unresolvedKeys = append(unresolvedKeys, representative(repKeys[name]))
 	}
 	identity, selfKeys := map[string]bool{}, []string{}
 	for _, r := range recs {
@@ -446,14 +587,18 @@ func assessOrigins(recs []*srcRec, allowSelf bool) (int, map[string]any, []strin
 	sort.Strings(idList)
 	sort.Strings(selfKeys)
 	sort.Strings(originKeys)
-	ind := map[string]any{"basis": "origin-cluster-then-registrable-domain", "originKeys": originKeys, "sourceIdentityKeys": idList, "selfDeclaredKeys": selfKeys, "selfDeclared": len(selfKeys) > 0, "allowSelfDeclared": allowSelf, "clusters": clusters}
+	sort.Strings(unresolvedKeys)
+	ind := map[string]any{"basis": "origin-cluster-then-registrable-domain", "originKeys": originKeys, "unresolvedKeys": unresolvedKeys, "sourceIdentityKeys": idList, "selfDeclaredKeys": selfKeys, "selfDeclared": len(selfKeys) > 0, "allowSelfDeclared": allowSelf, "clusters": clusters}
+	if len(unresolvedKeys) > 0 {
+		ind["unresolvedNote"] = "these papers share no kind of identifier with the counted ones and may be the same study; add metadata.doi to each record"
+	}
 	return len(originKeys), ind, labels
 }
 
 // representative names a cluster by its strongest key: doi, pmid, pmcid, then domain, then self.
 func representative(keys []string) string {
 	sort.Strings(keys)
-	for _, prefix := range []string{"doi:", "pmid:", "pmcid:", "domain:", "self:", "url:"} {
+	for _, prefix := range append(append([]string{}, paperIDs...), "domain:", "self:", "url:") {
 		for _, k := range keys {
 			if strings.HasPrefix(k, prefix) {
 				return k

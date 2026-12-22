@@ -105,3 +105,40 @@ func TestCitecheckChecksRenderedBriefs(t *testing.T) {
 		t.Fatalf("a rendered brief must pass its own citecheck: %v\n%s", res, b)
 	}
 }
+
+func TestCitecheckReadsTablesAndShortAssertions(t *testing.T) {
+	ev := []map[string]any{goodEvidence("s1", lipidSource)}
+	table := "| Drug | LDL cholesterol |\n|---|---|\n| Drug alpha | lowered 30 percent [+s1] |\n| Drug beta | lowered 45 percent [+s1] |\n| Drug gamma | lowered 9 percent |\n"
+	res := citecheck(table, ev)
+	if res["sentences_checked"] != 3 || len(res["suspicious"].([]string)) != 1 || len(res["unbound"].([]string)) != 1 || len(res["lexically_consistent"].([]string)) != 1 {
+		t.Fatalf("one good row, one wrong number, one row without a source: %v", res)
+	}
+	if got := labelOf(t, "LDL fell 99% [+s1]."); got != "suspicious" {
+		t.Errorf("a short cited assertion must be checked, got %s", got)
+	}
+	if res = citecheck("LDL fell 99%.\n", ev); len(res["unbound"].([]string)) != 1 {
+		t.Errorf("a short uncited number is unbound: %v", res)
+	}
+	res = citecheck("Alpha cures cancer.\n\n_Alpha is the best drug of all._\n\n```\nalpha 30\n```\n", ev)
+	if len(res["not_checked"].([]string)) != 3 {
+		t.Errorf("what was not judged must be listed: %v", res["not_checked"])
+	}
+}
+
+func TestANumberElsewhereDoesNotRescueTheCitedSpan(t *testing.T) {
+	e := goodEvidence("s1", lipidSource)
+	e["supporting_span"] = "Drug alpha lowered LDL cholesterol by 30 percent"
+	for draft, want := range map[string]string{
+		"Drug alpha lowered LDL cholesterol by 12 percent in adults [+s1].": "needs_review",
+		"Drug beta lowered LDL cholesterol by 12 percent in adults [+s1].":  "needs_review",
+		"Drug alpha lowered LDL cholesterol by 30 percent in adults [+s1].": "span_matched",
+	} {
+		if got := labelOf(t, draft, e); got != want {
+			t.Errorf("%s: got %s, want %s", draft, got, want)
+		}
+	}
+	e["supporting_span"] = []any{"Drug alpha lowered LDL cholesterol by 30 percent", "Drug beta lowered LDL cholesterol by 12 percent"}
+	if got := labelOf(t, "Drug beta lowered LDL cholesterol by 12 percent in adults [+s1].", e); got != "span_matched" {
+		t.Errorf("the span that fits the sentence is the one compared, got %s", got)
+	}
+}

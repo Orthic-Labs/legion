@@ -16,17 +16,18 @@ func renderLedger(evidence, claims []map[string]any, title string) (string, erro
 	if checked["overall_ok"] != true {
 		return "", errors.New("ledger contains blocking violations")
 	}
-	effective := map[string]string{}
+	effective, support := map[string]string{}, map[string]string{}
 	if rows, isList := checked["verdicts"].([]any); isList {
 		for _, v := range rows {
 			if row, isMap := v.(map[string]any); isMap {
 				if id, _ := row["id"].(string); id != "" {
 					effective[id], _ = row["confidence_effective"].(string)
+					support[id], _ = row["support"].(string)
 				}
 			}
 		}
 	}
-	clusterOf, _ := ledgerClusters(evidence)
+	clusterOf, _, _ := ledgerClusters(evidence)
 	if title == "" {
 		title = "Research brief"
 	}
@@ -74,11 +75,10 @@ func renderLedger(evidence, claims []map[string]any, title string) (string, erro
 		if confidence == "" {
 			confidence = "low"
 		}
-		status, _ := claim["status"].(string)
-		if status == "" {
-			status = "supported"
-		}
-		fmt.Fprintf(&b, "- %s %s %s [confidence: %s] [status: %s]\n", prefix, text, cites.String(), confidence, status)
+		fmt.Fprintf(&b, "- %s %s %s [confidence: %s] [status: %s]\n", prefix, text, cites.String(), confidence, support[id])
+	}
+	if open, _ := checked["unreviewed_claims"].([]string); len(open) > 0 {
+		fmt.Fprintf(&b, "\n_Not reviewed against the cited passage: %s._\n", strings.Join(open, ", "))
 	}
 	b.WriteString("\n## Sources\n\n")
 	for _, row := range evidence {
@@ -119,7 +119,7 @@ var validLedgerClaimTypes = map[string]bool{
 }
 
 var validLedgerStatuses = map[string]bool{
-	"supported": true, "contested": true, "unresolved": true, "superseded": true,
+	"supported": true, "unreviewed": true, "contested": true, "unresolved": true, "superseded": true,
 }
 
 func truthyValue(value any) bool {

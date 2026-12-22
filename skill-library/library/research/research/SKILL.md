@@ -26,9 +26,9 @@ TERMINAL: Receipt records route, effects, evidence, gaps, checks, verdict.
 
 ## Assurance
 
-- `quick`: a direct answer from one opened source; one controlling authority (statute, regulator, court, official guideline, vendor page, publisher of record) is enough by itself.
+- `quick`: a direct answer from one opened source; one controlling authority (statute, regulator, court, official guideline, vendor page) is enough by itself, but only for the documentary claim it settles: a price page settles its price, not whether the product works.
 - `standard`: an evidence table from two or more independent origins, one targeted search for contrary evidence when it could change the answer, and disagreements stated.
-- `verified`: standard, plus every material claim tied to a passage you opened, a host semantic review of each claim against its passage, and `--step retraction` for each cited DOI.
+- `verified`: standard, plus every material claim tied to a passage you opened, a host semantic review of each claim against its passage (a claim without one stays `unreviewed`, never `supported`), and `--step retraction` for each cited DOI.
 
 ## Procedure
 
@@ -37,7 +37,7 @@ TERMINAL: Receipt records route, effects, evidence, gaps, checks, verdict.
 3. Write one record per opened source (`references/source-record.example.json`), then run `legion research --query <query> [--domain D] [--sensitivity S] --source-record <a.json> --source-record <b.json>` as one plain command. Search more only after it returns, to close its gaps.
 4. Report the typed result verbatim. Exit 0 means `ok`; `partial`, `unproven` and `unavailable` exit 2 and name the failed records or missing capability. Never replace the command with web search, and never say it cannot run before issuing it once.
 5. Execute only through installed `legion research`. NotebookLM stateful work needs a callable `notebooklm` host adapter, else the route returns `unavailable`.
-6. Keep atomic claims, contradictions, dates, scope and uncertainty. Deterministic checks (`--step ledger-check`, `citecheck`) test structure, spans, numbers and units; they never decide that a passage supports a claim. Corrections use `issue-patch` and `apply-patch` under HMAC and grant rules.
+6. Keep atomic claims, contradictions, dates, scope and uncertainty. Deterministic checks (`--step ledger-check`, `citecheck`) test structure, spans, numbers and units; they never decide that a passage supports a claim. Report `unreviewed_claims` and `not_checked` with the answer. Corrections use `issue-patch` and `apply-patch` under HMAC and grant rules.
 
 Detail (record rules, flags, route JSON, origins, NotebookLM, patches): `references/router.md`.
 

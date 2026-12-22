@@ -87,7 +87,8 @@ or an empty body.
 
 Optional `metadata` keys the command reads: `doi`, `pmid`, `pmcid` (identity, see below),
 `authority` (one of `statute`, `regulator`, `court`, `official-guideline`, `vendor-official`,
-`publisher-of-record`), `locator`, and `request_receipt`. A `request_receipt` is the host's own
+`publisher-of-record`), `controls` (`{"claim_type", "text"}`, the one documentary claim that
+authority settles, with `text` quoted from the record's text), `locator`, and `request_receipt`. A `request_receipt` is the host's own
 note: it is kept as unverified host metadata, and `externalRequests` stays 0 because this command
 makes no request for records.
 
@@ -96,17 +97,24 @@ makes no request for records.
 Records are clustered into origins before domains are counted. Two records are the same origin if
 they share a normalised DOI, PMID, PMCID or canonical URL, share a registrable domain (eTLD+1),
 or have near-duplicate bodies. A paper opened at doi.org, PubMed, PMC or Europe PMC counts by
-its identifier and not by the index's domain, so two papers on PubMed are two origins. A paper opened at PubMed, PMC and Europe PMC is therefore one
+its identifier and not by the index's domain, so two papers on PubMed are two origins. Two papers on
+one publisher's site are two origins when their URLs or texts show different DOIs; a DOI given only in
+`metadata` can join records but never separates them. Papers that share no kind of identifier (one has
+only a PMID, the other only a DOI) may be one study: one is counted and the other is listed in
+`independence.unresolvedKeys` until both records carry the DOI. A paper opened at PubMed, PMC and Europe PMC is therefore one
 origin when the records carry the same DOI (or PMID or PMCID, in the URL or in `metadata`), and two
 syndicated copies of one wire story are one origin. Give each record of one paper its `metadata.doi`.
 `independence` lists `originKeys`, `sourceIdentityKeys`, `selfDeclaredKeys` and each cluster. A
 `provider` label never creates independence. A record without an http(s) URL is self-declared and
 counts only with `--allow-self-declared-independence`.
 
-Required origins: 1 for `quick` assurance, or when an accepted record declares a controlling
-authority in `metadata.authority` (one official statute is enough by itself); otherwise 2.
+Required origins: 1 for `quick` assurance, or when every accepted record is a controlling authority
+bound by `metadata.controls` to the claim it settles; otherwise 2. A statute or regulator settles
+`legal` and `regulatory` claims (a regulator also `guideline`), a court `legal` and `case-law`, an
+official guideline `guideline`, a vendor page `price` and `feature`. No label settles an empirical
+claim, and an `authority` without `controls` changes nothing.
 `--min-independent-providers` overrides both. `requiredBasis` says which rule applied. The
-`authority` label is the host's claim and is reported as such.
+`authority` label is the host's claim and is reported with `authority_verified: false`.
 
 ## Steps
 
@@ -119,22 +127,30 @@ authority in `metadata.authority` (one official statute is enough by itself); ot
   whose sources share one origin at `medium`; case-law without `current_as_of` or with `overruled`
   or `doubted` `negative_treatment` at `low`; medical `high` needs two independent primary
   studies; a recommendation cannot exceed its `supporting_claim_ids`. A claim's
-  `semantic_review` (`verdict`, `source_id`, `source_sha256`, `claim_text_sha256`) is valid only
-  while the claim text and the source text still hash to those values; an edit makes it stale and
-  blocks until the review is redone.
+  `semantic_review` (`verdict`, `source_id`, `source_sha256`, `claim_text_sha256`, `passage`,
+  `locator`) is valid only while the claim text and the source text still hash to those values, the
+  passage is still in the source and the locator is the source's; an edit makes it stale and blocks
+  until the review is redone. `support` per claim is `supported` only with a current review; else it
+  is `unreviewed`, and `unreviewed_claims` lists them. A source with `primary_for` is primary only for
+  those claim types.
 - `citecheck` splits the draft into sentences outside `Sources` and `References`. A factual
   sentence with no `[+id]` is `unbound`, an unknown id is `dangling`. For cited sentences it checks
   that numbers, their units and comparators, and negation and direction words agree with the cited
-  passage, and that a `supporting_span` on the evidence row occurs verbatim. Labels are
+  passage, and that a `supporting_span` (one or a list) on the evidence row occurs verbatim. The
+  passage is the named span, or the closest sentence when none is named; the same number elsewhere in
+  the source does not rescue it. Table rows and short cited assertions are checked too. Lines with
+  words that are not judged (code, notes in italics, short uncited lines) are in `not_checked`. Labels are
   `span_matched` and `lexically_consistent` for passes and `suspicious` and `needs_review`
   otherwise. These are lexical labels: whether a passage supports a claim, including reversed
   direction beyond a negation word and the wrong population, is the `verified` host review.
 - `retraction --dois <file>` makes live lookups to `api.openalex.org` and `api.crossref.org` (https,
   port 443, no redirects, 5 s a request, 30 s for the sweep, 2 MiB a response, the DOI in the answer
   must match) unless `--offline` or `--retraction-fixture` is given, in which case it opens no
-  connection. `fetch_mode` is `live`, `fixture-offline` or `offline`. An outage, a mismatch or an
-  unusable answer leaves the DOI `unknown`, never clean, and the step `unavailable` (exit 2) unless
-  `--allow-unknown`.
+  connection. `fetch_mode` is `live`, `fixture-offline` or `offline`. One provider can establish a
+  retraction. `verified` with `retracted: false` needs a usable answer from both and says only that no
+  notice was found there at that time (`scope`). One answer alone is `partial`, none is `unknown`, a
+  prepared answer is `fixture`; in all three `retracted` is not a clear and the step is `unavailable`
+  (exit 2) unless `--allow-unknown`.
 - `meter` computes the next budget usage and persists nothing.
 - `issue-patch` and `apply-patch`: the run ID (no whitespace), canonical draft path and source hash
   are HMAC-bound to an existing key file; the receipt's signed `max_hunks` and `max_hunk_bytes` bound
