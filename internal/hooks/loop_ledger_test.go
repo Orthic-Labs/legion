@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -159,7 +161,9 @@ func TestTheTaskCountIgnoresWhatIsNoAttempt(t *testing.T) {
 		{"go test ./...", "Exit code 1\nFAIL\texample.test/app\t0.3s\nFAIL"},
 		{"pnpm lint", "Exit code 1\n\u2009ELIFECYCLE\u2009 Command failed with exit code 1."},
 		{"./report.sh", "error: 3 rows skipped\na.go:12: note"},
-		{"cargo build 2>&1 | tail -5", "error[E0308]: mismatched types"},
+		{"tail -5 build.log; echo done", "error[E0308]: mismatched types"},
+		{"zsh show-log.sh", "error[E0308]: mismatched types"},
+		{"go run ./report", "a.go:12: note"},
 		{"cargo build", "Command running in background with ID: b1"},
 		{"cargo test", "Exit code 101\ntest result: FAILED. 3 passed; 1 failed; 0 ignored"},
 		{"cargo build", "Exit code 143\nCommand timed out after 2m 0s"},
@@ -186,7 +190,7 @@ func TestTheTaskCountIgnoresWhatIsNoAttempt(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A pipe hides the exit code of a failed build: that is no pass.
-	ledgerPass(t, db, root, "s", "go vet ./...", "./a.go:12:2: undefined: foo")
+	ledgerPass(t, db, root, "s", "go vet ./...", "FAIL\texample.test/app\t0.3s")
 	if n := ledgerCount(t, db); n != 6 {
 		t.Fatalf("a masked failure cleared the count: %d", n)
 	}
@@ -258,6 +262,7 @@ func TestOnlyARealPassClearsTheTaskCount(t *testing.T) {
 		"Command was manually backgrounded by user with ID: b1",
 		long + "The command was moved to the background with ID b2.",
 		"error: could not compile `app` (lib) due to 2 previous errors",
+		"workspace root: fail\n  fail     test:2  3.0 s",
 		"FAIL\texample.test/app\t0.3s",
 	} {
 		ledgerTry(t, db, cfg, root, "s", "", "cargo build", ledgerCompileError)
@@ -267,8 +272,40 @@ func TestOnlyARealPassClearsTheTaskCount(t *testing.T) {
 			t.Fatalf("%q changed the count from %d to %d", text[max(0, len(text)-60):], before, n)
 		}
 	}
-	ledgerPass(t, db, root, "s", "cargo build", long+"src/a.c:3:1: warning: unused variable\nld: warning: object file built for a newer version\ntest result: ok. 4 passed; 0 failed\nserver interrupted a request that timed out; exited with code 0")
+	ledgerPass(t, db, root, "s", "cargo build", long+"src/a.c:3:1: warning: unused variable\nfoo.py:12: DeprecationWarning: old call\nld: warning: object file built for a newer version\ntest result: ok. 4 passed; 0 failed\nserver interrupted a request that timed out; exited with code 0")
 	if n := ledgerCount(t, db); n != 0 {
 		t.Fatalf("a pass left %d", n)
+	}
+}
+
+// Agents pipe their builds, and the pipe reports a pass. The build's own errors
+// still count, and the stop comes at the eighth time.
+func TestAPipedBuildThatFailsIsCounted(t *testing.T) {
+	logFile := filepath.Join(t.TempDir(), "02-test-2.log")
+	if err := os.WriteFile(logFile, []byte("$ cargo test\nerror[E0308]: mismatched types\n  --> src/lib.rs:12:5\n"+strings.Repeat("ok line\n", 40)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, command, text string }{
+		{"cargo", "cd app && cargo build 2>&1 | tail -40", "error[E0308]: mismatched types\n  --> src/lib.rs:12:5"},
+		{"hidden by true", "cargo test; true", "test tests::a ... FAILED\ntest result: FAILED. 0 passed; 1 failed"},
+		{"go", "go build ./... 2>&1 | head", "# example.test/app\n./a.go:12:2: undefined: foo"},
+		{"typescript", "pnpm tsc --noEmit | tail", "src/a.ts(3,5): error TS2322: Type 'string' is not assignable"},
+		{"gate, from its log", "gate build . --workspace root | tail -20", "workspace root: fail\n  pass     build:1  1.7 s\n  fail     test:2  9.1 s\n           log: " + logFile + "\n           ok line"},
+	} {
+		root, db, cfg := t.TempDir(), ledgerDB(t), DefaultHookConfig()
+		var last HookResult
+		for i := 1; i <= 8; i++ {
+			session := "monday"
+			if i > 3 {
+				session = "tuesday"
+			}
+			last = ledgerTry(t, db, cfg, root, session, "", c.command, c.text)
+			if i < 8 && last.Decision != "" {
+				t.Fatalf("%s: stopped at %d", c.name, i)
+			}
+		}
+		if last.Decision != "halt" {
+			t.Fatalf("%s: eight failures, %+v", c.name, last)
+		}
 	}
 }

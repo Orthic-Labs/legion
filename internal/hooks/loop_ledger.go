@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"sort"
 	"strings"
@@ -18,6 +19,7 @@ const (
 	ledgerSessionsMax = 10
 	ledgerAttemptsMax = 8
 	ledgerLinesMax    = 12
+	ledgerLogMax      = 8 << 20
 )
 
 var (
@@ -27,9 +29,9 @@ var (
 	// rustc's link error ends in the linker's exit status and is no summary; the
 	// linker's own lines name what is missing.
 	ledgerLinking = regexp.MustCompile(`\blinking with\b`)
-	ledgerLinker  = regexp.MustCompile(`^\s*(?:= note: )?(?:(?:ld|ld64|ld64\.lld|ld\.lld|rust-lld|lld-link|collect2)(?:\.exe)?: \S|Undefined symbols\b|"[^"]+", referenced from:)`)
-	// One failing test, by name: cargo test and pytest.
-	ledgerTest = regexp.MustCompile(`^\s*(?:test (\S+)(?: - .*)? \.\.\. FAILED|FAILED (\S+::\S+))`)
+	ledgerLinker  = regexp.MustCompile(`^\s*(?:= note: )?(?:(?:\S*/)?(?:ld|ld64|ld64\.lld|ld\.lld|rust-lld|lld-link|collect2)(?:\.exe)?: \S|Undefined symbols\b|"[^"]+", referenced from:)`)
+	// One failing test, by name: cargo test, pytest, and Vitest or Jest.
+	ledgerTest = regexp.MustCompile(`^\s*(?:test (\S+)(?: - .*)? \.\.\. FAILED|FAILED (\S+::\S+)|FAIL\s+(\S+\.(?:test|spec)\.\w+(?: > .+)?))`)
 	// A compiler diagnostic: file.ext:line[:column]: text.
 	ledgerDiagnostic = regexp.MustCompile(`^\s*[^\s:]+\.\w+:\d+(?::\d+)?:\s+\S`)
 	ledgerRemark     = regexp.MustCompile(`(?i)^\s*[^\s:]+\.\w+:\d+(?::\d+)?:\s+(?:warning|note|info|remark|hint)\b`)
@@ -37,8 +39,13 @@ var (
 	// pipe hid the failure. A log that mentions one elsewhere does not.
 	ledgerOpensError = regexp.MustCompile(`(?i)^\s*(?:error|fatal|panic)\b`)
 	// Rust prints the place on its own line and a code that masking would blur.
-	ledgerRustPlace = regexp.MustCompile(`^\s*-->\s+\S+:\d+:\d+\s*$`)
-	ledgerRustCode  = regexp.MustCompile(`\bE\d{4}\b`)
+	ledgerRustPlace  = regexp.MustCompile(`^\s*-->\s+\S+:\d+:\d+\s*$`)
+	ledgerRustCode   = regexp.MustCompile(`\bE\d{4}\b`)
+	ledgerTypeScript = regexp.MustCompile(`\berror TS\d+:`)
+	ledgerGoHeader   = regexp.MustCompile(`^# \S+`)
+	// What the gate prints for a failed step, and the log it names there.
+	ledgerGateFail = regexp.MustCompile(`(?m)^\s*(?:fail\s+\S+:\d+\b|workspace \S+: fail\b)`)
+	ledgerGateLog  = regexp.MustCompile(`(?m)^\s*log: (.+[\\/]\d\d-[^\\/]+\.log)\s*$`)
 	// Codex's text for a finished command.
 	ledgerExitLine = regexp.MustCompile(`(?m)^(?:Exit code:|Process exited with code) (-?\d+)\s*$`)
 	// Claude Code gives a batch call no exit code when it did not fail, and also
@@ -53,34 +60,47 @@ type ledgerCall struct {
 	passed               bool
 }
 
-// ledgerEvidence is the lines that name a failure, normalized, and the first of
-// them as printed. An exit code or a bare package summary is no evidence: every
-// failing command has one, and unrelated failures would count as one.
-// broken is true when the text reads as a failed build or test, whatever the
-// harness said about the call.
-func ledgerEvidence(output string) (lines []string, sample string, broken bool) {
+// ledgerTools are the programs whose failure a pipe often hides.
+var ledgerTools = hgSet("cargo", "gate", "go", "make", "pnpm", "npm", "npx", "yarn", "bun", "tsc", "vitest", "jest", "pytest", "xcodebuild", "swift", "gradle", "gradlew")
+
+// ledgerFinding is what an output says about a failure.
+type ledgerFinding struct {
+	lines  []string // the lines that name it, normalized
+	sample string   // the first of them as printed
+	// broken: the text reads as a failed build or test, so the call is no pass.
+	broken bool
+	// certain: only a build or test that failed prints this, whatever exit code
+	// the harness saw.
+	certain bool
+}
+
+// ledgerEvidence reads the lines that name a failure. An exit code or a bare
+// package summary is no evidence: every failing command has one, and unrelated
+// failures would count as one.
+func ledgerEvidence(output string) ledgerFinding {
+	var f ledgerFinding
 	text := output
 	if r := []rune(text); len(r) > 2*goSignatureTextCap {
 		text = string(r[:goSignatureTextCap]) + "\n" + string(r[len(r)-goSignatureTextCap:])
 	}
 	seen := map[string]bool{}
 	add := func(raw, norm string) {
-		if seen[norm] || len(lines) >= ledgerLinesMax {
+		if seen[norm] || len(f.lines) >= ledgerLinesMax {
 			return
 		}
 		seen[norm] = true
-		lines = append(lines, norm)
-		if sample == "" {
-			sample = liveLoopSample(strings.TrimSpace(raw))
+		f.lines = append(f.lines, norm)
+		if f.sample == "" {
+			f.sample = liveLoopSample(strings.TrimSpace(raw))
 		}
 	}
 	for _, line := range GoFailureSignatures(output) {
 		if !strings.HasPrefix(line, "go-package ") {
-			broken = true
+			f.certain = true
 			add(line, line)
 		}
 	}
-	place := false
+	place, goPackage := false, false
 	for _, line := range strings.Split(loopANSI.ReplaceAllString(text, ""), "\n") {
 		line = strings.TrimRight(line, "\r")
 		if place && ledgerRustPlace.MatchString(line) {
@@ -88,12 +108,12 @@ func ledgerEvidence(output string) (lines []string, sample string, broken bool) 
 		}
 		place = false
 		if m := ledgerTest.FindStringSubmatch(line); m != nil {
-			broken = true
-			add(line, "test "+m[1]+m[2])
+			f.certain = true
+			add(line, "test "+strings.TrimSpace(m[1]+m[2]+m[3]))
 			continue
 		}
 		if ledgerSummary.MatchString(line) && !ledgerLinking.MatchString(line) || loopGoBare.MatchString(line) {
-			broken = true
+			f.broken = true
 			continue
 		}
 		if loopEntSummary.MatchString(line) || loopGoFail.MatchString(line) {
@@ -105,12 +125,39 @@ func ledgerEvidence(output string) (lines []string, sample string, broken bool) 
 		}
 		linker := ledgerLinker.MatchString(line) && !strings.Contains(line, ": warning: ")
 		if linker || diagnostic || loopEntErrLine.MatchString(line) {
-			broken = broken || linker || diagnostic || ledgerOpensError.MatchString(line)
-			add(line, strings.TrimSpace(ledgerRustCode.FindString(line)+" "+loopNorm(line)))
+			opens := ledgerOpensError.MatchString(line)
+			code := ledgerRustCode.FindString(line)
+			f.certain = f.certain || linker || diagnostic && goPackage || opens && code != "" || ledgerTypeScript.MatchString(line)
+			f.broken = f.broken || opens
+			add(line, strings.TrimSpace(code+" "+loopNorm(line)))
 			place = true
 		}
+		goPackage = ledgerGoHeader.MatchString(line) || goPackage && diagnostic
 	}
-	return lines, sample, broken
+	f.broken = f.broken || f.certain
+	sort.Strings(f.lines)
+	return f
+}
+
+// ledgerGate reads a failed gate run from the log the gate names: it prints the
+// last lines of the step only, which often hold no error.
+func ledgerGate(output string) (ledgerFinding, bool) {
+	if !ledgerGateFail.MatchString(output) {
+		return ledgerFinding{}, false
+	}
+	if m := ledgerGateLog.FindStringSubmatch(output); m != nil {
+		path := strings.TrimSpace(m[1])
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && info.Size() <= ledgerLogMax {
+			if raw, err := os.ReadFile(path); err == nil {
+				f := ledgerEvidence(string(raw))
+				f.broken, f.certain = true, true
+				return f, true
+			}
+		}
+	}
+	f := ledgerEvidence(output)
+	f.broken, f.certain = true, true
+	return f, true
 }
 
 // ledgerEnds is the start and the end of a text, where a harness puts its own
@@ -146,7 +193,8 @@ func ledgerOf(env Envelope, call liveLoopCall) (ledgerCall, bool) {
 	if call.kind != "shell" || call.interrupted {
 		return ledgerCall{}, false
 	}
-	command := strings.TrimSpace(loopFamLead.ReplaceAllString(liveLoopRawCommand(call.input), ""))
+	raw := liveLoopRawCommand(call.input)
+	command := strings.TrimSpace(loopFamLead.ReplaceAllString(raw, ""))
 	if command == "" || loopFamReadOnly.MatchString(command) {
 		return ledgerCall{}, false
 	}
@@ -161,16 +209,26 @@ func ledgerOf(env Envelope, call liveLoopCall) (ledgerCall, bool) {
 	if !known {
 		return ledgerCall{}, false
 	}
-	lines, sample, broken := ledgerEvidence(call.output)
-	if !failed {
-		// `build | tail` exits 0 for a failed build: neither a pass nor a failure.
-		return ledgerCall{attempt: command, passed: true}, !broken
+	tool, gate := false, false
+	for _, e := range ParseShellEntries(strings.ReplaceAll(raw, "\r", "")) {
+		exe := strings.TrimSuffix(e.Exe, ".exe")
+		tool, gate = tool || ledgerTools[exe], gate || exe == "gate"
 	}
-	if len(lines) == 0 {
+	var found ledgerFinding
+	if gate {
+		found, gate = ledgerGate(call.output)
+	}
+	if !gate {
+		found = ledgerEvidence(call.output)
+	}
+	// `build | tail` and `build; true` report a pass for a failed build.
+	if !failed && !(tool && found.certain) {
+		return ledgerCall{attempt: command, passed: true}, !found.broken
+	}
+	if len(found.lines) == 0 {
 		return ledgerCall{}, false
 	}
-	sort.Strings(lines)
-	return ledgerCall{sig: "task-" + loopEntSHA(strings.Join(lines, "\n"), 12), sample: sample, attempt: command}, true
+	return ledgerCall{sig: "task-" + loopEntSHA(strings.Join(found.lines, "\n"), 12), sample: found.sample, attempt: command}, true
 }
 
 // liveTaskKey names what the ledger counts for: the active task, else the branch.
