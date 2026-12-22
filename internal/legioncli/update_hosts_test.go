@@ -360,6 +360,32 @@ func TestARollbackOnRequestStandsWhileOneHarnessWillNotRegister(t *testing.T) {
 	}
 }
 
+func TestARollbackShowsTheEarlierReleaseACodexThatIsNotOnPath(t *testing.T) {
+	h := newUpdateHarness(t)
+	h.install("1.0.11")
+	h.install("1.0.12")
+	seen := filepath.Join(h.base, "codex-seen")
+	updateScripted(t, filepath.Join(h.root, "previous"), "1.0.11", "command -v codex.exe > '"+seen+"'", updateHostsJSON("claude-code", "current", "1.0.11", true))
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(home, ".codex", "packages", "standalone", "releases", "0.179.0", "bin", "codex.exe")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", "/usr/bin:/bin")
+	if code, got, errOut := h.run("--rollback"); code != 0 || got["status"] != "applied" {
+		t.Fatalf("rollback: %d %v %s", code, got, errOut)
+	}
+	if raw, _ := os.ReadFile(seen); strings.TrimSpace(string(raw)) != exe {
+		t.Fatalf("the earlier release finds codex at %q, want %q", raw, exe)
+	}
+}
+
 func TestUpdateSaysWhenTheRecoveryFailed(t *testing.T) {
 	h := newUpdateHarness(t)
 	v1 := h.tree("1.0.11")

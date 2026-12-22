@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Orthic-Labs/legion/internal/host"
 	"github.com/Orthic-Labs/legion/internal/install"
 	"github.com/Orthic-Labs/legion/internal/updatecheck"
 )
@@ -939,6 +940,9 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 			return 1
 		}
 		updateCleanHelpers(root)
+		if home, err := os.UserHomeDir(); err == nil {
+			_ = os.Setenv("PATH", host.PathWithPrograms(home))
+		}
 	}
 	result := map[string]any{"schemaVersion": 1, "kind": "legion-update", "root": filepath.ToSlash(root), "effects": "read-only", "status": "planned"}
 	finish := func(code int) int {

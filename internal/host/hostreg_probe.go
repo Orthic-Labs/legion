@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -65,6 +66,33 @@ func newestProgram(home, pattern string) (found string) {
 	return found
 }
 
+func programOffPath(spec HostSpec, home string) string {
+	for _, place := range spec.BinaryPlaces {
+		if p := newestProgram(home, place); p != "" {
+			return p
+		}
+	}
+	return ""
+}
+
+// PathWithPrograms is PATH and the folder of each harness program found off it,
+// for a release that looks on PATH only: 1.0.18 does, after a rollback to it.
+func PathWithPrograms(home string) string {
+	path := os.Getenv("PATH")
+	for _, spec := range DefaultHosts() {
+		if len(spec.BinaryPlaces) == 0 {
+			continue
+		}
+		if _, err := exec.LookPath(spec.Binary); err == nil {
+			continue
+		}
+		if p := programOffPath(spec, home); p != "" {
+			path += string(os.PathListSeparator) + filepath.Dir(p)
+		}
+	}
+	return path
+}
+
 // ProbeHost reads a host's registration state from its own files.
 func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 	st := HostStatus{ID: spec.ID, DisplayName: spec.DisplayName, SourceVersion: env.SourceVersion()}
@@ -73,10 +101,8 @@ func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 			st.Binary = p
 		}
 	}
-	for _, place := range spec.BinaryPlaces {
-		if st.Binary == "" {
-			st.Binary = newestProgram(env.Home, place)
-		}
+	if st.Binary == "" {
+		st.Binary = programOffPath(spec, env.Home)
 	}
 	configPresent := false
 	for _, d := range spec.ConfigDirs {
