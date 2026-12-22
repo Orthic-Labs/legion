@@ -24,8 +24,8 @@ All notable changes to Legion are recorded here.
   changed file. A turn that changed many files ran out of time on Windows and ended unchecked.
 - Update: a Claude Code profile whose marketplace names an old folder is pointed at the installed release.
   Before, it kept its old Legion. Codex is found when it is not on PATH: the version it runs now,
-  not one an earlier Codex left behind. When package families disagree and no single current executable can
-  be selected, Legion reports that the intended Codex must be on PATH instead of guessing.
+  not one an earlier Codex left behind, also over SSH on Windows. When package families disagree and no single
+  current executable can be selected, Legion reports that the intended Codex must be on PATH instead of guessing.
 - `legion setup status` no longer lists `clientProjections`. They named folders Legion does not install into and
   called a current harness stale; `hosts` is the one answer.
 

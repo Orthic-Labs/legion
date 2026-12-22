@@ -849,11 +849,40 @@ func TestPiStrayLeavesPluginDirectoryEntryAlone(t *testing.T) {
 	}
 }
 
+func TestAProgramIsReachedByReadingItsLinks(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(base, "packages", "releases", "0.179.0", "bin", "codex.exe")
+	writeFixtureFile(t, exe, "")
+	if err := os.MkdirAll(filepath.Join(base, "Programs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{
+		filepath.Join(base, "packages", "current"): filepath.Join("releases", "0.179.0"),
+		filepath.Join(base, "Programs", "bin"):     filepath.Join(base, "packages", "current", "bin"),
+		filepath.Join(base, "loop"):                "loop",
+	} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Skipf("no links here: %v", err)
+		}
+	}
+	if got := followLinks(filepath.Join(base, "Programs", "bin", "codex.exe")); got != exe {
+		t.Fatalf("the links lead to %q, want %q", got, exe)
+	}
+	if got := reachableProgram(filepath.Join(base, "loop", "codex.exe")); got != "" {
+		t.Fatalf("a loop leads to %q", got)
+	}
+}
+
 func TestCodexProgramSelection(t *testing.T) {
 	const (
 		legacy       = "AppData/Local/OpenAI/Codex/bin/codex.exe"
 		stale        = ".codex/packages/standalone/releases/0.99.0/bin/codex.exe"
-		release      = ".codex/packages/standalone/releases/0.179.0/bin/codex.exe"
+		release      = ".codex/packages/standalone/releases/0.179.0-x86_64-pc-windows-msvc/bin/codex.exe"
+		preview      = ".codex/packages/standalone/releases/0.180.0-alpha.1-x86_64-pc-windows-msvc/bin/codex.exe"
+		command      = "AppData/Local/Programs/OpenAI/Codex/bin/codex.exe"
 		current      = ".codex/packages/standalone/current/bin/codex.exe"
 		otherRelease = ".codex/packages/app-server-daemon/releases/1.0.0/bin/codex.exe"
 		otherCurrent = ".codex/packages/app-server-daemon/current/bin/codex.exe"
@@ -868,6 +897,8 @@ func TestCodexProgramSelection(t *testing.T) {
 	}{
 		{name: "legacy without packages", places: []string{legacy}, want: legacy},
 		{name: "version beats stale timestamp", places: []string{legacy, release, stale}, want: release},
+		{name: "a preview is not the newest stable release", places: []string{release, preview}, want: release},
+		{name: "the installer's command settles two families", places: []string{legacy, otherCurrent, current, command}, want: command},
 		{name: "current beats archives", places: []string{release, otherRelease, current, stale}, want: current},
 		{name: "competing family releases", places: []string{legacy, release, otherRelease}, problem: true},
 		{name: "competing family currents", places: []string{legacy, current, otherCurrent}, problem: true},

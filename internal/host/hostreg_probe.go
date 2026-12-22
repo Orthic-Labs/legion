@@ -53,9 +53,14 @@ var hostProbes = map[string]hostProbeFunc{
 	ProbeOwnedFile:     probeOwnedFile,
 }
 
-// releaseVersion accepts stable release folder names, ordered numerically.
+// releaseVersion reads a stable release folder name, 0.179.0 or
+// 0.179.0-x86_64-pc-windows-msvc; releases are ordered numerically.
 func releaseVersion(name string) (v [3]uint64, ok bool) {
-	parts := strings.Split(name, ".")
+	number, target, _ := strings.Cut(name, "-")
+	if target != "" && !strings.HasPrefix(target, "x86_64-") && !strings.HasPrefix(target, "aarch64-") {
+		return v, false
+	}
+	parts := strings.Split(number, ".")
 	if len(parts) != len(v) {
 		return v, false
 	}
@@ -83,6 +88,44 @@ func regularProgram(path string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
+// reachableProgram is path, or the file its links lead to. Windows does not let
+// a program started over SSH pass through a junction a user made, and does let
+// it read where the junction points.
+func reachableProgram(path string) string {
+	if regularProgram(path) {
+		return path
+	}
+	if p := followLinks(path); p != "" && regularProgram(p) {
+		return p
+	}
+	return ""
+}
+
+func followLinks(path string) string {
+	root := filepath.VolumeName(path) + string(filepath.Separator)
+	rest := strings.Split(strings.TrimPrefix(path, root), string(filepath.Separator))
+	at := root
+	for links := 0; len(rest) > 0; {
+		next := filepath.Join(at, rest[0])
+		rest = rest[1:]
+		target, err := os.Readlink(next)
+		if err != nil {
+			at = next
+			continue
+		}
+		if links++; links > 40 {
+			return ""
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(at, target)
+		}
+		root = filepath.VolumeName(target) + string(filepath.Separator)
+		rest = append(strings.Split(strings.TrimPrefix(filepath.Clean(target), root), string(filepath.Separator)), rest...)
+		at = root
+	}
+	return at
+}
+
 // packageProgram uses one readable current pointer or one versioned package
 // family. Filesystem timestamps and versions cannot identify the active family.
 func packageProgram(root string) (string, error) {
@@ -100,17 +143,14 @@ func packageProgram(root string) (string, error) {
 			continue
 		}
 		p := filepath.Join(root, family.Name(), "current", "bin", "codex.exe")
-		info, err := os.Stat(p)
-		if os.IsNotExist(err) {
+		if _, err := os.Stat(p); os.IsNotExist(err) {
 			continue
 		}
 		if currentFamily != "" {
 			return "", fmt.Errorf("more than one package family has a current executable or an unreadable current path")
 		}
 		currentFamily = family.Name()
-		if err == nil && info.Mode().IsRegular() {
-			current = p
-		}
+		current = reachableProgram(p)
 	}
 	if current != "" {
 		return current, nil
@@ -164,6 +204,11 @@ func packageProgram(root string) (string, error) {
 }
 
 func programOffPath(spec HostSpec, home string) (string, error) {
+	if spec.BinaryCommand != "" {
+		if p := reachableProgram(hostPath(home, spec.BinaryCommand)); p != "" {
+			return p, nil
+		}
+	}
 	if spec.BinaryPackageRoot != "" {
 		p, err := packageProgram(hostPath(home, spec.BinaryPackageRoot))
 		if err != nil {
