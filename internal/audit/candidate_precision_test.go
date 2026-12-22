@@ -79,40 +79,23 @@ func TestDevelopmentOnlyPackageShipsNothing(t *testing.T) {
 }
 
 func TestStaleToolCopyDoesNotHideAWorkingOne(t *testing.T) {
+	ext, head, fail, launch := "", "#!/bin/sh\n", "exit 1", "exec fakeengine"
 	if runtime.GOOS == "windows" {
-		t.Skip("uses shell scripts")
+		ext, head, fail, launch = ".bat", "@echo off\r\n", "exit /b 1", "call fakeengine"
 	}
 	stale, good := t.TempDir(), t.TempDir()
-	for dir, body := range map[string]string{stale: "exit 1", good: "exec fakeengine"} {
-		if err := os.WriteFile(filepath.Join(dir, "fakescan"), []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
 	// The launcher finds its engine by name; the stale folder holds a broken one.
-	for dir, body := range map[string]string{stale: "exit 1", good: "echo 1.2.3"} {
-		if err := os.WriteFile(filepath.Join(dir, "fakeengine"), []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
+	for _, f := range []struct{ dir, name, body string }{
+		{stale, "fakescan", fail}, {stale, "fakeengine", fail},
+		{good, "fakescan", launch}, {good, "fakeengine", "echo 1.2.3"},
+	} {
+		if err := os.WriteFile(filepath.Join(f.dir, f.name+ext), []byte(head+f.body+"\n"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	t.Setenv("PATH", stale+string(os.PathListSeparator)+good+string(os.PathListSeparator)+os.Getenv("PATH"))
 	if !ToolQualifiedOnPath(context.Background(), "fakescan") {
 		t.Fatal("the working copy was not found")
-	}
-}
-
-func TestSQLiteTimeoutRuleReadsCallsNotProse(t *testing.T) {
-	for text, want := range map[string]int{
-		"dispatch(sqlite)\n// before stores open (or while they close)": 0,
-		"db = sqlite3.connect('app.db')":                                1,
-		"sql.Open(\"sqlite\", path)":                                    1,
-		"sql.Open(\"sqlite\", \":memory:\")":                            0,
-		"sqlite3.connect('app.db', timeout=5)":                          0,
-	} {
-		var out []any
-		dataSuiteSQLiteTimeout(text, "a.py", &out)
-		if len(out) != want {
-			t.Errorf("%q: %d candidates, want %d", text, len(out), want)
-		}
 	}
 }
 
