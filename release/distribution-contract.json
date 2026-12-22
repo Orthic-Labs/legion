@@ -135,7 +135,7 @@
       "verified": false
     },
     "muse": {
-      "registration": "Muse uses the Claude Code plugin store; the specification is internal/host/hostreg_spec.go",
+      "registration": "Muse uses the Claude Code plugin store; the specification is spec.go of github.com/bogusyogi/rightkit/plugin-install",
       "verified": false
     }
   },

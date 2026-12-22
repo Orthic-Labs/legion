@@ -20,6 +20,8 @@ import (
 	"github.com/Orthic-Labs/legion/internal/host"
 	"github.com/Orthic-Labs/legion/internal/install"
 	"github.com/Orthic-Labs/legion/internal/updatecheck"
+
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 type updateIdentity struct {
@@ -489,9 +491,9 @@ func (u *updateRun) runShown(path, tree, name string, args ...string) (string, s
 
 func (u *updateRun) registerHosts(hostOp, name string) error {
 	fmt.Fprintln(os.Stderr, "legion update: registering this release with each harness; a harness command can take up to 3 minutes")
-	path, unselected := os.Getenv("PATH"), []host.HostStatus(nil)
+	path, unselected := os.Getenv("PATH"), []plugininstall.HostStatus(nil)
 	if home, homeErr := os.UserHomeDir(); homeErr == nil {
-		path, unselected = host.RegistrationPath(host.NewOSHostEnv(home, u.current))
+		path, unselected = plugininstall.RegistrationPath(plugininstall.NewOSHostEnv(host.Product(), home, u.current))
 	}
 	out, shown, err := u.runShown(path, u.current, "legion", "--json", "setup", hostOp, "--confirm")
 	u.touched = updateHostsTouched(out)

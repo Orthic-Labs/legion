@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/host"
+
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 // fakeGit models one repository's git answers so no real git runs. Config
@@ -792,14 +794,14 @@ func TestMainRoutesAndSupersededCommands(t *testing.T) {
 	}
 }
 
-func hostFixtureEnv(t *testing.T) func() host.HostEnv {
+func hostFixtureEnv(t *testing.T) func() plugininstall.HostEnv {
 	home, current := t.TempDir(), t.TempDir()
 	if err := os.MkdirAll(filepath.Join(current, "plugin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return func() host.HostEnv {
-		return host.HostEnv{
-			Home: home, Current: current,
+	return func() plugininstall.HostEnv {
+		return plugininstall.HostEnv{
+			Product: host.Product(), Home: home, Current: current,
 			LookPath: func(string) (string, error) { return "", os.ErrNotExist },
 			Run:      failingRunner{},
 		}
@@ -808,8 +810,8 @@ func hostFixtureEnv(t *testing.T) func() host.HostEnv {
 
 type failingRunner struct{}
 
-func (failingRunner) Run(argv []string) host.HostRunResult {
-	return host.HostRunResult{ExitCode: 1, Output: "should not run: " + strings.Join(argv, " ")}
+func (failingRunner) Run(call plugininstall.HostCall) plugininstall.HostRunResult {
+	return plugininstall.HostRunResult{ExitCode: 1, Output: "should not run: " + strings.Join(call.Argv, " ")}
 }
 
 func TestHostCommandsGoThroughTheDescriptorList(t *testing.T) {
@@ -938,8 +940,8 @@ func TestDoctor(t *testing.T) {
 		f := build(t)
 		home := t.TempDir()
 		root := f.env.Root
-		f.env.HostEnv = func() host.HostEnv {
-			return host.HostEnv{Home: home, Current: root, LookPath: func(string) (string, error) { return "", os.ErrNotExist }, Run: failingRunner{}}
+		f.env.HostEnv = func() plugininstall.HostEnv {
+			return plugininstall.HostEnv{Product: host.Product(), Home: home, Current: root, LookPath: func(string) (string, error) { return "", os.ErrNotExist }, Run: failingRunner{}}
 		}
 		state := func() string {
 			f.out.Reset()
@@ -983,7 +985,7 @@ func TestAFailedRegistrationWithoutACommandPrintsItsReason(t *testing.T) {
 	for _, family := range []string{"standalone", "app-server-daemon"} {
 		f.writeFile(t, filepath.Join(f.env.HostEnv().Home, ".codex", "packages", family, "releases", "0.179.0", "bin", "codex.exe"), "")
 	}
-	if code := f.env.hostOperation(host.OpRefresh, "codex", true); code != 1 || !strings.Contains(f.out.String(), "put the intended codex on PATH") {
+	if code := f.env.hostOperation(plugininstall.OpRefresh, "codex", true); code != 1 || !strings.Contains(f.out.String(), "put the intended codex on PATH") {
 		t.Fatalf("code=%d out=%s err=%s", code, f.out.String(), f.errs.String())
 	}
 }

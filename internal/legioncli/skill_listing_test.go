@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Orthic-Labs/legion/internal/host"
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 func skillListingFixture(t *testing.T, settings string) (home, file string) {
@@ -25,7 +25,7 @@ func skillListingFixture(t *testing.T, settings string) (home, file string) {
 	return home, file
 }
 
-func skillListingRun(home, op string, confirm bool) host.HostStep {
+func skillListingRun(home, op string, confirm bool) plugininstall.HostStep {
 	return skillListingStep(home, filepath.Join(home, ".claude"), op, confirm)
 }
 
@@ -43,7 +43,7 @@ func TestSetupRaisesTheSkillListingBudgetAndUninstallPutsItBack(t *testing.T) {
 	home, file := skillListingFixture(t, before)
 	record := filepath.Join(home, ".legion", skillListingRecord)
 
-	plan := skillListingRun(home, host.OpInstall, false)
+	plan := skillListingRun(home, plugininstall.OpInstall, false)
 	if plan.Status != "planned" || !strings.Contains(plan.Detail, "raised from 0.02 to 0.05") || skillListingText(t, file) != before {
 		t.Fatalf("a plan must say the change and write nothing: %+v", plan)
 	}
@@ -51,7 +51,7 @@ func TestSetupRaisesTheSkillListingBudgetAndUninstallPutsItBack(t *testing.T) {
 		t.Fatal("a plan left a record")
 	}
 
-	done := skillListingRun(home, host.OpInstall, true)
+	done := skillListingRun(home, plugininstall.OpInstall, true)
 	want := strings.Replace(before, "0.02", "0.05", 1)
 	if done.Status != "ok" || skillListingText(t, file) != want {
 		t.Fatalf("the value is raised in place and nothing else moves: %+v\n%s", done, skillListingText(t, file))
@@ -61,12 +61,12 @@ func TestSetupRaisesTheSkillListingBudgetAndUninstallPutsItBack(t *testing.T) {
 		t.Fatalf("the record keeps what was there before: %+v %v", note, err)
 	}
 
-	again := skillListingRun(home, host.OpRefresh, true)
+	again := skillListingRun(home, plugininstall.OpRefresh, true)
 	if again.Status != "skipped" || skillListingText(t, file) != want {
 		t.Fatalf("a second run changes nothing: %+v", again)
 	}
 
-	back := skillListingRun(home, host.OpUninstall, true)
+	back := skillListingRun(home, plugininstall.OpUninstall, true)
 	if back.Status != "ok" || skillListingText(t, file) != before {
 		t.Fatalf("uninstall restores the earlier value: %+v\n%s", back, skillListingText(t, file))
 	}
@@ -77,15 +77,15 @@ func TestSetupRaisesTheSkillListingBudgetAndUninstallPutsItBack(t *testing.T) {
 
 func TestSetupAddsTheSkillListingBudgetWhereThereIsNone(t *testing.T) {
 	home, file := skillListingFixture(t, "")
-	if step := skillListingRun(home, host.OpInstall, true); step.Status != "ok" || skillListingText(t, file) != "{\n  \"skillListingBudgetFraction\": 0.05\n}\n" {
+	if step := skillListingRun(home, plugininstall.OpInstall, true); step.Status != "ok" || skillListingText(t, file) != "{\n  \"skillListingBudgetFraction\": 0.05\n}\n" {
 		t.Fatalf("no settings file: %+v", step)
 	}
-	if step := skillListingRun(home, host.OpUninstall, true); step.Status != "ok" || skillListingText(t, file) != "{}\n" {
+	if step := skillListingRun(home, plugininstall.OpUninstall, true); step.Status != "ok" || skillListingText(t, file) != "{}\n" {
 		t.Fatalf("uninstall removes the key Legion added: %+v %q", step, skillListingText(t, file))
 	}
 
 	home, file = skillListingFixture(t, "{\"theme\":\"dark\"}")
-	if step := skillListingRun(home, host.OpInstall, true); step.Status != "ok" || skillListingText(t, file) != "{\n  \"theme\": \"dark\",\n  \"skillListingBudgetFraction\": 0.05\n}\n" {
+	if step := skillListingRun(home, plugininstall.OpInstall, true); step.Status != "ok" || skillListingText(t, file) != "{\n  \"theme\": \"dark\",\n  \"skillListingBudgetFraction\": 0.05\n}\n" {
 		t.Fatalf("a key is added after the others: %+v %q", step, skillListingText(t, file))
 	}
 }
@@ -101,7 +101,7 @@ func TestSetupLeavesASkillListingBudgetItShouldNotTouch(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			home, file := skillListingFixture(t, settings)
-			if step := skillListingRun(home, host.OpInstall, true); step.Status != "skipped" || skillListingText(t, file) != settings {
+			if step := skillListingRun(home, plugininstall.OpInstall, true); step.Status != "skipped" || skillListingText(t, file) != settings {
 				t.Fatalf("%+v %q", step, skillListingText(t, file))
 			}
 			if _, err := os.Stat(filepath.Join(home, ".legion", skillListingRecord)); err == nil {
@@ -111,16 +111,16 @@ func TestSetupLeavesASkillListingBudgetItShouldNotTouch(t *testing.T) {
 	}
 
 	home, file := skillListingFixture(t, "{}")
-	skillListingRun(home, host.OpInstall, true)
+	skillListingRun(home, plugininstall.OpInstall, true)
 	changed := "{\n  \"skillListingBudgetFraction\": 0.2\n}\n"
 	if err := os.WriteFile(file, []byte(changed), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if step := skillListingRun(home, host.OpUninstall, true); step.Status != "skipped" || skillListingText(t, file) != changed {
+	if step := skillListingRun(home, plugininstall.OpUninstall, true); step.Status != "skipped" || skillListingText(t, file) != changed {
 		t.Fatalf("a value the user changed afterwards is theirs: %+v", step)
 	}
 	home, file = skillListingFixture(t, "{\"skillListingBudgetFraction\": 0.3}")
-	if step := skillListingRun(home, host.OpUninstall, true); step.Status != "skipped" || skillListingText(t, file) != "{\"skillListingBudgetFraction\": 0.3}" {
+	if step := skillListingRun(home, plugininstall.OpUninstall, true); step.Status != "skipped" || skillListingText(t, file) != "{\"skillListingBudgetFraction\": 0.3}" {
 		t.Fatalf("uninstall with no record changes nothing: %+v", step)
 	}
 }

@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/host"
+
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 // HistoryLimit is how many installs rollback can reach.
@@ -46,7 +48,7 @@ type Env struct {
 	LookPath func(string) (string, error)
 	// HostEnv builds the host-registration environment for refresh-hosts,
 	// uninstall <host> and doctor.
-	HostEnv func() host.HostEnv
+	HostEnv func() plugininstall.HostEnv
 }
 
 // NewEnv builds the production environment. root may be empty when the tool
@@ -62,7 +64,7 @@ func NewEnv(root string, stdout, stderr io.Writer) (Env, error) {
 	}
 	return Env{Home: home, Root: root, Cwd: cwd, GOOS: runtime.GOOS, PATH: os.Getenv("PATH"), Git: osGit, Now: time.Now, Stdout: stdout, Stderr: stderr,
 		LookPath: exec.LookPath,
-		HostEnv:  func() host.HostEnv { return host.NewOSHostEnv(home, root) },
+		HostEnv:  func() plugininstall.HostEnv { return plugininstall.NewOSHostEnv(host.Product(), home, root) },
 	}, nil
 }
 

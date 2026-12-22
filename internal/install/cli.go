@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 
 	"github.com/Orthic-Labs/legion/internal/host"
+
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 // supersededCommands are `legion install` commands whose work moved to `legion
@@ -161,7 +163,7 @@ func (e *Env) uninstall(args []string) int {
 			e.errorln("legion install: host registration is not available here")
 			return 1
 		}
-		return e.hostOperation(host.OpUninstall, target, !*dry)
+		return e.hostOperation(plugininstall.OpUninstall, target, !*dry)
 	}
 	e.errorln("legion install: cannot uninstall %q", target)
 	return 2
@@ -172,15 +174,15 @@ func (e *Env) refreshHosts() int {
 		e.errorln("legion install: host registration is not available here")
 		return 1
 	}
-	return e.hostOperation(host.OpRefresh, "", true)
+	return e.hostOperation(plugininstall.OpRefresh, "", true)
 }
 
 func (e *Env) hostOperation(op, client string, confirm bool) int {
-	opts := host.HostOperationOptions{Confirm: confirm}
+	opts := plugininstall.HostOperationOptions{Confirm: confirm}
 	if client != "" {
 		opts.Only = []string{client}
 	}
-	result, err := host.RunHostOperation(host.DefaultHosts(), e.HostEnv(), op, opts)
+	result, err := plugininstall.RunHostOperation(host.DefaultHosts(), e.HostEnv(), op, opts)
 	if err != nil {
 		e.errorln("legion install: %v", err)
 		return 1

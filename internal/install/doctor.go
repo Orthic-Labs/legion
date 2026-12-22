@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/Orthic-Labs/legion/internal/host"
+
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 // Doctor checks the install without changing anything and returns the exit
@@ -63,9 +65,9 @@ func (e *Env) Doctor() int {
 	}
 	e.doctorGitHooks(line)
 	if e.HostEnv != nil {
-		for _, st := range host.HostStatuses(host.DefaultHosts(), e.HostEnv()) {
+		for _, st := range plugininstall.HostStatuses(host.DefaultHosts(), e.HostEnv()) {
 			detail := st.State
-			if len(st.Evidence) > 0 && st.State != host.StateCurrent && st.State != host.StateNotDetected {
+			if len(st.Evidence) > 0 && st.State != plugininstall.StateCurrent && st.State != plugininstall.StateNotDetected {
 				detail += " (" + strings.Join(st.Evidence, "; ") + ")"
 			}
 			if len(st.Stray) > 0 {

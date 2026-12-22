@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/Orthic-Labs/legion/internal/host"
+
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 type hostCallRecorder struct {
@@ -16,13 +18,14 @@ type hostCallRecorder struct {
 	effect func(line string)
 }
 
-func (r *hostCallRecorder) Run(argv []string) host.HostRunResult {
+func (r *hostCallRecorder) Run(call plugininstall.HostCall) plugininstall.HostRunResult {
+	argv := call.Argv
 	line := filepath.Base(argv[0]) + " " + strings.Join(argv[1:], " ")
 	r.calls = append(r.calls, line)
 	if r.effect != nil {
 		r.effect(line)
 	}
-	return host.HostRunResult{Output: "ok"}
+	return plugininstall.HostRunResult{Output: "ok"}
 }
 
 func writeHostFile(t *testing.T, path, content string) {
@@ -91,9 +94,9 @@ func useFakeHostEnv(t *testing.T, bins ...string) (home, current string, rec *ho
 		have[b] = true
 	}
 	previous := setupHostEnvFactory
-	setupHostEnvFactory = func(h, c string) host.HostEnv {
-		return host.HostEnv{
-			Home: h, Current: c, Run: rec,
+	setupHostEnvFactory = func(h, c string) plugininstall.HostEnv {
+		return plugininstall.HostEnv{
+			Product: host.Product(), Home: h, Current: c, Run: rec,
 			LookPath: func(name string) (string, error) {
 				if have[name] {
 					return filepath.Join("fakebin", name), nil
