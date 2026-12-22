@@ -1,6 +1,7 @@
 package host
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -34,5 +35,36 @@ func TestCodexHoldingLegionsHooksBackIsSaid(t *testing.T) {
 	}
 	if got := codexHookNotice("[hooks.state.\"legion@legion:core/hooks/codex.json:pre_tool_use:0:0\"]\ntrusted_hash = \"sha256:x\"\n"); got != "" {
 		t.Errorf("approved hooks are reported: %q", got)
+	}
+}
+
+func TestCodexOldLegionHooksAreEmptiedInPlace(t *testing.T) {
+	f := newHostFixture(t, "codex")
+	file := filepath.Join(f.home, ".codex", "hooks.json")
+	dead, _ := json.Marshal(`sh "` + f.current + `/core/hooks/lg-hook" codex pre_tool`)
+	writeFixtureFile(t, file, `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":`+string(dead)+`}]},{"hooks":[{"type":"command","command":"other <a> & b"}]}]}}`)
+	spec, _ := FindHost(DefaultHosts(), "codex")
+	if found := FindStray(spec, f.env); len(found) != 1 {
+		t.Fatalf("found %+v", found)
+	}
+	if changed, err := RemoveStray(spec, f.env); err != nil || len(changed) != 1 {
+		t.Fatalf("%v %v", changed, err)
+	}
+	raw, _ := os.ReadFile(file)
+	var got struct {
+		Hooks map[string][]struct {
+			Matcher string
+			Hooks   []struct{ Command string }
+		}
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	groups := got.Hooks["PreToolUse"]
+	if len(groups) != 2 || len(groups[0].Hooks) != 0 || len(groups[1].Hooks) != 1 || groups[1].Hooks[0].Command != "other <a> & b" {
+		t.Fatalf("Codex keeps approvals by position, so the emptied group stays: %s", raw)
+	}
+	if found := FindStray(spec, f.env); len(found) != 0 {
+		t.Fatalf("still found %+v", found)
 	}
 }

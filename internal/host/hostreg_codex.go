@@ -1,6 +1,8 @@
 package host
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
@@ -73,4 +75,81 @@ func codexHookNotice(config string) string {
 		return ""
 	}
 	return "Codex does not run Legion's hooks yet: open Codex, type /hooks and approve the ones from legion"
+}
+
+// emptyCodexDeadHooks takes Legion's own old commands out of Codex's user hook
+// file. Before the plugin was the root of its files, setup wrote commands there
+// that start <current>/core/hooks. Codex keeps its approvals by position
+// (event:group:hook), so a group left empty stays: without it the hooks of other
+// programs behind it would lose their approval. Measured with hooks/list.
+func emptyCodexDeadHooks(raw []byte, current string) ([]byte, int, error) {
+	if current == "" {
+		return nil, 0, nil
+	}
+	old := strings.ToLower(filepath.ToSlash(current) + "/core/hooks/")
+	dead := 0
+	root, err := hostParseObject(raw)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range root {
+		if root[i].key != "hooks" {
+			continue
+		}
+		events, err := hostParseObject(root[i].value)
+		if err != nil {
+			return nil, 0, err
+		}
+		for j := range events {
+			var groups []json.RawMessage
+			if err := json.Unmarshal(events[j].value, &groups); err != nil {
+				return nil, 0, err
+			}
+			for k := range groups {
+				group, err := hostParseObject(groups[k])
+				if err != nil {
+					return nil, 0, err
+				}
+				for m := range group {
+					if group[m].key != "hooks" {
+						continue
+					}
+					var hooks []json.RawMessage
+					if err := json.Unmarshal(group[m].value, &hooks); err != nil {
+						return nil, 0, err
+					}
+					kept := []json.RawMessage{}
+					for _, hook := range hooks {
+						var h struct {
+							Command string `json:"command"`
+						}
+						_ = json.Unmarshal(hook, &h)
+						if strings.Contains(strings.ToLower(strings.ReplaceAll(h.Command, `\`, "/")), old) {
+							dead++
+							continue
+						}
+						kept = append(kept, hook)
+					}
+					group[m].value = codexArray(kept)
+				}
+				groups[k] = hostEncodeObject(group)
+			}
+			events[j].value = codexArray(groups)
+		}
+		root[i].value = hostEncodeObject(events)
+	}
+	next, err := hostIndentJSON(hostEncodeObject(root))
+	return next, dead, err
+}
+
+func codexArray(items []json.RawMessage) json.RawMessage {
+	return append(append(json.RawMessage("["), bytes.Join(rawSlices(items), []byte(","))...), ']')
+}
+
+func rawSlices(items []json.RawMessage) [][]byte {
+	out := make([][]byte, len(items))
+	for i, item := range items {
+		out[i] = item
+	}
+	return out
 }

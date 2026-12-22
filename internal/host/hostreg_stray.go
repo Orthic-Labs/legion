@@ -40,6 +40,10 @@ func FindStray(spec HostSpec, env HostEnv) []StrayFinding {
 			for _, d := range piLegacyEntries(raw, path, env.Current) {
 				out = append(out, StrayFinding{Kind: s.Kind, File: path, Detail: d})
 			}
+		case StrayCodexDeadHook:
+			if _, dead, err := emptyCodexDeadHooks(raw, env.Current); err == nil && dead > 0 {
+				out = append(out, StrayFinding{Kind: s.Kind, File: path, Detail: fmt.Sprintf("%d hook(s) start Legion from %s/core/hooks, where no release keeps a program", dead, filepath.ToSlash(env.Current))})
+			}
 		}
 	}
 	return out
@@ -153,6 +157,11 @@ func RemoveStray(spec HostSpec, env HostEnv) ([]string, error) {
 				continue
 			}
 			next, err = dropPiLegacyEntries(raw, path, env.Current)
+		case StrayCodexDeadHook:
+			var dead int
+			if next, dead, err = emptyCodexDeadHooks(raw, env.Current); err == nil && dead == 0 {
+				continue
+			}
 		default:
 			continue
 		}

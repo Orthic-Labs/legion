@@ -39,6 +39,7 @@ const (
 	StrayClaudeNonUserScope = "claude-nonuser-scope"
 	StrayJSONDeadMCP        = "json-dead-mcp"
 	StrayPiLegacyPackage    = "pi-legacy-package"
+	StrayCodexDeadHook      = "codex-dead-hook"
 )
 
 // HostCommand is one argv template. {current}, {plugin} and {home} are
@@ -152,6 +153,7 @@ func DefaultHosts() []HostSpec {
 		},
 		Probe: HostProbe{Kind: ProbeCodexConfig, File: ".codex/config.toml", Key: codexPluginKey, Marketplace: codexMarketplaceName,
 			Directory: ".codex/plugins/cache/" + codexMarketplaceName + "/legion", Fingerprint: []string{".codex-plugin/plugin.json", "core/hooks/codex.json", "hooks.json"}},
+		Stray: []HostStray{{Kind: StrayCodexDeadHook, File: ".codex/hooks.json"}},
 	}
 
 	agy := HostSpec{
