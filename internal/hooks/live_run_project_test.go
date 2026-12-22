@@ -3,11 +3,16 @@ package hooks
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"modernc.org/sqlite"
+
+	"github.com/Orthic-Labs/legion/internal/state"
 )
 
 func runGit(t *testing.T, dir string, args ...string) {
@@ -144,5 +149,64 @@ func TestLiveRunUsesTheStoreOfTheRepositoryTheCommandRunsIn(t *testing.T) {
 	var rows int
 	if err := ownDB.QueryRow("SELECT COUNT(*) FROM runs").Scan(&rows); err != nil || rows != 0 {
 		t.Fatalf("the session's own store holds %d runs, %v", rows, err)
+	}
+}
+
+// The same through the installed entry point and real stores: the other
+// repository's path holds a space, and one request names a third repository and
+// commit, whose intent is still written to the store of the checkout it ran in.
+func TestARunInAnotherRepositoryFindsItsIntentInTheRealStore(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	home, own, other := filepath.Join(root, "home"), filepath.Join(root, "own"), filepath.Join(root, "other repo")
+	for _, dir := range []string{home, own, other} {
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dir := range []string{own, other} {
+		runGit(t, dir, "init", "-q", "-b", "main")
+		runGit(t, dir, "commit", "-q", "--allow-empty", "-m", "one")
+	}
+	id, err := readLiveRunIdentity(ctx, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const sha = "0123456789abcdef0123456789abcdef01234567"
+	for _, c := range []struct{ command, repoKey, kind, commit string }{
+		{"gate build . --workspace root", id.repoKey, "gate:build", id.commit},
+		{"gh workflow run ci.yml --repo Acme/Web -f expected_sha=" + sha, state.SlugKey("acme/web"), "ci", sha},
+	} {
+		raw, err := json.Marshal(map[string]any{"session_id": "s1", "cwd": own, "hook_event_name": "PreToolUse", "tool_name": "Bash",
+			"tool_input": map[string]any{"command": "cd \"" + filepath.ToSlash(other) + "\" && " + c.command}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := func() string {
+			t.Helper()
+			response, err := DispatchWithRuntime(ctx, DispatchRequest{Host: HostClaude, Hook: "pre_tool", Input: raw}, LiveDependencies(), &sqlite.Driver{}, home, own, state.GitCommonDir(own))
+			if err != nil {
+				t.Fatalf("%s: %v", c.command, err)
+			}
+			return response.Result.Reason
+		}
+		if reason := run(); !strings.Contains(reason, "needs an intent record") {
+			t.Fatalf("%s without an intent: %q", c.command, reason)
+		}
+		st, err := state.OpenRepo(ctx, &sqlite.Driver{}, home, other)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = st.DB.Exec("INSERT INTO run_records (type, status, repo_key, kind, commit_sha, purpose, created_at) VALUES ('intent', 'open', ?, ?, ?, 'compile', 1)", c.repoKey, c.kind, c.commit)
+		st.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reason := run(); strings.Contains(reason, "intent record") || strings.Contains(reason, "could not be") {
+			t.Fatalf("%s with its intent: %q", c.command, reason)
+		}
+		if reason := run(); !strings.Contains(reason, "needs an intent record") {
+			t.Fatalf("%s: one intent covers one run: %q", c.command, reason)
+		}
 	}
 }

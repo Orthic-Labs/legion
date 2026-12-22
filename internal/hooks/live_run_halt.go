@@ -129,6 +129,8 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 		return deny("The repository identity could not be read. Try again.")
 	}
 	projectTree := identity.tree
+	runDB, closeRun := liveRunStore(ctx, db, env, project, identity)
+	defer closeRun()
 	if targeted {
 		identity = liveRunIdentity{repoKey: target.repoKey, commit: target.sha}
 	}
@@ -148,14 +150,10 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 			return deny(stop)
 		}
 	}
-	if !targeted {
-		runDB, closeRun := liveRunStore(ctx, db, env, project, identity)
-		defer closeRun()
-		if runDB == nil {
-			return deny("The run record of the repository this command runs in could not be opened. Try again.")
-		}
-		db = runDB
+	if runDB == nil {
+		return deny("The run record of the repository this command runs in could not be opened. Try again.")
 	}
+	db = runDB
 	var failedID int64
 	var outcome sql.NullString
 	err = db.QueryRowContext(ctx, "SELECT id, outcome FROM runs WHERE repo_key = ? AND kind = ? AND status IN ('succeeded','failed','refused') ORDER BY id DESC LIMIT 1", identity.repoKey, kind).Scan(&failedID, &outcome)

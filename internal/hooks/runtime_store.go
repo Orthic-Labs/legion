@@ -156,8 +156,8 @@ func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps Dispatch
 	}
 	hgTargetOpener = func(ctx context.Context, other string) (*sql.DB, map[string]any, func()) {
 		common := ""
-		if out := strings.Fields(hgGit(ctx, other, 5*time.Second, "rev-parse", "--path-format=absolute", "--git-common-dir")); len(out) == 1 {
-			common = filepath.Clean(filepath.FromSlash(out[0]))
+		if out := strings.TrimRight(hgGit(ctx, other, 5*time.Second, "rev-parse", "--path-format=absolute", "--git-common-dir"), "\r\n"); out != "" {
+			common = filepath.Clean(filepath.FromSlash(out))
 		}
 		cfg := LoadHookConfig(home, other)
 		s, err := OpenRuntimeStore(ctx, sqlite, home, other, common)
