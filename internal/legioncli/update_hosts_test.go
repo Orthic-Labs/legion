@@ -360,6 +360,156 @@ func TestARollbackOnRequestStandsWhileOneHarnessWillNotRegister(t *testing.T) {
 	}
 }
 
+func TestRollbackRunsTheSelectedCodexWhenItIsNotOnPath(t *testing.T) {
+	for _, tc := range []string{"explicit", "automatic"} {
+		t.Run(tc, func(t *testing.T) {
+			h := newUpdateHarness(t)
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			h.install("1.0.11")
+			if tc == "explicit" {
+				h.install("1.0.12")
+			}
+			seen := filepath.Join(h.base, "codex-seen")
+			slot := "current"
+			if tc == "explicit" {
+				slot = "previous"
+			}
+			// The old release finds and runs Codex via PATH, not a package probe.
+			updateScripted(t, filepath.Join(h.root, slot), "1.0.11", "codex.exe plugin add legion@legion > '"+seen+"' || exit 1", updateHostsJSON("codex", "current", "1.0.11", true))
+			for i, name := range []string{"0.179.0", "0.99.0"} {
+				exe := filepath.Join(home, ".codex", "packages", "standalone", "releases", name, "bin", "codex.exe")
+				if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(exe, []byte("#!/bin/sh\nprintf '%s %s' '"+name+"' \"$*\"\n"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				when := time.Unix(int64(1000+i), 0)
+				if err := os.Chtimes(exe, when, when); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			t.Setenv("PATH", "/usr/bin:/bin")
+			if tc == "explicit" {
+				if code, got, errOut := h.run("--rollback"); code != 0 || got["status"] != "applied" {
+					t.Fatalf("rollback: %d %v %s", code, got, errOut)
+				}
+			} else {
+				v2 := h.tree("1.0.12")
+				updateScripted(t, v2, "1.0.12", "", `{"status":"failed","hosts":[]}`)
+				if code, got, errOut := h.run(h.from(v2)...); code != 1 || got["status"] != "rolled-back" {
+					t.Fatalf("automatic rollback: %d %v %s", code, got, errOut)
+				}
+			}
+			if h.version("current") != "1.0.11" {
+				t.Fatal("rollback did not restore the prior release")
+			}
+			if raw, err := os.ReadFile(seen); err != nil || string(raw) != "0.179.0 plugin add legion@legion" {
+				t.Fatalf("rollback ran %q, want selected Codex registration; read error %v", raw, err)
+			}
+			if got := os.Getenv("PATH"); got != "/usr/bin:/bin" {
+				t.Fatalf("rollback modified caller PATH: %q", got)
+			}
+		})
+	}
+}
+
+func TestAnUpdateStandsWhenCodexIsTheOnlyHarnessAndCannotBeSelected(t *testing.T) {
+	const why = `"put the intended codex on PATH"`
+	for name, step := range map[string]string{
+		"this release":   `{"host":"codex","kind":"command","status":"failed","detail":` + why + `}`,
+		"release 1.0.18": `{"host":"codex","kind":"skip","status":"skipped","detail":"codex is not on PATH"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newUpdateHarness(t)
+			h.install("1.0.11")
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("PATH", "/usr/bin:/bin")
+			for _, family := range []string{"standalone", "app-server-daemon"} {
+				exe := filepath.Join(home, ".codex", "packages", family, "releases", "0.179.0", "bin", "codex.exe")
+				if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(exe, nil, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			v2 := h.tree("1.0.12")
+			updateScriptedReport(t, v2, "1.0.12", 0, `{"status":"complete","hosts":[{"id":"codex","detected":true,"state":"absent"}],"steps":[`+step+`]}`)
+			code, got, errOut := h.run(h.from(v2)...)
+			if code != 0 || got["status"] != "installed-with-unregistered-hosts" || h.version("current") != "1.0.12" {
+				t.Fatalf("update: %d %v %s", code, got, errOut)
+			}
+			if missing := updateUnregisteredOf(got); len(missing) != 1 || missing[0]["id"] != "codex" {
+				t.Fatalf("Codex is not reported: %v", missing)
+			}
+			if left := updateStepsNamed(got, "harness not registered"); len(left) != 1 || !strings.Contains(left[0], "put the intended codex on PATH") {
+				t.Fatalf("Codex is not named once: %v", left)
+			}
+		})
+	}
+}
+
+func TestNoRollbackDependsOnACodexThatCannotBeSelected(t *testing.T) {
+	for _, tc := range []string{"explicit", "automatic"} {
+		t.Run(tc, func(t *testing.T) {
+			h := newUpdateHarness(t)
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			h.install("1.0.11")
+			if tc == "explicit" {
+				h.install("1.0.12")
+			}
+			write := func(rel, body string) {
+				full := filepath.Join(home, filepath.FromSlash(rel))
+				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(full, []byte(body), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(".codex/config.toml", "[plugins.\"legion@legion\"]\nenabled = true\n")
+			write(".codex/packages/standalone/releases/0.179.0/bin/codex.exe", "")
+			write(".codex/packages/app-server-daemon/releases/0.179.0/bin/codex.exe", "")
+			t.Setenv("PATH", "/usr/bin:/bin")
+			var code int
+			var got map[string]any
+			var errOut string
+			if tc == "explicit" {
+				if code, got, errOut = h.run("--rollback"); code != 0 || got["status"] != "installed-with-unregistered-hosts" {
+					t.Fatalf("rollback: %d %v %s", code, got, errOut)
+				}
+				if missing := updateUnregisteredOf(got); len(missing) != 1 || missing[0]["id"] != "codex" {
+					t.Fatalf("Codex is not reported: %v", missing)
+				}
+			} else {
+				v2 := h.tree("1.0.12")
+				updateScripted(t, v2, "1.0.12", "", `{"status":"failed","hosts":[]}`)
+				if code, got, errOut = h.run(h.from(v2)...); code != 1 || got["status"] != "rolled-back" {
+					t.Fatalf("automatic rollback: %d %v %s", code, got, errOut)
+				}
+				if done := updateStepsNamed(got, "rollback"); len(done) != 1 || !strings.Contains(done[0], "registered again, except codex") {
+					t.Fatalf("the rollback says %v", done)
+				}
+			}
+			if h.version("current") != "1.0.11" {
+				t.Fatalf("current is %q, want 1.0.11", h.version("current"))
+			}
+			calls, _ := os.ReadFile(filepath.Join(h.base, "calls.log"))
+			if !strings.HasSuffix(strings.TrimSpace(string(calls)), "1.0.11 --json setup refresh --confirm") {
+				t.Fatalf("the restored release did not register the other harnesses:\n%s", calls)
+			}
+			if left := updateStepsNamed(got, "harness not registered"); len(left) != 1 || !strings.Contains(left[0], "put the intended codex on PATH") {
+				t.Fatalf("Codex is not named: %v", left)
+			}
+		})
+	}
+}
+
 func TestUpdateSaysWhenTheRecoveryFailed(t *testing.T) {
 	h := newUpdateHarness(t)
 	v1 := h.tree("1.0.11")

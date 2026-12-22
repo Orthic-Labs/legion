@@ -12,10 +12,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/Orthic-Labs/legion/internal/host"
 	"github.com/Orthic-Labs/legion/internal/install"
 	"github.com/Orthic-Labs/legion/internal/updatecheck"
 )
@@ -475,9 +477,9 @@ func (u *updateRun) restoreLegacyCommands() {
 	_ = u.refreshGitHooks()
 }
 
-func (u *updateRun) runShown(tree, name string, args ...string) (string, string, error) {
+func (u *updateRun) runShown(path, tree, name string, args ...string) (string, string, error) {
 	cmd := exec.Command(updateExe(tree, name), args...)
-	cmd.Env = append(os.Environ(), "LEGION_PROGRESS=1")
+	cmd.Env = append(os.Environ(), "LEGION_PROGRESS=1", "PATH="+path)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = io.MultiWriter(&stderr, os.Stderr)
@@ -487,7 +489,11 @@ func (u *updateRun) runShown(tree, name string, args ...string) (string, string,
 
 func (u *updateRun) registerHosts(hostOp, name string) error {
 	fmt.Fprintln(os.Stderr, "legion update: registering this release with each harness; a harness command can take up to 3 minutes")
-	out, shown, err := u.runShown(u.current, "legion", "--json", "setup", hostOp, "--confirm")
+	path, unselected := os.Getenv("PATH"), []host.HostStatus(nil)
+	if home, homeErr := os.UserHomeDir(); homeErr == nil {
+		path, unselected = host.RegistrationPath(host.NewOSHostEnv(home, u.current))
+	}
+	out, shown, err := u.runShown(path, u.current, "legion", "--json", "setup", hostOp, "--confirm")
 	u.touched = updateHostsTouched(out)
 	u.unregistered = nil
 	var report updateHostReport
@@ -524,7 +530,16 @@ func (u *updateRun) registerHosts(hostOp, name string) error {
 		claudeFailed = claudeFailed || f.ID == skillListingHost
 		u.unregistered = append(u.unregistered, updateUnregistered{ID: f.ID, State: f.State, Observed: f.Observed, Repair: "legion setup repair --client " + f.ID + " --confirm"})
 	}
-	if len(ids) > 0 && hostOp == "refresh" && read.Registered == 0 {
+	noProgram := map[string]bool{}
+	for _, h := range unselected {
+		noProgram[h.ID] = true
+		if !slices.Contains(ids, h.ID) {
+			u.unregistered = append(u.unregistered, updateUnregistered{ID: h.ID, State: h.State, Observed: h.Reason, Repair: "legion setup repair --client " + h.ID + " --confirm"})
+		}
+	}
+	// A harness whose program cannot be told says nothing about this release.
+	refused := slices.ContainsFunc(ids, func(id string) bool { return !noProgram[id] })
+	if refused && hostOp == "refresh" && read.Registered == 0 {
 		for _, h := range u.unregistered {
 			u.step("harness not registered", "failed", h.line())
 		}
@@ -532,7 +547,7 @@ func (u *updateRun) registerHosts(hostOp, name string) error {
 		return fmt.Errorf("legion setup %s: no detected harness registered with this release (%s)", hostOp, strings.Join(ids, ", "))
 	}
 	u.step(name, "ok", updateHostSummary(out))
-	for _, left := range updateHostsLeft(out) {
+	for _, left := range updateHostsLeft(out, noProgram) {
 		u.step("harness not registered", "skipped", left)
 	}
 	for _, h := range u.unregistered {
@@ -755,7 +770,7 @@ func updateHostsTouched(raw string) []string {
 	return hosts
 }
 
-func updateHostsLeft(raw string) []string {
+func updateHostsLeft(raw string, reported map[string]bool) []string {
 	var got updateHostReport
 	if json.Unmarshal([]byte(raw), &got) != nil {
 		return nil
@@ -772,7 +787,7 @@ func updateHostsLeft(raw string) []string {
 	var left []string
 	for _, h := range got.Hosts {
 		reason, skipped := why[h.ID]
-		if !h.Detected || h.State == "current" || h.State == "unmanaged" || h.State == "not-detected" || !skipped || ran[h.ID] {
+		if !h.Detected || h.State == "current" || h.State == "unmanaged" || h.State == "not-detected" || !skipped || ran[h.ID] || reported[h.ID] {
 			continue
 		}
 		if reason == "" {
@@ -897,6 +912,9 @@ func (u *updateRun) restore(hadPrevious bool) error {
 			return fmt.Errorf("the previous release is current again, but its harness registration failed (%v); run legion setup refresh --confirm", err)
 		}
 		detail += "; harnesses registered again"
+		if len(u.unregistered) > 0 {
+			detail += ", except " + u.unregisteredIDs()
+		}
 	}
 	u.step("rollback", "ok", detail)
 	return nil

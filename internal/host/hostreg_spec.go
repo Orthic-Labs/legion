@@ -97,6 +97,11 @@ type HostSpec struct {
 	// BinaryPlaces are home-relative files tried when Binary is not on PATH: a
 	// desktop app can install its CLI without adding it there.
 	BinaryPlaces []string
+	// BinaryCommand is the home-relative program the harness's installer puts on
+	// the user's PATH. It says which package is in use when PATH cannot.
+	BinaryCommand string
+	// BinaryPackageRoot locates a versioned desktop CLI under the home directory.
+	BinaryPackageRoot string
 	// SharesStoreWith names a host whose plugin store this host reads, so a
 	// run that already registered that host covers this one.
 	SharesStoreWith string
@@ -138,7 +143,9 @@ func DefaultHosts() []HostSpec {
 		Aliases:    []string{"openai-codex"},
 		SessionEnv: [][]string{{"CODEX_THREAD_ID"}, {"CODEX_SESSION_ID"}},
 		Binary:     "codex", ConfigDirs: []string{".codex"},
-		BinaryPlaces: []string{"AppData/Local/OpenAI/Codex/bin/codex.exe"},
+		BinaryCommand:     "AppData/Local/Programs/OpenAI/Codex/bin/codex.exe",
+		BinaryPackageRoot: ".codex/packages",
+		BinaryPlaces:      []string{"AppData/Local/OpenAI/Codex/bin/codex.exe"},
 		Install: []HostCommand{
 			{Argv: []string{"codex", "plugin", "marketplace", "add", "{current}"}, Tolerate: true, Note: "register the Legion marketplace"},
 			{Argv: []string{"codex", "plugin", "add", codexPluginKey}, Note: "install the plugin"},

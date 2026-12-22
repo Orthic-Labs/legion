@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -26,7 +27,8 @@ type HostStatus struct {
 	Stray            []StrayFinding `json:"stray,omitempty"`
 	Reason           string         `json:"reason,omitempty"`
 	// Notice is what the user has to do before the harness runs the hooks.
-	Notice string `json:"notice,omitempty"`
+	Notice      string `json:"notice,omitempty"`
+	binaryError error
 }
 
 type hostProbeResult struct {
@@ -50,21 +52,243 @@ var hostProbes = map[string]hostProbeFunc{
 	ProbeOwnedFile:     probeOwnedFile,
 }
 
-// ProbeHost reads a host's registration state from its own files.
-func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
-	st := HostStatus{ID: spec.ID, DisplayName: spec.DisplayName, SourceVersion: env.SourceVersion()}
+// releaseVersion reads a stable release folder name, 0.179.0 or
+// 0.179.0-x86_64-pc-windows-msvc; releases are ordered numerically.
+func releaseVersion(name string) (v [3]uint64, ok bool) {
+	number, target, _ := strings.Cut(name, "-")
+	if target != "" && !strings.HasPrefix(target, "x86_64-") && !strings.HasPrefix(target, "aarch64-") {
+		return v, false
+	}
+	parts := strings.Split(number, ".")
+	if len(parts) != len(v) {
+		return v, false
+	}
+	for i, part := range parts {
+		n, err := strconv.ParseUint(part, 10, 64)
+		if err != nil || strconv.FormatUint(n, 10) != part {
+			return v, false
+		}
+		v[i] = n
+	}
+	return v, true
+}
+
+func laterRelease(a, b [3]uint64) bool {
+	for i := range a {
+		if a[i] != b[i] {
+			return a[i] > b[i]
+		}
+	}
+	return false
+}
+
+func regularProgram(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// reachableProgram is the file path leads to, with its links read one by one.
+// Windows does not let a program started over SSH pass through a junction a user
+// made, and does let it read where the junction points.
+func reachableProgram(path string) string {
+	for _, p := range []string{followLinks(path), path} {
+		if p != "" && regularProgram(p) {
+			return p
+		}
+	}
+	return ""
+}
+
+func followLinks(path string) string {
+	root := filepath.VolumeName(path) + string(filepath.Separator)
+	rest := strings.Split(strings.TrimPrefix(path, root), string(filepath.Separator))
+	at := root
+	for links := 0; len(rest) > 0; {
+		next := filepath.Join(at, rest[0])
+		rest = rest[1:]
+		target, err := os.Readlink(next)
+		if err != nil {
+			at = next
+			continue
+		}
+		if links++; links > 40 {
+			return ""
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(at, target)
+		}
+		root = filepath.VolumeName(target) + string(filepath.Separator)
+		rest = append(strings.Split(strings.TrimPrefix(filepath.Clean(target), root), string(filepath.Separator)), rest...)
+		at = root
+	}
+	return at
+}
+
+// danglingLink reports a link whose target is gone: it still names its family.
+func danglingLink(path string) bool {
+	_, linkErr := os.Lstat(path)
+	_, targetErr := os.Stat(path)
+	return linkErr == nil && os.IsNotExist(targetErr)
+}
+
+// packageProgram uses one readable current pointer or one versioned package
+// family. Filesystem timestamps and versions cannot identify the active family.
+func packageProgram(root string) (string, error) {
+	families, err := os.ReadDir(root)
+	if os.IsNotExist(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+
+	var current, currentFamily string
+	for _, family := range families {
+		if !family.IsDir() {
+			continue
+		}
+		link := filepath.Join(root, family.Name(), "current")
+		p := filepath.Join(link, "bin", "codex.exe")
+		if _, err := os.Stat(p); os.IsNotExist(err) && !danglingLink(link) {
+			continue
+		}
+		if currentFamily != "" {
+			return "", fmt.Errorf("more than one package family has a current executable or an unreadable current path")
+		}
+		currentFamily = family.Name()
+		current = reachableProgram(p)
+	}
+	if current != "" {
+		return current, nil
+	}
+
+	var fallback string
+	var familyFound bool
+	for _, family := range families {
+		if !family.IsDir() || (currentFamily != "" && family.Name() != currentFamily) {
+			continue
+		}
+		releaseRoot := filepath.Join(root, family.Name(), "releases")
+		releases, err := os.ReadDir(releaseRoot)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		var bestVersion [3]uint64
+		var foundInFamily bool
+		for _, release := range releases {
+			if !release.IsDir() {
+				continue
+			}
+			p := filepath.Join(releaseRoot, release.Name(), "bin", "codex.exe")
+			info, err := os.Stat(p)
+			if os.IsNotExist(err) {
+				continue
+			}
+			if err != nil {
+				return "", err
+			}
+			if !info.Mode().IsRegular() {
+				continue
+			}
+			if familyFound {
+				return "", fmt.Errorf("more than one package family has release executables but no usable current")
+			}
+			foundInFamily = true
+			if v, ok := releaseVersion(release.Name()); ok && (fallback == "" || laterRelease(v, bestVersion)) {
+				fallback, bestVersion = p, v
+			}
+		}
+		familyFound = familyFound || foundInFamily
+	}
+	if (familyFound || currentFamily != "") && fallback == "" {
+		return "", fmt.Errorf("no usable current or stable versioned executable in %s", root)
+	}
+	return fallback, nil
+}
+
+// chosenProgram is the program on PATH, or else the installed package in use. A
+// program an earlier installer left in one of BinaryPlaces is taken last, also
+// when PATH names it.
+func chosenProgram(spec HostSpec, env HostEnv) (string, error) {
+	onPath := ""
 	if spec.Binary != "" && env.LookPath != nil {
+		// A program of the working directory comes with an error and is not taken.
 		if p, err := env.LookPath(spec.Binary); err == nil {
-			st.Binary = p
+			onPath = p
+		}
+	}
+	leftover := false
+	for _, place := range spec.BinaryPlaces {
+		leftover = leftover || strings.EqualFold(filepath.Clean(onPath), filepath.Clean(hostPath(env.Home, place)))
+	}
+	if onPath != "" && !leftover {
+		return onPath, nil
+	}
+	if spec.BinaryCommand != "" {
+		if p := reachableProgram(hostPath(env.Home, spec.BinaryCommand)); p != "" {
+			return p, nil
+		}
+	}
+	if spec.BinaryPackageRoot != "" {
+		p, err := packageProgram(env.ConfigPath(spec.BinaryPackageRoot))
+		if p != "" {
+			return p, nil
+		}
+		if err != nil {
+			return "", fmt.Errorf("%s registration cannot select a program: %v; put the intended %s on PATH", spec.DisplayName, err, spec.Binary)
 		}
 	}
 	for _, place := range spec.BinaryPlaces {
-		if p := hostPath(env.Home, place); st.Binary == "" {
-			if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() {
-				st.Binary = p
-			}
+		if p := hostPath(env.Home, place); regularProgram(p) {
+			return p, nil
 		}
 	}
+	return onPath, nil
+}
+
+// RegistrationPath is PATH with the folder of each chosen program that PATH does
+// not lead to, for a release that looks on PATH only, as 1.0.18 does. unselected
+// are the hosts whose program cannot be told; a leftover of theirs is taken off
+// PATH, so such a release passes over them and does not register with it.
+func RegistrationPath(env HostEnv) (path string, unselected []HostStatus) {
+	path = os.Getenv("PATH")
+	for _, spec := range DefaultHosts() {
+		if len(spec.BinaryPlaces) == 0 && spec.BinaryPackageRoot == "" {
+			continue
+		}
+		st := ProbeHost(spec, env)
+		onPath, err := env.LookPath(spec.Binary)
+		if st.binaryError != nil {
+			unselected = append(unselected, st)
+			if err == nil {
+				path = withoutFolder(path, filepath.Dir(onPath))
+			}
+		}
+		if st.Binary == "" || err == nil && st.Binary == onPath {
+			continue
+		}
+		path = strings.TrimSuffix(filepath.Dir(st.Binary)+string(os.PathListSeparator)+path, string(os.PathListSeparator))
+	}
+	return path, unselected
+}
+
+func withoutFolder(path, folder string) string {
+	var kept []string
+	for _, p := range filepath.SplitList(path) {
+		if !strings.EqualFold(filepath.Clean(p), filepath.Clean(folder)) {
+			kept = append(kept, p)
+		}
+	}
+	return strings.Join(kept, string(os.PathListSeparator))
+}
+
+// ProbeHost reads a host's registration state from its own files.
+func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
+	st := HostStatus{ID: spec.ID, DisplayName: spec.DisplayName, SourceVersion: env.SourceVersion()}
+	st.Binary, st.binaryError = chosenProgram(spec, env)
 	configPresent := false
 	for _, d := range spec.ConfigDirs {
 		if info, err := os.Stat(env.ConfigPath(d)); err == nil && info.IsDir() {
@@ -72,7 +296,7 @@ func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 			st.Evidence = append(st.Evidence, "config directory "+d)
 		}
 	}
-	st.Detected = st.Binary != "" || configPresent
+	st.Detected = st.Binary != "" || st.binaryError != nil || configPresent
 	if spec.ManualReason != "" {
 		st.State, st.Reason = StateUnmanaged, spec.ManualReason
 		return st
@@ -102,6 +326,9 @@ func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 		st.State = StateStale
 	default:
 		st.State = StateCurrent
+	}
+	if st.Reason == "" && st.binaryError != nil {
+		st.Reason = st.binaryError.Error()
 	}
 	return st
 }

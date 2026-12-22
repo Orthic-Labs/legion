@@ -977,6 +977,17 @@ func TestDoctor(t *testing.T) {
 	})
 }
 
+func TestAFailedRegistrationWithoutACommandPrintsItsReason(t *testing.T) {
+	f := newInstallFixture(t, "linux")
+	f.env.HostEnv = hostFixtureEnv(t)
+	for _, family := range []string{"standalone", "app-server-daemon"} {
+		f.writeFile(t, filepath.Join(f.env.HostEnv().Home, ".codex", "packages", family, "releases", "0.179.0", "bin", "codex.exe"), "")
+	}
+	if code := f.env.hostOperation(host.OpRefresh, "codex", true); code != 1 || !strings.Contains(f.out.String(), "put the intended codex on PATH") {
+		t.Fatalf("code=%d out=%s err=%s", code, f.out.String(), f.errs.String())
+	}
+}
+
 func TestPrePushScriptRunsUnderShAndHandsGitsRefsToLegionGuard(t *testing.T) {
 	sh, err := exec.LookPath("sh")
 	if err != nil {
