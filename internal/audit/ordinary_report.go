@@ -363,7 +363,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 			parts = append(parts, fmt.Sprintf("%d %s", n, reason))
 		}
 		sort.Strings(parts)
-		fmt.Fprintf(&b, "Not judged (no reviewer can read them): %s.\n\n", strings.Join(parts, ", "))
+		fmt.Fprintf(&b, "Not reviewed, by reason: %s.\n\n", strings.Join(parts, ", "))
 	}
 	if r.Facts.Commit != "" {
 		fmt.Fprintf(&b, "Commit %s, tree %s.", r.Facts.Commit, r.Facts.Tree)

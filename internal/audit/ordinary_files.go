@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -91,6 +93,36 @@ func FreezeFiles(ctx context.Context, root string, inventory []byte) (FrozenFile
 	return FrozenFiles{SchemaVersion: 1, Kind: OrdinaryFilesKind, Digest: frozenFilesDigest(files), Files: files}, nil
 }
 
+// Readable files no reviewer is asked to judge. The scanners still read them, and the report counts them by reason.
+const (
+	skipSample = "test sample"
+	skipBundle = "minified bundle"
+	skipRecord = "dated or archived record"
+)
+
+var recordPathRe = regexp.MustCompile(`(?i)(?:^|/)(?:archive|provenance)/`)
+
+func unreviewedReason(p string) string {
+	switch {
+	case fixturePath(p):
+		return skipSample
+	case sampleOrBundle(p):
+		return skipBundle
+	}
+	switch strings.ToLower(path.Ext(p)) {
+	case ".md", ".json", ".jsonl", ".csv", ".txt":
+		if recordPathRe.MatchString(p) || datedRecordRe.MatchString(p) {
+			return skipRecord
+		}
+	}
+	return ""
+}
+
+// readable reports a file whose bytes a scanner can use, whether or not a reviewer is asked to judge it.
+func (f FrozenFile) readable() bool {
+	return f.Judged || f.Skip == skipSample || f.Skip == skipBundle || f.Skip == skipRecord
+}
+
 func classifyJudged(root, rel, digest string) (bool, string) {
 	if !strings.HasPrefix(digest, "sha256:") {
 		return false, "oversize"
@@ -119,6 +151,9 @@ func classifyJudged(root, rel, digest string) (bool, string) {
 	}
 	if bytes.IndexByte(head[:n], 0) >= 0 {
 		return false, "binary"
+	}
+	if reason := unreviewedReason(rel); reason != "" {
+		return false, reason
 	}
 	return true, ""
 }
@@ -185,7 +220,7 @@ func ObserveGitFacts(ctx context.Context, root string) GitFacts {
 func ReadJudgedSources(root string, files []FrozenFile) (map[string][]byte, error) {
 	out := make(map[string][]byte, len(files))
 	for _, f := range files {
-		if !safeReasoningPath(f.Path) || !f.Judged {
+		if !safeReasoningPath(f.Path) || !f.readable() {
 			return nil, fmt.Errorf("unjudged or unsafe source path %q", f.Path)
 		}
 		data, err := os.OpenInRoot(root, filepath.FromSlash(f.Path))

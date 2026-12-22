@@ -132,3 +132,17 @@ func TestFetchedLinterMustMatchItsPin(t *testing.T) {
 		t.Fatalf("kept a rejected download at %s", got)
 	}
 }
+
+func TestReviewSkipsSamplesBundlesAndRecords(t *testing.T) {
+	for p, want := range map[string]string{
+		"internal/a/testdata/x.go": skipSample, "web/app.min.js": skipBundle, "docs/provenance/old.md": skipRecord,
+		"docs/plans/2026-12-14-x/P.md": skipRecord, "archive/tool.go": "", "db/2026-12-14-users.sql": "", "docs/guide.md": "", "a_test.go": "",
+	} {
+		if got := unreviewedReason(p); got != want {
+			t.Errorf("%s: %q, want %q", p, got, want)
+		}
+	}
+	if f := (FrozenFile{Skip: skipSample}); !f.readable() || (FrozenFile{Skip: "binary"}).readable() {
+		t.Error("scanners must still read samples, and never binaries")
+	}
+}

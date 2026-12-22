@@ -138,7 +138,7 @@ func policyEvidence(files FrozenFiles, selected map[string]bool, items []Observa
 		if !selected[f.Path] {
 			continue
 		}
-		if !f.Judged || f.Digest == "" {
+		if !f.readable() || f.Digest == "" {
 			gaps = append(gaps, "unread-source:"+f.Path)
 			continue
 		}

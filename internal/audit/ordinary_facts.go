@@ -132,6 +132,30 @@ type LensScopes struct {
 	Lenses        map[string]LensScope `json:"lenses"`
 }
 
+// SampleOnlyLenses names the lenses whose every readable file is a sample, bundle or record: nothing of this
+// repository's own is left for them to judge.
+func SampleOnlyLenses(plan *NativePlan, files FrozenFiles) map[string]bool {
+	out := map[string]bool{}
+	for _, p := range plan.Providers {
+		set, err := plan.DenominatorPaths(p.ID)
+		if !p.PendingHost || err != nil {
+			continue
+		}
+		skipped, judged := 0, 0
+		for _, f := range files.Files {
+			switch {
+			case !set[f.Path]:
+			case f.Judged:
+				judged++
+			case f.readable():
+				skipped++
+			}
+		}
+		out[p.ID] = skipped > 0 && judged == 0
+	}
+	return out
+}
+
 // BuildLensScopes lists the judged files of each planned reviewer lens; a lens that cannot be evaluated gets no entry.
 func BuildLensScopes(plan *NativePlan, files FrozenFiles) LensScopes {
 	judged := map[string]bool{}

@@ -162,7 +162,7 @@ func scanOfflineSignals(in toolPlanInput) []ToolFinding {
 func AppendOfflineSignals(root string, files FrozenFiles, rows []CheckRow, findings []ToolFinding) []ToolFinding {
 	in := toolPlanInput{Root: root, Has: map[string]bool{}, digests: map[string]string{}, unread: map[string]string{}}
 	for _, f := range files.Files {
-		if !f.Judged && f.Path != gitleaksIgnoreFile {
+		if !f.readable() && f.Path != gitleaksIgnoreFile {
 			continue
 		}
 		in.Paths = append(in.Paths, f.Path)
