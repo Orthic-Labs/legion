@@ -360,37 +360,59 @@ func TestARollbackOnRequestStandsWhileOneHarnessWillNotRegister(t *testing.T) {
 	}
 }
 
-func TestARollbackShowsTheEarlierReleaseACodexThatIsNotOnPath(t *testing.T) {
-	h := newUpdateHarness(t)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	h.install("1.0.11")
-	h.install("1.0.12")
-	seen := filepath.Join(h.base, "codex-seen")
-	// The old release finds and runs Codex via PATH, not a package probe.
-	updateScripted(t, filepath.Join(h.root, "previous"), "1.0.11", "codex.exe plugin add legion@legion > '"+seen+"' || exit 1", updateHostsJSON("codex", "current", "1.0.11", true))
-	for i, name := range []string{"0.179.0", "0.99.0"} {
-		exe := filepath.Join(home, ".codex", "packages", "standalone", "releases", name, "bin", "codex.exe")
-		if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(exe, []byte("#!/bin/sh\nprintf '%s %s' '"+name+"' \"$*\"\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		when := time.Unix(int64(1000+i), 0)
-		if err := os.Chtimes(exe, when, when); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("PATH", "/usr/bin:/bin")
-	if code, got, errOut := h.run("--rollback"); code != 0 || got["status"] != "applied" {
-		t.Fatalf("rollback: %d %v %s", code, got, errOut)
-	}
-	if raw, err := os.ReadFile(seen); err != nil || string(raw) != "0.179.0 plugin add legion@legion" {
-		t.Fatalf("rollback ran %q, want selected Codex registration; read error %v", raw, err)
-	}
-	if got := os.Getenv("PATH"); got != "/usr/bin:/bin" {
-		t.Fatalf("rollback modified caller PATH: %q", got)
+func TestRollbackRunsTheSelectedCodexWhenItIsNotOnPath(t *testing.T) {
+	for _, tc := range []string{"explicit", "automatic"} {
+		t.Run(tc, func(t *testing.T) {
+			h := newUpdateHarness(t)
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			h.install("1.0.11")
+			if tc == "explicit" {
+				h.install("1.0.12")
+			}
+			seen := filepath.Join(h.base, "codex-seen")
+			slot := "current"
+			if tc == "explicit" {
+				slot = "previous"
+			}
+			// The old release finds and runs Codex via PATH, not a package probe.
+			updateScripted(t, filepath.Join(h.root, slot), "1.0.11", "codex.exe plugin add legion@legion > '"+seen+"' || exit 1", updateHostsJSON("codex", "current", "1.0.11", true))
+			for i, name := range []string{"0.179.0", "0.99.0"} {
+				exe := filepath.Join(home, ".codex", "packages", "standalone", "releases", name, "bin", "codex.exe")
+				if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(exe, []byte("#!/bin/sh\nprintf '%s %s' '"+name+"' \"$*\"\n"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				when := time.Unix(int64(1000+i), 0)
+				if err := os.Chtimes(exe, when, when); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			t.Setenv("PATH", "/usr/bin:/bin")
+			if tc == "explicit" {
+				if code, got, errOut := h.run("--rollback"); code != 0 || got["status"] != "applied" {
+					t.Fatalf("rollback: %d %v %s", code, got, errOut)
+				}
+			} else {
+				v2 := h.tree("1.0.12")
+				updateScripted(t, v2, "1.0.12", "", `{"status":"failed","hosts":[]}`)
+				if code, got, errOut := h.run(h.from(v2)...); code != 1 || got["status"] != "rolled-back" {
+					t.Fatalf("automatic rollback: %d %v %s", code, got, errOut)
+				}
+			}
+			if h.version("current") != "1.0.11" {
+				t.Fatal("rollback did not restore the prior release")
+			}
+			if raw, err := os.ReadFile(seen); err != nil || string(raw) != "0.179.0 plugin add legion@legion" {
+				t.Fatalf("rollback ran %q, want selected Codex registration; read error %v", raw, err)
+			}
+			if got := os.Getenv("PATH"); got != "/usr/bin:/bin" {
+				t.Fatalf("rollback modified caller PATH: %q", got)
+			}
+		})
 	}
 }
 

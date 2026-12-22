@@ -94,16 +94,21 @@ func packageProgram(root string) (string, error) {
 		return "", err
 	}
 
-	var current string
+	var current, currentFamily string
 	for _, family := range families {
 		if !family.IsDir() {
 			continue
 		}
 		p := filepath.Join(root, family.Name(), "current", "bin", "codex.exe")
-		if regularProgram(p) {
-			if current != "" {
-				return "", fmt.Errorf("more than one package family has a usable current executable")
-			}
+		info, err := os.Stat(p)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if currentFamily != "" {
+			return "", fmt.Errorf("more than one package family has a current executable or an unreadable current path")
+		}
+		currentFamily = family.Name()
+		if err == nil && info.Mode().IsRegular() {
 			current = p
 		}
 	}
@@ -114,7 +119,7 @@ func packageProgram(root string) (string, error) {
 	var fallback string
 	var familyFound bool
 	for _, family := range families {
-		if !family.IsDir() {
+		if !family.IsDir() || (currentFamily != "" && family.Name() != currentFamily) {
 			continue
 		}
 		releaseRoot := filepath.Join(root, family.Name(), "releases")
@@ -152,7 +157,7 @@ func packageProgram(root string) (string, error) {
 		}
 		familyFound = familyFound || foundInFamily
 	}
-	if familyFound && fallback == "" {
+	if (familyFound || currentFamily != "") && fallback == "" {
 		return "", fmt.Errorf("no usable current or stable versioned executable in %s", root)
 	}
 	return fallback, nil

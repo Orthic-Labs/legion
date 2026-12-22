@@ -126,6 +126,7 @@ type updateRun struct {
 	root, current, previous string
 	steps                   []updateStep
 	noHosts, noPath         bool
+	registrationPath        string
 	touched                 []string
 	unregistered            []updateUnregistered
 	gitHooks                []updateGitHook
@@ -476,9 +477,29 @@ func (u *updateRun) restoreLegacyCommands() {
 	_ = u.refreshGitHooks()
 }
 
+// prepareRollbackRegistration gives PATH-only releases the resolved host
+// program without changing the updater's own environment.
+func (u *updateRun) prepareRollbackRegistration() error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil
+	}
+	path, err := host.PathWithPrograms(home)
+	if err != nil {
+		return err
+	}
+	if path != os.Getenv("PATH") {
+		u.registrationPath = path
+	}
+	return nil
+}
+
 func (u *updateRun) runShown(tree, name string, args ...string) (string, string, error) {
 	cmd := exec.Command(updateExe(tree, name), args...)
 	cmd.Env = append(os.Environ(), "LEGION_PROGRESS=1")
+	if u.registrationPath != "" {
+		cmd.Env = append(cmd.Env, "PATH="+u.registrationPath)
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = io.MultiWriter(&stderr, os.Stderr)
@@ -893,7 +914,11 @@ func (u *updateRun) restore(hadPrevious bool) error {
 	u.restoreLegacyCommands()
 	detail := "the previous release is current again"
 	if !u.noHosts {
-		if err := u.registerHosts("refresh", "rollback registration"); err != nil {
+		err := u.prepareRollbackRegistration()
+		if err == nil {
+			err = u.registerHosts("refresh", "rollback registration")
+		}
+		if err != nil {
 			u.step("rollback", "failed", "the previous tree is restored, and its harness registration failed: "+err.Error())
 			return fmt.Errorf("the previous release is current again, but its harness registration failed (%v); run legion setup refresh --confirm", err)
 		}
@@ -960,26 +985,9 @@ func runUpdate(args []string, out, errOut io.Writer) (code int) {
 			return 1
 		}
 		if !*noHosts {
-			if home, err := os.UserHomeDir(); err == nil {
-				path, err := host.PathWithPrograms(home)
-				if err != nil {
-					fmt.Fprintf(errOut, "legion update --rollback: %v; nothing was changed (use --no-hosts to restore only Legion)\n", err)
-					return 1
-				}
-				old, hadPath := os.LookupEnv("PATH")
-				if path != old {
-					if err := os.Setenv("PATH", path); err != nil {
-						fmt.Fprintf(errOut, "legion update --rollback: couldn't prepare host PATH: %v; nothing was changed\n", err)
-						return 1
-					}
-					defer func() {
-						if hadPath {
-							_ = os.Setenv("PATH", old)
-						} else {
-							_ = os.Unsetenv("PATH")
-						}
-					}()
-				}
+			if err := u.prepareRollbackRegistration(); err != nil {
+				fmt.Fprintf(errOut, "legion update --rollback: %v; nothing was changed (use --no-hosts to restore only Legion)\n", err)
+				return 1
 			}
 		}
 		result["target"] = before
