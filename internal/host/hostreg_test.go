@@ -916,10 +916,13 @@ func TestAProgramOfTheWorkingDirectoryIsNotTaken(t *testing.T) {
 
 func TestTheRegistrationPathNamesACodexThatCannotBeSelected(t *testing.T) {
 	f := newHostFixture(t)
-	t.Setenv("PATH", "/usr/bin")
 	for _, family := range []string{"standalone", "app-server-daemon"} {
 		writeFixtureFile(t, filepath.Join(f.home, ".codex", "packages", family, "current", "bin", "codex.exe"), "")
 	}
+	leftover := filepath.Join(f.home, "AppData", "Local", "OpenAI", "Codex", "bin", "codex.exe")
+	writeFixtureFile(t, leftover, "")
+	t.Setenv("PATH", filepath.Dir(leftover)+string(os.PathListSeparator)+"/usr/bin")
+	f.env.LookPath = func(string) (string, error) { return leftover, nil }
 	path, unselected := RegistrationPath(f.env)
 	if path != "/usr/bin" || len(unselected) != 1 || unselected[0].ID != "codex" || !strings.Contains(unselected[0].Reason, "put the intended codex on PATH") {
 		t.Fatalf("path %q, unselected %+v", path, unselected)

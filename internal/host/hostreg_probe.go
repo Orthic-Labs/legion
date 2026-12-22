@@ -251,7 +251,8 @@ func chosenProgram(spec HostSpec, env HostEnv) (string, error) {
 
 // RegistrationPath is PATH with the folder of each chosen program that PATH does
 // not lead to, for a release that looks on PATH only, as 1.0.18 does. unselected
-// are the hosts whose program cannot be told; such a release passes over them.
+// are the hosts whose program cannot be told; a leftover of theirs is taken off
+// PATH, so such a release passes over them and does not register with it.
 func RegistrationPath(env HostEnv) (path string, unselected []HostStatus) {
 	path = os.Getenv("PATH")
 	for _, spec := range DefaultHosts() {
@@ -259,15 +260,29 @@ func RegistrationPath(env HostEnv) (path string, unselected []HostStatus) {
 			continue
 		}
 		st := ProbeHost(spec, env)
+		onPath, err := env.LookPath(spec.Binary)
 		if st.binaryError != nil {
 			unselected = append(unselected, st)
+			if err == nil {
+				path = withoutFolder(path, filepath.Dir(onPath))
+			}
 		}
-		if onPath, err := env.LookPath(spec.Binary); st.Binary == "" || err == nil && st.Binary == onPath {
+		if st.Binary == "" || err == nil && st.Binary == onPath {
 			continue
 		}
 		path = strings.TrimSuffix(filepath.Dir(st.Binary)+string(os.PathListSeparator)+path, string(os.PathListSeparator))
 	}
 	return path, unselected
+}
+
+func withoutFolder(path, folder string) string {
+	var kept []string
+	for _, p := range filepath.SplitList(path) {
+		if !strings.EqualFold(filepath.Clean(p), filepath.Clean(folder)) {
+			kept = append(kept, p)
+		}
+	}
+	return strings.Join(kept, string(os.PathListSeparator))
 }
 
 // ProbeHost reads a host's registration state from its own files.
