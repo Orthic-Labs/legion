@@ -262,6 +262,11 @@ func hgInsideLexOrReal(path, root string) (string, bool) {
 	if hgIsUNC(path) || hgIsUNC(root) {
 		return "", false
 	}
+	// A Windows drive path means nothing here: resolved, it would read as a
+	// relative path, which is inside every root.
+	if runtime.GOOS != "windows" && hgDriveStart.MatchString(path) {
+		return "", false
+	}
 	if rel, err := relativeEditPathFor(hgRealpath(path), hgRealpath(root), runtime.GOOS); err == nil {
 		return rel, true
 	}
