@@ -36,9 +36,12 @@ These follow from the decisions but are an agent's reading, not Adrian's words.
 6. `legion task intent`, `legion task after-failure` and the approval queue still exist but no hook reads them. They can go in a later change.
 
 7. A shell command that writes `.env`, a key file or a file listed as frozen is no longer refused; the edit guard still protects them on edits. The list itself, its authorisations and its lock are protected in both. Your host settings decide the shell side.
-8. A program in another language (`python -c`, a script fed to `node`) is not read, so one that writes Legion's state is not refused. The shell protection stops a mistaken command, not a program.
+8. A program in another language (`python -c`, a script fed to `node`) is not read, and a path held in a variable is not worked out, so one that writes Legion's state that way is not refused. The shell protection stops a mistaken command, not a program.
 9. A session is held to a lane only when it has one: `legion guard lane`, `LEGION_LANE_SCOPE`, or the task scope of a `LEGION_WORKER`.
 10. `generate-adapters --library skill-library` pins the lock to this repository's library. It also set the plugin version to the library's own 1.0.1; that is fixed, with a test.
+
+11. A merge during a turn: the files it brought in are not held against the lane. A local branch merged with a merge commit is treated the same way.
+12. Grok shows nothing with an allowed call, so "its checks did not run" reaches only its hook log.
 
 ## Still to do before a release
 
@@ -46,7 +49,7 @@ These follow from the decisions but are an agent's reading, not Adrian's words.
 
 ## Removed tests
 
-131 test functions, by file, counted by name between `main` and this branch. Most tested a rule that is gone. Where a test also covered something that stays, it was rewritten under a new name; 32 names are new.
+131 test functions, by file, counted by name between `main` and this branch. Most tested a rule that is gone. Where a test also covered something that stays, it was rewritten under a new name; 37 names are new.
 
 - `internal/evidence/evidence_test.go`: `TestRelevantEdit`, `TestInvalidateOnEdit`
 - `internal/hookcli/cognition_journey_test.go`: `TestFailingSubmissionIsRecordedAsFailed`
@@ -69,7 +72,7 @@ These follow from the decisions but are an agent's reading, not Adrian's words.
 - `internal/hooks/live_prompt_test.go`: `TestLivePromptFingerprintStableAndOrderIndependent`
 - `internal/hooks/live_reopen_test.go`: `TestEditReopensAnImplementedTask`, `TestEditLeavesTheTaskAloneWhenNothingRelevantChanged`
 - `internal/hooks/live_run_halt_test.go`: `TestLiveRunHaltIgnoresNonSubmission`, `TestLiveRunHaltDeniesSubmissionWithoutDatabase`, `TestSubmissionKindMatchesTheReference`, `TestLiveRunResultBindsUnboundSubmission`, `TestLiveRunResultRejectsMalformedOrAmbiguousSubmission`, `TestLiveRunResultRejectsStaleTree`, `TestLiveRunResultPreservesRefusalSemantics`
-- `internal/hooks/live_run_project_test.go`: `TestLiveRunProjectFollowsACdIntoALinkedWorktree`, `TestDriveCDKeepsWindowsSeparatorsWithoutChangingShellEscapes`, `TestLiveRunUsesTheStoreOfTheRepositoryTheCommandRunsIn`, `TestARunInAnotherRepositoryFindsItsIntentInTheRealStore`
+- `internal/hooks/live_run_project_test.go` (`TestDriveCD…` is now `TestDriveCDKeepsWindowsSeparators`): `TestLiveRunProjectFollowsACdIntoALinkedWorktree`, `TestDriveCDKeepsWindowsSeparatorsWithoutChangingShellEscapes`, `TestLiveRunUsesTheStoreOfTheRepositoryTheCommandRunsIn`, `TestARunInAnotherRepositoryFindsItsIntentInTheRealStore`
 - `internal/hooks/live_shell_gate_test.go`: `TestLiveShellGateAllowsClassAAndGoVet`, `TestLiveShellGateRefusesCatastrophicCommand`, `TestLiveShellGateRunsGoDirectly`, `TestLiveShellGateDoesNotLetGoHideARustBuild`, `TestLiveShellGateRefusesGoThroughAnotherProgram`
 - `internal/hooks/meta_churn_test.go`: `TestMetaChurnWarnsOnlyAbove300LinesOutsideTheScope`, `TestMetaChurnLeavesOutGeneratedFiles`, `TestMetaChurnLeavesOutEditsThatPredateTheTask`, `TestMetaChurnCountsCommitsSinceFreshEvidence`, `TestMetaChurnFreshEvidenceResetsTheLineCount`, `TestMetaChurnIsSilentWhenTheTaskCannotBeMeasured`, `TestStopChecksCarryMetaChurnAsAWarningThatNeverBlocks`
 - `internal/hooks/push_slow_gate_test.go`: `TestASlowGateEndsAsAVisibleNotCheckedThroughTheHostEntry`

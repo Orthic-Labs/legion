@@ -527,8 +527,8 @@ stateDiagram-v2
 | Port | Behavior |
 | --- | --- |
 | Standing orders | A prompt that opens with "from now on / always / never / standing rule…" (or `/order`), typed by you, is stored and delivered to every new session, newest first. "drop order N" removes one. `legion orders` lists them. Only your typed words count: relays, scheduled tasks, host notices, cross-session messages and Codex's suggestion prompt are never orders. The filters are ported from the hook at `ee742afb`. Orders are never truncated silently: past the 4 KB order budget you get a visible warning to consolidate, and a fresh session gets the full list |
-| Progress checks | A stall, open task items, or an install command with no recorded read-back reopen once from the recorded facts (through the stop arbiter). The words "ready" and "installed" never reopen, and no reason names a run |
-| Designer reminder | After edits to UI files, a reminder to use the designer method; the stop states as a fact that no rendered capture is recorded, and names no run (through the stop arbiter) |
+| Progress checks | A stall, open task items, or an install command with no recorded read-back is a note at the end of the turn, from the recorded facts (C04 22D-3). It never reopens the turn |
+| Designer reminder | After edits to UI files, a reminder to use the designer method; the stop notes that no rendered capture is recorded, and never reopens the turn for it |
 | Skill records | A record when a skill starts; nudges after a failed build and after a commit |
 
 **State store (C14):** runtime state lives in SQLite (opened by the Go store in `internal/state`, WAL mode, `busy_timeout`; the Python stdlib store was retired on 18 December 2026). No locking code,

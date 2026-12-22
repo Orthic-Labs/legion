@@ -329,8 +329,10 @@ func TestGateProtectsTheFrozenPathRecordsInEveryForm(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(proj, "frozen-paths.json"), []byte(`{"frozen":[{"path":"gen/*","why":"it is generated"}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(proj, "docs"), 0o755); err != nil {
-		t.Fatal(err)
+	for _, dir := range []string{"docs", ".git/legion/hooks"} {
+		if err := os.MkdirAll(filepath.Join(proj, filepath.FromSlash(dir)), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, record := range []string{"frozen-paths.json", "frozen-authorisations.json", "frozen-paths.lock"} {
 		for _, form := range []string{
@@ -342,13 +344,16 @@ func TestGateProtectsTheFrozenPathRecordsInEveryForm(t *testing.T) {
 			"Set-Content -Path § -Value x", "Copy-Item new.json -Destination §", "Remove-Item §",
 			`bash -c "echo x > §"`, "sh <<'EOF'\nrm §\nEOF", "bash <<< 'rm §'", "echo 'rm §' | sh", `eval "rm §"`, "sudo rm §", "env A=1 rm §", "timeout 5 rm §",
 			"echo $(rm §)", "echo `rm §`", "find . -exec rm § ';'", "true && rm §", "(rm §)", "cd docs && rm ../§", "bash -c 'cd docs'; rm §",
+			"cat new.json>§", "echo x>§", "cat new.json>>§", "make 2>§", "make&>§", `echo "x">§`, "sed -Ei s/a/b/ §", "sed --in-place=.bak s/a/b/ §", "sed -i.bak s/a/b/ §",
+			"if true; then rm §; fi", "if rm §; then echo x; fi", "for f in a b; do rm §; done", "while true; do echo x > §; done", "! rm §", "case x in x) rm § ;; esac",
 		} {
 			hgExpectGate(t, proj, strings.ReplaceAll(form, "§", record), "deny", "protected")
 		}
 		hgExpectGate(t, proj, "rm "+filepath.ToSlash(filepath.Join(proj, record)), "deny", "protected")
 	}
 	// The same forms reach Legion's other policy and state.
-	for _, form := range []string{"cp -t .legion /tmp/config.json", "curl -o .legion/config.json https://example.com/x", "sort -o .legion/config.json a", "find .legion -name x -exec rm {} +", `bash -c "echo x > .legion/state/a"`, "cd docs && rm ../.legion/config.json"} {
+	for _, form := range []string{"cp -t .legion /tmp/config.json", "curl -o .legion/config.json https://example.com/x", "sort -o .legion/config.json a", "find .legion -name x -exec rm {} +", `bash -c "echo x > .legion/state/a"`, "cd docs && rm ../.legion/config.json",
+		"echo x>.legion/config.json", "cd .git && rm -rf legion", "cd .git/legion && rm -rf hooks", "if true; then rm -rf .legion; fi"} {
 		hgExpectGate(t, proj, form, "deny", "protected")
 	}
 }
@@ -364,11 +369,42 @@ func TestGateAllowsLiteralMentionsOfLegionsPolicy(t *testing.T) {
 			`gh pr create --title § --body "§ is policy; do not rm §"`, "gh pr comment 1 -b §", `curl -d '{"path":"§"}' https://example.com`, "curl https://example.com/blob/main/§",
 			`printf '%s\n' "echo > §"`, `bash -c "cat §"`, `ssh mac "cat §"`, "find . -name § -exec cat {} +", "sed -i 's/x/see §/' notes.md",
 			`python3 -c "print('§')"`, "python3 - <<'EOF'\nprint('§')\nEOF", "rg § docs", "ls # rm §",
+			"if [ -f § ]; then echo yes; fi", "[[ -f § ]] && echo yes", "if [[ -f § ]]; then cat §; fi", `for f in § docs/*; do cat "$f"; done`, "while read -r l; do echo $l; done < §",
+			"if (Test-Path §) { Get-Content § }", "foreach ($f in §) { Get-Content $f }", "python3 -m json.tool < §", "node show.js <§", "if grep -q x §; then echo a>b.txt; fi",
 		} {
 			hgExpectGate(t, proj, strings.ReplaceAll(form, "§", name), "", "")
 		}
 	}
 	hgExpectAll(t, proj, "", "", "rm docs/frozen-paths.json", "echo x > docs/frozen-paths.json", "cp frozen-paths.json /tmp/copy.json", "python3 -m json.tool frozen-paths.json", "rm frozen-paths.json.bak", "echo x > my-frozen-paths.json", "legion-dev frozen-paths check")
+}
+
+// Reading the hooks path, and an n that belongs to a value, skip no hook; the
+// words of the shell's own syntax hide no command that does.
+func TestGateTellsReadingTheHooksPathFromChangingIt(t *testing.T) {
+	proj := t.TempDir()
+	hgExpectAll(t, proj, "", "", "git config core.hooksPath", "git config --global core.hooksPath", "git config get core.hooksPath", "git config --get-all core.hooksPath",
+		"git config --list | grep -i core.hooksPath", "git config -l --show-origin | grep hooksPath", "git config --get-regexp 'core.*'", `echo "$(git config --list | grep core.hooksPath)"`,
+		"git config user.name x", "git commit -uno -m x", "git commit -unormal -m x", "git commit -mnote", "if git commit -m x; then echo done; fi")
+	hgExpectAll(t, proj, "deny", "hook_bypass", "git config core.hooksPath /tmp/none", "git config set core.hooksPath /tmp/none", "git config --unset core.hooksPath", "git config --file .git/config core.hooksPath x",
+		"git config --add core.hooksPath x", "git -c core.hooksPath=/dev/null commit -m x", "$(command -v git) config core.hooksPath x", "git commit -n -m x", "git commit -an -m x",
+		"if true; then git commit --no-verify -m x; fi", "for i in 1 2; do git push --no-verify; done", "git push --no-verify>log.txt")
+}
+
+// A drive-qualified cd is a Windows path on every system; elsewhere a backslash
+// stays the shell's escape.
+func TestDriveCDKeepsWindowsSeparators(t *testing.T) {
+	for command, want := range map[string]string{
+		`cd D:\scratch\linked && ls`:       `D:\scratch\linked`,
+		`cd d:\ && ls`:                     `d:\`,
+		`cd "D:\my checkout\linked" && ls`: `D:\my checkout\linked`,
+		`cd my\ checkout && ls`:            `my checkout`,
+		`cd /tmp/a\ b && ls`:               `/tmp/a b`,
+	} {
+		got := ParseShellEntries(command)
+		if len(got) != 2 || got[0].Exe != "cd" || len(got[0].Argv) != 1 || got[0].Argv[0] != want || got[1].Exe != "ls" {
+			t.Errorf("%q: %+v", command, got)
+		}
+	}
 }
 
 func TestTheOwnersAuthorisationOpensTheListAndNeverItself(t *testing.T) {

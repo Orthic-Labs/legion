@@ -22,7 +22,8 @@ func NormalizedEditPaths(env Envelope, projectRoot string) ([]string, error) {
 			return nil, nil
 		}
 		var edits []struct {
-			Path string `json:"path"`
+			Path    string `json:"path"`
+			MovedTo string `json:"moved_to"`
 		}
 		if err := json.Unmarshal(env.Native["edits"], &edits); err != nil || len(edits) == 0 {
 			return nil, errors.New("hooks: missing native edit list")
@@ -34,6 +35,12 @@ func NormalizedEditPaths(env Envelope, projectRoot string) ([]string, error) {
 				return nil, errors.New("hooks: expected normalized native edit path")
 			}
 			paths = append(paths, rel)
+			if edit.MovedTo != "" {
+				if rel, err = relativeEditPath(edit.MovedTo, projectRoot); err != nil {
+					return nil, err
+				}
+				paths = append(paths, rel)
+			}
 		}
 		sort.Strings(paths)
 		return paths, nil
@@ -178,7 +185,12 @@ func firstString(in map[string]json.RawMessage, keys ...string) (string, bool) {
 func patchPaths(text string) ([]string, error) {
 	var out []string
 	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
-		if strings.HasPrefix(line, "*** ") {
+		if to, moved := strings.CutPrefix(line, "*** Move to: "); moved && len(out) > 0 {
+			if to = strings.TrimSpace(to); to == "" {
+				return nil, errors.New("hooks: patch contains empty path")
+			}
+			out = append(out, to)
+		} else if strings.HasPrefix(line, "*** ") {
 			const marker = " File: "
 			at := strings.Index(line, marker)
 			if at >= 0 && (strings.HasPrefix(line, "*** Add File: ") || strings.HasPrefix(line, "*** Update File: ") || strings.HasPrefix(line, "*** Delete File: ")) {

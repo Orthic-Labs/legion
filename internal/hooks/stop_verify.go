@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -264,6 +265,23 @@ func stopCap(items []string, limit int) []string {
 
 func stopTrim(s string, n int) string { return compactCut(strings.TrimSpace(s), n) }
 
+// hgWithoutMerged leaves out the files a merge brought in since base: another
+// branch changed those, not this session. A file the merge itself changed, one
+// committed on this branch and one not committed stay. The number of git calls
+// is fixed, and there are none unless a file is outside the lane.
+func hgWithoutMerged(ctx context.Context, proj, base string, files []string) []string {
+	if base == "" || len(files) == 0 || strings.TrimSpace(livePromptGit(ctx, proj, "rev-list", "--merges", "--max-count=1", base+"..HEAD")) == "" {
+		return files
+	}
+	own := map[string]bool{}
+	for _, args := range [][]string{{"log", "--first-parent", "-c", "--name-only", "--no-renames", "-z", "--format=", base + "..HEAD"}, {"diff", "--name-only", "--no-renames", "-z", "HEAD"}, {"ls-files", "--others", "--exclude-standard", "-z"}} {
+		for _, name := range strings.Split(livePromptGit(ctx, proj, args...), "\x00") {
+			own[strings.TrimSpace(name)] = true
+		}
+	}
+	return slices.DeleteFunc(files, func(f string) bool { return !own[f] })
+}
+
 // hgAnalyze is checks.analyze.
 func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []string, cfg map[string]any, before map[string]string, task *lifecycle.Task) hgFindings {
 	var f hgFindings
@@ -290,6 +308,7 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 	}
 	justify := planText + "\n" + stopTaskJustify(task)
 	var changes []hgPathChange
+	var outside []string
 	fileChanges := hgFileChanges(ctx, proj, base, touched, before)
 	for _, path := range touched {
 		if strings.HasPrefix(path, ".legion/logs/") || strings.HasPrefix(path, ".legion/handoff/") {
@@ -301,7 +320,7 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 		}
 		outOfLane := inLane && !hgEditInScope(path, lane)
 		if outOfLane {
-			f.lane = append(f.lane, path)
+			outside = append(outside, path)
 		}
 		ch := fileChanges[path]
 		changes = append(changes, hgPathChange{path, ch})
@@ -374,6 +393,7 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 			}
 		}
 	}
+	f.lane = hgWithoutMerged(ctx, proj, base, outside)
 	if cfgBool(cfg, "checks.complexity", true) {
 		f.complexity = hgComplexity(changes, justify, int(ladder.GInt(cfg, "checks.max_new_files", 3)), proj)
 	}

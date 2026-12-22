@@ -122,6 +122,7 @@ func TestATimedOutHookKeepsTheProtectedEditPolicy(t *testing.T) {
 		return string(raw)
 	}
 	patch, _ := json.Marshal(map[string]any{"tool_name": "apply_patch", "tool_input": map[string]any{"command": "*** Begin Patch\n*** Update File: a.go\n@@\n-a\n+b\n*** Update File: gen/x.go\n@@\n-a\n+b\n*** End Patch"}})
+	move, _ := json.Marshal(map[string]any{"tool_name": "apply_patch", "tool_input": map[string]any{"command": "*** Begin Patch\n*** Update File: a.go\n*** Move to: .legion/config.json\n@@\n-a\n+b\n*** End Patch"}})
 	for _, tc := range []struct{ name, input, decision, says string }{
 		{"an ordinary write", edit("Write", "a.go"), "allow", "did not run"},
 		{"an ordinary edit", edit("Edit", filepath.Join(proj, "docs", "x.md")), "allow", "did not run"},
@@ -130,6 +131,7 @@ func TestATimedOutHookKeepsTheProtectedEditPolicy(t *testing.T) {
 		{"a frozen-path record", edit("Edit", "frozen-authorisations.json"), "deny", "protected file"},
 		{"a frozen path", edit("Edit", "gen/a.go"), "deny", "protected file"},
 		{"a patch that touches a frozen path", string(patch), "deny", "protected file"},
+		{"a patch that moves a file onto Legion's policy", string(move), "deny", "protected file"},
 		{"git's own files", edit("Write", ".git/config"), "deny", "protected file"},
 		{"an edit without a path", `{"tool_name":"Write","tool_input":{"content":"x"}}`, "deny", "hook timed out"},
 		{"a request that was not read", "", "allow", "nothing was checked"},
@@ -169,6 +171,25 @@ func TestAGuardThatRunsOutOfTimeKeepsTheProtectedEditPolicy(t *testing.T) {
 		cancel()
 		if err == nil || got.Decision != want || want == "allow" && !strings.Contains(got.Context, "did not run") {
 			t.Errorf("%s: %+v, %v", path, got, err)
+		}
+	}
+}
+
+// An allowed edit whose checks did not run says so on each host that shows
+// anything with an allow; for the others the line goes to the hook's log.
+func TestATimedOutHookSaysSoOnEachHost(t *testing.T) {
+	for _, tc := range []struct{ host, input string }{
+		{HostClaude, `{"tool_name":"Write","tool_input":{"file_path":"a.go","content":"x"}}`},
+		{HostAgy, `{"toolCall":{"name":"write_to_file","args":{"TargetFile":"a.go"}}}`},
+		{HostGrok, `{"tool_name":"Write","tool_input":{"file_path":"a.go","content":"x"}}`},
+	} {
+		got := canceledHostResponse(tc.host, "pre_tool", []byte(tc.input), context.DeadlineExceeded, t.TempDir(), t.TempDir())
+		var out, diag bytes.Buffer
+		if code := emitHostResponse(&out, &diag, got, nil); code != 0 || got.Result.Decision != "allow" {
+			t.Errorf("%s: exit %d %+v", tc.host, code, got.Result)
+		}
+		if tc.host != HostGrok && !strings.Contains(out.String(), "did not run") || !strings.Contains(diag.String(), "did not run") {
+			t.Errorf("%s: output %q, log %q", tc.host, out.String(), diag.String())
 		}
 	}
 }

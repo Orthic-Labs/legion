@@ -45,6 +45,16 @@ var hgScriptRunners = map[string]bool{"sh": true, "bash": true, "zsh": true}
 
 const hgMaxNest = 3
 
+// hgShellLead are the words of the shell's own syntax that stand before a
+// command: what follows is the command. hgShellList are those that stand before
+// a list of values, which is data; the commands of a loop follow its do.
+var hgShellLead = hgSet("if", "then", "else", "elif", "do", "while", "until", "!")
+var hgShellList = hgSet("for", "case", "select")
+
+// hgRedirSource is what may stand before > as part of the redirection: a file
+// number, & and an earlier >. Any other word ends there (a.json>b.json).
+var hgRedirSource = regexp.MustCompile(`^(?:\d*|&)>*$`)
+
 // hgWrapperValueFlags are the options of each wrapper that take the next word as
 // their value: `nice -n 10 legion` runs legion, not a program called 10.
 var hgWrapperValueFlags = map[string]map[string]bool{
@@ -232,6 +242,9 @@ func hgLex(text string) hgLexed {
 	i := 0
 	for i < n {
 		c := text[i]
+		if in && !skip && (c == '>' && rebuilt.String() != "=" || c == '&' && i+1 < n && text[i+1] == '>') && !hgRedirSource.MatchString(rebuilt.String()) {
+			endWord()
+		}
 		switch {
 		case c == ' ' || c == '\t' || c == '\r':
 			endWord()
@@ -435,8 +448,10 @@ func hgParseShell(text string, depth int) []ShellEntry {
 		i := 0
 		for i < len(words) {
 			name := strings.ToLower(hgExeName(words[i].value))
-			if hgAssign.MatchString(words[i].rebuilt) {
+			if hgAssign.MatchString(words[i].rebuilt) || hgShellLead[words[i].rebuilt] {
 				i++
+			} else if hgShellList[words[i].rebuilt] || i+1 < len(words) && strings.HasPrefix(words[i].rebuilt, "$") && words[i+1].rebuilt == "in" {
+				i = len(words)
 			} else if hgWrappers[name] {
 				var split string
 				i, split = hgSkipWrapper(name, words, i+1)

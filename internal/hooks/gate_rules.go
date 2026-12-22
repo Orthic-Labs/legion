@@ -35,10 +35,12 @@ type hgGateRule struct {
 	why string
 }
 
-var hgHookBypassText = hgRx(`(?i)\bcore\.hooksPath\b`)
-var hgHookBypassGit = hgRx(`(?i)\bgit\b[^;&|\n]*\b(config|-c)\b`)
 var hgHooksPathCfg = hgRx(`(?i)^core\.hookspath\s*=`)
-var hgShortNoVerify = hgRx(`^-[a-zA-Z]*n[a-zA-Z]*$`)
+
+// -n of git commit, alone or after flags that take no value: in -uno and
+// -mnote the n belongs to a value.
+var hgShortNoVerify = hgRx(`^-[aqvpsezio]*n`)
+var hgSedEdits = hgRx(`^(-[nErsuz]*[iI]|--in-place)`)
 
 var hgPolicyRx = hgRx("(?i)(^|[/\\s'\"=~])\\.legion[. ]*(/(state|config\\.json|tasks)\\b|/?$)|\\.git/legion\\b|(^|/)legion/(state|user)\\.db")
 var hgTokenSplit = hgRx("[\\s'\"`,;|&()]+")
@@ -52,7 +54,7 @@ func hgSet(names ...string) map[string]bool {
 }
 
 var hgReadExes = hgSet("cat", "less", "more", "head", "tail", "ls", "stat", "wc", "jq", "grep", "egrep", "fgrep", "rg", "file", "diff", "cmp",
-	"sha256sum", "shasum", "md5sum", "md5", "test", "[", "echo", "printf", "pwd", "which", "type", "awk", "sort", "cut", "tr",
+	"sha256sum", "shasum", "md5sum", "md5", "test", "[", "[[", "echo", "printf", "pwd", "which", "type", "awk", "sort", "cut", "tr",
 	"uniq", "column", "bat", "dir", "get-content", "gc", "select-string", "get-childitem", "gci", "get-item", "gi", "test-path",
 	"gh", "get-filehash", "findstr", "where", "realpath", "readlink", "basename", "dirname", "true", "false", "cd", "set-location")
 var hgGitRead = hgSet("add", "commit", "status", "diff", "log", "show", "ls-files", "blame", "grep", "check-ignore", "cat-file", "rev-parse", "rev-list", "show-ref", "branch", "remote", "fetch", "tag", "describe", "config", "ls-tree", "reflog")
@@ -394,7 +396,7 @@ func hgLoosen(entries []ShellEntry) string {
 
 func hgSedInPlace(argv []string) bool {
 	for _, a := range argv {
-		if a == "-i" || strings.HasPrefix(a, "-i") || a == "--in-place" {
+		if hgSedEdits.MatchString(a) {
 			return true
 		}
 	}
@@ -589,6 +591,11 @@ func hgOwnState(path string, dirs []string, proj string, cfg map[string]any) boo
 		switch state {
 		case "policy":
 			return true
+		case "protected":
+			// All of .git is protected on edits; Legion's part of it is its state.
+			if hgIsUserState(p) || hgUnderGitLegion(p, proj) {
+				return true
+			}
 		case "frozen":
 			if hgFrozenRecord(rel) {
 				return true
@@ -625,6 +632,9 @@ func hgPathWords(e ShellEntry) []string {
 		}
 		if inline && w == program {
 			continue
+		}
+		if strings.HasPrefix(w, "<") || i > 0 && e.Argv[i-1] == "<" {
+			continue // read, not written
 		}
 		out = append(out, w)
 	}
@@ -699,76 +709,29 @@ func hgProtectedWrite(entries []ShellEntry, proj, cwd string, cfg map[string]any
 	return false
 }
 
-var hgHookBypassSplit = hgRx(`[;&|\n` + "`" + `)]|\$\(`)
+var (
+	hgConfigWrites = hgSet("--add", "--unset", "--unset-all", "--replace-all", "--rename-section", "--remove-section", "--edit", "-e")
+	hgConfigReads  = hgSet("--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l")
+	hgConfigVerbs  = map[string]bool{"get": true, "list": true, "set": false, "unset": false, "edit": false, "rename-section": false, "remove-section": false}
+)
 
-// hgGitConfigGetReadOnly reports whether git-config arguments are strictly a
-// read-only --get lookup.
-func hgGitConfigGetReadOnly(args []string) bool {
-	hasGet := false
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		if a == "--" {
-			break
-		}
-		if !strings.HasPrefix(a, "-") {
-			continue
-		}
-		switch a {
-		case "--get":
-			hasGet = true
-		case "--file", "-f", "--blob", "--type", "--default":
-			if i+1 >= len(args) {
-				return false
-			}
-			i++
-		case "--local", "--global", "--system", "--worktree",
-			"--path", "--bool", "--int", "--bool-or-int", "--bool-or-str",
-			"--null", "-z", "--show-origin", "--show-scope", "--name-only",
-			"--fixed-value", "--includes", "--no-includes":
-		default:
-			if strings.HasPrefix(a, "--file=") || strings.HasPrefix(a, "--blob=") ||
-				strings.HasPrefix(a, "--type=") || strings.HasPrefix(a, "--default=") {
-				continue
-			}
+// hgGitConfigReads reports whether git config only reads: it lists, gets, or
+// names a setting without a value for it.
+func hgGitConfigReads(args []string) bool {
+	reads := false
+	for _, a := range args {
+		if hgConfigWrites[a] {
 			return false
 		}
+		reads = reads || hgConfigReads[a]
 	}
-	return hasGet
-}
-
-// hgHookBypassTextReadOnly reports whether every git reference to
-// core.hooksPath inside text is a read-only `git config --get` lookup.
-func hgHookBypassTextReadOnly(text string) bool {
-	matched := false
-	for _, seg := range hgHookBypassSplit.Split(text, -1) {
-		if !hgHookBypassText.MatchString(seg) || !hgHookBypassGit.MatchString(seg) {
-			continue
-		}
-		matched = true
-		segEntries := hgParseShell(seg, 0)
-		foundGitConfig := false
-		for _, e := range segEntries {
-			g := hgGitPartsOf(e)
-			if !g.ok {
-				continue
-			}
-			for _, c := range g.configs {
-				if hgHooksPathCfg.MatchString(c) {
-					return false
-				}
-			}
-			if g.sub == "config" {
-				foundGitConfig = true
-				if !hgGitConfigGetReadOnly(g.args) {
-					return false
-				}
-			}
-		}
-		if !foundGitConfig {
-			return false
+	plain := hgDropValues(args, hgSet("--file", "-f", "--blob", "--type", "--default", "--comment", "--value"))
+	if len(plain) > 0 {
+		if verb, known := hgConfigVerbs[plain[0]]; known {
+			return verb
 		}
 	}
-	return matched
+	return reads || len(plain) <= 1
 }
 
 // hgHookBypass is bash_gate._hook_bypass.
@@ -776,12 +739,10 @@ func hgHookBypass(entries []ShellEntry, view hgExecText) string {
 	if view.husky {
 		return "Hook bypass."
 	}
-	for _, text := range view.shell {
-		if hgHookBypassText.MatchString(text) && hgHookBypassGit.MatchString(text) && !hgHookBypassTextReadOnly(text) {
-			return "Hook bypass."
-		}
-	}
 	for _, e := range entries {
+		if e.Exe == "" || strings.HasPrefix(e.Exe, "$") {
+			e.Exe = "git" // a computed program is read as git: $(command -v git)
+		}
 		g := hgGitPartsOf(e)
 		if !g.ok {
 			continue
@@ -791,7 +752,7 @@ func hgHookBypass(entries []ShellEntry, view hgExecText) string {
 				return "Changes the hooks path for one command."
 			}
 		}
-		if g.sub == "config" && !hgGitConfigGetReadOnly(g.args) {
+		if g.sub == "config" && !hgGitConfigReads(g.args) {
 			for _, a := range g.args {
 				if strings.ToLower(a) == "core.hookspath" {
 					return "Changes the hooks path."

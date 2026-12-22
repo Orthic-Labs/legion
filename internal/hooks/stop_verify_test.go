@@ -268,3 +268,42 @@ func TestStopHoldsTheTurnToItsLaneOnce(t *testing.T) {
 		})
 	}
 }
+
+// What a merge brought in is another branch's change; what this session
+// committed or left outside the lane is its own.
+func TestAMergeInTheTurnIsNotALaneFinding(t *testing.T) {
+	repo := hgTestRepo(t)
+	write := func(name string) {
+		t.Helper()
+		full := filepath.Join(repo, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(name+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit := func(name string) {
+		t.Helper()
+		write(name)
+		hgGitIn(t, repo, "add", "-A")
+		hgGitIn(t, repo, "commit", "-q", "-m", name)
+	}
+	base := strings.TrimSpace(hgGitIn(t, repo, "rev-parse", "HEAD"))
+	hgGitIn(t, repo, "checkout", "-q", "-b", "other")
+	commit("docs/theirs.md")
+	hgGitIn(t, repo, "checkout", "-q", "-")
+	commit("docs/committed.md")
+	all := []string{"docs/committed.md", "docs/theirs.md", "docs/untracked.md"}
+	files := func() string {
+		return strings.Join(hgWithoutMerged(context.Background(), repo, base, append([]string(nil), all...)), " ")
+	}
+	if got := files(); got != strings.Join(all, " ") {
+		t.Fatalf("no merge: %s", got)
+	}
+	hgGitIn(t, repo, "merge", "-q", "--no-ff", "-m", "merge", "other")
+	write("docs/untracked.md")
+	if got := files(); got != "docs/committed.md docs/untracked.md" {
+		t.Fatalf("after a merge: %s", got)
+	}
+}

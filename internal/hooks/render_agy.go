@@ -14,6 +14,10 @@ func renderAgy(event string, d HookResult) (string, error) {
 			}
 			return dumpHook(map[string]any{"decision": decision, "reason": d.Reason})
 		}
+		if d.UserMessage != "" {
+			// The checks did not run on this call: an allow must say so.
+			return dumpHook(map[string]any{"decision": "allow", "reason": d.UserMessage})
+		}
 		return dumpHook(map[string]any{"decision": "allow"})
 	}
 	if event == "session_start" || event == "prompt" {
