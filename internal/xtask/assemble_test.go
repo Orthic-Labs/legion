@@ -223,6 +223,29 @@ func TestAPluginSkillThatBreaksTheStandardStopsTheBuild(t *testing.T) {
 	}
 }
 
+func TestTheFoldersOfASkillThatMovedToTheLibraryAreNoSkill(t *testing.T) {
+	repo := newAssembleRepo(t)
+	want, err := assembleFixture(t, repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, "skills", "plan", "references"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got, err := assembleFixture(t, repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"plugin/skills/plan/SKILL.md", "share/legion/assets/skills/plan/SKILL.md"} {
+		if readFile(t, got, rel) != readFile(t, want, rel) {
+			t.Errorf("%s differs because of a leftover folder", rel)
+		}
+	}
+	if exists(got, "plugin/skills/plan/references") {
+		t.Error("the leftover folder is in the release")
+	}
+}
+
 func TestAssembledReleaseJSONIsWhatStatusAccepts(t *testing.T) {
 	repo := newAssembleRepo(t)
 	bins := newAssembleBins(t, hostSuffix())
