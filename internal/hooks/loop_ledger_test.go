@@ -3,6 +3,7 @@ package hooks
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -28,8 +29,7 @@ func ledgerTry(t *testing.T, db *sql.DB, cfg map[string]any, root, session, id, 
 	if _, err := db.Exec("DELETE FROM loop_calls"); err != nil {
 		t.Fatal(err)
 	}
-	env := loopFailure(t, root, id, command, text, false)
-	env.Session = session
+	env := ledgerBatch(t, root, session, id, command, text)
 	got, err := liveLoopGuardCfg(context.Background(), db, env, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -37,13 +37,24 @@ func ledgerTry(t *testing.T, db *sql.DB, cfg map[string]any, root, session, id, 
 	return got
 }
 
+// ledgerBatch is what Claude Code sends after a Bash call: text only, with an
+// "Exit code N" line when it failed and nothing that says it passed
+// (testdata/claude_2_1_346_failure_probe.json).
+func ledgerBatch(t *testing.T, root, session, id, command, text string) Envelope {
+	t.Helper()
+	body, err := json.Marshal(map[string]any{"hook_event_name": "PostToolBatch", "session_id": session, "tool_calls": []any{
+		map[string]any{"tool_name": "Bash", "tool_use_id": id, "tool_input": map[string]any{"command": command}, "tool_response": text}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := mustDecode(t, HostClaude, "post_tool_batch", string(body))
+	env.ProjectRoot = root
+	return env
+}
+
 func ledgerPass(t *testing.T, db *sql.DB, root, session, command, output string) {
 	t.Helper()
-	ok := 0
-	env := loopFailure(t, root, "", command, "", false)
-	env.Session = session
-	env.Tool.Output, env.Tool.ExitCode, env.Tool.IsError = &output, &ok, nil
-	if _, err := liveLoopGuard(context.Background(), db, env); err != nil {
+	if _, err := liveLoopGuard(context.Background(), db, ledgerBatch(t, root, session, "", command, output)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -146,6 +157,10 @@ func TestTheTaskCountIgnoresWhatIsNoAttempt(t *testing.T) {
 		{"grep -n foo bar.txt", "Exit code 2\ngrep: bar.txt: No such file or directory"},
 		{"git push", "PreToolUse:Bash hook error: [legion rule] error: not allowed"},
 		{"go test ./...", "Exit code 1\nFAIL\texample.test/app\t0.3s\nFAIL"},
+		{"pnpm lint", "Exit code 1\n\u2009ELIFECYCLE\u2009 Command failed with exit code 1."},
+		{"./report.sh", "error: 3 rows skipped\na.go:12: note"},
+		{"cargo build 2>&1 | tail -5", "error[E0308]: mismatched types"},
+		{"cargo build", "Command running in background with ID: b1"},
 	} {
 		ledgerTry(t, db, cfg, root, "s", "", c.command, c.text)
 		if n := ledgerCount(t, db); n != 0 {
@@ -158,9 +173,46 @@ func TestTheTaskCountIgnoresWhatIsNoAttempt(t *testing.T) {
 	if err := db.QueryRow("SELECT COUNT(*) FROM failures").Scan(&rows); err != nil || rows != 2 {
 		t.Fatalf("two different compile errors are %d failures, %v", rows, err)
 	}
+	// Two type errors differ by code or by file.
+	for i, text := range []string{ledgerCompileError, strings.Replace(ledgerCompileError, "E0308", "E0309", 1), strings.Replace(ledgerCompileError, "src/lib.rs", "src/main.rs", 1)} {
+		ledgerTry(t, db, cfg, root, "s", "r"+string(rune('0'+i)), "gate build .", text)
+	}
+	if err := db.QueryRow("SELECT COUNT(*) FROM failures").Scan(&rows); err != nil || rows != 5 {
+		t.Fatalf("three different Rust errors: %d failures in all, want 5, %v", rows, err)
+	}
+	if _, err := db.Exec("INSERT INTO failures (task_key, sig, attempts_json, first_ts, last_ts) SELECT task_key, 'broken', 'not json', first_ts, last_ts FROM failures LIMIT 1"); err != nil {
+		t.Fatal(err)
+	}
 	// A pipe hides the exit code of a failed build: that is no pass.
 	ledgerPass(t, db, root, "s", "go vet ./...", "./a.go:12:2: undefined: foo")
-	if n := ledgerCount(t, db); n != 2 {
+	if n := ledgerCount(t, db); n != 6 {
 		t.Fatalf("a masked failure cleared the count: %d", n)
+	}
+	ledgerPass(t, db, root, "s", "go vet ./...", "")
+	if n := ledgerCount(t, db); n != 4 {
+		t.Fatalf("a pass clears what that command hit and nothing else: %d", n)
+	}
+}
+
+// Other harnesses say how a call ended in their own way, or do not say.
+func TestTheTaskCountReadsHowEachHarnessReportsTheEnd(t *testing.T) {
+	zero, two, yes := 0, 2, true
+	for name, c := range map[string]struct {
+		host, event   string
+		call          liveLoopCall
+		failed, known bool
+	}{
+		"exit code":            {HostCodex, "post_tool", liveLoopCall{exitCode: &two}, true, true},
+		"exit zero":            {HostCodex, "post_tool", liveLoopCall{exitCode: &zero}, false, true},
+		"error flag":           {HostClaude, "post_tool", liveLoopCall{isError: &yes}, true, true},
+		"codex text":           {HostCodex, "post_tool", liveLoopCall{output: "Exit code: 1\nWall time: 2 seconds\nOutput:\nx"}, true, true},
+		"codex text, passed":   {HostCodex, "post_tool", liveLoopCall{output: "Wall time: 2 seconds\nProcess exited with code 0\nOutput:\nx"}, false, true},
+		"codex, not said":      {HostCodex, "post_tool", liveLoopCall{output: "error: x"}, false, false},
+		"claude batch, passed": {HostClaude, "post_tool_batch", liveLoopCall{output: "ok-probe"}, false, true},
+		"claude, not run":      {HostClaude, "post_tool_batch", liveLoopCall{output: "The user doesn't want to proceed with this tool use."}, false, false},
+	} {
+		if failed, known := ledgerExit(c.host, c.event, c.call); failed != c.failed || known != c.known {
+			t.Errorf("%s: failed %v, known %v", name, failed, known)
+		}
 	}
 }

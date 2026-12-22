@@ -4,8 +4,9 @@ All notable changes to Legion are recorded here.
 
 ## [1.0.18] — 2026-12-22
 
-- Loop guard: the same failure is counted per task across sessions again. A warning comes at the fifth time and a
-  stop at the eighth, also when the retries are spread over new chats. The Go port had lost the count.
+- Loop guard: the same failure is counted per task across sessions again. Once it has
+  happened in two chats or more, a warning comes at the fifth time and a stop at the eighth, each
+  with the commands that hit it. The Go port had lost the count.
 
 ## [1.0.17] — 2026-12-22
 

@@ -184,7 +184,7 @@ func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, cfg map[strin
 		if _, err = tx.ExecContext(ctx, "INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,err_sig,descr,ts) VALUES(?,?,?,?,?,?,?,?)", session, seq, call.name, inputHash, resultHash, nullString(errSig), descr, now); err != nil {
 			return HookResult{}, err
 		}
-		if entry, ok := ledgerOf(call); ok && ledger != "" && !infrastructure {
+		if entry, ok := ledgerOf(env, call); ok && ledger != "" && !infrastructure {
 			if entry.passed {
 				if err = ledgerPassed(ctx, tx, ledger, entry.attempt); err != nil {
 					return HookResult{}, err
@@ -195,7 +195,7 @@ func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, cfg map[strin
 				if ledgerErr != nil {
 					return HookResult{}, ledgerErr
 				}
-				got, ledgerErr := ledgerResult(ctx, tx, env, cfg, session, entry, row, now)
+				got, ledgerErr := ledgerResult(ctx, tx, env, cfg, entry, row, now)
 				if ledgerErr != nil {
 					return HookResult{}, ledgerErr
 				}

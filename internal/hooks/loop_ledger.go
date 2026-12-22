@@ -21,10 +21,19 @@ const (
 )
 
 var (
-	// A line that only reports an exit code names no failure.
-	ledgerBareExit = regexp.MustCompile(`(?i)^\s*(?:error:?\s*)?(?:command |process )?(?:failed |exited |exit )?(?:with )?(?:exit )?(?:code|status):?\s*\d+\s*\.?\s*$`)
+	// Lines that only sum up a failure: an exit code, or a build tool's closing
+	// line. Unrelated failures share them, so they name none.
+	ledgerSummary = regexp.MustCompile(`(?i)\bexit(?:ed)?\s+(?:with\s+)?(?:code|status)\b|\bcould not compile\b|\baborting due to\b|\btest failed, to rerun\b|^\s*\S*make(?:\.exe)?(?:\[\d+\])?: \*\*\*`)
 	// A compiler diagnostic: file.ext:line[:column]: text.
 	ledgerDiagnostic = regexp.MustCompile(`^\s*[^\s:]+\.\w+:\d+(?::\d+)?:\s+\S`)
+	// Rust prints the place on its own line and a code that masking would blur.
+	ledgerRustPlace = regexp.MustCompile(`^\s*-->\s+\S+:\d+:\d+\s*$`)
+	ledgerRustCode  = regexp.MustCompile(`\bE\d{4}\b`)
+	// Codex's text for a finished command.
+	ledgerExitLine = regexp.MustCompile(`(?m)^(?:Exit code:|Process exited with code) (-?\d+)\s*$`)
+	// Claude Code gives a batch call no exit code when it did not fail, and also
+	// when it did not finish or was not run.
+	ledgerUnfinished = regexp.MustCompile(`(?i)timed out|running in (?:the )?background|moved to the background|want to proceed|was rejected|interrupted`)
 )
 
 // ledgerCall is one call's part in the ledger: a failure (sig set) or a pass of
@@ -39,8 +48,8 @@ type ledgerCall struct {
 // failing command has one, and unrelated failures would count as one.
 func ledgerEvidence(output string) (lines []string, sample string) {
 	text := output
-	if r := []rune(text); len(r) > goSignatureTextCap {
-		text = string(r[:goSignatureTextCap])
+	if r := []rune(text); len(r) > 2*goSignatureTextCap {
+		text = string(r[:goSignatureTextCap]) + "\n" + string(r[len(r)-goSignatureTextCap:])
 	}
 	seen := map[string]bool{}
 	add := func(raw, norm string) {
@@ -58,21 +67,45 @@ func ledgerEvidence(output string) (lines []string, sample string) {
 			add(line, line)
 		}
 	}
+	place := false
 	for _, line := range strings.Split(loopANSI.ReplaceAllString(text, ""), "\n") {
 		line = strings.TrimRight(line, "\r")
-		if ledgerBareExit.MatchString(line) || loopEntSummary.MatchString(line) || loopGoFail.MatchString(line) {
+		if place && ledgerRustPlace.MatchString(line) {
+			add(line, loopNorm(line))
+		}
+		place = false
+		if ledgerSummary.MatchString(line) || loopEntSummary.MatchString(line) || loopGoFail.MatchString(line) {
 			continue
 		}
 		if loopEntErrLine.MatchString(line) || ledgerDiagnostic.MatchString(line) {
-			add(line, loopNorm(line))
+			add(line, strings.TrimSpace(ledgerRustCode.FindString(line)+" "+loopNorm(line)))
+			place = true
 		}
 	}
 	return lines, sample
 }
 
+// ledgerExit says how a call ended. known is false when the harness does not
+// say, and then the call counts neither as a failure nor as a pass.
+func ledgerExit(host, event string, call liveLoopCall) (failed, known bool) {
+	switch {
+	case call.exitCode != nil:
+		return *call.exitCode != 0, true
+	case call.isError != nil:
+		return *call.isError, true
+	}
+	if m := ledgerExitLine.FindStringSubmatch(liveLoopSample(call.output)); m != nil {
+		return m[1] != "0", true
+	}
+	if host == HostClaude && event == "post_tool_batch" {
+		return false, !ledgerUnfinished.MatchString(liveLoopSample(call.output))
+	}
+	return false, false
+}
+
 // ledgerOf reads a call for the ledger. Only shell commands that do something
 // count: a refused call never ran, and a failed read is not an attempt.
-func ledgerOf(call liveLoopCall) (ledgerCall, bool) {
+func ledgerOf(env Envelope, call liveLoopCall) (ledgerCall, bool) {
 	if call.kind != "shell" || call.interrupted {
 		return ledgerCall{}, false
 	}
@@ -87,8 +120,12 @@ func ledgerOf(call liveLoopCall) (ledgerCall, bool) {
 	if r := []rune(command); len(r) > liveLoopCommandN {
 		command = string(r[:liveLoopCommandN])
 	}
+	failed, known := ledgerExit(env.Host, env.Event, call)
+	if !known {
+		return ledgerCall{}, false
+	}
 	lines, sample := ledgerEvidence(call.output)
-	if (call.isError != nil && !*call.isError) || (call.exitCode != nil && *call.exitCode == 0) {
+	if !failed {
 		// `build | tail` exits 0 for a failed build: neither a pass nor a failure.
 		return ledgerCall{attempt: command, passed: true}, len(lines) == 0
 	}
@@ -124,7 +161,7 @@ func liveBranchKey(root string, cfg map[string]any) string {
 func ledgerKey(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any, calls []liveLoopCall) string {
 	failed, passed := false, false
 	for _, call := range calls {
-		if entry, ok := ledgerOf(call); ok {
+		if entry, ok := ledgerOf(env, call); ok {
 			failed = failed || !entry.passed
 			passed = passed || entry.passed
 		}
@@ -145,15 +182,13 @@ type ledgerRow struct {
 }
 
 func ledgerRecord(ctx context.Context, tx loopTx, key, session string, entry ledgerCall, now int64) (ledgerRow, error) {
-	var row ledgerRow
-	var sessions, attempts string
-	err := tx.QueryRowContext(ctx, "SELECT n, sessions_json, attempts_json, sample FROM failures WHERE task_key = ? AND sig = ?", key, entry.sig).Scan(&row.n, &sessions, &attempts, &row.sample)
+	row, err := ledgerRead(ctx, tx, key, entry.sig)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return row, err
 	}
 	row.n++
-	row.sessions = ledgerAppend(liveStringList(sessions), session, ledgerSessionsMax)
-	row.attempts = ledgerAppend(liveStringList(attempts), entry.attempt, ledgerAttemptsMax)
+	row.sessions = ledgerAppend(row.sessions, session, ledgerSessionsMax)
+	row.attempts = ledgerAppend(row.attempts, entry.attempt, ledgerAttemptsMax)
 	if row.sample == "" {
 		row.sample = entry.sample
 	}
@@ -180,22 +215,35 @@ func ledgerAppend(list []string, value string, max int) []string {
 	return out
 }
 
+func (r ledgerRow) facts() string {
+	return fmt.Sprintf("this failure (`%s`) has happened %d times on this task across %d sessions. Commands that hit it: %s.", r.sample, r.n, len(r.sessions), strings.Join(r.attempts, " | "))
+}
+
+func ledgerRead(ctx context.Context, q loopQuerier, key, sig string) (ledgerRow, error) {
+	var row ledgerRow
+	var sessions, attempts string
+	err := q.QueryRowContext(ctx, "SELECT n, sessions_json, attempts_json, sample FROM failures WHERE task_key = ? AND sig = ?", key, sig).Scan(&row.n, &sessions, &attempts, &row.sample)
+	row.sessions, row.attempts = liveStringList(sessions), liveStringList(attempts)
+	return row, err
+}
+
 // ledgerPassed forgets the failures a command had hit once that command passes.
 func ledgerPassed(ctx context.Context, tx loopTx, key, command string) error {
-	_, err := tx.ExecContext(ctx, "DELETE FROM failures WHERE task_key = ? AND EXISTS (SELECT 1 FROM json_each(failures.attempts_json) WHERE value = ?)", key, command)
+	_, err := tx.ExecContext(ctx, "DELETE FROM failures WHERE task_key = ? AND CASE WHEN json_valid(attempts_json) THEN EXISTS (SELECT 1 FROM json_each(failures.attempts_json) WHERE value = ?) ELSE 0 END", key, command)
 	return err
 }
 
 // ledgerResult says what the history of one failure asks for: nothing within
 // one session (the session's own count covers it), a note from task_nudge_n, a
 // stop from task_halt_n. The note is given once per turn and failure.
-func ledgerResult(ctx context.Context, tx loopTx, env Envelope, cfg map[string]any, session string, entry ledgerCall, row ledgerRow, now int64) (HookResult, error) {
+func ledgerResult(ctx context.Context, tx loopTx, env Envelope, cfg map[string]any, entry ledgerCall, row ledgerRow, now int64) (HookResult, error) {
 	nudge, halt := int(cfgNumber(cfg, "loops.task_nudge_n", 5)), int(cfgNumber(cfg, "loops.task_halt_n", 8))
 	stop := halt > 0 && row.n >= halt
 	if len(row.sessions) < 2 || (!stop && (nudge <= 0 || row.n < nudge)) {
 		return HookResult{}, nil
 	}
-	facts := fmt.Sprintf("this failure (`%s`) has happened %d times on this task across %d sessions. Commands that hit it: %s.", row.sample, row.n, len(row.sessions), strings.Join(row.attempts, " | "))
+	facts := row.facts()
+	session := liveLoopSessionOf(env)
 	turn := int64(-1)
 	var raw string
 	err := tx.QueryRowContext(ctx, "SELECT turn, task_nudged_json FROM turns WHERE session = ? ORDER BY turn DESC LIMIT 1", session).Scan(&turn, &raw)
@@ -213,6 +261,8 @@ func ledgerResult(ctx context.Context, tx loopTx, env Envelope, cfg map[string]a
 		if _, err := tx.ExecContext(ctx, "UPDATE turns SET task_nudged_json = ? WHERE session = ? AND turn = ?", string(list), session, turn); err != nil {
 			return HookResult{}, err
 		}
+	} else if env.Agent != "" {
+		// The turn is the parent's, which was not stopped.
 	} else if _, err := tx.ExecContext(ctx, "UPDATE turns SET halted = 1 WHERE session = ? AND turn = ?", session, turn); err != nil {
 		return HookResult{}, err
 	}
@@ -224,7 +274,7 @@ func ledgerResult(ctx context.Context, tx loopTx, env Envelope, cfg map[string]a
 		}
 	}
 	if stop {
-		return HookResult{Decision: "halt", Reason: "legion stopped this run: " + facts + " Do not retry. Name the assumption those attempts share, test it with one cheap experiment, and tell the user what you found and what you would change. The count clears when one of those commands passes, or when the owner runs `legion guard reset-failures`."}, nil
+		return HookResult{Decision: "halt", Reason: "legion stopped this run: " + facts + " Do not retry it as it is. Name the assumption those attempts share, test it with one cheap experiment, and tell the user what it showed. The count clears when one of those commands passes, or when the owner runs `legion guard reset-failures`."}, nil
 	}
 	return HookResult{Context: "legion loop-guard: " + facts}, nil
 }
