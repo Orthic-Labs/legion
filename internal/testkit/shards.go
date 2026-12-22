@@ -166,25 +166,15 @@ func Inputs() {
 		copies.Wait()
 	}
 	start, _ := os.Getwd()
-	for _, log := range looked {
-		at := start
-		for _, line := range strings.Split(log, "\n") {
-			op, name, _ := strings.Cut(line, " ")
-			path := name
-			if !filepath.IsAbs(path) {
-				path = filepath.Join(at, path)
-			}
-			switch op {
-			case "getenv":
-				_ = os.Getenv(name)
-			case "chdir":
-				at = path
-			case "stat":
-				_, _ = os.Stat(path)
-			case "open":
-				if f, err := os.Open(path); err == nil {
-					_ = f.Close()
-				}
+	for _, in := range inputs(looked, start, filepath.Join(start, "..", "..")) {
+		switch in.op {
+		case "getenv":
+			_ = os.Getenv(in.name)
+		case "stat":
+			_, _ = os.Stat(in.name)
+		case "open":
+			if f, err := os.Open(in.name); err == nil {
+				_ = f.Close()
 			}
 		}
 	}
@@ -196,4 +186,40 @@ func Inputs() {
 			return nil
 		})
 	}
+}
+
+type input struct{ op, name string }
+
+// inputs lists what the logs name, each once. Go follows every path it is given
+// and then drops those outside the repository: the tests' temporary files, tens
+// of thousands of them, are left out here.
+func inputs(logs []string, start, root string) []input {
+	var out []input
+	seen := map[input]bool{}
+	for _, log := range logs {
+		at := start
+		for line := range strings.SplitSeq(log, "\n") {
+			op, name, _ := strings.Cut(line, " ")
+			if op != "getenv" {
+				if !filepath.IsAbs(name) {
+					name = filepath.Join(at, name)
+				}
+				if op == "chdir" {
+					at = name
+					continue
+				}
+				if op != "stat" && op != "open" {
+					continue
+				}
+				if rel, err := filepath.Rel(root, name); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+					continue
+				}
+			}
+			if in := (input{op, name}); !seen[in] {
+				seen[in] = true
+				out = append(out, in)
+			}
+		}
+	}
+	return out
 }

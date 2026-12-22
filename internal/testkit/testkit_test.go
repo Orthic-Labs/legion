@@ -3,6 +3,8 @@ package testkit
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -46,5 +48,23 @@ func TestARepoIsBuiltOnceReusedAndPutBack(t *testing.T) {
 	})
 	if builds != 1 {
 		t.Fatalf("built %d times", builds)
+	}
+}
+
+func TestInputsAreTheRepositorysFilesEachOnce(t *testing.T) {
+	root := t.TempDir()
+	start, outside := filepath.Join(root, "internal", "x"), filepath.Join(t.TempDir(), "made.txt")
+	log := strings.Join([]string{
+		"# test log", "getenv HOME", "open testdata/a.json", "open testdata/a.json", "stat ../../AGENTS.md",
+		"open " + outside, "chdir " + filepath.Join(root, "docs"), "open b.md", "chdir " + filepath.Dir(outside), "open made.txt", "getenv HOME",
+	}, "\n")
+	want := []input{
+		{"getenv", "HOME"},
+		{"open", filepath.Join(start, "testdata", "a.json")},
+		{"stat", filepath.Join(root, "AGENTS.md")},
+		{"open", filepath.Join(root, "docs", "b.md")},
+	}
+	if got := inputs([]string{log, log}, start, root); !slices.Equal(got, want) {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }
