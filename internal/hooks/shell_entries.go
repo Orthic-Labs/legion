@@ -39,7 +39,7 @@ var (
 	hgEncoded       = regexp.MustCompile("(?i)\\b(?:powershell|pwsh)(?:\\.exe)?\\b[^|;&\\n]*?\\s-(?:e|ec|enc|encodedcommand)\\s+['\"]?([A-Za-z0-9+/=]+)")
 )
 
-var hgWrappers = map[string]bool{"env": true, "time": true, "nohup": true, "command": true, "exec": true, "sudo": true, "nice": true, "xargs": true, "timeout": true, "gtimeout": true, "doas": true, "ionice": true, "setsid": true}
+var hgWrappers = map[string]bool{"env": true, "time": true, "nohup": true, "command": true, "exec": true, "sudo": true, "nice": true, "xargs": true, "timeout": true, "gtimeout": true, "doas": true, "ionice": true, "setsid": true, "stdbuf": true}
 var hgShellWords = map[string]bool{"sh": true, "bash": true, "zsh": true, "cmd": true, "powershell": true, "pwsh": true}
 var hgScriptRunners = map[string]bool{"sh": true, "bash": true, "zsh": true}
 
@@ -55,6 +55,16 @@ var hgShellList = hgSet("for", "case", "select")
 // number, & and an earlier >. Any other word ends there (a.json>b.json).
 var hgRedirSource = regexp.MustCompile(`^(?:\d*|&)>*$`)
 
+// hgInputSource is the same for <. hgInput is a word that is an input
+// redirection or a here-document's mark, and hgInputOnly one whose file or
+// marker is the next word. A command reads that file and does not write it.
+var (
+	hgInputSource = regexp.MustCompile(`^\d*<*$`)
+	hgInput       = regexp.MustCompile(`^\d*<`)
+	hgInputOnly   = regexp.MustCompile(`^\d*<<?-?$`)
+	hgRedirBoth   = regexp.MustCompile(`^\d*>&$`)
+)
+
 // hgWrapperValueFlags are the options of each wrapper that take the next word as
 // their value: `nice -n 10 legion` runs legion, not a program called 10.
 var hgWrapperValueFlags = map[string]map[string]bool{
@@ -65,6 +75,7 @@ var hgWrapperValueFlags = map[string]map[string]bool{
 	"time":    hgSet("-f", "-o", "--format", "--output"),
 	"sudo":    hgSet("-u", "-g", "-C", "-h", "-p", "-r", "-t", "-D", "-U", "-T", "--user", "--group", "--host", "--prompt", "--role", "--type", "--chdir", "--other-user", "--command-timeout", "--close-from"),
 	"doas":    hgSet("-u", "-C"),
+	"stdbuf":  hgSet("-i", "-o", "-e", "--input", "--output", "--error"),
 	"ionice":  hgSet("-c", "-n", "-p", "-P", "-u"),
 	"xargs":   hgSet("-n", "-I", "-L", "-P", "-s", "-d", "-E", "-a", "--max-args", "--max-procs", "--max-lines", "--max-chars", "--delimiter", "--arg-file", "--eof"),
 }
@@ -245,7 +256,14 @@ func hgLex(text string) hgLexed {
 		if in && !skip && (c == '>' && rebuilt.String() != "=" || c == '&' && i+1 < n && text[i+1] == '>') && !hgRedirSource.MatchString(rebuilt.String()) {
 			endWord()
 		}
+		if in && !skip && c == '<' && !hgInputSource.MatchString(rebuilt.String()) {
+			endWord()
+		}
 		switch {
+		case c == '|' && in && text[i-1] == '>' && hgRedirSource.MatchString(rebuilt.String()):
+			emit("|") // >| writes over a file, whatever noclobber says
+			rebuilt.WriteByte(c)
+			value.WriteByte(c)
 		case c == ' ' || c == '\t' || c == '\r':
 			endWord()
 			emit(" ")
@@ -414,6 +432,18 @@ func hgPullRedirects(words []hgWord) (kept []hgWord, targets []string) {
 	i := 0
 	for i < len(words) {
 		w := words[i]
+		if hgInput.MatchString(w.rebuilt) {
+			i++
+			if hgInputOnly.MatchString(w.rebuilt) && i < len(words) && !hgRedirStart.MatchString(words[i].rebuilt) && !hgInput.MatchString(words[i].rebuilt) {
+				i++
+			}
+			continue
+		}
+		if hgRedirBoth.MatchString(w.rebuilt) && i+1 < len(words) {
+			targets = append(targets, words[i+1].value)
+			i += 2
+			continue
+		}
 		if hgFDDup.MatchString(w.rebuilt) {
 			i++
 			continue
@@ -429,7 +459,7 @@ func hgPullRedirects(words []hgWord) (kept []hgWord, targets []string) {
 		}
 		if strings.Contains(w.rebuilt, ">") && !strings.HasPrefix(w.value, "=") && hgRedirStart.MatchString(w.value) {
 			if m := hgRedirAttached.FindStringSubmatch(w.value); m != nil {
-				targets = append(targets, m[1])
+				targets = append(targets, strings.TrimPrefix(m[1], "&"))
 				i++
 				continue
 			}

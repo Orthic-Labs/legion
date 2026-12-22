@@ -40,7 +40,7 @@ These follow from the decisions but are an agent's reading, not Adrian's words.
 9. A session is held to a lane only when it has one: `legion guard lane`, `LEGION_LANE_SCOPE`, or the task scope of a `LEGION_WORKER`.
 10. `generate-adapters --library skill-library` pins the lock to this repository's library. It also set the plugin version to the library's own 1.0.1; that is fixed, with a test.
 
-11. A merge during a turn: the files it brought in are not held against the lane. A local branch merged with a merge commit is treated the same way.
+11. A merge during a turn: the files it brought in are not held against the lane, a fast-forward included. Git's log of HEAD tells them from what this session committed.
 12. Grok shows nothing with an allowed call, so "its checks did not run" reaches only its hook log.
 
 ## Still to do before a release
@@ -49,7 +49,7 @@ These follow from the decisions but are an agent's reading, not Adrian's words.
 
 ## Removed tests
 
-131 test functions, by file, counted by name between `main` and this branch. Most tested a rule that is gone. Where a test also covered something that stays, it was rewritten under a new name; 37 names are new.
+131 test functions, by file, counted by name between `main` and this branch. Most tested a rule that is gone. Where a test also covered something that stays, it was rewritten under a new name; 38 names are new.
 
 - `internal/evidence/evidence_test.go`: `TestRelevantEdit`, `TestInvalidateOnEdit`
 - `internal/hookcli/cognition_journey_test.go`: `TestFailingSubmissionIsRecordedAsFailed`

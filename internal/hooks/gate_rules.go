@@ -95,12 +95,15 @@ func hgGitPartsOf(e ShellEntry) hgGitParts {
 		case "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path":
 			i += 2
 			continue
-		case "-c":
+		case "-c", "--config-env":
 			if i+1 < len(argv) {
 				configs = append(configs, argv[i+1])
 				i += 2
 				continue
 			}
+		}
+		if setting, ok := strings.CutPrefix(flag, "--config-env="); ok {
+			configs = append(configs, setting)
 		}
 		i++
 	}
@@ -579,6 +582,9 @@ func hgPolicyHit(word string, dirs []string, proj string, cfg map[string]any) bo
 // a link in the project leads to it from outside. A relative path is read from
 // each of dirs, the folders the command may stand in.
 func hgOwnState(path string, dirs []string, proj string, cfg map[string]any) bool {
+	if home := hgHomeDir(); home != "" && (path == "~" || strings.HasPrefix(path, "~/")) {
+		path = filepath.ToSlash(home) + path[1:]
+	}
 	if hgIsAbsSlash(path) || strings.HasPrefix(path, "~") {
 		dirs = []string{""}
 	}
@@ -621,7 +627,7 @@ var hgTextFlags = hgSet("--body", "--title", "--notes", "--message", "--subject"
 // read in any form, inline, in a document or in a file: Legion protects its
 // state from commands, and does not police programs.
 func hgPathWords(e ShellEntry) []string {
-	_, program, inline := hgInlineProgram(e)
+	lang, program, inline := hgInlineProgram(e)
 	var out []string
 	for i, w := range e.Argv {
 		if i > 0 && (hgTextFlags[e.Argv[i-1]] || e.Exe == "git" && e.Argv[i-1] == "-m") {
@@ -630,11 +636,11 @@ func hgPathWords(e ShellEntry) []string {
 		if name, _, joined := strings.Cut(w, "="); joined && hgTextFlags[name] {
 			continue
 		}
+		if inline && hgTakesRest(lang) && hgInlineFlag(lang, w) {
+			break
+		}
 		if inline && w == program {
 			continue
-		}
-		if strings.HasPrefix(w, "<") || i > 0 && e.Argv[i-1] == "<" {
-			continue // read, not written
 		}
 		out = append(out, w)
 	}

@@ -344,7 +344,7 @@ func TestGateProtectsTheFrozenPathRecordsInEveryForm(t *testing.T) {
 			"Set-Content -Path § -Value x", "Copy-Item new.json -Destination §", "Remove-Item §",
 			`bash -c "echo x > §"`, "sh <<'EOF'\nrm §\nEOF", "bash <<< 'rm §'", "echo 'rm §' | sh", `eval "rm §"`, "sudo rm §", "env A=1 rm §", "timeout 5 rm §",
 			"echo $(rm §)", "echo `rm §`", "find . -exec rm § ';'", "true && rm §", "(rm §)", "cd docs && rm ../§", "bash -c 'cd docs'; rm §",
-			"cat new.json>§", "echo x>§", "cat new.json>>§", "make 2>§", "make&>§", `echo "x">§`, "sed -Ei s/a/b/ §", "sed --in-place=.bak s/a/b/ §", "sed -i.bak s/a/b/ §",
+			"cat new.json>§", "echo x>§", "cat new.json>>§", "make 2>§", "make&>§", "cat >§<<EOF\n{}\nEOF", "tee §<new.json", "echo x >| §", "echo x >|§", "echo x >&§", "echo x >& §", "cmd /c del §", "pwsh -Command Remove-Item §", `echo "x">§`, "sed -Ei s/a/b/ §", "sed --in-place=.bak s/a/b/ §", "sed -i.bak s/a/b/ §",
 			"if true; then rm §; fi", "if rm §; then echo x; fi", "for f in a b; do rm §; done", "while true; do echo x > §; done", "! rm §", "case x in x) rm § ;; esac",
 		} {
 			hgExpectGate(t, proj, strings.ReplaceAll(form, "§", record), "deny", "protected")
@@ -370,7 +370,7 @@ func TestGateAllowsLiteralMentionsOfLegionsPolicy(t *testing.T) {
 			`printf '%s\n' "echo > §"`, `bash -c "cat §"`, `ssh mac "cat §"`, "find . -name § -exec cat {} +", "sed -i 's/x/see §/' notes.md",
 			`python3 -c "print('§')"`, "python3 - <<'EOF'\nprint('§')\nEOF", "rg § docs", "ls # rm §",
 			"if [ -f § ]; then echo yes; fi", "[[ -f § ]] && echo yes", "if [[ -f § ]]; then cat §; fi", `for f in § docs/*; do cat "$f"; done`, "while read -r l; do echo $l; done < §",
-			"if (Test-Path §) { Get-Content § }", "foreach ($f in §) { Get-Content $f }", "python3 -m json.tool < §", "node show.js <§", "if grep -q x §; then echo a>b.txt; fi",
+			"if (Test-Path §) { Get-Content § }", "foreach ($f in §) { Get-Content $f }", "python3 -m json.tool < §", "node show.js <§", "tee copy.json < §", "tee copy.json <§", "cmd /c type §", "make 2>&1 <§", "make >&2", "if grep -q x §; then echo a>b.txt; fi",
 		} {
 			hgExpectGate(t, proj, strings.ReplaceAll(form, "§", name), "", "")
 		}
@@ -387,7 +387,10 @@ func TestGateTellsReadingTheHooksPathFromChangingIt(t *testing.T) {
 		"git config user.name x", "git commit -uno -m x", "git commit -unormal -m x", "git commit -mnote", "if git commit -m x; then echo done; fi")
 	hgExpectAll(t, proj, "deny", "hook_bypass", "git config core.hooksPath /tmp/none", "git config set core.hooksPath /tmp/none", "git config --unset core.hooksPath", "git config --file .git/config core.hooksPath x",
 		"git config --add core.hooksPath x", "git -c core.hooksPath=/dev/null commit -m x", "$(command -v git) config core.hooksPath x", "git commit -n -m x", "git commit -an -m x",
-		"if true; then git commit --no-verify -m x; fi", "for i in 1 2; do git push --no-verify; done", "git push --no-verify>log.txt")
+		"if true; then git commit --no-verify -m x; fi", "for i in 1 2; do git push --no-verify; done", "git push --no-verify>log.txt",
+		"cmd /c git config core.hooksPath x", "pwsh -Command git config core.hooksPath x", `powershell -Command "git commit --no-verify"`, "git --config-env=core.hooksPath=V commit -m x", "git --config-env core.hooksPath=V commit -m x",
+		"xcrun git config core.hooksPath x", "xcrun --sdk macosx git commit --no-verify", "stdbuf -o L git push --no-verify", "git submodule foreach 'git config core.hooksPath x'", "git submodule foreach --recursive git commit --no-verify",
+		"if true; then HUSKY=0 git commit -m x; fi")
 }
 
 // A drive-qualified cd is a Windows path on every system; elsewhere a backslash
@@ -420,4 +423,17 @@ func TestTheOwnersAuthorisationOpensTheListAndNeverItself(t *testing.T) {
 			t.Errorf("%s: %q, want %q", path, got, want)
 		}
 	}
+}
+
+// A path under the home folder is judged where it is, not by its spelling.
+func TestGateReadsAPathUnderTheHomeFolder(t *testing.T) {
+	home := hgRealpath(t.TempDir())
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	proj := filepath.Join(home, "proj")
+	if err := os.MkdirAll(filepath.Join(proj, ".git", "legion"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hgExpectAll(t, proj, "", "", "echo A=1 > ~/proj/.env", "rm ~/proj/.git/index.lock", "rm ~/other/a.txt")
+	hgExpectAll(t, proj, "deny", "protected", "rm -rf ~/proj/.git/legion", "rm ~/proj/frozen-paths.json", "rm ~/.legion/state/a", "echo x > ~/proj/.legion/config.json")
 }

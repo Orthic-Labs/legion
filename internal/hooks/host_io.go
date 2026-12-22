@@ -167,7 +167,7 @@ func emitHostResponse(stdout, stderr io.Writer, response DispatchResponse, err e
 			return 1
 		}
 	}
-	if code := response.Result.Code; (code == "hook_timeout" || code == "hook_canceled") && response.Result.UserMessage != "" {
+	if code := response.Result.Code; (code == "hook_timeout" || code == "hook_canceled" || code == "hook_failure") && response.Result.UserMessage != "" {
 		// Grok shows nothing with an allow; the line is in its hook log.
 		fmt.Fprintln(stderr, response.Result.UserMessage)
 	}

@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"slices"
 	"strings"
 )
 
@@ -46,6 +47,9 @@ func hgHuskyOffIn(cmd []hgWord) bool {
 		if lead {
 			if hgHuskyOff.MatchString(w.value) {
 				return true
+			}
+			if hgShellLead[w.rebuilt] {
+				continue
 			}
 			name := strings.ToLower(hgExeName(w.value))
 			if strings.HasPrefix(w.value, "-") {
@@ -224,6 +228,20 @@ func (v *hgExecText) code(e ShellEntry, depth int) {
 				v.payload(hgQuoteJoin(e.Argv[i+1:j]), depth)
 			}
 		}
+	case "git":
+		if g := hgGitPartsOf(e); g.sub == "submodule" {
+			if at := slices.Index(g.args, "foreach"); at >= 0 {
+				words := g.args[at+1:]
+				for len(words) > 0 && strings.HasPrefix(words[0], "-") {
+					words = words[1:]
+				}
+				v.payload(strings.Join(words, " "), depth)
+			}
+		}
+	case "xcrun":
+		if at := slices.Index(e.Argv, "git"); at >= 0 && len(hgDropValues(e.Argv[:at], hgSet("--sdk", "-sdk", "--toolchain", "-toolchain"))) == 0 {
+			v.payload(hgQuoteJoin(e.Argv[at:]), depth)
+		}
 	case "su":
 		for i := 0; i+1 < len(e.Argv); i++ {
 			if e.Argv[i] == "-c" || e.Argv[i] == "--command" {
@@ -343,6 +361,10 @@ func hgValueFlag(lang, flag string) bool {
 	return hgValueFlags[lang][flag]
 }
 
+// hgTakesRest reports a shell whose command flag takes every word after it:
+// cmd /c git status, pwsh -Command git status.
+func hgTakesRest(lang string) bool { return lang == "cmd" || lang == "pwsh" }
+
 // hgInlineProgram returns the program an interpreter is given in its own
 // arguments (-c, -e, --eval, -r, /c, -Command).
 func hgInlineProgram(e ShellEntry) (lang, program string, ok bool) {
@@ -358,6 +380,9 @@ func hgInlineProgram(e ShellEntry) (lang, program string, ok bool) {
 		switch {
 		case hgInlineFlag(lang, a):
 			if i+1 < len(e.Argv) {
+				if hgTakesRest(lang) {
+					return lang, strings.Join(e.Argv[i+1:], " "), true
+				}
 				return lang, e.Argv[i+1], true
 			}
 			return "", "", false

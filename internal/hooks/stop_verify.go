@@ -265,21 +265,53 @@ func stopCap(items []string, limit int) []string {
 
 func stopTrim(s string, n int) string { return compactCut(strings.TrimSpace(s), n) }
 
-// hgWithoutMerged leaves out the files a merge brought in since base: another
-// branch changed those, not this session. A file the merge itself changed, one
-// committed on this branch and one not committed stay. The number of git calls
-// is fixed, and there are none unless a file is outside the lane.
+// hgOwnMoves are the entries of git's own log of HEAD that made a commit here.
+// A merge, a pull, a checkout or a reset brings in commits made elsewhere; a
+// merge that had to be finished by hand is logged as a commit.
+var hgOwnMoves = regexp.MustCompile(`^(commit|cherry-pick|revert|am)\b|\((pick|reword|edit|squash|fixup|continue)\)`)
+
+// hgWithoutMerged leaves out the files a merge or a pull brought in since base:
+// another branch changed those, not this session. What was committed here and
+// what is not committed stay. When git's log of HEAD does not reach base,
+// nothing is left out. The number of git calls is fixed, and there are none
+// unless a file is outside the lane.
 func hgWithoutMerged(ctx context.Context, proj, base string, files []string) []string {
-	if base == "" || len(files) == 0 || strings.TrimSpace(livePromptGit(ctx, proj, "rev-list", "--merges", "--max-count=1", base+"..HEAD")) == "" {
+	if base == "" || len(files) == 0 {
 		return files
 	}
-	own := map[string]bool{}
-	for _, args := range [][]string{{"log", "--first-parent", "-c", "--name-only", "--no-renames", "-z", "--format=", base + "..HEAD"}, {"diff", "--name-only", "--no-renames", "-z", "HEAD"}, {"ls-files", "--others", "--exclude-standard", "-z"}} {
-		for _, name := range strings.Split(livePromptGit(ctx, proj, args...), "\x00") {
-			own[strings.TrimSpace(name)] = true
+	moved := hgNames(livePromptGit(ctx, proj, "diff", "--name-only", "--no-renames", "-z", base, "HEAD"))
+	if len(moved) == 0 {
+		return files
+	}
+	own := hgNames(livePromptGit(ctx, proj, "diff", "--name-only", "--no-renames", "-z", "HEAD"))
+	reached := false
+	for _, entry := range strings.Split(livePromptGit(ctx, proj, "log", "-g", "--max-count=500", "-c", "--name-only", "--no-renames", "-z", "--format=%x01%H %gs", "HEAD"), "\x01") {
+		head, names, _ := strings.Cut(strings.ReplaceAll(entry, "\n", "\x00"), "\x00")
+		commit, move, _ := strings.Cut(head, " ")
+		if commit == base {
+			reached = true
+			break
+		}
+		if hgOwnMoves.MatchString(move) {
+			for name := range hgNames(names) {
+				own[name] = true
+			}
 		}
 	}
-	return slices.DeleteFunc(files, func(f string) bool { return !own[f] })
+	if !reached {
+		return files
+	}
+	return slices.DeleteFunc(files, func(f string) bool { return moved[f] && !own[f] })
+}
+
+func hgNames(list string) map[string]bool {
+	out := map[string]bool{}
+	for _, name := range strings.Split(list, "\x00") {
+		if name != "" {
+			out[name] = true
+		}
+	}
+	return out
 }
 
 // hgAnalyze is checks.analyze.

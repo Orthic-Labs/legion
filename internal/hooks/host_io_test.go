@@ -193,3 +193,19 @@ func TestATimedOutHookSaysSoOnEachHost(t *testing.T) {
 		}
 	}
 }
+
+// The same when the guard spent its own time and the program did not.
+func TestAGuardThatDidNotRunSaysSoOnEachHost(t *testing.T) {
+	for _, host := range []string{HostClaude, HostAgy, HostGrok} {
+		result := preToolFallback(OpEdit)
+		output, err := Render(host, "pre_tool", result)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out, diag bytes.Buffer
+		emitHostResponse(&out, &diag, DispatchResponse{Result: result, Output: output}, nil)
+		if host != HostGrok && !strings.Contains(out.String(), "did not run") || !strings.Contains(diag.String(), "did not run") {
+			t.Errorf("%s: output %q, log %q", host, out.String(), diag.String())
+		}
+	}
+}

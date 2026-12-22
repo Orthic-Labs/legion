@@ -306,4 +306,14 @@ func TestAMergeInTheTurnIsNotALaneFinding(t *testing.T) {
 	if got := files(); got != "docs/committed.md docs/untracked.md" {
 		t.Fatalf("after a merge: %s", got)
 	}
+	// A fast-forward makes no commit of its own.
+	hgGitIn(t, repo, "checkout", "-q", "-b", "ahead")
+	commit("docs/ahead.md")
+	hgGitIn(t, repo, "checkout", "-q", "-")
+	base = strings.TrimSpace(hgGitIn(t, repo, "rev-parse", "HEAD"))
+	hgGitIn(t, repo, "merge", "-q", "--ff-only", "ahead")
+	all = []string{"docs/ahead.md"}
+	if got := files(); got != "" {
+		t.Fatalf("after a fast-forward: %s", got)
+	}
 }

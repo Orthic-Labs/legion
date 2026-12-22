@@ -125,7 +125,8 @@ func runPreTool(ctx context.Context, env Envelope, disabled string, classify fun
 
 func preToolFallback(op OperationClass) HookResult {
 	if FailureDecision("pre_tool", "dispatcher", op) != DecisionDeny {
-		return HookResult{Decision: "allow", Context: "legion: a hook failed or ran out of time; its checks did not run on this call."}
+		note := "legion: a hook failed or ran out of time; its checks did not run on this call."
+		return HookResult{Decision: "allow", Context: note, UserMessage: note, Code: "hook_failure"}
 	}
 	return HookResult{Decision: "deny", Reason: fmt.Sprintf("[legion] a mandatory hook module failed; %s operations are refused until it is repaired (legion doctor lists the error).", strings.ReplaceAll(string(op), "_", " ")), Code: "hook_failure"}
 }
