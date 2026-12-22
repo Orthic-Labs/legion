@@ -1,5 +1,5 @@
-github.com/bogusyogi/rightkit/plugin-install v0.0.0-20261222140423-1b602ad73223 h1:6XeJzCiXHwwQe0yjkBbzzR0Jakj7/OKTd0FpC1GSerE=
-github.com/bogusyogi/rightkit/plugin-install v0.0.0-20261222140423-1b602ad73223/go.mod h1:jBex1z+0xHmaDoe/Bu86le4qhCQ7zabX4VNaElVT44c=
+github.com/bogusyogi/rightkit/plugin-install v0.0.0-20261222162444-f8480262b286 h1:jDIIkW9BP992oy7B/I4kxhqCHvmArWjO+w1RyEdScP4=
+github.com/bogusyogi/rightkit/plugin-install v0.0.0-20261222162444-f8480262b286/go.mod h1:jBex1z+0xHmaDoe/Bu86le4qhCQ7zabX4VNaElVT44c=
 github.com/dustin/go-humanize v1.0.1 h1:GzkhY7T5VNhEkwH0PVJgjz+fX1rhBrR7pRT3mDkpeCY=
 github.com/dustin/go-humanize v1.0.1/go.mod h1:Mu1zIs6XwVuF/gI1OepvI0qD18qycQx+mFykh5fBlto=
 github.com/google/pprof v0.0.0-20240409012703-83162a5b38cd h1:gbpYu9NMq8jhDVbvlGkMFWCjLFlqqEZjEmObmhUy6Vo=
