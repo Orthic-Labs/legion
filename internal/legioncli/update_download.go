@@ -506,7 +506,7 @@ func updateAvailableRelease(root string) map[string]any {
 		out["automatic"] = check.Automatic
 	}
 	if installed, err := updateReadIdentity(filepath.Join(root, "current")); err == nil {
-		out["updateAvailable"] = !updateSameRelease(installed, updateRecord{Version: check.Available.Version, Revision: check.Available.Revision})
+		out["updateAvailable"] = updatecheck.Worth(updatecheck.Identity{Version: installed.Version, Revision: installed.Revision}, check.Available, check.Pin != "")
 	}
 	return out
 }

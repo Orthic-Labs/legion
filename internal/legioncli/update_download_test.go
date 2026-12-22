@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func publishRelease(t *testing.T, site, tag, version, tree string) {
@@ -108,6 +109,14 @@ func TestUpdateDownloadsThePublishedRelease(t *testing.T) {
 	}
 	if got := updateAvailableRelease(root); got["updateAvailable"] != false {
 		t.Fatalf("after the update the recorded release is the installed one: %v", got)
+	}
+	for pin, want := range map[string]bool{"": false, "1.0.14": true} {
+		if _, err := updateWriteCheck(root, "https://example.com", updateRecord{Version: "1.0.14", Revision: "r"}, time.Now(), "stable", pin); err != nil {
+			t.Fatal(err)
+		}
+		if got := updateAvailableRelease(root); got["updateAvailable"] != want {
+			t.Fatalf("2.0.0 is installed and an old check names 1.0.14, pin %q: %v", pin, got)
+		}
 	}
 	if got := updateRootOfProgram(filepath.Join(root, "current", "bin", "legion")); got != root {
 		t.Fatalf("the install root of an installed program: %q", got)
