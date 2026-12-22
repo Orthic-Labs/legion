@@ -383,6 +383,24 @@ func TestUnresolvedEffectIsAGapForEveryLensThatHoldsTheHandlerPackedOrSplit(t *t
 	}
 }
 
+func TestAHandlerBeyondTheLimitIsWithheldUnlessTheLensReadsItElsewhere(t *testing.T) {
+	scan := flowScan{flows: map[string]*flow{}}
+	var handlers []string
+	for i := range maxCounterparts + 1 {
+		n := strconv.Itoa(i)
+		handlers = append(handlers, "src-tauri/src/h"+n+".rs")
+		scan.flows["c"+n] = &flow{Command: "c" + n, Sites: []flowSite{
+			{Role: "caller", Path: "src/App.tsx", Line: i + 1}, {Role: "handler", Path: handlers[i], Line: 1}}}
+	}
+	_, cps, omitted, _, withheld := scan.context([]string{"src/App.tsx"})
+	if len(cps) != maxCounterparts || omitted != 1 || len(withheld) != 1 || !strings.Contains(withheld[0], handlers[maxCounterparts]) {
+		t.Errorf("a handler nobody showed the lens must be named: %d counterparts, %d omitted, %v", len(cps), omitted, withheld)
+	}
+	if _, _, _, _, withheld = scan.context([]string{"src/App.tsx"}, handlers...); len(withheld) != 0 {
+		t.Errorf("a handler the lens reads in another unit is not missing: %v", withheld)
+	}
+}
+
 func TestSecurityTopicsNotAssessedAreShownApartFromNotApplicable(t *testing.T) {
 	lens := "reasoning.security"
 	plan := &ReviewPlan{Lenses: []ReviewLens{{ID: lens, Units: []string{"u1", "u2", "u3"}, Questions: []string{"security.a — first?", "security.b — second?", "a plain question"}}}}

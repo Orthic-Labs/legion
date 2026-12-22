@@ -465,8 +465,11 @@ func (p *ReviewPlan) freezeGuidance(root string, files FrozenFiles, skillDir str
 				inv.Guides = append(inv.Guides, GuideRef{ID: g.id, Path: g.file, Digest: f.digest, Bytes: len(f.data), Excerpt: excerpt, Truncated: cut})
 			}
 		}
-		var withheld []string
-		inv.Flows, inv.Counterparts, inv.OmittedCounterparts, inv.Limitations, withheld = scan.context(u.Files)
+		var withheld, lensFiles []string
+		for _, id := range l.Units {
+			lensFiles = append(lensFiles, units[id].Files...)
+		}
+		inv.Flows, inv.Counterparts, inv.OmittedCounterparts, inv.Limitations, withheld = scan.context(u.Files, lensFiles...)
 		if slices.Contains(effectLenses, strings.TrimPrefix(pk.lens, "reasoning.")) {
 			inv.Withheld = withheld
 		}

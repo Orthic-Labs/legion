@@ -509,8 +509,10 @@ func clusterFlows(paths []string, groupOf map[string]int) []string {
 // context lists the flows that touch a unit, the cited counterparts outside it
 // and the limits of the evidence. The counterparts are bounded and earn no
 // credit. Withheld names each dependency call of a handler the unit holds, as a
-// judged file or as a counterpart, whose source is not among them.
-func (s flowScan) context(unitFiles []string) (records []FlowRecord, cps []Counterpart, omitted int, limits, withheld []string) {
+// judged file or as a counterpart, whose source is not among them. It also names
+// a handler beyond the limit, unless it is one of lensFiles, which the lens reads
+// in its other units.
+func (s flowScan) context(unitFiles []string, lensFiles ...string) (records []FlowRecord, cps []Counterpart, omitted int, limits, withheld []string) {
 	in := map[string]bool{}
 	for _, p := range unitFiles {
 		in[p] = true
@@ -573,6 +575,8 @@ func (s flowScan) context(unitFiles []string) (records []FlowRecord, cps []Count
 				handled = handled || site.Role == "handler"
 			case site.Role == "dependency":
 				owed = append(owed, fmt.Sprintf("%s is beyond the limit of %d counterparts", key, maxCounterparts))
+			case site.Role == "handler" && !slices.Contains(lensFiles, site.Path):
+				withheld = append(withheld, fmt.Sprintf("handler %s is beyond the limit of %d counterparts", key, maxCounterparts))
 			}
 		}
 		if handled {
