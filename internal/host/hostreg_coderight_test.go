@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -14,8 +15,11 @@ func TestCodeRightIsRegisteredInItsOwnConfigAndNothingElseChanges(t *testing.T) 
 	file := filepath.Join(f.home, ".coderight", "config.toml")
 	const own = "model = \"x\" # mine\n\n[hooks]\n[[hooks.PreToolUse]]\ncommand = \"audit.sh\"\n"
 	writeFixtureFile(t, file, own)
+	clock := f.env.Now()
 	run := func(op string) HostOperation {
 		t.Helper()
+		clock = clock.Add(time.Minute) // each write keeps a backup named by its time
+		f.env.Now = func() time.Time { return clock }
 		res, err := RunHostOperation(DefaultHosts(), f.env, op, HostOperationOptions{Only: []string{"coderight"}, Confirm: true})
 		if err != nil {
 			t.Fatal(err)
