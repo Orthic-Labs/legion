@@ -14,7 +14,6 @@ import (
 const dataSuiteProvider = "data.internal-suite"
 
 var dataSuiteRules = []struct{ id, level, message, pattern string }{
-	{"data.sql-interpolation", "error", "SQL text appears to interpolate or concatenate variable input.", `(?is)(SELECT|INSERT|UPDATE|DELETE|ALTER|DROP)[^\n;]*(\$\{|\+\s*(req|request|input|user|params|query)|format\s*\(|f['"])`},
 	{"data.destructive-migration", "warning", "Migration contains a destructive DROP operation; require backup, rollback, and compatibility evidence.", `(?i)\bDROP\s+(TABLE|COLUMN|DATABASE|INDEX)\b`},
 	{"data.sqlite-foreign-keys-off", "error", "SQLite foreign-key enforcement is disabled.", `(?i)PRAGMA\s+foreign_keys\s*=\s*(OFF|0)`},
 	{"data.redis-keys", "warning", "Redis KEYS can block the server; use bounded SCAN for production paths.", `\.(keys|KEYS)\s*\(\s*['"][^'"]*['"]\s*\)`},
@@ -108,6 +107,36 @@ func dataSuiteAssignInstances(candidates []any) {
 	}
 }
 
+var (
+	sqlStatementRe   = regexp.MustCompile(`(?i)\b(?:SELECT\s|(?:INSERT|REPLACE)\b[^\n;]{0,40}?\bINTO\b|UPDATE\s+[^\n;]{1,80}?\sSET\b|DELETE\s+FROM\b|TRUNCATE\s+TABLE\b|(?:ALTER|DROP|CREATE)\s+(?:(?:OR\s+REPLACE|TEMP|TEMPORARY|UNIQUE|MATERIALIZED)\s+)*(?:TABLE|COLUMN|DATABASE|INDEX|VIEW|SCHEMA|TRIGGER|FUNCTION|PROCEDURE|SEQUENCE|TYPE|USER|ROLE|POLICY|EXTENSION|CONSTRAINT)\b)[^\n;]*`)
+	sqlFromRe        = regexp.MustCompile(`(?i)\bFROM\b`)
+	sqlInterpolateRe = regexp.MustCompile(`(?i)\$\{|\+\s*(?:req|request|input|user|params|query)|\bformat!?\s*\(|(?:^|[\s(,+])f['"]`)
+	sqlFStringRe     = regexp.MustCompile(`(?i)\bf(?:"""|'''|"|')[^"'\n]*$`)
+	sqliteOpenRe     = regexp.MustCompile(`(?i)\bsqlite\w*(?:\.|::)(?:\w+(?:\.|::))?(?:connect|open)\w*\s*\(|\b(?:connect|open)\s*\(\s*(?:['"]sqlite|\{[^}]{0,200}sqlite)|\bfrom\s+sqlite3\s+import\s+[^\n]*\bconnect\b`)
+	redisTextRe      = regexp.MustCompile("(?i)redis|\\.keys\\s*\\(\\s*['\"][^'\"]*[*]")
+)
+
+// dataSuiteSQL reports a SQL statement whose own line carries interpolation or concatenation. The statement must have
+// SQL's shape: a word such as "selection" or "updated" beside a template literal is not a query.
+func dataSuiteSQL(text, file string, out *[]any) {
+	for _, m := range sqlStatementRe.FindAllStringIndex(text, -1) {
+		statement := text[m[0]:m[1]]
+		if strings.EqualFold(statement[:6], "select") && !sqlFromRe.MatchString(text[m[0]:min(len(text), m[1]+400)]) {
+			continue
+		}
+		before := text[strings.LastIndexByte(text[:m[0]], '\n')+1 : m[0]]
+		if sqlInterpolateRe.MatchString(statement) || strings.Contains(statement, "{") && sqlFStringRe.MatchString(before) {
+			*out = append(*out, dataSuiteCandidate("data.sql-interpolation", "error", "SQL text appears to interpolate or concatenate variable input.", file, dataSuiteLine(text, m[0])))
+		}
+	}
+}
+
+// sampleOrBundle reports a file nobody here wrote as source: a test fixture or a minified third-party bundle.
+func sampleOrBundle(p string) bool { return fixturePath(p) || strings.Contains(path.Base(p), ".min.") }
+
+// suiteSample adds test code. The candidate suites ask about shipped queries, pages and releases; a test only quotes them.
+func suiteSample(p string) bool { return sampleOrBundle(p) || testCodePathRe.MatchString(p) }
+
 func dataSuiteNotNull(text, file string, out *[]any) {
 	re := regexp.MustCompile(`(?i)\bADD\s+(COLUMN\s+)?[A-Za-z0-9_"` + "`" + `]+[^;\n]*\bNOT\s+NULL\b`)
 	for _, m := range re.FindAllStringIndex(text, -1) {
@@ -125,11 +154,15 @@ func dataSuiteNotNull(text, file string, out *[]any) {
 }
 
 func dataSuiteSQLiteTimeout(text, file string, out *[]any) {
-	re := regexp.MustCompile(`(?is)sqlite3?[\s\S]{0,200}(connect|open)\s*\(`)
-	for _, m := range re.FindAllStringIndex(text, -1) {
+	for _, m := range sqliteOpenRe.FindAllStringIndex(text, -1) {
 		end := m[1] + 300
 		if end > len(text) {
 			end = len(text)
+		}
+		// Nothing else can open a private in-memory database, so it never waits for a lock. Only this call's own line counts.
+		call, _, _ := strings.Cut(text[m[0]:end], "\n")
+		if strings.Contains(call, ":memory:") {
+			continue
 		}
 		if !regexp.MustCompile(`(?i)busy_timeout|timeout`).MatchString(text[m[1]:end]) {
 			*out = append(*out, dataSuiteCandidate("data.sqlite-no-busy-timeout", "note", "SQLite connection is configured without a visible busy timeout; assess lock contention.", file, dataSuiteLine(text, m[0])))
@@ -244,12 +277,16 @@ func RunDataSuite(root string, inventory []byte, digest string) (map[string]any,
 		}
 		examined++
 		ext := strings.ToLower(path.Ext(entry.Path))
-		if len(ext) <= 1 || !dataSuiteExtensions[ext[1:]] {
+		if len(ext) <= 1 || !dataSuiteExtensions[ext[1:]] || suiteSample(entry.Path) {
 			continue
 		}
 		expected++
 		text := string(b)
+		dataSuiteSQL(text, entry.Path, &findings)
 		for _, rule := range dataSuiteRules {
+			if rule.id == "data.redis-keys" && !redisTextRe.MatchString(text) {
+				continue
+			}
 			re, e := regexp.Compile(rule.pattern)
 			if e != nil {
 				gaps = append(gaps, "data-suite-pattern-invalid:"+rule.id)
@@ -271,5 +308,5 @@ func RunDataSuite(root string, inventory []byte, digest string) (map[string]any,
 		status = "candidates"
 	}
 
-	return map[string]any{"schemaVersion": 1, "provider": dataSuiteProvider, "providerVersion": "1.0.0", "ownerProvider": dataSuiteProvider, "phase": "runtime", "role": "candidate-generator", "status": status, "complete": len(gaps) == 0, "applicable": true, "required": true, "coverage": map[string]any{"pathCount": expected, "examined": examined, "rules": len(dataSuiteRules) + 4}, "candidates": findings, "findings": []any{}, "receipts": []any{}, "coverageGaps": gaps, "degradation": []any{}}, nil
+	return map[string]any{"schemaVersion": 1, "provider": dataSuiteProvider, "providerVersion": "1.0.0", "ownerProvider": dataSuiteProvider, "phase": "runtime", "role": "candidate-generator", "status": status, "complete": len(gaps) == 0, "applicable": true, "required": true, "coverage": map[string]any{"pathCount": expected, "examined": examined, "rules": len(dataSuiteRules) + 5}, "candidates": findings, "findings": []any{}, "receipts": []any{}, "coverageGaps": gaps, "degradation": []any{}}, nil
 }

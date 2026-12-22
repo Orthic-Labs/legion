@@ -12,7 +12,9 @@ import (
 
 // fixturePathRe matches a path inside a test-fixture folder; testCodePathRe also matches test source.
 var (
-	fixturePathRe  = regexp.MustCompile(`(?:^|/)(?:fixtures?|testdata|__fixtures__|corpora|corpus)/`)
+	// A corpus can also be a product's own package, so that name counts only under a folder that holds tests,
+	// benchmarks or evaluations.
+	fixturePathRe  = regexp.MustCompile(`(?:^|/)(?:testdata|__fixtures__|fixtures?)/|(?:^|/)(?:tests?|__tests__|testing|specs?|e2e|qa|bench|benches|benchmarks?|evals?)/(?:.*/)?(?:corpora|corpus)/`)
 	testCodePathRe = regexp.MustCompile(`(?:^|/)(?:tests?|__tests__)/|(?:_test|\.test|\.spec|(?:^|[-_/.])fixtures?)\.[A-Za-z0-9]+(?::\d+)?$`)
 )
 
@@ -56,6 +58,21 @@ func (in toolPlanInput) dependencyDirs() []string {
 		}
 	}
 	return dirs
+}
+
+// shipsDependencies reports whether a package installs anything for its users. An unreadable manifest counts as yes.
+func (in toolPlanInput) shipsDependencies(dir string) bool {
+	raw, ok := in.text(path.Join(dir, "package.json"))
+	var pkg map[string]json.RawMessage
+	if !ok || json.Unmarshal([]byte(raw), &pkg) != nil {
+		return true
+	}
+	for _, k := range []string{"dependencies", "optionalDependencies", "peerDependencies", "bundledDependencies", "bundleDependencies", "workspaces"} {
+		if x := strings.Join(strings.Fields(string(pkg[k])), ""); x != "" && x != "{}" && x != "[]" && x != "null" {
+			return true
+		}
+	}
+	return false
 }
 
 // Run each TypeScript project with its own compiler settings. Listing the

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/build"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -152,7 +153,14 @@ func scannerEnv(home, root string) []string {
 		dirs = append(dirs, p)
 	}
 	for _, key := range []string{"GOCACHE", "GOMODCACHE", "GOROOT", "JAVA_HOME", "RUSTUP_HOME"} {
-		if p := os.Getenv(key); filepath.IsAbs(p) && (root == "" || outsideCustodyRun(root, p)) {
+		p := os.Getenv(key)
+		if key == "GOMODCACHE" && p == "" {
+			// The scanner's HOME is a private folder, so Go would look there for its modules and find none.
+			if gopath := filepath.SplitList(build.Default.GOPATH); len(gopath) > 0 {
+				p = filepath.Join(gopath[0], "pkg", "mod")
+			}
+		}
+		if filepath.IsAbs(p) && (root == "" || outsideCustodyRun(root, p)) {
 			env = append(env, key+"="+p)
 		}
 	}
@@ -171,6 +179,23 @@ func scannerEnv(home, root string) []string {
 		"NPM_CONFIG_FUND=false", "NPM_CONFIG_IGNORE_PNPMFILE=true", "npm_config_manage_package_manager_versions=false",
 		"PNPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS=false", "PNPM_CONFIG_IGNORE_PNPMFILE=true",
 		"COREPACK_ENABLE_PROJECT_SPEC=0", "COREPACK_ENABLE_NETWORK=0", "SEMGREP_SEND_METRICS=off", "SEMGREP_ENABLE_VERSION_CHECK=0")
+}
+
+// besideTool puts the tool's own folder first on PATH: some launchers find their engine by name, and would otherwise
+// start another copy's.
+func besideTool(env []string, bin string) []string {
+	if !filepath.IsAbs(bin) {
+		return env
+	}
+	for i, e := range env {
+		if rest, ok := strings.CutPrefix(e, "PATH="); ok {
+			env[i] = "PATH=" + filepath.Dir(bin)
+			if rest != "" { // an empty entry would mean the current folder, which is the audited one
+				env[i] += string(os.PathListSeparator) + rest
+			}
+		}
+	}
+	return env
 }
 
 // A package-manager command sees only the manifest facts and the pinned graph.

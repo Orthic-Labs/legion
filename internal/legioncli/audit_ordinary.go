@@ -45,6 +45,10 @@ func runOrdinaryAudit(root, shellcheck, visualSpec string, timeout time.Duration
 		fmt.Fprintln(errOut, "legion audit:", err)
 		return 1
 	}
+	if err := checkAuditDir(resolved); err != nil {
+		fmt.Fprintln(errOut, "legion audit:", err)
+		return 1
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	git := audit.ObserveGitFacts(ctx, resolved)
@@ -115,7 +119,7 @@ func runOrdinaryAudit(root, shellcheck, visualSpec string, timeout time.Duration
 	}
 	findings = audit.AppendOfflineSignals(resolved, files, rows, findings)
 	scopes := audit.BuildLensScopes(plan, files)
-	rows = markUnplannableLenses(append(gateRows, rows...), scopes)
+	rows = markUnplannableLenses(append(gateRows, rows...), scopes, audit.SampleOnlyLenses(plan, files))
 	if err := audit.PrepareObservations(plan, files, rows, outputs); err != nil {
 		fmt.Fprintln(errOut, "legion audit:", err)
 		return 1
@@ -153,12 +157,17 @@ func runOrdinaryAudit(root, shellcheck, visualSpec string, timeout time.Duration
 }
 
 // markUnplannableLenses turns the pending-review gap of a lens that cannot be planned into the gap that says so.
-func markUnplannableLenses(rows []audit.CheckRow, scopes audit.LensScopes) []audit.CheckRow {
+func markUnplannableLenses(rows []audit.CheckRow, scopes audit.LensScopes, samplesOnly map[string]bool) []audit.CheckRow {
 	for i, row := range rows {
 		if row.Kind != "reviewer" || row.Status != audit.CheckGap {
 			continue
 		}
 		if _, ok := scopes.Lenses[row.ID]; ok {
+			continue
+		}
+		if samplesOnly[row.ID] {
+			rows[i].Status, rows[i].Gaps, rows[i].Close, rows[i].Rerun = audit.CheckNA, nil, "", ""
+			rows[i].Reason = "every file it covers is a test sample, a minified bundle or a dated record"
 			continue
 		}
 		rows[i].Gaps = []string{"reasoning-lens-unplannable:" + row.ID}
@@ -169,13 +178,22 @@ func markUnplannableLenses(rows []audit.CheckRow, scopes audit.LensScopes) []aud
 	return rows
 }
 
+// checkAuditDir runs before any scanner, so an unusable output folder costs a second and not a whole run.
+func checkAuditDir(root string) error {
+	info, err := os.Lstat(filepath.Join(root, ".audit"))
+	if errors.Is(err, fs.ErrNotExist) || err == nil && info.IsDir() {
+		return nil
+	}
+	return errors.New(".audit must be an actual directory under the audited folder")
+}
+
 func newOrdinaryRunDir(root, filesDigest string) (string, error) {
+	if err := checkAuditDir(root); err != nil {
+		return "", err
+	}
 	auditDir := filepath.Join(root, ".audit")
 	if err := os.MkdirAll(auditDir, 0o755); err != nil {
 		return "", err
-	}
-	if info, err := os.Lstat(auditDir); err != nil || !info.IsDir() {
-		return "", errors.New(".audit must be an actual directory under the audited folder")
 	}
 	if f, err := os.OpenFile(filepath.Join(auditDir, ".gitignore"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644); err == nil {
 		_, werr := f.WriteString("*\n")

@@ -785,7 +785,7 @@ func IngestChallenge(run string, raw []byte) (ChallengeOutcome, error) {
 			}
 			anchor := ReasoningAnchor{Path: c.Disproof.Path, Line: c.Disproof.Line, Text: c.Disproof.Text}
 			file, known := byPath[anchor.Path]
-			if !known || !file.Judged {
+			if !known || !file.readable() {
 				reject("the disproof quote is outside the frozen file list")
 				continue
 			}

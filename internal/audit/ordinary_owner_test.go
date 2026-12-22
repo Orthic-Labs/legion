@@ -30,7 +30,7 @@ func TestOwnerClaimsKeepNativeCitationsAndWorkspaceObligations(t *testing.T) {
 	}}}
 	details := map[string]any{}
 	_, gaps := reconcileDocumentClaims(in, plan, []string{"guide.md"}, details, []targetResult{result})
-	if !slices.Contains(gaps, "docs-without-verified-authority:1") || !slices.Contains(gaps, "candidates-unadjudicated:docs.contract:1") || details["candidateCount"] != 1 {
+	if !slices.Contains(gaps, "docs-without-verified-authority:1") || details["deadCitationCount"] != 1 {
 		t.Fatalf("owner report erased missing scope or citation: %v", gaps)
 	}
 }

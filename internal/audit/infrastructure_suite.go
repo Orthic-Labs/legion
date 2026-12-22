@@ -37,6 +37,14 @@ func infraTerraform(s, _ string) bool  { return strings.HasSuffix(s, ".tf") }
 func infraRelease(s, _ string) bool {
 	return infraExt(s, ".sh", ".ps1", ".mjs", ".cjs", ".js", ".py", ".rb", ".yml", ".yaml", ".toml", ".json")
 }
+
+// documentationURL reports a page to read: "latest" there names the current edition of a manual, not a file to run.
+func documentationURL(u string) bool {
+	u = strings.ToLower(u)
+	return !strings.Contains(u, "/releases/latest") && !strings.Contains(u, "/download/latest") &&
+		(strings.HasSuffix(u, ".html") || strings.Contains(u, "/documentation/") || strings.Contains(u, "//docs."))
+}
+
 func infraReleaseNarrow(s, _ string) bool {
 	return infraExt(s, ".sh", ".ps1", ".mjs", ".cjs", ".js", ".py", ".rb")
 }
@@ -107,6 +115,8 @@ func collectReleaseDownloadNoHash(file, text string, candidates *[]any) {
 		return
 	}
 	prefix := regexp.MustCompile(`(?is)(?:curl|wget|Invoke-WebRequest|fetch\s*\()[\s\S]{0,300}https?://`)
+	// A page's fetch call reads data. It downloads a release artifact only when it writes a file or names an archive.
+	artifact := regexp.MustCompile(`(?i)writeFile|createWriteStream|releases/|\.(?:zip|tar|tgz|gz|xz|exe|dmg|pkg|msi|deb|rpm|sh|whl)\b`)
 	integrity := regexp.MustCompile(`(?i)sha256|checksum|digest|integrity`)
 	for _, m := range prefix.FindAllStringIndex(text, -1) {
 		end := m[1] + 500
@@ -115,6 +125,9 @@ func collectReleaseDownloadNoHash(file, text string, candidates *[]any) {
 		}
 		for end > m[1] && !utf8Boundary(text, end) {
 			end--
+		}
+		if strings.EqualFold(text[m[0]:m[0]+5], "fetch") && !artifact.MatchString(text[m[0]:end]) {
+			continue
 		}
 		if !integrity.MatchString(text[m[1]:end]) {
 			line := 1 + strings.Count(text[:m[0]], "\n")
@@ -146,6 +159,9 @@ func RunInfrastructureSuite(root string, inventory []byte, digest string) (map[s
 			continue
 		}
 		examined++
+		if suiteSample(entry.Path) {
+			continue
+		}
 		text := string(b)
 		for _, rule := range infrastructureRules {
 			if !rule.matchFile(entry.Path, text) {
@@ -157,6 +173,9 @@ func RunInfrastructureSuite(root string, inventory []byte, digest string) (map[s
 				continue
 			}
 			for _, m := range re.FindAllStringIndex(text, -1) {
+				if rule.id == "release-mutable-download" && documentationURL(text[m[0]:m[1]]) {
+					continue
+				}
 				line := 1 + strings.Count(text[:m[0]], "\n")
 				candidates = append(candidates, map[string]any{"id": infraID(rule.id, entry.Path, line), "ruleId": rule.id, "severityHint": infraSeverity(rule.level), "claim": rule.message, "file": entry.Path, "line": line, "evidence": []any{map[string]any{"file": entry.Path, "line": line, "endLine": line}}})
 			}

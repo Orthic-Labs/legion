@@ -336,6 +336,10 @@ func toolTable() []ToolSpec {
 				dirs, gaps := capDirs(in.dependencyDirs())
 				var out []ToolInvocation
 				for _, d := range dirs {
+					// The scan reads production licenses only, so a package that ships none has nothing to read.
+					if !in.shipsDependencies(d) {
+						continue
+					}
 					if info, err := os.Lstat(filepath.Join(in.Root, filepath.FromSlash(d), "node_modules")); err != nil || !info.IsDir() {
 						gaps = append(gaps, "node-modules-missing:"+d)
 						continue
@@ -419,7 +423,7 @@ func toolTable() []ToolSpec {
 		{Check: "code.kotlin.detekt-source", MaxSeverity: "medium", Name: "detekt", Install: "brew install detekt (needs a Java runtime)", NoInput: "no Kotlin file",
 			Plan: func(in toolPlanInput) ([]ToolInvocation, []string) {
 				files := in.withExt(".kt", ".kts")
-				if len(files) == 0 {
+				if !slices.ContainsFunc(files, func(p string) bool { return !fixturePath(p) }) {
 					return nil, nil
 				}
 				if tooLong(files) {
@@ -511,7 +515,7 @@ func semgrepPlan(flags ...string) func(toolPlanInput) ([]ToolInvocation, []strin
 			return nil, []string{"rule-pack-unreadable"}
 		}
 		args := append(append([]string(nil), flags...), "--config", toolRulesFile, "--json", "--quiet", "--timeout", "45")
-		inv, gaps := withFiles(args, in.withExt(".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"), 0)
+		inv, gaps := withFiles(args, slices.DeleteFunc(in.withExt(".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"), sampleOrBundle), 0)
 		for i := range inv {
 			inv[i].Rules = string(rules)
 		}
@@ -762,6 +766,7 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 	}
 	type resolved struct {
 		path, version string
+		skipped       int
 		err           error
 	}
 	exes := map[string]*resolved{}
@@ -791,8 +796,13 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 		if r == nil {
 			r = &resolved{}
 			exes[exe] = r
-			r.path, r.err = resolveTool(root, exe)
-			if r.err == nil {
+			var paths []string
+			paths, r.err = resolveTools(root, exe)
+			// A stale copy earlier on PATH that cannot state its version must not hide a working one behind it.
+			for i, candidate := range paths {
+				if i == 0 {
+					r.path = candidate
+				}
 				versionArgs := spec.VersionArgs
 				if len(versionArgs) == 0 {
 					versionArgs = []string{"--version"}
@@ -801,12 +811,15 @@ func runToolSpec(ctx context.Context, root string, in toolPlanInput, frozen map[
 				if exe == "opengrep" {
 					probeTimeout = 30 * time.Second
 				}
-				if q := qualifyToolIn(ctx, exe, r.path, versionArgs, probeTimeout, root); q.Version != nil {
-					r.version = *q.Version
+				if q := qualifyToolIn(ctx, exe, candidate, versionArgs, probeTimeout, root); q.Version != nil {
+					r.path, r.version, r.skipped = candidate, *q.Version, i
+					if exe != "knip" || r.version == scannerKnipVersion {
+						break
+					}
 				}
 			}
 		}
-		record.Version = r.version
+		record.Version, record.Skipped = r.version, r.skipped
 		if r.err != nil {
 			record.Status = "missing-executable"
 			res.records = append(res.records, record)
@@ -1007,15 +1020,27 @@ func uniqueFindingIDs(in []ToolFinding) []ToolFinding {
 	return in
 }
 
-func resolveTool(root, exe string) (string, error) {
-	p, err := resolveToolPath(exe)
+// resolveTools lists every copy of the executable on PATH, first match first.
+func resolveTools(root, exe string) ([]string, error) {
+	first, err := resolveToolPath(exe)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if !outsideCustodyRun(root, p) {
-		return "", errors.New("the tool is inside the audited folder")
+	// Without an audited folder there is nothing a tool could be inside.
+	outside := func(p string) bool { return root == "" || outsideCustodyRun(root, p) }
+	if !outside(first) {
+		return nil, errors.New("the tool is inside the audited folder")
 	}
-	return p, nil
+	found := []string{first}
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		if !filepath.IsAbs(dir) {
+			continue
+		}
+		if p, err := resolveToolPath(filepath.Join(dir, exe)); err == nil && !slices.Contains(found, p) && outside(p) {
+			found = append(found, p)
+		}
+	}
+	return found, nil
 }
 
 // resolveToolPath finds the executable on PATH as an absolute, symlink-resolved path.
@@ -1045,11 +1070,13 @@ func ToolQualifiedOnPath(ctx context.Context, name string) bool {
 			break
 		}
 	}
-	p, err := resolveToolPath(name)
+	paths, err := resolveTools("", name)
 	if err != nil {
 		return false
 	}
-	return qualifyToolIn(ctx, name, p, versionArgs, 10*time.Second, "").Version != nil
+	return slices.ContainsFunc(paths, func(p string) bool {
+		return qualifyToolIn(ctx, name, p, versionArgs, 10*time.Second, "").Version != nil
+	})
 }
 
 type toolRunError struct{ code, detail string }
@@ -1100,7 +1127,7 @@ func invokeTool(ctx context.Context, project, root, bin, exe string, inv ToolInv
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Dir = filepath.Join(root, filepath.FromSlash(inv.Dir))
-	cmd.Env = scannerEnv(outDir, project)
+	cmd.Env = besideTool(scannerEnv(outDir, project), bin)
 	if inv.cargoHome != "" {
 		cmd.Env = append(cmd.Env, "CARGO_HOME="+inv.cargoHome)
 	}

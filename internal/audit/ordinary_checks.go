@@ -54,9 +54,11 @@ type ToolRecord struct {
 	Name      string   `json:"name"`
 	Status    string   `json:"status"`
 	Version   string   `json:"version,omitempty"`
-	Command   []string `json:"command"`
-	ExitCode  *int     `json:"exitCode"`
-	Output    string   `json:"output,omitempty"`
+	// Skipped counts copies earlier on PATH that could not state a usable version.
+	Skipped  int      `json:"skippedCopies,omitempty"`
+	Command  []string `json:"command"`
+	ExitCode *int     `json:"exitCode"`
+	Output   string   `json:"output,omitempty"`
 }
 
 // OrdinaryCheckInput is everything the status table is built from.
@@ -400,9 +402,9 @@ func GapAdvice(gap string) string {
 	case strings.HasPrefix(gap, "imported-sarif-"):
 		return "supply a SARIF 2.1.0 report under reports/ with producer and scope evidence, then rerun legion audit " + FolderToken
 	case gap == "biome-asset-unavailable":
-		return "pass an absolute path to a pinned Biome distribution: legion audit " + FolderToken + " --biome-asset <path>"
+		return LinterFetchCommand + ", then rerun: legion audit " + FolderToken
 	case gap == "oxlint-asset-unavailable":
-		return "pass an absolute path to a pinned Oxlint distribution: legion audit " + FolderToken + " --oxlint-asset <path>"
+		return LinterFetchCommand + ", then rerun: legion audit " + FolderToken
 	case strings.HasPrefix(gap, "reasoning-lens-pending-host:"):
 		return "run /audit, or: legion audit units " + RunToken + " --lens " + strings.TrimPrefix(gap, "reasoning-lens-pending-host:")
 	}

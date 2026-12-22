@@ -32,6 +32,7 @@ type jsDistributionPinFile struct {
 		Version string `json:"version"`
 		Assets  map[string]struct {
 			Name   string `json:"name"`
+			URL    string `json:"url"`
 			Digest string `json:"digest"`
 			Kind   string `json:"kind"`
 		} `json:"assets"`

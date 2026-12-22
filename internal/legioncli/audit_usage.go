@@ -4,7 +4,7 @@ package legioncli
 // parsers in audit_run.go, audit_native.go and audit_ordinary.go accept.
 const auditUsage = `Usage: legion audit [ROOT] [--shellcheck PATH] [--timeout DURATION]
                     [--biome-asset PATH] [--oxlint-asset PATH] [--visual-spec FILE]
-       legion audit tools
+       legion audit tools [fetch]
        legion audit units RUN_DIR [--lens ID]... [--sample N|--changed-from REF]
                           [--resume PREVIOUS_RUN] [--unit-files N] [--unit-bytes N]
                           [--isolate-file RELATIVE_PATH]... [--context-file RELATIVE_PATH]...

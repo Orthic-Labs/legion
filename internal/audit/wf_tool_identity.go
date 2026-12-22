@@ -65,7 +65,7 @@ func qualifyToolIn(ctx context.Context, name, executable string, versionArgs []s
 	defer os.RemoveAll(home)
 	cmd := exec.CommandContext(probeCtx, executable, versionArgs...)
 	cmd.Dir = home
-	cmd.Env = scannerEnv(home, project)
+	cmd.Env = besideTool(scannerEnv(home, project), executable)
 	cmd.WaitDelay = 2 * time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &boundedBuffer{buf: &stdout, limit: 65536}
