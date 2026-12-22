@@ -851,9 +851,10 @@ func TestPiStrayLeavesPluginDirectoryEntryAlone(t *testing.T) {
 
 func TestCodexIsFoundWhereItsDesktopAppPutsItWhenPathLacksIt(t *testing.T) {
 	f := newHostFixture(t)
-	for _, place := range []string{
+	for i, place := range []string{
 		"AppData/Local/OpenAI/Codex/bin/codex.exe",
-		".codex/packages/app-server-daemon/current/bin/codex.exe",
+		".codex/packages/standalone/releases/0.99.0/bin/codex.exe",
+		".codex/packages/app-server-daemon/releases/0.179.0/bin/codex.exe",
 		".codex/packages/standalone/current/bin/codex.exe",
 	} {
 		exe := filepath.Join(f.home, filepath.FromSlash(place))
@@ -861,6 +862,10 @@ func TestCodexIsFoundWhereItsDesktopAppPutsItWhenPathLacksIt(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(exe, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		written := time.Now().Add(time.Duration(i-10) * time.Hour)
+		if err := os.Chtimes(exe, written, written); err != nil {
 			t.Fatal(err)
 		}
 		if got := stateOf(t, "codex", f).Binary; got != exe {

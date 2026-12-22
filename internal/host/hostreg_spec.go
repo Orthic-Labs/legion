@@ -138,11 +138,12 @@ func DefaultHosts() []HostSpec {
 		Aliases:    []string{"openai-codex"},
 		SessionEnv: [][]string{{"CODEX_THREAD_ID"}, {"CODEX_SESSION_ID"}},
 		Binary:     "codex", ConfigDirs: []string{".codex"},
-		// Codex moves "current" with each update. The folder of its desktop app can
-		// keep a program from before `codex plugin add`, so it comes last.
+		// "current" is a junction Codex moves with each update; Windows refuses it to
+		// a program started over SSH, which finds the release itself. The folder of
+		// the desktop app can keep a program from before `codex plugin add`: it is last.
 		BinaryPlaces: []string{
-			".codex/packages/standalone/current/bin/codex.exe",
-			".codex/packages/app-server-daemon/current/bin/codex.exe",
+			".codex/packages/*/current/bin/codex.exe",
+			".codex/packages/*/releases/*/bin/codex.exe",
 			"AppData/Local/OpenAI/Codex/bin/codex.exe",
 		},
 		Install: []HostCommand{

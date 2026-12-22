@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 // HostStatus is the read-only state of one host. Nothing here runs a host CLI.
@@ -50,6 +52,19 @@ var hostProbes = map[string]hostProbeFunc{
 	ProbeOwnedFile:     probeOwnedFile,
 }
 
+// newestProgram is the most recently written file under home that pattern names.
+func newestProgram(home, pattern string) (found string) {
+	names, _ := fs.Glob(os.DirFS(home), pattern)
+	var newest time.Time
+	for _, name := range names {
+		p := hostPath(home, name)
+		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() && (found == "" || info.ModTime().After(newest)) {
+			found, newest = p, info.ModTime()
+		}
+	}
+	return found
+}
+
 // ProbeHost reads a host's registration state from its own files.
 func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 	st := HostStatus{ID: spec.ID, DisplayName: spec.DisplayName, SourceVersion: env.SourceVersion()}
@@ -59,10 +74,8 @@ func ProbeHost(spec HostSpec, env HostEnv) HostStatus {
 		}
 	}
 	for _, place := range spec.BinaryPlaces {
-		if p := hostPath(env.Home, place); st.Binary == "" {
-			if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() {
-				st.Binary = p
-			}
+		if st.Binary == "" {
+			st.Binary = newestProgram(env.Home, place)
 		}
 	}
 	configPresent := false
