@@ -50,7 +50,7 @@ func TestAuditProbes(t *testing.T) {
 		{"04 domain and sensitivity", "--query q --domain medical --sensitivity private", 2, want{"status": "unproven", "route.domain": "medical", "route.sensitivity": "private", "route.subject.patient.kind": "anonymous", "route.subject.issue": "q"}},
 		{"05 repeated record", "--query q --source-record @s1.json --source-record @s2.json", 0, want{"status": "ok", "availableSourceRecords": 2.0, "independentProviders": 2.0}},
 		{"06 comma records", "--query q --source-record @s1.json,@s2.json", 0, want{"status": "ok", "availableSourceRecords": 2.0, "independentProviders": 2.0}},
-		{"07 three domains, one provider", "--query q --source-record @h1.json,@h2.json,@h3.json", 0, want{"status": "ok", "independentProviders": 3.0, "externalRequests": 0.0, "receipt.unverified_host_receipts": 3.0}},
+		{"07 three domains with one provider", "--query q --source-record @h1.json,@h2.json,@h3.json", 0, want{"status": "ok", "independentProviders": 3.0, "externalRequests": 0.0, "receipt.unverified_host_receipts": 3.0}},
 		{"08 bogus route", "--query q --route-json @route-bogus.json --source-record @s1.json,@s2.json", 4, want{"status": nil}},
 		{"09 medical without patient", "--query q --route-json @route-medical.json --source-record @s1.json,@s2.json", 4, want{"status": nil}},
 		{"10 notebooklm", "--query q --route-json @route-notebooklm.json", 4, want{"status": nil}},
