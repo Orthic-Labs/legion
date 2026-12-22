@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -33,6 +34,7 @@ func Main(m *testing.M, shards int) int {
 		return f != nil && f.Value.String() != f.DefValue && f.Value.String() != "test2json"
 	}
 	flag.Parse()
+	directGit()
 	defer func() { _ = os.RemoveAll(base) }()
 	if os.Getenv(shardEnv) != "" || set("run") || set("list") || set("v") || set("skip") || set("bench") {
 		return m.Run()
@@ -105,6 +107,25 @@ func Main(m *testing.M, shards int) int {
 		return 1
 	}
 	return code
+}
+
+// directGit puts git itself on PATH where Git for Windows puts a launcher that
+// starts it. Windows checks every program start, one after another, and the
+// launcher makes each git call two starts.
+func directGit() {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	dirs := filepath.SplitList(os.Getenv("PATH"))
+	for i, dir := range dirs {
+		direct := filepath.Join(filepath.Dir(dir), "mingw64", "bin")
+		if strings.EqualFold(filepath.Base(dir), "cmd") {
+			if _, err := os.Stat(filepath.Join(direct, "git.exe")); err == nil {
+				dirs[i] = direct
+			}
+		}
+	}
+	_ = os.Setenv("PATH", strings.Join(dirs, string(os.PathListSeparator)))
 }
 
 var ended = regexp.MustCompile(`(?m)^--- (?:PASS|FAIL|SKIP): (\S+) \(`)
