@@ -35,8 +35,12 @@ func infraDockerRule(s, _ string) bool { return infraDocker(s) }
 func infraYaml(s, _ string) bool       { return infraExt(s, ".yaml", ".yml") }
 func infraTerraform(s, _ string) bool  { return strings.HasSuffix(s, ".tf") }
 func infraRelease(s, _ string) bool {
-	return infraExt(s, ".sh", ".ps1", ".mjs", ".cjs", ".js", ".py", ".rb", ".yml", ".yaml", ".toml", ".json")
+	// A JSON file downloads nothing unless a package manager or installer reads it as instructions.
+	return infraExt(s, ".sh", ".ps1", ".mjs", ".cjs", ".js", ".py", ".rb", ".yml", ".yaml", ".toml") || infraReleaseJSON.MatchString(strings.ToLower(s))
 }
+
+var infraReleaseJSON = regexp.MustCompile(`(?:^|/)(?:package|[^/]*(?:release|install|updat|tauri)[^/]*)\.json$`)
+
 func infraReleaseNarrow(s, _ string) bool {
 	return infraExt(s, ".sh", ".ps1", ".mjs", ".cjs", ".js", ".py", ".rb")
 }
@@ -107,6 +111,8 @@ func collectReleaseDownloadNoHash(file, text string, candidates *[]any) {
 		return
 	}
 	prefix := regexp.MustCompile(`(?is)(?:curl|wget|Invoke-WebRequest|fetch\s*\()[\s\S]{0,300}https?://`)
+	// A page's fetch call reads data. It downloads a release artifact only when it writes a file or names an archive.
+	artifact := regexp.MustCompile(`(?i)writeFile|createWriteStream|releases/|\.(?:zip|tar|tgz|gz|xz|exe|dmg|pkg|msi|deb|rpm|sh|whl)\b`)
 	integrity := regexp.MustCompile(`(?i)sha256|checksum|digest|integrity`)
 	for _, m := range prefix.FindAllStringIndex(text, -1) {
 		end := m[1] + 500
@@ -115,6 +121,9 @@ func collectReleaseDownloadNoHash(file, text string, candidates *[]any) {
 		}
 		for end > m[1] && !utf8Boundary(text, end) {
 			end--
+		}
+		if strings.EqualFold(text[m[0]:m[0]+5], "fetch") && !artifact.MatchString(text[m[0]:end]) {
+			continue
 		}
 		if !integrity.MatchString(text[m[1]:end]) {
 			line := 1 + strings.Count(text[:m[0]], "\n")
@@ -146,6 +155,9 @@ func RunInfrastructureSuite(root string, inventory []byte, digest string) (map[s
 			continue
 		}
 		examined++
+		if suiteSample(entry.Path) {
+			continue
+		}
 		text := string(b)
 		for _, rule := range infrastructureRules {
 			if !rule.matchFile(entry.Path, text) {

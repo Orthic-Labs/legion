@@ -14,7 +14,6 @@ import (
 const dataSuiteProvider = "data.internal-suite"
 
 var dataSuiteRules = []struct{ id, level, message, pattern string }{
-	{"data.sql-interpolation", "error", "SQL text appears to interpolate or concatenate variable input.", `(?is)(SELECT|INSERT|UPDATE|DELETE|ALTER|DROP)[^\n;]*(\$\{|\+\s*(req|request|input|user|params|query)|format\s*\(|f['"])`},
 	{"data.destructive-migration", "warning", "Migration contains a destructive DROP operation; require backup, rollback, and compatibility evidence.", `(?i)\bDROP\s+(TABLE|COLUMN|DATABASE|INDEX)\b`},
 	{"data.sqlite-foreign-keys-off", "error", "SQLite foreign-key enforcement is disabled.", `(?i)PRAGMA\s+foreign_keys\s*=\s*(OFF|0)`},
 	{"data.redis-keys", "warning", "Redis KEYS can block the server; use bounded SCAN for production paths.", `\.(keys|KEYS)\s*\(\s*['"][^'"]*['"]\s*\)`},
@@ -107,6 +106,32 @@ func dataSuiteAssignInstances(candidates []any) {
 		counts[original] = i + 1
 	}
 }
+
+var (
+	sqlStatementRe   = regexp.MustCompile(`(?i)\b(?:SELECT\s|INSERT\s+INTO\b|UPDATE\s+\S+\s+SET\b|DELETE\s+FROM\b|(?:ALTER|DROP)\s+(?:TABLE|COLUMN|DATABASE|INDEX|VIEW|SCHEMA)\b)[^\n;]*`)
+	sqlFromRe        = regexp.MustCompile(`(?i)\bFROM\b`)
+	sqlInterpolateRe = regexp.MustCompile(`(?i)\$\{|\+\s*(?:req|request|input|user|params|query)|\bformat!?\s*\(|\bf['"]`)
+	sqlFStringRe     = regexp.MustCompile(`(?i)\bf(?:"""|'''|"|')[^"'\n]*$`)
+	redisTextRe      = regexp.MustCompile(`(?i)redis`)
+)
+
+// dataSuiteSQL reports a SQL statement whose own line carries interpolation or concatenation. The statement must have
+// SQL's shape: a word such as "selection" or "updated" beside a template literal is not a query.
+func dataSuiteSQL(text, file string, out *[]any) {
+	for _, m := range sqlStatementRe.FindAllStringIndex(text, -1) {
+		statement := text[m[0]:m[1]]
+		if strings.EqualFold(statement[:6], "select") && !sqlFromRe.MatchString(text[m[0]:min(len(text), m[1]+400)]) {
+			continue
+		}
+		before := text[strings.LastIndexByte(text[:m[0]], '\n')+1 : m[0]]
+		if sqlInterpolateRe.MatchString(statement) || strings.Contains(statement, "{") && sqlFStringRe.MatchString(before) {
+			*out = append(*out, dataSuiteCandidate("data.sql-interpolation", "error", "SQL text appears to interpolate or concatenate variable input.", file, dataSuiteLine(text, m[0])))
+		}
+	}
+}
+
+// suiteSample reports a file the candidate suites do not judge: a test fixture or a minified third-party bundle.
+func suiteSample(p string) bool { return fixturePath(p) || strings.Contains(path.Base(p), ".min.") }
 
 func dataSuiteNotNull(text, file string, out *[]any) {
 	re := regexp.MustCompile(`(?i)\bADD\s+(COLUMN\s+)?[A-Za-z0-9_"` + "`" + `]+[^;\n]*\bNOT\s+NULL\b`)
@@ -244,12 +269,16 @@ func RunDataSuite(root string, inventory []byte, digest string) (map[string]any,
 		}
 		examined++
 		ext := strings.ToLower(path.Ext(entry.Path))
-		if len(ext) <= 1 || !dataSuiteExtensions[ext[1:]] {
+		if len(ext) <= 1 || !dataSuiteExtensions[ext[1:]] || suiteSample(entry.Path) {
 			continue
 		}
 		expected++
 		text := string(b)
+		dataSuiteSQL(text, entry.Path, &findings)
 		for _, rule := range dataSuiteRules {
+			if rule.id == "data.redis-keys" && !redisTextRe.MatchString(text) {
+				continue
+			}
 			re, e := regexp.Compile(rule.pattern)
 			if e != nil {
 				gaps = append(gaps, "data-suite-pattern-invalid:"+rule.id)
@@ -271,5 +300,5 @@ func RunDataSuite(root string, inventory []byte, digest string) (map[string]any,
 		status = "candidates"
 	}
 
-	return map[string]any{"schemaVersion": 1, "provider": dataSuiteProvider, "providerVersion": "1.0.0", "ownerProvider": dataSuiteProvider, "phase": "runtime", "role": "candidate-generator", "status": status, "complete": len(gaps) == 0, "applicable": true, "required": true, "coverage": map[string]any{"pathCount": expected, "examined": examined, "rules": len(dataSuiteRules) + 4}, "candidates": findings, "findings": []any{}, "receipts": []any{}, "coverageGaps": gaps, "degradation": []any{}}, nil
+	return map[string]any{"schemaVersion": 1, "provider": dataSuiteProvider, "providerVersion": "1.0.0", "ownerProvider": dataSuiteProvider, "phase": "runtime", "role": "candidate-generator", "status": status, "complete": len(gaps) == 0, "applicable": true, "required": true, "coverage": map[string]any{"pathCount": expected, "examined": examined, "rules": len(dataSuiteRules) + 5}, "candidates": findings, "findings": []any{}, "receipts": []any{}, "coverageGaps": gaps, "degradation": []any{}}, nil
 }

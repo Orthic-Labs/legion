@@ -255,7 +255,7 @@ func RunAccessibilitySuite(root string, inventory []byte, digest string) (map[st
 			continue
 		}
 		examined++
-		if !accessibilitySource(entry.Path) || accessibilityNonDOM(entry.Path, string(b)) {
+		if suiteSample(entry.Path) || !accessibilitySource(entry.Path) || accessibilityNonDOM(entry.Path, string(b)) {
 			continue
 		}
 		scanned = append(scanned, entry.Path)

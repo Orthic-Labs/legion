@@ -173,6 +173,20 @@ func scannerEnv(home, root string) []string {
 		"COREPACK_ENABLE_PROJECT_SPEC=0", "COREPACK_ENABLE_NETWORK=0", "SEMGREP_SEND_METRICS=off", "SEMGREP_ENABLE_VERSION_CHECK=0")
 }
 
+// besideTool puts the tool's own folder first on PATH: some launchers find their engine by name, and would otherwise
+// start another copy's.
+func besideTool(env []string, bin string) []string {
+	if !filepath.IsAbs(bin) {
+		return env
+	}
+	for i, e := range env {
+		if rest, ok := strings.CutPrefix(e, "PATH="); ok {
+			env[i] = "PATH=" + filepath.Dir(bin) + string(os.PathListSeparator) + rest
+		}
+	}
+	return env
+}
+
 // A package-manager command sees only the manifest facts and the pinned graph.
 // In particular the packageManager field cannot choose another executable.
 func packageScannerDir(root, dir, dst string) error {

@@ -58,6 +58,21 @@ func (in toolPlanInput) dependencyDirs() []string {
 	return dirs
 }
 
+// shipsDependencies reports whether a package installs anything for its users. An unreadable manifest counts as yes.
+func (in toolPlanInput) shipsDependencies(dir string) bool {
+	raw, ok := in.text(path.Join(dir, "package.json"))
+	var pkg map[string]json.RawMessage
+	if !ok || json.Unmarshal([]byte(raw), &pkg) != nil {
+		return true
+	}
+	for _, k := range []string{"dependencies", "optionalDependencies", "peerDependencies", "bundledDependencies", "bundleDependencies", "workspaces"} {
+		if x := strings.Join(strings.Fields(string(pkg[k])), ""); x != "" && x != "{}" && x != "[]" && x != "null" {
+			return true
+		}
+	}
+	return false
+}
+
 // Run each TypeScript project with its own compiler settings. Listing the
 // compiler inputs lets the reader distinguish exclusion from a clean result.
 func planTypescript(in toolPlanInput) ([]ToolInvocation, []string) {

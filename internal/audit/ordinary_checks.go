@@ -400,9 +400,9 @@ func GapAdvice(gap string) string {
 	case strings.HasPrefix(gap, "imported-sarif-"):
 		return "supply a SARIF 2.1.0 report under reports/ with producer and scope evidence, then rerun legion audit " + FolderToken
 	case gap == "biome-asset-unavailable":
-		return "pass an absolute path to a pinned Biome distribution: legion audit " + FolderToken + " --biome-asset <path>"
+		return LinterFetchCommand + ", then rerun: legion audit " + FolderToken
 	case gap == "oxlint-asset-unavailable":
-		return "pass an absolute path to a pinned Oxlint distribution: legion audit " + FolderToken + " --oxlint-asset <path>"
+		return LinterFetchCommand + ", then rerun: legion audit " + FolderToken
 	case strings.HasPrefix(gap, "reasoning-lens-pending-host:"):
 		return "run /audit, or: legion audit units " + RunToken + " --lens " + strings.TrimPrefix(gap, "reasoning-lens-pending-host:")
 	}

@@ -2,6 +2,9 @@ package audit
 
 import (
 	"fmt"
+	"maps"
+	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -13,6 +16,44 @@ type documentClaim struct {
 	Baseline, Status, Reason string
 }
 
+// datedRecordRe matches a document whose own path carries a date: a plan, report or evidence note written for that day.
+// The files it names were the tree of that day, so a later deletion does not make it wrong.
+var datedRecordRe = regexp.MustCompile(`(?:^|[^0-9])20[0-9]{2}-[01][0-9]-[0-3][0-9](?:[^0-9]|$)`)
+
+// deadCitations states, once per document, the paths it cites that the audited tree does not hold. The scan proves
+// that by itself, so there is no question left for a reviewer.
+func deadCitations(items []any) []ToolFinding {
+	type document struct {
+		line  int
+		paths []string
+	}
+	docs := map[string]*document{}
+	for _, raw := range items {
+		row, _ := raw.(map[string]any)
+		name, claim, line := stringValue(row["authority"]), stringValue(row["claim"]), 0
+		if n, ok := row["line"].(int); ok {
+			line = n
+		}
+		if name == "" || datedRecordRe.MatchString(name) {
+			continue
+		}
+		if docs[name] == nil {
+			docs[name] = &document{line: line}
+		}
+		docs[name].paths = append(docs[name].paths, strings.TrimPrefix(claim, name+" cites "))
+	}
+	var out []ToolFinding
+	for _, name := range slices.Sorted(maps.Keys(docs)) {
+		d := docs[name]
+		shown := strings.Join(d.paths[:min(len(d.paths), 5)], ", ")
+		if more := len(d.paths) - 5; more > 0 {
+			shown += fmt.Sprintf(" and %d more", more)
+		}
+		out = append(out, repoFinding("docs-dead-citation", "low", name, d.line, fmt.Sprintf("cites %d path(s) that are not in the audited tree: %s", len(d.paths), shown)))
+	}
+	return out
+}
+
 func reconcileDocumentClaims(in toolPlanInput, plan *NativePlan, expected []string, details map[string]any, results []targetResult) ([]ToolFinding, []string) {
 	scan, err := RunOrdinaryDocsContract(in.Root, plan.Inventory, plan.InventoryDigest)
 	if err != nil {
@@ -20,11 +61,8 @@ func reconcileDocumentClaims(in toolPlanInput, plan *NativePlan, expected []stri
 	}
 	items := anySlice(scan["findings"])
 	details["expected"], details["examined"] = scan["expected"], scan["examined"]
-	details["candidates"], details["candidateCount"] = items, len(items)
-	var gaps []string
-	if len(items) > 0 {
-		gaps = append(gaps, fmt.Sprintf("candidates-unadjudicated:docs.contract:%d", len(items)))
-	}
+	details["deadCitations"], details["deadCitationCount"] = items, len(items)
+	findings, gaps := deadCitations(items), []string(nil)
 	scanGaps, ok := scan["coverageGaps"].([]string)
 	if !ok {
 		return nil, []string{"docs-input-rejected"}
@@ -36,7 +74,7 @@ func reconcileDocumentClaims(in toolPlanInput, plan *NativePlan, expected []stri
 	}
 	required, missing := in.gate.requiredWorkspaceInputs(expected)
 	if required == nil {
-		return nil, append(gaps, missing...)
+		return findings, append(gaps, missing...)
 	}
 	selected := map[string]bool{}
 	for _, p := range expected {
@@ -59,7 +97,6 @@ func reconcileDocumentClaims(in toolPlanInput, plan *NativePlan, expected []stri
 		}
 		return validateReasoningAnchor(a, sources) == nil
 	}
-	var findings []ToolFinding
 	for _, r := range results {
 		key := r.ownerWorkspace + "/" + r.ID
 		if len(r.DocClaims) == 0 {

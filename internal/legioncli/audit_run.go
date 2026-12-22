@@ -46,6 +46,9 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 		case "findings":
 			return runAuditFindings(args[1:], out, errOut, jsonOut)
 		case "tools":
+			if len(args) > 1 {
+				return runAuditToolsFetch(args[1:], out, errOut)
+			}
 			return runAuditTools(out)
 		case "units":
 			return runAuditUnits(args[1:], out, errOut)
@@ -513,6 +516,9 @@ func runJavaScriptLint(ctx context.Context, root string, inventory []byte, diges
 		obs := &results[i]
 		obs.Tool = linter
 		asset := assets[linter]
+		if asset == "" {
+			asset = audit.CachedJSDistribution(linter)
+		}
 		if asset == "" {
 			obs.Gaps = []string{string(linter) + "-asset-unavailable"}
 			continue
