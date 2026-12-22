@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -245,6 +246,140 @@ func TestWithheldEvidenceKeepsALensAGapAndOmittedGuidesDoNot(t *testing.T) {
 	got := row(InvocationRef{Withheld: []string{"dependency store@0.3.1: not there"}})
 	if got.Status != CheckGap || len(got.Gaps) != 1 || !strings.Contains(got.Gaps[0], "store@0.3.1") || !strings.Contains(got.Close, "--dependency-root") {
 		t.Fatalf("withheld evidence did not leave a usable gap: %+v", got)
+	}
+}
+
+func TestInspectedDependencySourceCarriesItsProvenanceAndStaysCitable(t *testing.T) {
+	const unpacked = "index.crates.io-1949cf8c6b5b557f"
+	for name, c := range map[string]struct {
+		folder, source, provenance string
+		record                     bool
+	}{
+		"cache folder, no checksum record": {unpacked, cratesIOSource, provenanceName, false},
+		"checksum record beside the files": {"vendor", otherReg, provenanceRecord, true},
+	} {
+		depRoot := filepath.Join(t.TempDir(), c.folder)
+		files := storePackage(storeFn)
+		if c.record {
+			files["store-0.3.1/.cargo-checksum.json"] = checksumRecord(t, lockSum, files)
+		}
+		writeFiles(t, depRoot, files)
+		scan := scanTree(t, callerApp("store", `store = "0.3.1"`, lockEntry("store", "0.3.1", c.source)), depRoot)
+		pkg := scan.packages["~dep/cargo/store@0.3.1"]
+		if pkg == nil || !pkg.Available || pkg.Provenance != c.provenance {
+			t.Errorf("%s: package %+v", name, pkg)
+			continue
+		}
+		_, cps, _, limits, withheld := scan.context([]string{"src-tauri/src/main.rs"})
+		if len(cps) != 1 || cps[0].Kind != "dependency" || cps[0].Provenance != c.provenance || len(withheld) != 0 {
+			t.Errorf("%s: counterparts %+v, withheld %v", name, cps, withheld)
+			continue
+		}
+		plan := ReviewPlan{Dependencies: []DependencyPackage{*pkg}}
+		if _, err := plan.readDependencyFile(cps[0].Path, cps[0].Digest); err != nil {
+			t.Errorf("%s: the source cannot be cited: %v", name, err)
+		}
+		said := strings.ToLower(strings.Join(limits, "\n") + provenanceNote(c.provenance))
+		if !strings.Contains(said, "not shown to be the locked package") || strings.Contains(said, "exact") || strings.Contains(said, "shipped") {
+			t.Errorf("%s: the packet does not say the source is unverified: %v", name, limits)
+		}
+	}
+	if !strings.Contains(provenanceNote(provenanceRecord), "not proof") || !strings.Contains(provenanceNote(provenanceName), "not checked against Cargo.lock") {
+		t.Errorf("the provenance notes overstate what is known")
+	}
+}
+
+// flowRows freezes the invocations of the save flow for the given units and
+// returns the row of each lens, each of which reads the files listed for it.
+func flowRows(t *testing.T, files map[string]string, depRoot string, units [][]string, lenses []flowLens) map[string]CheckRow {
+	t.Helper()
+	t.Setenv("LEGION_PLUGIN_ROOT", "")
+	t.Setenv("CLAUDE_PLUGIN_ROOT", "")
+	root := t.TempDir()
+	writeFiles(t, root, files)
+	var frozen FrozenFiles
+	for name, body := range files {
+		frozen.Files = append(frozen.Files, FrozenFile{Path: name, Digest: bytesDigest([]byte(body)), Judged: true})
+	}
+	slices.SortFunc(frozen.Files, func(a, b FrozenFile) int { return strings.Compare(a.Path, b.Path) })
+	scan := scanFlows(root, frozen, depRoot)
+	plan := &ReviewPlan{FilesDigest: bytesDigest([]byte("files"))}
+	for i, unitFiles := range units {
+		id := "u00" + strconv.Itoa(i+1)
+		plan.Units = append(plan.Units, ReviewUnit{ID: id, Digest: bytesDigest([]byte(id)), Files: unitFiles})
+	}
+	scopes := LensScopes{Lenses: map[string]LensScope{}}
+	covered := map[string]bool{}
+	for name := range files {
+		covered[name] = true
+	}
+	for _, l := range lenses {
+		lens := ReviewLens{ID: l.id}
+		for _, u := range plan.Units {
+			if slices.ContainsFunc(u.Files, func(p string) bool { return slices.Contains(l.paths, p) }) {
+				lens.Units = append(lens.Units, u.ID)
+			}
+		}
+		plan.Lenses = append(plan.Lenses, lens)
+		scopes.Lenses[l.id] = LensScope{Paths: l.paths}
+	}
+	if _, err := plan.freezeGuidance(root, frozen, "", scan); err != nil {
+		t.Fatal(err)
+	}
+	rows := map[string]CheckRow{}
+	for _, l := range lenses {
+		rows[l.id] = settleLensRow(t.TempDir(), CheckRow{ID: l.id}, scopes, plan, covered, covered, false)
+	}
+	return rows
+}
+
+type flowLens struct {
+	id    string
+	paths []string
+}
+
+func TestUnresolvedEffectIsAGapForEveryLensThatHoldsTheHandlerPackedOrSplit(t *testing.T) {
+	const caller, handler = "src/App.tsx", "src-tauri/src/main.rs"
+	lenses := []flowLens{
+		{"reasoning.security", []string{caller}},
+		{"reasoning.correctness", []string{caller, handler}},
+		{"reasoning.minimize", []string{caller}},
+	}
+	layouts := map[string][][]string{
+		"packed": {{caller, handler}},
+		"split":  {{caller}, {handler}},
+	}
+	for _, withDependency := range []bool{false, true} {
+		files := callerApp("store", `store = "0.3.1"`, lockEntry("store", "0.3.1", cratesIOSource))
+		files[caller] = "invoke(\"save\");\n"
+		depRoot := ""
+		if withDependency {
+			depRoot = t.TempDir()
+			pkg := storePackage(storeFn)
+			pkg["store-0.3.1/.cargo-checksum.json"] = checksumRecord(t, lockSum, pkg)
+			writeFiles(t, depRoot, pkg)
+		}
+		counts := map[string]map[string]int{}
+		for layout, units := range layouts {
+			rows := flowRows(t, files, depRoot, units, lenses)
+			counts[layout] = map[string]int{}
+			for _, l := range lenses {
+				row := rows[l.id]
+				counts[layout][l.id] = row.Files
+				needsIt := !withDependency && l.id != "reasoning.minimize"
+				switch {
+				case needsIt && (row.Status != CheckGap || len(row.Gaps) == 0 || !strings.Contains(row.Gaps[0], "evidence-withheld") || !strings.Contains(row.Gaps[0], "store@0.3.1")):
+					t.Errorf("%s %s: the missing effect did not leave a gap: %+v", layout, l.id, row)
+				case !needsIt && row.Status != CheckChecked:
+					t.Errorf("%s %s dependency=%v: a lens with nothing missing is not checked: %+v", layout, l.id, withDependency, row)
+				}
+			}
+		}
+		for _, l := range lenses {
+			if counts["packed"][l.id] != len(l.paths) || counts["split"][l.id] != len(l.paths) {
+				t.Errorf("%s: reviewed files differ between packed %d and split %d, want %d", l.id, counts["packed"][l.id], counts["split"][l.id], len(l.paths))
+			}
+		}
 	}
 }
 

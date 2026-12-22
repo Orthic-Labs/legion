@@ -195,10 +195,10 @@ func renderLensCoverage(b *strings.Builder, r *OrdinaryRun) {
 	if len(r.Plan.Dependencies) == 0 {
 		return
 	}
-	b.WriteString("Dependency surface, counted apart from the app's files. A package that is not available is a recorded limitation, not a finding, and a lens that needed it to judge an effect stays a GAP.\n\n")
+	b.WriteString("Dependency surface, counted apart from the app's files. Source that was read is local source inspected as a lead; its provenance says how far it is trusted, and none of it is shown to be the package Cargo.lock locks. A package that is not available is a recorded limitation, not a finding, and a lens that needed it to judge an effect stays a GAP.\n\n")
 	for _, d := range r.Plan.Dependencies {
 		if d.Available {
-			fmt.Fprintf(b, "- %s: source read, %d files in reviewer context.\n", reportCode(d.label()), d.Included)
+			fmt.Fprintf(b, "- %s: local source inspected, %d files in reviewer context; provenance %s: %s.\n", reportCode(d.label()), d.Included, reportCode(d.Provenance), reportText(provenanceNote(d.Provenance)))
 		} else {
 			fmt.Fprintf(b, "- %s: not available. %s.\n", reportCode(d.label()), reportText(d.Limitation))
 		}

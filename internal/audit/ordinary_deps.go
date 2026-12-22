@@ -25,10 +25,30 @@ const (
 // cratesIOFolder matches the folder names cargo gives the sources it unpacks from crates.io.
 var cratesIOFolder = regexp.MustCompile(`^(?:index\.crates\.io-[0-9a-f]{16}|github\.com-1ecc6299db9ec823)$`)
 
-// DependencyPackage is a dependency on a reviewed path. Its source is read only
-// when Cargo.toml and Cargo.lock bind it and a folder below Root proves to be
-// that locked package; otherwise the limitation says why it was not read. Its
-// files never count as the app's files.
+// Provenance of inspected dependency source. Neither value shows that the bytes
+// are the package Cargo.lock locks: that needs the downloaded archive, which lies
+// outside the authorized dependency folder and is not read.
+const (
+	provenanceRecord = "local-checksum-record"
+	provenanceName   = "unverified-cache-name"
+)
+
+// provenanceNote says what a provenance value establishes, or returns "" for an unknown value.
+func provenanceNote(p string) string {
+	switch p {
+	case provenanceRecord:
+		return "local files agree with a .cargo-checksum.json beside them whose package checksum equals Cargo.lock; that is local consistency, not proof that they are the locked package"
+	case provenanceName:
+		return "the folder name and the Cargo.toml inside match the locked name and version; its bytes are not checked against Cargo.lock, so it is not shown to be the locked source"
+	}
+	return ""
+}
+
+// DependencyPackage is a dependency on a reviewed path. Its local source is
+// inspected only when Cargo.toml and Cargo.lock bind it and a folder below Root
+// carries its name and version; Provenance says how far that folder is trusted,
+// and otherwise the limitation says why it was not read. Its files never count
+// as the app's files.
 type DependencyPackage struct {
 	Ecosystem string `json:"ecosystem"`
 	Name      string `json:"name"`
@@ -38,6 +58,7 @@ type DependencyPackage struct {
 	// Root is the dependency folder the caller authorized. The package is opened below it.
 	Root       string `json:"root,omitempty"`
 	Available  bool   `json:"available"`
+	Provenance string `json:"provenance,omitempty"`
 	Included   int    `json:"included"`
 	Limitation string `json:"limitation,omitempty"`
 }
@@ -239,9 +260,9 @@ func openPackage(depRoot, folder string) (*os.Root, error) {
 	return root.OpenRoot(folder)
 }
 
-// verify proves that a folder is the locked package. The name and version it
-// declares are not proof of origin: its checksum record must equal Cargo.lock,
-// or cargo itself must have unpacked it from the locked registry.
+// verify decides whether a folder may be inspected and records how far it is
+// trusted. A checksum record beside the files only makes them consistent with
+// that record, and a cargo cache folder name is only a name; neither is proof of origin.
 func (d *depResolver) verify(pkg *DependencyPackage, locked lockPackage) {
 	src, err := openPackage(d.depRoot, pkg.folder())
 	if err != nil {
@@ -272,7 +293,9 @@ func (d *depResolver) verify(pkg *DependencyPackage, locked lockPackage) {
 			return
 		}
 		d.checksums[pkg.Prefix] = sums.Files
+		pkg.Provenance = provenanceRecord
 	case locked.Source == cratesIOSource && cratesIOFolder.MatchString(d.unpackedBy):
+		pkg.Provenance = provenanceName
 	default:
 		pkg.Limitation = "nothing on disk proves that the folder for " + pkg.label() + " came from the registry Cargo.lock names: it has no .cargo-checksum.json, and the dependency folder is not one cargo unpacked from crates.io"
 		return
@@ -340,7 +363,7 @@ func (d *depResolver) findFn(pkg *DependencyPackage, fn string) (flowSite, strin
 		}
 		for _, loc := range decl.FindAllStringIndex(text, -1) {
 			line := lineAt(text, loc[0])
-			sites = append(sites, flowSite{Role: "dependency", Path: pkg.Prefix + "/" + p, Line: line, Digest: bytesDigest(raw), Excerpt: excerptAround(text, line)})
+			sites = append(sites, flowSite{Role: "dependency", Path: pkg.Prefix + "/" + p, Line: line, Digest: bytesDigest(raw), Excerpt: excerptAround(text, line), Provenance: pkg.Provenance})
 		}
 		return nil
 	})

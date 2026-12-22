@@ -547,7 +547,7 @@ func validateInvocationRefs(plan ReviewPlan) error {
 	}
 	for _, d := range plan.Dependencies {
 		bound := filepath.IsAbs(d.Root) && crateWord.MatchString(d.Name) && crateWord.MatchString(d.Version) && d.Prefix == depVirtualPrefix+d.label()
-		if !strings.HasPrefix(d.Prefix, depVirtualPrefix) || (d.Available && !bound) {
+		if !strings.HasPrefix(d.Prefix, depVirtualPrefix) || (d.Available && (!bound || provenanceNote(d.Provenance) == "")) {
 			return fmt.Errorf("invalid dependency %s", d.Prefix)
 		}
 	}

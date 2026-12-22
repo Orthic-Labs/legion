@@ -1048,7 +1048,7 @@
       "id": "audit",
       "version": "1.1.0",
       "path": "library/engineering/audit",
-      "digest": "520df075c728fa173ee184f3a61754fec65b5b9ff9b765d8a1d0ff416ecbda58",
+      "digest": "dae3d77d1e40ba9812b8f03af41819cbb78ef04dd5c17e34a3d792b38d63f7ff",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
@@ -1073,8 +1073,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "3028b18ceeac363d6e8b76ffd9e27f00dccfc2705c4d0c4b2255d9d4a9db8e9b",
-          "size": 4647
+          "sha256": "8363f086ed6123e815b159c0313cb26c91366d9cf2b436e25766924177ac8e72",
+          "size": 4824
         },
         {
           "path": "agents/openai.yaml",
@@ -1138,13 +1138,13 @@
         },
         {
           "path": "references/lens-subagents.md",
-          "sha256": "4e62595b97827a33f5d77404e59791a8cd2c68c2572dc64c3f038a8239dc8391",
-          "size": 12796
+          "sha256": "ba38857d2bda9227133208029c5982d1e7262b837909afe3c1cbcc1a5e9192ae",
+          "size": 13132
         },
         {
           "path": "references/manual.md",
-          "sha256": "7d42c2ce9009eda6fcca6fa6d8425b5cc1b656a2042c0837c0e210efcc53d522",
-          "size": 10561
+          "sha256": "6d17507433b571893a79c917f84a62a4607cce3dbb018241366dbef9dca1b442",
+          "size": 10990
         },
         {
           "path": "references/migration-safety.md",

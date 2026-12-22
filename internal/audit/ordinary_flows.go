@@ -23,6 +23,8 @@ type flowSite struct {
 	Line    int
 	Digest  string
 	Excerpt string
+	// Provenance is set on a dependency site: how far its folder is trusted.
+	Provenance string
 }
 
 type flow struct {
@@ -61,6 +63,8 @@ type Counterpart struct {
 	Flow          string `json:"flow"`
 	Excerpt       string `json:"excerpt"`
 	ExcerptDigest string `json:"excerptDigest"`
+	// Provenance of a dependency counterpart; neither value names the locked package.
+	Provenance string `json:"provenance,omitempty"`
 }
 
 var (
@@ -504,8 +508,8 @@ func clusterFlows(paths []string, groupOf map[string]int) []string {
 
 // context lists the flows that touch a unit, the cited counterparts outside it
 // and the limits of the evidence. The counterparts are bounded and earn no
-// credit. Withheld names each dependency call of a handler in the unit whose
-// source is not among them.
+// credit. Withheld names each dependency call of a handler the unit holds, as a
+// judged file or as a counterpart, whose source is not among them.
 func (s flowScan) context(unitFiles []string) (records []FlowRecord, cps []Counterpart, omitted int, limits, withheld []string) {
 	in := map[string]bool{}
 	for _, p := range unitFiles {
@@ -517,7 +521,7 @@ func (s flowScan) context(unitFiles []string) (records []FlowRecord, cps []Count
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	seen := map[string]bool{}
+	seen, held := map[string]bool{}, map[string]bool{}
 	for _, name := range names {
 		fl := s.flows[name]
 		touched, handled := false, false
@@ -530,35 +534,49 @@ func (s flowScan) context(unitFiles []string) (records []FlowRecord, cps []Count
 		}
 		rec := FlowRecord{App: fl.App, Command: fl.Command, Missing: fl.Missing}
 		for _, site := range fl.Sites {
-			rec.Sites = append(rec.Sites, fmt.Sprintf("%s %s:%d", site.Role, site.Path, site.Line))
+			entry := fmt.Sprintf("%s %s:%d", site.Role, site.Path, site.Line)
+			if site.Provenance != "" {
+				entry += " [" + site.Provenance + "]"
+			}
+			rec.Sites = append(rec.Sites, entry)
 		}
 		records = append(records, rec)
-		if handled {
-			withheld = append(withheld, fl.Unread...)
-		}
+		owed := slices.Clone(fl.Unread)
 		for _, prefix := range fl.Deps {
-			if pkg := s.packages[prefix]; pkg != nil && !pkg.Available {
+			pkg := s.packages[prefix]
+			switch {
+			case pkg == nil:
+			case !pkg.Available:
 				gap := "dependency " + pkg.label() + ": " + pkg.Limitation
 				limits = append(limits, gap)
-				if handled {
-					withheld = append(withheld, gap)
-				}
+				owed = append(owed, gap)
+			default:
+				limits = append(limits, "dependency "+pkg.label()+": inspected local source, not shown to be the locked package; "+provenanceNote(pkg.Provenance))
 			}
 		}
 		for _, site := range fl.Sites {
 			key := site.Path + ":" + strconv.Itoa(site.Line)
-			if in[site.Path] || seen[key] {
+			if in[site.Path] {
 				continue
 			}
-			seen[key] = true
-			if len(cps) >= maxCounterparts {
-				omitted++
-				if handled && site.Role == "dependency" {
-					withheld = append(withheld, fmt.Sprintf("%s is beyond the limit of %d counterparts", key, maxCounterparts))
+			if !seen[key] {
+				seen[key] = true
+				if len(cps) < maxCounterparts {
+					held[key] = true
+					cps = append(cps, Counterpart{Kind: site.Role, Path: site.Path, Digest: site.Digest, Line: site.Line, Flow: fl.Command, Excerpt: site.Excerpt, ExcerptDigest: bytesDigest([]byte(site.Excerpt)), Provenance: site.Provenance})
+				} else {
+					omitted++
 				}
-				continue
 			}
-			cps = append(cps, Counterpart{Kind: site.Role, Path: site.Path, Digest: site.Digest, Line: site.Line, Flow: fl.Command, Excerpt: site.Excerpt, ExcerptDigest: bytesDigest([]byte(site.Excerpt))})
+			switch {
+			case held[key]:
+				handled = handled || site.Role == "handler"
+			case site.Role == "dependency":
+				owed = append(owed, fmt.Sprintf("%s is beyond the limit of %d counterparts", key, maxCounterparts))
+			}
+		}
+		if handled {
+			withheld = append(withheld, owed...)
 		}
 	}
 	slices.Sort(limits)
