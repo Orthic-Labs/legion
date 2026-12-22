@@ -50,7 +50,7 @@ func TestSubmissionKindMatchesTheReference(t *testing.T) {
 		"go test ./...":                              "",
 		"echo gate build . --workspace root":         "",
 	} {
-		if got := hgSubmissionKind(command, cfg, ParseShellEntries(command)); got != want {
+		if got, _ := hgSubmission(command, cfg, ParseShellEntries(command)); got != want {
 			t.Fatalf("%q: kind %q, want %q", command, got, want)
 		}
 	}

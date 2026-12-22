@@ -33,14 +33,14 @@ var hgSubmitBuiltin = []hgSubmitPattern{
 
 var hgSubmitGroupRef = regexp.MustCompile(`\\(\d)`)
 
-// hgSubmissionKind ports checks.submission_kind: the kind of the first
+// hgSubmission ports checks.submission_kind: the kind and place of the first
 // command that is a real submission (the gate past Class A, rustright, a
 // batch script, a CI run, or a configured run_halt.submit pattern). A raw
-// build or test command is not a submission and returns "".
-func hgSubmissionKind(command string, cfg map[string]any, entries []ShellEntry) string {
+// build or test command is not a submission and returns "" and -1.
+func hgSubmission(command string, cfg map[string]any, entries []ShellEntry) (string, int) {
 	text := strings.TrimSpace(command)
 	if r0 := strings.TrimSpace(cfgString(cfg, "ladder.R0.cmd")); r0 != "" && text == r0 {
-		return ""
+		return "", -1
 	}
 	patterns := append([]hgSubmitPattern{}, hgSubmitBuiltin...)
 	for _, item := range cfgList(cfg, "run_halt.submit") {
@@ -54,7 +54,7 @@ func hgSubmissionKind(command string, cfg map[string]any, entries []ShellEntry) 
 			patterns = append(patterns, hgSubmitPattern{match, hgSubmitGroupRef.ReplaceAllStringFunc(strings.ReplaceAll(kind, "$", "$$"), func(m string) string { return "${" + m[1:] + "}" })})
 		}
 	}
-	for _, e := range entries {
+	for i, e := range entries {
 		if hgClassARx.MatchString(e.Text) {
 			continue
 		}
@@ -67,10 +67,10 @@ func hgSubmissionKind(command string, cfg map[string]any, entries []ShellEntry) 
 			if loc == nil || loc[0] != 0 {
 				continue
 			}
-			return string(rx.ExpandString(nil, p.kind, e.Text, loc))
+			return string(rx.ExpandString(nil, p.kind, e.Text, loc)), i
 		}
 	}
-	return ""
+	return "", -1
 }
 
 // liveRunHalt runs liveRunHaltCfg with the default configuration.
@@ -99,7 +99,7 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 		return HookResult{}, nil
 	}
 	entries := ParseShellEntries(strings.ReplaceAll(command, "\r", ""))
-	kind := hgSubmissionKind(command, cfg, entries)
+	kind, at := hgSubmission(command, cfg, entries)
 	if kind == "" {
 		return HookResult{}, nil
 	}
@@ -118,7 +118,7 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	project := liveRunProject(ctx, env, entries)
+	project := liveRunProject(ctx, env, entries, at)
 	identity, err := readLiveRunIdentity(ctx, project)
 	target, targeted := liveCITarget(kind, entries)
 	if targeted {
@@ -211,24 +211,43 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 
 type liveRunIdentity struct{ repoKey, commit, tree string }
 
-// liveRunProject is the checkout a run request acts on: the one holding the
-// directory the command runs in after any leading cd, or the folder the gate is
-// given (gate build FOLDER), so a request for a linked worktree is judged on that
-// worktree's commit, not the session's own.
-func liveRunProject(ctx context.Context, env Envelope, entries []ShellEntry) string {
+// hgGateFolder is the folder a gate command names, or "". Like the gate, it takes
+// the first argument that is neither an option nor an option's value.
+func hgGateFolder(e ShellEntry) string {
+	if strings.TrimSuffix(e.Exe, ".exe") != "gate" || len(e.Argv) < 2 {
+		return ""
+	}
+	for i := 1; i < len(e.Argv); i++ {
+		switch a := e.Argv[i]; a {
+		case "--commit", "--workspace", "--to", "--timeout":
+			i++
+		default:
+			if !strings.HasPrefix(a, "--") {
+				return a
+			}
+		}
+	}
+	return ""
+}
+
+// liveRunProject is the checkout the run request at entries[at] acts on: the one
+// holding the directory that command runs in after the cds before it, or the
+// folder it gives the gate. So a request for a linked worktree is judged on that
+// worktree's commit, not the session's own. With at < 0, only leading cds count.
+func liveRunProject(ctx context.Context, env Envelope, entries []ShellEntry, at int) string {
 	cwd := env.Cwd
 	if cwd == "" {
 		cwd = env.ProjectRoot
 	}
-	for _, e := range entries {
+	for i, e := range entries {
 		if e.Exe == "cd" && len(e.Argv) == 1 {
 			cwd = hgJoinDir(cwd, e.Argv[0])
-			continue
+		} else if at < 0 {
+			break
+		} else if i == at {
+			cwd = hgJoinDir(cwd, hgGateFolder(e))
+			break
 		}
-		if strings.TrimSuffix(e.Exe, ".exe") == "gate" && len(e.Argv) > 1 && !strings.HasPrefix(e.Argv[1], "-") {
-			cwd = hgJoinDir(cwd, e.Argv[1])
-		}
-		break
 	}
 	if cwd == "" || env.ProjectRoot == "" || hgSameDir(cwd, env.ProjectRoot) {
 		return env.ProjectRoot
@@ -309,7 +328,9 @@ func liveRunResult(ctx context.Context, db *sql.DB, env Envelope) (HookResult, e
 		if json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "rustright-result "))), &obj) != nil {
 			continue
 		}
-		project := liveRunProject(ctx, env, ParseShellEntries(strings.ReplaceAll(*env.Tool.Command, "\r", "")))
+		entries := ParseShellEntries(strings.ReplaceAll(*env.Tool.Command, "\r", ""))
+		_, at := hgSubmission(*env.Tool.Command, DefaultHookConfig(), entries)
+		project := liveRunProject(ctx, env, entries, at)
 		identity, err := readLiveRunIdentity(ctx, project)
 		if err != nil {
 			return HookResult{}, err

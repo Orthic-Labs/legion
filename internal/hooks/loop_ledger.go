@@ -39,13 +39,15 @@ var (
 	// pipe hid the failure. A log that mentions one elsewhere does not.
 	ledgerOpensError = regexp.MustCompile(`(?i)^\s*(?:error|fatal|panic)\b`)
 	// Rust prints the place on its own line and a code that masking would blur.
-	ledgerRustPlace  = regexp.MustCompile(`^\s*-->\s+\S+:\d+:\d+\s*$`)
+	ledgerRustPlace = regexp.MustCompile(`^\s*-->\s+\S+:\d+:\d+\s*$`)
+	// The types a mismatch names: many mismatches in one file share code and place.
+	ledgerRustLabel  = regexp.MustCompile(`^\s*\|.*\^\s+(expected\b.+)$`)
 	ledgerRustCode   = regexp.MustCompile(`\bE\d{4}\b`)
 	ledgerTypeScript = regexp.MustCompile(`\berror TS\d+:`)
 	ledgerGoHeader   = regexp.MustCompile(`^# \S+`)
 	// What the gate prints for a failed step, and the log it names there.
 	ledgerGateFail = regexp.MustCompile(`(?m)^\s*(?:fail\s+\S+:\d+\b|workspace \S+: fail\b)`)
-	ledgerGateLog  = regexp.MustCompile(`(?m)^\s*log: (.+[\\/]\d\d-[^\\/]+\.log)\s*$`)
+	ledgerGateLog  = regexp.MustCompile(`(?m)^\s*log: ((?:/[^/]|[A-Za-z]:[\\/]).*[\\/]\d\d-[^\\/]+\.log)\s*$`)
 	// Codex's text for a finished command.
 	ledgerExitLine = regexp.MustCompile(`(?m)^(?:Exit code:|Process exited with code) (-?\d+)\s*$`)
 	// Claude Code gives a batch call no exit code when it did not fail, and also
@@ -107,6 +109,10 @@ func ledgerEvidence(output string) ledgerFinding {
 			add(line, loopNorm(line))
 		}
 		place = false
+		if m := ledgerRustLabel.FindStringSubmatch(line); m != nil && f.certain {
+			add(line, loopNorm(m[1]))
+			continue
+		}
 		if m := ledgerTest.FindStringSubmatch(line); m != nil {
 			f.certain = true
 			add(line, "test "+strings.TrimSpace(m[1]+m[2]+m[3]))
@@ -212,6 +218,9 @@ func ledgerOf(env Envelope, call liveLoopCall) (ledgerCall, bool) {
 	tool, gate := false, false
 	for _, e := range ParseShellEntries(strings.ReplaceAll(raw, "\r", "")) {
 		exe := strings.TrimSuffix(e.Exe, ".exe")
+		if exe == "gate" && len(e.Argv) > 0 && e.Argv[0] == "status" {
+			return ledgerCall{}, false // shows an earlier run, which was counted
+		}
 		tool, gate = tool || ledgerTools[exe], gate || exe == "gate"
 	}
 	var found ledgerFinding
@@ -253,12 +262,15 @@ func liveBranchKey(root string, cfg map[string]any) string {
 	return "branch:" + branch
 }
 
-// ledgerKey reads the task key before the write transaction opens (it may call
-// git), and only when a call of this batch can change the ledger.
-func ledgerKey(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any, calls []liveLoopCall) string {
+// ledgerCalls reads the calls, nil for one the ledger does not count, and the
+// task key before the write transaction opens: a call may name a log to read and
+// the key may need git. The key is "" when no call can change the ledger.
+func ledgerCalls(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any, calls []liveLoopCall) (string, []*ledgerCall) {
+	entries := make([]*ledgerCall, len(calls))
 	failed, passed := false, false
-	for _, call := range calls {
+	for i, call := range calls {
 		if entry, ok := ledgerOf(env, call); ok {
+			entries[i] = &entry
 			failed = failed || !entry.passed
 			passed = passed || entry.passed
 		}
@@ -266,10 +278,10 @@ func ledgerKey(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any
 	if !failed {
 		var one int
 		if !passed || db.QueryRowContext(ctx, "SELECT 1 FROM failures LIMIT 1").Scan(&one) != nil {
-			return ""
+			return "", entries
 		}
 	}
-	return liveTaskKey(ctx, db, env.ProjectRoot, cfg)
+	return liveTaskKey(ctx, db, env.ProjectRoot, cfg), entries
 }
 
 type ledgerRow struct {

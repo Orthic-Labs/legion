@@ -43,15 +43,21 @@ func TestLiveRunProjectFollowsACdIntoALinkedWorktree(t *testing.T) {
 	same := func(a, b string) bool { return hgSameDir(a, b) }
 	cmdIn := func(command string) string {
 		env := Envelope{ProjectRoot: main, Cwd: main}
-		return liveRunProject(ctx, env, ParseShellEntries(command))
+		entries := ParseShellEntries(command)
+		_, at := hgSubmission(command, DefaultHookConfig(), entries)
+		return liveRunProject(ctx, env, entries, at)
 	}
 	if got := cmdIn("gate build . --workspace root"); !same(got, main) {
 		t.Fatalf("no cd: project = %q, want %q", got, main)
 	}
-	for _, command := range []string{"gate remote " + filepath.ToSlash(wt) + " --commit abc", "env -u CARGO_HOME gate build ../wt --workspace root"} {
+	for _, command := range []string{"gate remote " + filepath.ToSlash(wt) + " --commit abc", "env -u CARGO_HOME gate build ../wt --workspace root", "gate build --workspace root ../wt", "gate preflight . && cd ../wt && gate build . --workspace root"} {
 		if got := cmdIn(command); !same(got, wt) {
 			t.Fatalf("%s: project = %q, want %q", command, got, wt)
 		}
+	}
+	// Another command's folder says nothing about the build's.
+	if got := cmdIn("gate preflight ../wt && gate build . --workspace root"); !same(got, main) {
+		t.Fatalf("a preflight of another folder moved the build to %q", got)
 	}
 	got := cmdIn("cd " + wt + " && gate build . --workspace root")
 	if !same(got, wt) {

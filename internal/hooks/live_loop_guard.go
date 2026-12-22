@@ -60,7 +60,7 @@ func liveLoopGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 	// counter updates would be lost. Contention is bounded by the store's busy
 	// timeout; nothing inside the transaction calls out of the process.
 	readIdentity := liveLoopPrefetchIdentity(ctx, db, env, calls, session)
-	ledger := ledgerKey(ctx, db, env, cfg, calls)
+	ledger, entries := ledgerCalls(ctx, db, env, cfg, calls)
 	// Parallel subagents read the same files; each keeps its own call history.
 	if env.Agent != "" {
 		session += "~" + env.Agent
@@ -68,7 +68,7 @@ func liveLoopGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 	var result HookResult
 	err := withImmediateWrite(ctx, db, func(conn *sql.Conn) error {
 		var runErr error
-		result, runErr = liveLoopGuardTx(ctx, conn, env, cfg, calls, session, ledger, now, readIdentity)
+		result, runErr = liveLoopGuardTx(ctx, conn, env, cfg, calls, session, ledger, entries, now, readIdentity)
 		return runErr
 	})
 	if err != nil {
@@ -118,7 +118,7 @@ func liveLoopPrefetchIdentity(ctx context.Context, db *sql.DB, env Envelope, cal
 	return func() (liveRunIdentity, error) { return identity, err }
 }
 
-func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, cfg map[string]any, calls []liveLoopCall, session, ledger string, now int64, readIdentity func() (liveRunIdentity, error)) (HookResult, error) {
+func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, cfg map[string]any, calls []liveLoopCall, session, ledger string, entries []*ledgerCall, now int64, readIdentity func() (liveRunIdentity, error)) (HookResult, error) {
 	fingerprint := env.ProjectRoot
 	var err error
 	var seq int64
@@ -136,7 +136,7 @@ func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, cfg map[strin
 			return HookResult{}, err
 		}
 	}
-	for _, call := range calls {
+	for i, call := range calls {
 		if call.interrupted {
 			continue
 		}
@@ -184,18 +184,18 @@ func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, cfg map[strin
 		if _, err = tx.ExecContext(ctx, "INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,err_sig,descr,ts) VALUES(?,?,?,?,?,?,?,?)", session, seq, call.name, inputHash, resultHash, nullString(errSig), descr, now); err != nil {
 			return HookResult{}, err
 		}
-		if entry, ok := ledgerOf(env, call); ok && ledger != "" && !infrastructure {
+		if entry := entries[i]; entry != nil && ledger != "" && !infrastructure {
 			if entry.passed {
 				if err = ledgerPassed(ctx, tx, ledger, entry.attempt); err != nil {
 					return HookResult{}, err
 				}
 			} else if !seenBatch[entry.sig] {
 				seenBatch[entry.sig] = true
-				row, ledgerErr := ledgerRecord(ctx, tx, ledger, liveLoopSessionOf(env), entry, now)
+				row, ledgerErr := ledgerRecord(ctx, tx, ledger, liveLoopSessionOf(env), *entry, now)
 				if ledgerErr != nil {
 					return HookResult{}, ledgerErr
 				}
-				got, ledgerErr := ledgerResult(ctx, tx, env, cfg, entry, row, now)
+				got, ledgerErr := ledgerResult(ctx, tx, env, cfg, *entry, row, now)
 				if ledgerErr != nil {
 					return HookResult{}, ledgerErr
 				}

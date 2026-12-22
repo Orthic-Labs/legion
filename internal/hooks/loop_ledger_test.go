@@ -164,6 +164,7 @@ func TestTheTaskCountIgnoresWhatIsNoAttempt(t *testing.T) {
 		{"tail -5 build.log; echo done", "error[E0308]: mismatched types"},
 		{"zsh show-log.sh", "error[E0308]: mismatched types"},
 		{"go run ./report", "a.go:12: note"},
+		{"gate status 0179", "Exit code 1\nworkspace root: fail\n  fail     build:1  1.5 s\n./a.go:12:2: undefined: foo"},
 		{"cargo build", "Command running in background with ID: b1"},
 		{"cargo test", "Exit code 101\ntest result: FAILED. 3 passed; 1 failed; 0 ignored"},
 		{"cargo build", "Exit code 143\nCommand timed out after 2m 0s"},
@@ -242,6 +243,12 @@ func TestTheTaskCountTellsRustFailuresApart(t *testing.T) {
 	}
 	if sig(failing("tests::parses_v1", "0.1s")) != sig(failing("tests::parses_v1", "7.4s")) {
 		t.Fatal("one failing test is two failures")
+	}
+	mismatch := func(found string) string {
+		return "Exit code 101\nerror[E0308]: mismatched types\n  --> src/lib.rs:12:5\n   |\n12 |     x\n   |     ^ expected `u32`, found `" + found + "`"
+	}
+	if sig(mismatch("String")) == sig(mismatch("bool")) {
+		t.Fatal("two type mismatches in one file are one failure")
 	}
 	link := func(symbol string) string {
 		return "Exit code 101\nerror: linking with `cc` failed: exit status: 1\n  |\n  = note: Undefined symbols for architecture arm64:\n            \"_" + symbol + "\", referenced from:\n          ld: symbol(s) not found for architecture arm64\n          clang: error: linker command failed with exit code 1 (use -v to see invocation)\n\nerror: could not compile `app` (bin \"app\") due to 1 previous error"
