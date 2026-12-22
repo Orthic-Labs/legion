@@ -138,7 +138,13 @@ func DefaultHosts() []HostSpec {
 		Aliases:    []string{"openai-codex"},
 		SessionEnv: [][]string{{"CODEX_THREAD_ID"}, {"CODEX_SESSION_ID"}},
 		Binary:     "codex", ConfigDirs: []string{".codex"},
-		BinaryPlaces: []string{"AppData/Local/OpenAI/Codex/bin/codex.exe"},
+		// Codex moves "current" with each update. The folder of its desktop app can
+		// keep a program from before `codex plugin add`, so it comes last.
+		BinaryPlaces: []string{
+			".codex/packages/standalone/current/bin/codex.exe",
+			".codex/packages/app-server-daemon/current/bin/codex.exe",
+			"AppData/Local/OpenAI/Codex/bin/codex.exe",
+		},
 		Install: []HostCommand{
 			{Argv: []string{"codex", "plugin", "marketplace", "add", "{current}"}, Tolerate: true, Note: "register the Legion marketplace"},
 			{Argv: []string{"codex", "plugin", "add", codexPluginKey}, Note: "install the plugin"},

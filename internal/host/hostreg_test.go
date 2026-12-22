@@ -851,14 +851,20 @@ func TestPiStrayLeavesPluginDirectoryEntryAlone(t *testing.T) {
 
 func TestCodexIsFoundWhereItsDesktopAppPutsItWhenPathLacksIt(t *testing.T) {
 	f := newHostFixture(t)
-	exe := filepath.Join(f.home, "AppData", "Local", "OpenAI", "Codex", "bin", "codex.exe")
-	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(exe, nil, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if got := stateOf(t, "codex", f).Binary; got != exe {
-		t.Fatalf("binary = %q, want %q", got, exe)
+	for _, place := range []string{
+		"AppData/Local/OpenAI/Codex/bin/codex.exe",
+		".codex/packages/app-server-daemon/current/bin/codex.exe",
+		".codex/packages/standalone/current/bin/codex.exe",
+	} {
+		exe := filepath.Join(f.home, filepath.FromSlash(place))
+		if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(exe, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if got := stateOf(t, "codex", f).Binary; got != exe {
+			t.Fatalf("binary = %q, want %q: a leftover of an older Codex hides the current one", got, exe)
+		}
 	}
 }
