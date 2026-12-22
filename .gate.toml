@@ -32,5 +32,7 @@ build = [
 ]
 tests = [
   "go vet ./cmd/... ./internal/...",
-  "go test -count=1 ./cmd/... ./internal/...",
+  # Go stops a package after 10 minutes by default. The journey tests start many
+  # programs and need longer on a Windows machine that scans each start.
+  "go test -count=1 -timeout 30m ./cmd/... ./internal/...",
 ]
