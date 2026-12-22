@@ -48,3 +48,20 @@ func TestReportTreatsMessagesAsDataAndLinksOnlyLocalEvidence(t *testing.T) {
 		t.Fatal("status table interpreted untrusted input")
 	}
 }
+
+func TestReportStatesTheFileNameHeuristicOncePerFolderAndKeepsTheRawFindings(t *testing.T) {
+	r := &OrdinaryRun{}
+	for _, loc := range []string{"app/a.ts:1", "app/b.ts:1", "lib/c.go:1", "main.go:1"} {
+		r.Facts.Findings = append(r.Facts.Findings, ToolFinding{Check: "legion", Title: "untested-source", Severity: "low", Location: loc})
+	}
+	r.Facts.Findings = append(r.Facts.Findings, ToolFinding{Check: "legion", Title: "fake-assertion", Severity: "medium", Location: "app/a.test.ts:9"})
+	report := RenderOrdinaryReport(r, "dir", "run")
+	for _, want := range []string{"## Test evidence", "4 source files have no test file", "`app` 2", "`(top level)` 1", "Zero tests is not a finding by itself", "1 results grouped", "fake-assertion"} {
+		if !strings.Contains(report, want) {
+			t.Fatalf("report lacks %q:\n%s", want, report)
+		}
+	}
+	if strings.Contains(report, "app/b.ts") || len(r.Facts.Findings) != 5 {
+		t.Fatalf("the per-file lows were listed or the raw findings changed:\n%s", report)
+	}
+}

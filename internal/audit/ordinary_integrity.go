@@ -249,6 +249,7 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 	for id := range challenges {
 		problems = append(problems, "unmatched challenge "+id)
 	}
+	problems = append(problems, verifyCauseSummaries(run, root, files)...)
 	sort.Strings(problems)
 	return problems
 }

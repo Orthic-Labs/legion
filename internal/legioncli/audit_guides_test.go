@@ -64,7 +64,7 @@ func guideIDs(t *testing.T, run string, plan map[string]any) map[string]bool {
 		for _, id := range lens["units"].([]any) {
 			inv := readInvocation(t, run, lens["id"].(string), id.(string))
 			for _, g := range inv.Guides {
-				if g.Excerpt == "" || !strings.HasPrefix(g.Digest, "sha256:") || len(g.Excerpt) > 4096 {
+				if g.Excerpt == "" || !strings.HasPrefix(g.Digest, "sha256:") || len(g.Excerpt) > 8192 {
 					t.Fatalf("%s %v carries an unbounded or unbound guide %+v", lens["id"], id, g)
 				}
 				out[g.ID] = true

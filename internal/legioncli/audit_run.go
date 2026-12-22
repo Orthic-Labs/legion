@@ -58,6 +58,8 @@ func runAudit(args []string, out, errOut io.Writer, jsonOut bool) int {
 			return runAuditGroups(args[1:], out, errOut)
 		case "challenge":
 			return runAuditChallenge(args[1:], out, errOut)
+		case "causes":
+			return runAuditCauses(args[1:], out, errOut)
 		case "report":
 			return runAuditReport(args[1:], out, errOut, jsonOut)
 		}

@@ -42,6 +42,10 @@ announcements).
 - Video/audio without captions/transcript affordance.
 - Motion/animation with no `prefers-reduced-motion` respect (also a perf cue).
 
+**Dead affordances**
+- A control with no reachable handler or an empty action, given no disabled state or explanation. Clean: the
+  control is intentionally disabled and says why in text a screen reader reads.
+
 ## Output
 
 One finding per issue: `<a11y-class>: <what> — <fix>. [file:line]`. Prefer the native-element fix

@@ -36,6 +36,14 @@ A guide adds questions within the frozen scope. Guides that match no assigned fi
 | `**/*.{tsx,jsx}` with `react` in the package manifest | [rubrics/react.md](rubrics/react.md) | `correctness`, `security`, `performance`, `a11y` |
 | any source file in a package that depends on `@builder.io/qwik` or `@qwik.dev/core` | [rubrics/qwik.md](rubrics/qwik.md) | `correctness`, `security`, `performance` |
 
+## Engineering seam cards
+
+[Pattern cards](pattern-cards.md) holds one card for each seam an engineering audit has missed: release feature
+disabled, frontend and backend binding, draft lifecycle and false Undo, list limits and counts, search scope,
+background work, remote content and cache privacy, OS integrations and downloads, OAuth scope, untrusted input,
+and network or IPC fanout. A lens receives the cards it owns with their trigger, trace and clean control. A card
+match is a candidate; a clean control is a reason to report no finding. A card never certifies a clean claim.
+
 ## Challenge
 
 Each file & root-cause group needs fresh independent review. Test the claim against the actual caller, inputs, documented obligations, existing checks & test fixtures. Include exact counterevidence for refutation. If a cause is plausible but the available evidence cannot settle it, return `uncertain`. Submit the decision using the [host protocol](lens-subagents.md#challenge-once-per-group).

@@ -22,7 +22,7 @@ const (
 	guidanceVersion = 1
 	// guideSkillMinVersion is the oldest audit skill whose guide files match this binary.
 	guideSkillMinVersion = "1.1.0"
-	maxGuideExcerpt      = 4096
+	maxGuideExcerpt      = 8192
 	maxInvocationGuides  = 5
 	maxGuideFile         = 256 << 10
 	noCardExcerpt        = "No pattern card names this lens."
@@ -315,7 +315,7 @@ func openGuideLibrary(explicit string) (*guideLibrary, GuideSource, error) {
 	return nil, src, nil
 }
 
-var cardRow = regexp.MustCompile("^\\| `([a-z0-9-]+)` / ([a-z0-9-]+) \\| ([^|]*)\\|")
+var cardRow = regexp.MustCompile("^\\| `([a-z0-9-]+)` / ([a-z0-9-]+) \\| ([^|]*)\\|([^|]*)\\|([^|]*)\\|")
 
 func clipText(s string, n int) string {
 	if len(s) <= n {
@@ -328,7 +328,7 @@ func clipText(s string, n int) string {
 	return cut + "..."
 }
 
-// cardExcerpt lists the pattern cards a lens owns with their triggers.
+// cardExcerpt lists the pattern cards a lens owns with trigger, trace and clean control.
 func cardExcerpt(content []byte, lens string) string {
 	var b strings.Builder
 	for _, line := range strings.Split(string(content), "\n") {
@@ -336,7 +336,7 @@ func cardExcerpt(content []byte, lens string) string {
 		if m == nil || m[2] != lens {
 			continue
 		}
-		fmt.Fprintf(&b, "- %s: %s\n", m[1], clipText(strings.TrimSpace(m[3]), 240))
+		fmt.Fprintf(&b, "- %s: %s Trace: %s Clean control: %s\n", m[1], clipText(strings.TrimSpace(m[3]), 100), clipText(strings.TrimSpace(m[4]), 100), clipText(strings.TrimSpace(m[5]), 100))
 	}
 	if b.Len() == 0 {
 		return noCardExcerpt

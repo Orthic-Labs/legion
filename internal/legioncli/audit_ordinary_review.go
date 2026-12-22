@@ -216,6 +216,28 @@ func runAuditChallenge(args []string, out, errOut io.Writer) int {
 	return writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-challenge-ingest", "run": run, "recorded": outcome.Recorded, "rejected": outcome.Rejected}, 0)
 }
 
+func runAuditCauses(args []string, out, errOut io.Writer) int {
+	run, flags, code := ordinaryArgs("causes", args, errOut, "--result")
+	if code != 0 {
+		return code
+	}
+	if len(flags["--result"]) != 1 {
+		fmt.Fprintln(errOut, "legion audit causes requires exactly one --result <file>")
+		return 2
+	}
+	raw, err := os.ReadFile(flags["--result"][0])
+	if err != nil {
+		fmt.Fprintln(errOut, "legion audit causes:", err)
+		return 1
+	}
+	doc, err := audit.StoreCauseSummaries(run, raw)
+	if err != nil {
+		fmt.Fprintln(errOut, "legion audit causes:", err)
+		return 2
+	}
+	return writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-causes-ingest", "run": run, "causes": len(doc.Causes), "strengths": len(doc.Strengths)}, 0)
+}
+
 func runAuditReport(args []string, out, errOut io.Writer, jsonOut bool) int {
 	run, _, code := ordinaryArgs("report", args, errOut)
 	if code != 0 {

@@ -84,3 +84,18 @@ For one-codebase-two-platform apps (CLAUDE.md rule 14):
 - For each cluster (WebView2/COM/Win32 FFI): does ANY test exercise the failure path (error HRESULT,
   null pointer, device removal), or are tests happy-path only? Untested `unsafe` error paths are a
   finding; the inventory itself goes in the report appendix.
+
+## 8. Seams that cross the frontend, the backend and the release (`correctness`, `release-readiness`, `resilience`, `performance`)
+
+Each cue is a candidate to trace, never a defect by itself. The invocation's `flows` records already list
+callers, registration and handlers; check them against the source.
+
+- Action binding: a literal `invoke("name")` with no `#[tauri::command]` of that name, or a command missing
+  from `generate_handler![]`, is a dead control. Clean: the handler is registered and has the claimed effect,
+  or the control is disabled with honest feedback. A non-literal name stays unresolved.
+- Release versus dev: compare the release profile, `tauri.conf.json`, feature flags and route registration
+  with what the docs and changelog say shipped. Clean: the feature is off by owner decision and documented.
+- Background work: a worker, listener or notification owned by a window dies when the OS suspends it or the user
+  quits. Clean: a native service owns it, or the limit is documented. Suspend behavior needs native evidence.
+- IPC payload: a large binary serialized across IPC before any cap, or one request per item. Clean: bounded,
+  chunked or cached. Without a measurement it stays a risk, not a regression.

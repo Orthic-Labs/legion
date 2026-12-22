@@ -1048,7 +1048,7 @@
       "id": "audit",
       "version": "1.1.0",
       "path": "library/engineering/audit",
-      "digest": "6270bf070581bfbd78acd900946982028ec4f0ad3a350876f872399f2cbc96fa",
+      "digest": "da7b0ac90dc440f0b51d4c73ab9003a8630175697be72bf70b81d5548d0c3e97",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
@@ -1073,8 +1073,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "c6dc51cc87e879d149eedf56a231abbb07c91dbcb1cc02bd4c96241bdb8a424a",
-          "size": 4003
+          "sha256": "95d0dc88d112814d4e89e4f2e654b6a7a8de17d9f4b306ca42fda1b2060be16b",
+          "size": 4262
         },
         {
           "path": "agents/openai.yaml",
@@ -1093,13 +1093,13 @@
         },
         {
           "path": "evals/patterns/cases.json",
-          "sha256": "bf37073f1c65e0a12e4b122b5db7f8e2113f46515c573644b56087f002d92f3e",
-          "size": 34272
+          "sha256": "71302c1e1f3ed15fc23893bda159821011c947863007d2e59ab546027b4e6e7d",
+          "size": 41976
         },
         {
           "path": "references/a11y-checklist.md",
-          "sha256": "496c446948c6b45336e65b251b7ea8ec8dfd4e353538e4258088100b2a3632a9",
-          "size": 2822
+          "sha256": "0d087e3ed1964a9ddccfe20b6899838f23d6fa4bc4d7dd822cd8dd050b1a7e35",
+          "size": 3033
         },
         {
           "path": "references/audit-design-decisions.md",
@@ -1113,8 +1113,8 @@
         },
         {
           "path": "references/desktop-tauri-checklist.md",
-          "sha256": "fc171b83b994af7fad8cfdfcfce84ebe2b948f4947e250580ad4f0a55969a2d1",
-          "size": 5681
+          "sha256": "2f808fa16b7e7bb24b8bbbe4462b82ee52e70d2367435e7a4c6c70059af7cadd",
+          "size": 6919
         },
         {
           "path": "references/engine-interface.md",
@@ -1133,8 +1133,8 @@
         },
         {
           "path": "references/lens-routing.md",
-          "sha256": "c655efbe0246c863ee5f2b21e1b749a32f716c2b4a561483221f5c26b899319f",
-          "size": 4578
+          "sha256": "511118abce1834f0bde26e98d8f15159d76dde723377e3a3a9823bafd64205c2",
+          "size": 5163
         },
         {
           "path": "references/lens-subagents.md",
@@ -1143,8 +1143,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "deada4d606ce6986a1abc397be316bebe774650c7af650a1cf6565a983602813",
-          "size": 9478
+          "sha256": "50d82c1c15d17f9a4fd352460f9e89730b8b6f5880e373d04583cab60e3a80a1",
+          "size": 10048
         },
         {
           "path": "references/migration-safety.md",
@@ -1158,8 +1158,8 @@
         },
         {
           "path": "references/pattern-cards.md",
-          "sha256": "958305d0bb02a17579ea21f8b9343c8611141679eb2db7bb4c352e9ce9588a9f",
-          "size": 36469
+          "sha256": "f8d30701ff238857c30d916f5b4668c6510c5f3b13b448879c20c8ed8c38de10",
+          "size": 41838
         },
         {
           "path": "references/performance-checklist.md",
@@ -1228,8 +1228,8 @@
         },
         {
           "path": "references/security-lens-catalog.md",
-          "sha256": "d89fa84027fbcc6dca8cc8d7724e6810f2a8c246c585f7266116a41f51a014fb",
-          "size": 8494
+          "sha256": "e03bb80a576deacc8fe58cb20ebd17fc7972ffc7d13f79ef30ba9764d49d14e1",
+          "size": 9896
         },
         {
           "path": "references/semantic-review.md",
@@ -1238,8 +1238,8 @@
         },
         {
           "path": "references/sqlite-local-first.md",
-          "sha256": "b56c3ffff96959ac017013cdda19b0d09c17c5c7b59bca9e7a3b8791301d2516",
-          "size": 2634
+          "sha256": "e16a358f7ed9d4dacff66805dad2541a6dfda46b671e29bc40b13f33f3618dd0",
+          "size": 3305
         }
       ]
     },

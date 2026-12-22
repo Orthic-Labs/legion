@@ -31,6 +31,7 @@ type OrdinaryRun struct {
 	Lenses        []LensCoverage
 	Plan          *ReviewPlan
 	Groups        []GroupStatus
+	Causes        *CauseSummaries
 	Reviewed      int
 	AcceptedUnits int
 	Scope         int
@@ -155,6 +156,20 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 			for _, m := range g.Members {
 				lensFindings[m.Lens]++
 			}
+		}
+	}
+	if r.Causes, err = ReadCauseSummaries(run); err != nil {
+		return nil, err
+	}
+	if r.Causes != nil {
+		confirmed := map[string]string{}
+		for _, g := range r.Groups {
+			if g.Challenge == ChallengeConfirmed {
+				confirmed[g.ID] = g.Digest
+			}
+		}
+		if err := checkCauseSummaries(*r.Causes, confirmed); err != nil {
+			return nil, err
 		}
 	}
 	r.Rows = make([]CheckRow, len(facts.Checks))
@@ -496,6 +511,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	if standing == 0 {
 		b.WriteString("No standing review groups.\n\n")
 	}
+	renderCauseSummaries(&b, r.Causes)
 	renderScannerSummary(&b, r.Facts.Findings)
 	if refuted > 0 {
 		fmt.Fprintf(&b, "%d groups were refuted by the challenge, each with a quote that passed the quote check.\n\n", refuted)

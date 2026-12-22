@@ -434,6 +434,105 @@
         { "id": "ics-ot-unauthenticated-control-safety-valid", "expected": "no-finding", "scenario": "The server requires signed and encrypted sessions with role-based write access, and setpoint writes pass interlock validation." },
         { "id": "ics-ot-unauthenticated-control-safety-unknown", "expected": "unknown", "scenario": "A Modbus client library is imported, but the endpoint security settings and interlock logic are not in the selected source." }
       ]
+    },
+    {
+      "card": "release-feature-effectively-disabled",
+      "owner_lens": "release-readiness",
+      "cases": [
+        { "id": "release-feature-effectively-disabled-broken", "expected": "finding", "scenario": "A release profile builds without the feature flag the changelog says shipped, so the route is never registered." },
+        { "id": "release-feature-effectively-disabled-valid", "expected": "no-finding", "scenario": "The release profile enables the feature and registers its route, and the dev-only toggle is documented." },
+        { "id": "release-feature-effectively-disabled-unknown", "expected": "unknown", "scenario": "The release configuration is not supplied, only the dev configuration." }
+      ]
+    },
+    {
+      "card": "frontend-backend-action-binding",
+      "owner_lens": "correctness",
+      "cases": [
+        { "id": "frontend-backend-action-binding-broken", "expected": "finding", "scenario": "A button invokes a command name for which no handler is registered." },
+        { "id": "frontend-backend-action-binding-valid", "expected": "no-finding", "scenario": "The command has a registered handler with the claimed effect, and a second control is disabled with a message." },
+        { "id": "frontend-backend-action-binding-unknown", "expected": "unknown", "scenario": "The command name is built at runtime, so its handler cannot be resolved from the source." }
+      ]
+    },
+    {
+      "card": "draft-state-lifecycle-and-false-undo",
+      "owner_lens": "data-safety",
+      "cases": [
+        { "id": "draft-state-lifecycle-and-false-undo-broken", "expected": "finding", "scenario": "Closing the compose view discards the draft when the save call fails, and Undo only hides the sent message." },
+        { "id": "draft-state-lifecycle-and-false-undo-valid", "expected": "no-finding", "scenario": "The draft is saved before close with retry on failure, and Undo cancels the send before it leaves." },
+        { "id": "draft-state-lifecycle-and-false-undo-unknown", "expected": "unknown", "scenario": "The save routine is in a package that was not supplied." }
+      ]
+    },
+    {
+      "card": "list-limit-cursor-and-count-consistency",
+      "owner_lens": "correctness",
+      "cases": [
+        { "id": "list-limit-cursor-and-count-consistency-broken", "expected": "finding", "scenario": "The list fetches 50 rows, the badge shows the full count, and no control loads the rest." },
+        { "id": "list-limit-cursor-and-count-consistency-valid", "expected": "no-finding", "scenario": "The page of 50 has a Load more control that follows the cursor, and the count is labelled as a total." },
+        { "id": "list-limit-cursor-and-count-consistency-unknown", "expected": "unknown", "scenario": "The backend returns a cursor, but the UI component that consumes it is not in the selected source." }
+      ]
+    },
+    {
+      "card": "search-scope-and-dead-ranking",
+      "owner_lens": "doc-drift",
+      "cases": [
+        { "id": "search-scope-and-dead-ranking-broken", "expected": "finding", "scenario": "The UI advertises searching all mail while the query filters one folder, and the ranking function has no caller." },
+        { "id": "search-scope-and-dead-ranking-valid", "expected": "no-finding", "scenario": "The search box is labelled for the current folder, and the ranking function is called by the query." },
+        { "id": "search-scope-and-dead-ranking-unknown", "expected": "unknown", "scenario": "A plugin may call the ranking function, but plugins are not in the selected source." }
+      ]
+    },
+    {
+      "card": "background-work-lost-on-suspend-or-quit",
+      "owner_lens": "resilience",
+      "cases": [
+        { "id": "background-work-lost-on-suspend-or-quit-broken", "expected": "finding", "scenario": "Mail sync runs on a webview timer, so closing the window stops sync and notifications." },
+        { "id": "background-work-lost-on-suspend-or-quit-valid", "expected": "no-finding", "scenario": "A native service owns the sync and keeps running, or the app documents that it syncs only while open." },
+        { "id": "background-work-lost-on-suspend-or-quit-unknown", "expected": "unknown", "scenario": "The worker owner is a shared package whose lifecycle is not supplied." }
+      ]
+    },
+    {
+      "card": "remote-content-and-cache-privacy",
+      "owner_lens": "security",
+      "cases": [
+        { "id": "remote-content-and-cache-privacy-broken", "expected": "finding", "scenario": "Remote images load on open and attachments are cached unencrypted while the privacy page claims no tracking." },
+        { "id": "remote-content-and-cache-privacy-valid", "expected": "no-finding", "scenario": "Images load only after the user allows them, and the cache claim is scoped to encrypted storage." },
+        { "id": "remote-content-and-cache-privacy-unknown", "expected": "unknown", "scenario": "Cache location is configured outside the repository." }
+      ]
+    },
+    {
+      "card": "os-integration-and-downloaded-artifact",
+      "owner_lens": "platform-parity",
+      "cases": [
+        { "id": "os-integration-and-downloaded-artifact-broken", "expected": "finding", "scenario": "The app registers a URL handler it never removes and opens a downloaded file without quarantine on one OS." },
+        { "id": "os-integration-and-downloaded-artifact-valid", "expected": "no-finding", "scenario": "The user authorizes the handler, uninstall removes it, and the unsupported OS is reported as unsupported." },
+        { "id": "os-integration-and-downloaded-artifact-unknown", "expected": "unknown", "scenario": "Installer scripts for the second OS are not supplied." }
+      ]
+    },
+    {
+      "card": "oauth-scope-and-trust-boundary",
+      "owner_lens": "security",
+      "cases": [
+        { "id": "oauth-scope-and-trust-boundary-broken", "expected": "finding", "scenario": "The app requests full mailbox access to show a read-only list." },
+        { "id": "oauth-scope-and-trust-boundary-valid", "expected": "no-finding", "scenario": "The requested scopes match the enabled operations, and a broader scope is optional with consent." },
+        { "id": "oauth-scope-and-trust-boundary-unknown", "expected": "unknown", "scenario": "Scopes are set by a deployment configuration that is not supplied." }
+      ]
+    },
+    {
+      "card": "untrusted-input-parse-and-header-interpolation",
+      "owner_lens": "security",
+      "cases": [
+        { "id": "untrusted-input-parse-and-header-interpolation-broken", "expected": "finding", "scenario": "A header value is placed into a URL unchecked and a bad charset throws and stops sync." },
+        { "id": "untrusted-input-parse-and-header-interpolation-valid", "expected": "no-finding", "scenario": "The header is validated and encoded before use, and the decode error is handled per message." },
+        { "id": "untrusted-input-parse-and-header-interpolation-unknown", "expected": "unknown", "scenario": "A validating wrapper may exist, but its source is not in the selected files." }
+      ]
+    },
+    {
+      "card": "network-fanout-and-ipc-payload",
+      "owner_lens": "performance",
+      "cases": [
+        { "id": "network-fanout-and-ipc-payload-broken", "expected": "finding", "scenario": "The client requests each message body one by one, and a large attachment crosses IPC as JSON." },
+        { "id": "network-fanout-and-ipc-payload-valid", "expected": "no-finding", "scenario": "Bodies are fetched in chunks with a cache, and the attachment path streams a bounded size." },
+        { "id": "network-fanout-and-ipc-payload-unknown", "expected": "unknown", "scenario": "No runtime trace exists, so the cost is unmeasured and stays a risk." }
+      ]
     }
   ]
 }
