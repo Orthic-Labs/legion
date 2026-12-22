@@ -7,6 +7,9 @@ All notable changes to Legion are recorded here.
 - Loop guard: the same failure is counted per task across sessions again. Once it has
   happened in two chats or more, a warning comes at the fifth time and a stop at the eighth, each
   with the commands that hit it. The Go port had lost the count.
+- `gate build FOLDER` is judged on that folder's repository, as `cd FOLDER && gate build .` already is, and a
+  checkout opened through a link has the same run records as the folder itself.
+- Audit: visual comparison works where the system's temporary folder is behind a link, as on every Mac.
 
 ## [1.0.17] — 2026-12-22
 

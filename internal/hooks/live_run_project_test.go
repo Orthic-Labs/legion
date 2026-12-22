@@ -48,6 +48,11 @@ func TestLiveRunProjectFollowsACdIntoALinkedWorktree(t *testing.T) {
 	if got := cmdIn("gate build . --workspace root"); !same(got, main) {
 		t.Fatalf("no cd: project = %q, want %q", got, main)
 	}
+	for _, command := range []string{"gate remote " + filepath.ToSlash(wt) + " --commit abc", "env -u CARGO_HOME gate build ../wt --workspace root"} {
+		if got := cmdIn(command); !same(got, wt) {
+			t.Fatalf("%s: project = %q, want %q", command, got, wt)
+		}
+	}
 	got := cmdIn("cd " + wt + " && gate build . --workspace root")
 	if !same(got, wt) {
 		t.Fatalf("cd into the worktree: project = %q, want %q", got, wt)

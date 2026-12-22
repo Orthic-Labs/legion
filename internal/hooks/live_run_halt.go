@@ -212,8 +212,9 @@ func liveRunHaltCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[strin
 type liveRunIdentity struct{ repoKey, commit, tree string }
 
 // liveRunProject is the checkout a run request acts on: the one holding the
-// directory the command runs in after any leading cd, so a request run inside a
-// linked worktree is judged on that worktree's commit, not the session's own.
+// directory the command runs in after any leading cd, or the folder the gate is
+// given (gate build FOLDER), so a request for a linked worktree is judged on that
+// worktree's commit, not the session's own.
 func liveRunProject(ctx context.Context, env Envelope, entries []ShellEntry) string {
 	cwd := env.Cwd
 	if cwd == "" {
@@ -223,6 +224,9 @@ func liveRunProject(ctx context.Context, env Envelope, entries []ShellEntry) str
 		if e.Exe == "cd" && len(e.Argv) == 1 {
 			cwd = hgJoinDir(cwd, e.Argv[0])
 			continue
+		}
+		if strings.TrimSuffix(e.Exe, ".exe") == "gate" && len(e.Argv) > 1 && !strings.HasPrefix(e.Argv[1], "-") {
+			cwd = hgJoinDir(cwd, e.Argv[1])
 		}
 		break
 	}
