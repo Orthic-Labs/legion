@@ -1,6 +1,7 @@
 package xtask
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -163,6 +164,19 @@ func TestTheRealRepositoryAssemblesWithEveryRequiredReferenceResolving(t *testin
 	plugin := filepath.Join(out, "plugin")
 	if err := assembleCheckPluginReferences(plugin); err != nil {
 		t.Fatal(err)
+	}
+	// `legion status` reads every file the shipped catalog names.
+	assets := filepath.Join(out, "share", "legion", "assets")
+	var catalog struct {
+		Bundles []struct{ ID, Source string }
+	}
+	if err := json.Unmarshal([]byte(readFile(t, assets, "registry/index.json")), &catalog); err != nil || len(catalog.Bundles) == 0 {
+		t.Fatalf("catalog: %d bundles, %v", len(catalog.Bundles), err)
+	}
+	for _, b := range catalog.Bundles {
+		if _, err := os.Stat(filepath.Join(assets, filepath.FromSlash(b.Source))); err != nil {
+			t.Errorf("the catalog's %s is not in the release: %v", b.ID, err)
+		}
 	}
 	for _, c := range []struct{ file, ref string }{
 		{"skills/marketing/SKILL.md", "../_shared/anti-slop.md"},

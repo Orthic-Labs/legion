@@ -297,6 +297,7 @@ func TestAPipedBuildThatFailsIsCounted(t *testing.T) {
 		{"hidden by true", "cargo test; true", "test tests::a ... FAILED\ntest result: FAILED. 0 passed; 1 failed"},
 		{"go", "go build ./... 2>&1 | head", "# example.test/app\n./a.go:12:2: undefined: foo"},
 		{"typescript", "pnpm tsc --noEmit | tail", "src/a.ts(3,5): error TS2322: Type 'string' is not assignable"},
+		{"gate, then its status", "gate build . --workspace root; gate status 0179", "workspace root: fail\n  fail     build:1  1.5 s\n# example.test/app\n./a.go:12:2: undefined: foo"},
 		{"gate, from its log", "gate build . --workspace root | tail -20", "workspace root: fail\n  pass     build:1  1.7 s\n  fail     test:2  9.1 s\n           log: " + logFile + "\n           ok line"},
 	} {
 		root, db, cfg := t.TempDir(), ledgerDB(t), DefaultHookConfig()

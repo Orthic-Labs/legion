@@ -683,7 +683,7 @@
         }
       ],
       "scopedRequirementDetails": [],
-      "source": "library/engineering/prune/SKILL.md",
+      "source": "skills/prune/SKILL.md",
       "manifest": "skills/manifests/prune.json"
     },
     {
@@ -1581,39 +1581,6 @@
       "scopedRequirementDetails": [],
       "source": "skills/seo/SKILL.md",
       "manifest": "skills/manifests/seo.json"
-    },
-    {
-      "id": "session",
-      "name": "session",
-      "description": "Use only for explicit `/session` compatibility modes: status, init, brief, context-hygiene, or file-search.",
-      "kind": "entrypoint",
-      "capabilityClass": null,
-      "discoverability": "explicit",
-      "target": "workflow:session",
-      "operations": [
-        "analyze"
-      ],
-      "effects": [
-        "source-read",
-        "process-exec"
-      ],
-      "hostRequirements": [
-        "legion"
-      ],
-      "hostRequirementDetails": [
-        {
-          "id": "legion",
-          "degradation": "The legion MCP server fails to start and legion_m1_invoke/legion_m1_status are absent from the tool list. Skills that shell out to `legion` must treat it as unavailable, never as returning an empty result.",
-          "remedy": "Install the Legion native release so `legion` is on PATH, or run against a host that provides it.",
-          "probe": {
-            "kind": "command",
-            "command": "legion"
-          }
-        }
-      ],
-      "scopedRequirementDetails": [],
-      "source": "skills/session/SKILL.md",
-      "manifest": "skills/manifests/session.json"
     },
     {
       "id": "social",

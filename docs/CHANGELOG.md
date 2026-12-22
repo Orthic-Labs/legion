@@ -9,6 +9,7 @@ All notable changes to Legion are recorded here.
   with the commands that hit it. The Go port had lost the count.
 - `gate build FOLDER` is judged on that folder's repository, as `cd FOLDER && gate build .` already is, and a
   checkout opened through a link has the same run records as the folder itself.
+- `legion status` works on an installed release again: its catalog named two skill files that are not shipped.
 - Audit: visual comparison works where the system's temporary folder is behind a link, as on every Mac.
 
 ## [1.0.17] — 2026-12-22

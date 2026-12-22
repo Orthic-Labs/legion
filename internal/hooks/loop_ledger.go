@@ -215,13 +215,17 @@ func ledgerOf(env Envelope, call liveLoopCall) (ledgerCall, bool) {
 	if !known {
 		return ledgerCall{}, false
 	}
-	tool, gate := false, false
+	tool, gate, shown := false, false, false
 	for _, e := range ParseShellEntries(strings.ReplaceAll(raw, "\r", "")) {
 		exe := strings.TrimSuffix(e.Exe, ".exe")
 		if exe == "gate" && len(e.Argv) > 0 && e.Argv[0] == "status" {
-			return ledgerCall{}, false // shows an earlier run, which was counted
+			shown = true // an earlier run, which was counted
+			continue
 		}
 		tool, gate = tool || ledgerTools[exe], gate || exe == "gate"
+	}
+	if shown && !tool {
+		return ledgerCall{}, false
 	}
 	var found ledgerFinding
 	if gate {
