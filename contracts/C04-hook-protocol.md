@@ -795,3 +795,13 @@ Review of `main` found that every hook of `core/hooks/codex.json` was registered
   - Not seen: a command run in the background, whose result comes in another call, and Antigravity, which gives its command under another key and shows no `post_tool` answer.
   - From two sessions on, `task_nudge_n` occurrences give the facts once per turn, and `task_halt_n` halt the run, each time it recurs. Subagents count as their parent session. Claude Code documents that a `stopReason` stays in the conversation for the model; what other harnesses do with it is not verified.
   - A failure is forgotten when a command that hit it passes, `task_ttl_h` hours after it was last seen, or on `legion guard reset-failures`.
+
+## Amendment of 22 December 2026: the owner's decisions on hooks, restated
+
+Adrian's decisions L6 to L10 (`orthic/OWNER-DECISIONS.md`) hold over every item above. Status when written: **decided, not yet built**. 1.0.18 and the 1.0.19 candidate still do what 22D-1 to 22D-4 remove; `docs/HOOKS-DECISION-AUDIT-2026-12-22.md` lists where. Until a release carries the change, a refusal by an installed hook is still obeyed, never routed around.
+
+- 22D-1 (shell commands; L6). `bash_gate` and `run_halt` decide no shell command. The denials 19D-5 kept are removed: catastrophic commands, hidden execution, symbolic links, a force push to a protected branch, a secret in a commit, staged scope, raw builds, and a run refused after a failure. The sentence "The denials stay" in 19D-5 came from an agent, drawing on two outside reviews he had pasted; no message of his was found that says it. This list is the agent's reading of L6. A repository's `gate.rules` are not carried by Legion either: such a rule goes in the host's settings. Secrets and pushes stay checked by git's own hooks (19D-3). One shell protection stays, as L9: a command that writes Legion's own state, loosens its policy or skips its git hooks.
+- 22D-2 (no automatic ladder; L7). No hook works out depth, required rungs or a working-tree fingerprint, creates an implicit task, moves a lifecycle state or checks criteria. `legion verify` and `legion task` do so when someone runs them.
+- 22D-3 (stop; L8). The stop reopens once, for a concrete integrity finding in files the turn changed. It reads only what that needs.
+- 22D-4 (what stays; L9). Cognition, Squeeze, orders, handoffs, skill routing, the edit guard for Legion's state, frozen files, weakened tests and worker scope, and the git hooks. A routing hint is not repeated when nothing changed.
+- 22D-5 (guard against a return). The change that builds this adds a test that fails when a hook returns deny or ask for a shell command outside the exceptions in 22D-1 and OD-20.
