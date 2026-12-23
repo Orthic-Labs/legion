@@ -19,6 +19,7 @@ Subcommands:
   submit     --run DIR --receipts FILE [--leased FILE]
   search     --run DIR --query TEXT [--limit N]
   validate   --run DIR [--live]
+  apply      --run DIR [--close-implemented] [--close-duplicates] [--max-closes N] [--confirm]
   quality    --run DIR --reviews FILE
   reconcile  --run DIR
 `
@@ -194,6 +195,9 @@ func RunCLI(args []string, out, errOut io.Writer) int {
 		}
 		return writeIndented(out, plan)
 
+	case "apply":
+		return runApplyCLI(ctx, args[1:], nil, out, errOut)
+
 	case "quality":
 		fs := flag.NewFlagSet("triage quality", flag.ContinueOnError)
 		fs.SetOutput(errOut)
@@ -260,4 +264,107 @@ func writeIndented(w io.Writer, v any) int {
 		return 1
 	}
 	return 0
+}
+
+type applyDryRunAction struct {
+	Repo           string `json:"repo"`
+	IssueNumber    int    `json:"issueNumber"`
+	Disposition    string `json:"disposition"`
+	RequiredEffect string `json:"requiredEffect"`
+	ProposedTarget string `json:"proposedTarget,omitempty"`
+	EvidenceURL    string `json:"evidenceUrl,omitempty"`
+}
+
+type applyDryRunReport struct {
+	Mode            string              `json:"mode"`
+	MaxCloses       int                 `json:"maxCloses"`
+	PlannedCount    int                 `json:"plannedCount"`
+	CapExceeded     bool                `json:"capExceeded"`
+	PlannedCloses   []applyDryRunAction `json:"plannedCloses"`
+	Blocked         map[string]string   `json:"blocked,omitempty"`
+	MutationsIssued int                 `json:"mutationsIssued"`
+}
+
+func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, out, errOut io.Writer) int {
+	fs := flag.NewFlagSet("triage apply", flag.ContinueOnError)
+	fs.SetOutput(errOut)
+	runDir := fs.String("run", "", "run directory")
+	closeImpl := fs.Bool("close-implemented", false, "authorize closing verified implemented issues")
+	closeDups := fs.Bool("close-duplicates", false, "authorize closing verified duplicate/superseded issues")
+	maxCloses := fs.Int("max-closes", 5, "maximum close mutations allowed in this invocation (refuses if exceeded)")
+	confirm := fs.Bool("confirm", false, "execute live close mutations (default is read-only dry-run)")
+	if err := fs.Parse(args); err != nil || *runDir == "" || *maxCloses < 1 {
+		fmt.Fprint(errOut, cliUsage)
+		return 2
+	}
+	if !*closeImpl && !*closeDups {
+		fmt.Fprintln(errOut, "legion triage apply: pass --close-implemented and/or --close-duplicates")
+		return 2
+	}
+	st, err := OpenStore(*runDir)
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	defer st.Close()
+
+	readProv := providerOverride
+	if readProv == nil {
+		readProv = &GitHubProvider{AllowMutations: false}
+	}
+	plan, err := st.ValidateGraph(ctx, readProv, 0)
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+
+	var planned []applyDryRunAction
+	for _, row := range plan.OrderedApply {
+		if row.VerifiedResult == VerifyChangedByRun || row.VerifiedResult == VerifyAlreadySatisfied || row.VerifiedResult == VerifyBlocked || row.VerifiedResult == VerifyUnknown {
+			continue
+		}
+		if (row.Disposition == DispImplemented && *closeImpl) || (row.Disposition == DispSupersededBy && *closeDups) {
+			planned = append(planned, applyDryRunAction{
+				Repo:           row.Repo,
+				IssueNumber:    row.IssueNumber,
+				Disposition:    row.Disposition,
+				RequiredEffect: row.RequiredEffect,
+				ProposedTarget: row.ProposedTarget,
+				EvidenceURL:    row.EvidenceURL,
+			})
+		}
+	}
+	capExceeded := len(planned) > *maxCloses
+	if !*confirm {
+		return writeIndented(out, applyDryRunReport{
+			Mode:            "dry_run",
+			MaxCloses:       *maxCloses,
+			PlannedCount:    len(planned),
+			CapExceeded:     capExceeded,
+			PlannedCloses:   planned,
+			Blocked:         plan.Blocked,
+			MutationsIssued: 0,
+		})
+	}
+	if capExceeded {
+		fmt.Fprintf(errOut, "legion triage apply: refusing live apply because %d planned closes exceed --max-closes=%d\n", len(planned), *maxCloses)
+		return 2
+	}
+
+	writeProv := providerOverride
+	if writeProv == nil {
+		writeProv = &GitHubProvider{AllowMutations: true}
+	}
+	rep, err := ApplyAuthorized(ctx, st, writeProv, ApplyOptions{
+		AuthorizeCloseImplemented: *closeImpl,
+		AuthorizeCloseDuplicates:  *closeDups,
+		AuthorizeAdminCloseCoded:  false,
+		AuthorizeMergePRs:         false,
+		MaxMutations:              *maxCloses,
+	})
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	return writeIndented(out, rep)
 }

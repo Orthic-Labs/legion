@@ -226,6 +226,7 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 	}
 
 	haltedTargets := map[nodeKey]string{}
+	mutationsThisCall := 0
 
 	for _, row := range plan.OrderedApply {
 		if row.VerifiedResult == VerifyChangedByRun || row.VerifiedResult == VerifyAlreadySatisfied || row.VerifiedResult == VerifyBlocked || row.VerifiedResult == VerifyUnknown {
@@ -307,6 +308,9 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 				comment = "Administrative close (coded, qualification pending): " + row.EvidenceURL
 			}
 
+			if opts.MaxMutations > 0 && mutationsThisCall >= opts.MaxMutations {
+				return ReconcileReport{}, fmt.Errorf("triage apply: max mutations cap (%d) reached before %s#%d", opts.MaxMutations, row.Repo, row.IssueNumber)
+			}
 			if err := store.recordApplyIntent(ctx, applyIntent{
 				Repo:        row.Repo,
 				IssueNumber: row.IssueNumber,
@@ -316,6 +320,7 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			}, nowFn()); err != nil {
 				return ReconcileReport{}, err
 			}
+			mutationsThisCall++
 			_ = store.incMutationsIssued(ctx)
 			writeErr := provider.CloseIssue(ctx, row.Repo, row.IssueNumber, closeReason, comment)
 			if opts.AfterEffectBeforeReceipt != nil {

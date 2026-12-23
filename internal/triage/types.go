@@ -225,6 +225,7 @@ type ApplyOptions struct {
 	AuthorizeCloseDuplicates  bool
 	AuthorizeAdminCloseCoded  bool
 	AuthorizeMergePRs         bool
+	MaxMutations              int
 	CoordinatorID             string
 	CoordinatorTTL            time.Duration
 	AfterEffectBeforeReceipt  func(repo string, issueNumber int) error
