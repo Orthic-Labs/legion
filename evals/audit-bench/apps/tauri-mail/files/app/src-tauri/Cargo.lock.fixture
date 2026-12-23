@@ -1,0 +1,17 @@
+version = 3
+
+[[package]]
+name = "mail-capsule"
+version = "0.2.0"
+
+[[package]]
+name = "mailstore"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0000000000000000000000000000000000000000000000000000000000000001"
+
+[[package]]
+name = "remote-sync"
+version = "1.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0000000000000000000000000000000000000000000000000000000000000002"

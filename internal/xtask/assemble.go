@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Orthic-Labs/legion/internal/pluginbundle"
 	"github.com/Orthic-Labs/legion/internal/productstatus"
 )
 
@@ -450,6 +451,10 @@ var assembleDesignerFiles = []string{
 }
 
 func assembleFlattenLibrary(library, skills string) error {
+	return assembleFlattenLibraryFiltered(library, skills, assembleDefaultFilter())
+}
+
+func assembleFlattenLibraryFiltered(library, skills string, filter assembleFilter) error {
 	domains, err := os.ReadDir(library)
 	if os.IsNotExist(err) {
 		return nil
@@ -463,7 +468,7 @@ func assembleFlattenLibrary(library, skills string) error {
 		}
 		domainDir := filepath.Join(library, d.Name())
 		if d.Name() == "_shared" {
-			if err := assembleCopyTree(domainDir, filepath.Join(skills, "_shared"), assembleDefaultFilter()); err != nil {
+			if err := assembleCopyTree(domainDir, filepath.Join(skills, "_shared"), filter); err != nil {
 				return err
 			}
 			continue
@@ -477,8 +482,6 @@ func assembleFlattenLibrary(library, skills string) error {
 				continue
 			}
 			target := filepath.Join(skills, m.Name())
-			// A folder without SKILL.md is no skill: a checkout keeps the empty
-			// folders of a skill that moved to the library.
 			if _, err := os.Lstat(filepath.Join(target, "SKILL.md")); os.IsNotExist(err) {
 				if err := os.RemoveAll(target); err != nil {
 					return err
@@ -486,7 +489,7 @@ func assembleFlattenLibrary(library, skills string) error {
 			} else {
 				return fmt.Errorf("assemble: skill name collision: library skill %s/%s has the name of a skill already in the release; rename one", d.Name(), m.Name())
 			}
-			if err := assembleCopyTree(filepath.Join(domainDir, m.Name()), target, assembleDefaultFilter()); err != nil {
+			if err := assembleCopyTree(filepath.Join(domainDir, m.Name()), target, filter); err != nil {
 				return err
 			}
 		}
@@ -740,9 +743,7 @@ func assembleFlatValue(value string) string {
 	return strings.Join(items, ", ")
 }
 
-// assemblePluginSkills adds the library skills to the plugin's skills
-// directory, beside the agent commands, then checks and projects every skill.
-func assemblePluginSkills(repo, plugin string) error {
+func assemblePluginSkills(repo, plugin string, filter assembleFilter) error {
 	skills := filepath.Join(plugin, "skills")
 	library := filepath.Join(repo, "skill-library", "library")
 	commands := map[string]bool{}
@@ -757,7 +758,7 @@ func assemblePluginSkills(repo, plugin string) error {
 	if err != nil {
 		return fmt.Errorf("assemble: %w", err)
 	}
-	if err := assembleFlattenLibrary(library, skills); err != nil {
+	if err := assembleFlattenLibraryFiltered(library, skills, filter); err != nil {
 		return err
 	}
 	if err := assembleRewriteFlattenedReferences(library, skills, sources, commands); err != nil {
@@ -781,26 +782,16 @@ func assemblePluginSkills(repo, plugin string) error {
 	return assembleCheckPluginReferences(plugin)
 }
 
-// assembleRootManifest writes the vendor-neutral plugin manifest. The Codex
-// settings sit under extensions.com.openai, taken from the generated Codex
-// manifest so there is one source for them.
 func assembleRootManifest(plugin, version string) error {
-	codex, err := assembleReadObject(filepath.Join(plugin, ".codex-plugin", "plugin.json"))
-	if err != nil {
-		return err
-	}
-	openai := map[string]any{}
-	for _, key := range []string{"skills", "hooks", "interface"} {
-		if value, ok := codex[key]; ok {
-			openai[key] = value
-		}
-	}
-	return assembleWriteJSON(filepath.Join(plugin, "plugin.json"), map[string]any{
-		"$schema":     "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-		"name":        "legion",
-		"version":     version,
-		"description": "Legion routes work to the right role, keeps agents inside their scope and checks completion against evidence.",
-		"extensions":  map[string]any{"com.openai": openai},
+	return pluginbundle.WriteRootManifest(plugin, pluginbundle.RootManifestSpec{
+		Name:        "legion",
+		Version:     version,
+		Description: "Legion routes work to the right role, keeps agents inside their scope and checks completion against evidence.",
+		Author:      &pluginbundle.Author{Name: "Orthic Labs"},
+		License:     "SEE LICENSE IN LICENSE",
+		Homepage:    "https://github.com/Orthic-Labs/legion",
+		Repository:  "https://github.com/Orthic-Labs/legion",
+		Keywords:    []string{"legion", "agents", "verification", "hooks", "skills", "review"},
 	})
 }
 
@@ -1052,7 +1043,25 @@ func assemblePlugin(repo, out, version, platform string) error {
 			return err
 		}
 	}
-	if err := assemblePluginSkills(repo, plugin); err != nil {
+	if err := assemblePluginSkills(repo, plugin, filter); err != nil {
+		return err
+	}
+	if _, err := pluginbundle.ProjectAntigravityAgents(plugin, pluginbundle.AntigravityAgentSpec{
+		SourceDir: "adapters/claude/agents",
+	}); err != nil {
+		return err
+	}
+	if err := pluginbundle.NormalizeAntigravityManifest(plugin, pluginbundle.AntigravityManifestSpec{
+		DisplayName:      "Legion",
+		Logo:             "assets/logo.svg",
+		Homepage:         "https://github.com/Orthic-Labs/legion",
+		Repository:       "https://github.com/Orthic-Labs/legion",
+		Author:           &pluginbundle.Author{Name: "Orthic Labs"},
+		SuggestedPrompts: []string{"Audit this repository", "Review my current branch", "Plan this feature"},
+	}); err != nil {
+		return err
+	}
+	if err := pluginbundle.RewriteMuseSkillPaths(plugin); err != nil {
 		return err
 	}
 	if err := assembleRootManifest(plugin, version); err != nil {

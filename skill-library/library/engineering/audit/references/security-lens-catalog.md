@@ -52,3 +52,23 @@ Every lens is benchmark `unproven` at the lens level and carries `cleanClaim: no
 - `security.high-consequence` was an umbrella with no consumer; it is replaced by `security.smart-contract`, `security.embedded-iot`, and `security.ics-ot`.
 - The former `module` paths (the `src/providers/security/packs/` JavaScript module files) pointed at deleted modules and are removed. The native heuristic packs are `security.credentials`, `security.insecure-defaults`, `security.misuse-resistance`, `security.agentic-ci`, and `security.agent-skill-mcp`, run through `native_providers/security/packs.rs`.
 - Pattern cards are `draft` maturity; see `pattern-cards.md` for routing and `evals/patterns/cases.json` for the authored finding / no-finding / unknown fixtures.
+
+## Requested coverage for the ordinary audit
+
+Status for the areas the engineering repair asked about, read from the table above. None is declared out of
+scope; the not-implemented rows are unimplemented, support no coverage and no clean claim.
+
+| Area | Lens | Status |
+|---|---|---|
+| Request, upload and archive boundaries | `security.request-boundaries` | partial-native-provider; upload and archive are not covered |
+| HTTP and browser policy | `security.browser-http` | card-only, reasoning-only with no card for CORS, CSP or CSRF |
+| Cryptography and storage | `security.crypto-data-privacy` | partial-native-provider; no detector for weak primitives or at-rest encryption |
+| Mobile | `security.mobile` | not-implemented |
+| Model output | `security.ai-output-handling`, `security.output-handling` | not-implemented |
+| Repository exposure | `security.repository-footprint` | not-implemented |
+| Abuse and observability | `security.abuse-observability` | not-implemented |
+
+The seam cards in [pattern cards](pattern-cards.md) for remote content, OS integrations, OAuth scope and untrusted
+input give the `reasoning.security` lens reasoning cues in these areas. They are model-reviewed, draft and
+benchmark unproven. No rule pack here proves taint flow, exploitability, cross-platform grants or the absence of
+a vulnerability. A safe matching pattern is never promoted into a confirmed defect.

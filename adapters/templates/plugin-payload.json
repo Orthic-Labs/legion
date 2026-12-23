@@ -13,11 +13,12 @@
     { "from": "hooks.json", "to": "hooks.json" },
     { "from": "hooks/hooks.json", "to": "hooks/claude-hooks.json" },
     { "from": "core/hooks", "to": "core/hooks", "optional": true },
-    { "from": "LICENSE", "to": "LICENSE", "optional": true }
+    { "from": "LICENSE", "to": "LICENSE", "optional": true },
+    { "from": "README.md", "to": "README.md", "optional": true }
   ],
   "rules": { "from": "adapters/templates/plugin-rules.md", "to": "rules/AGENTS.md" },
   "logo": { "from": ".github/orthic-labs-mark.svg", "to": "assets/logo.svg" },
-  "exclude": ["__pycache__", ".audit", ".cache", ".git", ".workbuddy-ai"],
+  "exclude": ["__pycache__", ".audit", ".cache", ".git", ".workbuddy-ai", "research-sources"],
   "excludeSuffixes": [".pyc"],
   "manifestFields": [
     {

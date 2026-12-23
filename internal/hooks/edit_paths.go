@@ -92,7 +92,7 @@ func NormalizedEditPaths(env Envelope, projectRoot string) ([]string, error) {
 	for _, p := range raw {
 		rel, e := relativeEditPath(p, projectRoot)
 		if e != nil {
-			if inScratchRoot(p) && scratchResolvesInside(p) {
+			if isAllowedExternalEdit(env, p) {
 				continue
 			}
 			return nil, e
@@ -321,9 +321,30 @@ func winSegment(s string) string {
 	return strings.TrimRight(s, ". ")
 }
 
-// scratchOnlyEdit reports whether every path of an edit call is a sanctioned
-// scratch path. NormalizedEditPaths returns no project paths for such a call;
-// classification must see an ordinary edit, not missing evidence.
+func inArtifactRoot(env Envelope, p string) bool {
+	if env.Host != HostAgy || strings.TrimSpace(env.ArtifactDir) == "" {
+		return false
+	}
+	if strings.ContainsAny(p, "|\x00") || strings.ContainsAny(env.ArtifactDir, "|\x00") {
+		return false
+	}
+	if !isAbsoluteLexical(lexicalInput(env.ArtifactDir, runtime.GOOS), runtime.GOOS) {
+		return false
+	}
+	if !isAbsoluteLexical(lexicalInput(p, runtime.GOOS), runtime.GOOS) {
+		return false
+	}
+	rel, err := relativeEditPathFor(p, env.ArtifactDir, runtime.GOOS)
+	return err == nil && rel != "."
+}
+
+func isAllowedExternalEdit(env Envelope, p string) bool {
+	if inScratchRoot(p) && scratchResolvesInside(p) {
+		return true
+	}
+	return inArtifactRoot(env, p) && artifactResolvesInside(env, p)
+}
+
 func scratchOnlyEdit(env Envelope) bool {
 	if env.Tool == nil || env.Tool.Input == nil {
 		return false
@@ -360,7 +381,7 @@ func scratchOnlyEdit(env Envelope) bool {
 		return false
 	}
 	for _, p := range raw {
-		if !inScratchRoot(p) || !scratchResolvesInside(p) {
+		if !isAllowedExternalEdit(env, p) {
 			return false
 		}
 	}

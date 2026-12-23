@@ -66,7 +66,7 @@ func newAssembleRepo(t *testing.T) string {
 		"hooks/hooks.json":                                  `{"hooks":{}}`,
 		"skills/alchemist/SKILL.md":                         fixtureCommandSkill,
 		"skills/alchemist/__pycache__/x.pyc":                "junk",
-		"adapters/claude/agents/alchemist.md":               "agent\n",
+		"adapters/claude/agents/alchemist.md":               "---\nname: alchemist\ndescription: \"Builds the change.\"\ntools: Read, Edit, Write, Bash\nmodel: haiku\n---\nagent\n",
 		"adapters/codex/agents/alchemist.toml":              "agent\n",
 		"core/hooks/legion-hook":                            "#!/bin/sh\n",
 		"core/hooks/__pycache__/run.cpython.pyc":            "junk",
@@ -311,8 +311,11 @@ func TestAssembledPluginHasTheLayoutEveryHarnessReads(t *testing.T) {
 	if claude["hooks"] != "./hooks/claude-hooks.json" {
 		t.Errorf("claude hooks = %v: Claude's hook file must leave the hooks/hooks.json auto-load path agy warns about", claude["hooks"])
 	}
-	if agy["logo"] != "assets/logo.svg" {
-		t.Errorf("agy logo = %v", agy["logo"])
+	if agy["logo"] != "assets/logo.svg" || agy["displayName"] != "Legion" {
+		t.Errorf("agy manifest = %v", agy)
+	}
+	if !exists(out, "plugin/agents/alchemist.md") || !strings.Contains(readFile(t, out, "plugin/agents/alchemist.md"), "model: flash\nenableWriteTools: true\n") {
+		t.Errorf("antigravity agent projection missing or wrong")
 	}
 	if !strings.Contains(readFile(t, out, "plugin/.claude-plugin/plugin.json"), "a & b") {
 		t.Error("copied manifest text was HTML-escaped")

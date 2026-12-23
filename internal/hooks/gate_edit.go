@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -338,12 +339,19 @@ func hgEditInScope(rel string, scope []string) bool {
 	return false
 }
 
-// scratchResolvesInside reports whether a path accepted by inScratchRoot still
-// lies inside a scratch root once links and junctions on it are resolved, so
-// a link planted in scratch cannot carry an edit into the repository.
 func scratchResolvesInside(p string) bool {
 	resolved := filepath.ToSlash(hgRealpath(filepath.FromSlash(hgSlash(p))))
 	return inScratchRoot(resolved)
+}
+
+func artifactResolvesInside(env Envelope, p string) bool {
+	if env.Host != HostAgy || strings.TrimSpace(env.ArtifactDir) == "" {
+		return false
+	}
+	resolved := filepath.ToSlash(hgRealpath(filepath.FromSlash(hgSlash(p))))
+	root := filepath.ToSlash(hgRealpath(filepath.FromSlash(hgSlash(env.ArtifactDir))))
+	rel, err := relativeEditPathFor(resolved, root, runtime.GOOS)
+	return err == nil && rel != "."
 }
 
 func hgEditLog(ctx context.Context, db *sql.DB, env Envelope, code, path string) {
@@ -432,7 +440,7 @@ func liveEditGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 			r := hgEditDeny(fmt.Sprintf("`%s` resolves outside the repository through a link, and links are not followed for edits. Ask the owner.", target), "protected")
 			deny = &r
 		case "external":
-			if inScratchRoot(target) && scratchResolvesInside(target) {
+			if isAllowedExternalEdit(env, target) {
 				continue
 			}
 			r := hgEditDeny(fmt.Sprintf("`%s` is outside the project root; edits are limited to the project and the scratch directories.", target), "protected")

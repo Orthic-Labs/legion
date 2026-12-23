@@ -23,6 +23,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/route"
 	"github.com/Orthic-Labs/legion/internal/skillevidence"
 	"github.com/Orthic-Labs/legion/internal/state"
+	"github.com/Orthic-Labs/legion/internal/triage"
 	"github.com/Orthic-Labs/legion/internal/verifyskills"
 	"modernc.org/sqlite"
 )
@@ -78,6 +79,7 @@ var tools = map[string]tool{
 	"install":        plain(install.RunCLI),
 	"host":           plain(host.RunCLI),
 	"skill-evidence": plain(skillevidence.Run),
+	"triage":         plain(triage.RunCLI),
 	"verify-skills":  plain(verifyskills.Run),
 }
 

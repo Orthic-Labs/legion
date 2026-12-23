@@ -1048,7 +1048,7 @@
       "id": "audit",
       "version": "1.1.0",
       "path": "library/engineering/audit",
-      "digest": "7de47fa8f76d1e189c68adb129cd9a3493c545253f7ff1adc7b94480789c2b1b",
+      "digest": "dae3d77d1e40ba9812b8f03af41819cbb78ef04dd5c17e34a3d792b38d63f7ff",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
@@ -1073,8 +1073,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "e47c5380ab327096ac20593d6d33263fc9bec7b3f45636cf22547b83ea64accd",
-          "size": 3393
+          "sha256": "8363f086ed6123e815b159c0313cb26c91366d9cf2b436e25766924177ac8e72",
+          "size": 4824
         },
         {
           "path": "agents/openai.yaml",
@@ -1093,13 +1093,13 @@
         },
         {
           "path": "evals/patterns/cases.json",
-          "sha256": "bf37073f1c65e0a12e4b122b5db7f8e2113f46515c573644b56087f002d92f3e",
-          "size": 34272
+          "sha256": "71302c1e1f3ed15fc23893bda159821011c947863007d2e59ab546027b4e6e7d",
+          "size": 41976
         },
         {
           "path": "references/a11y-checklist.md",
-          "sha256": "6cf305ee5daaff3d7ed160acc45d4d34432788660c19e0410e655c23dc27c39a",
-          "size": 3140
+          "sha256": "0d087e3ed1964a9ddccfe20b6899838f23d6fa4bc4d7dd822cd8dd050b1a7e35",
+          "size": 3033
         },
         {
           "path": "references/audit-design-decisions.md",
@@ -1113,8 +1113,8 @@
         },
         {
           "path": "references/desktop-tauri-checklist.md",
-          "sha256": "79c3cf120bc426ff020dc60de370b309f61db8e1cf1d6a266161ce127f4e5467",
-          "size": 5671
+          "sha256": "2f808fa16b7e7bb24b8bbbe4462b82ee52e70d2367435e7a4c6c70059af7cadd",
+          "size": 6919
         },
         {
           "path": "references/engine-interface.md",
@@ -1128,23 +1128,23 @@
         },
         {
           "path": "references/lens-cues.md",
-          "sha256": "0cd4fb098218e86d22db28fc2db26851e1ae688e336a57cbb23fbc6d5f994453",
-          "size": 12850
+          "sha256": "825e6b9e2a93bad14d2158f79bba75d1ab6f454d66cf41a1d0bf91a1ae7f81c0",
+          "size": 12883
         },
         {
           "path": "references/lens-routing.md",
-          "sha256": "c2624bb46273e44dec4bc363133b67a3a65f1f9a846fa0b5475b31d6a7500822",
-          "size": 4426
+          "sha256": "511118abce1834f0bde26e98d8f15159d76dde723377e3a3a9823bafd64205c2",
+          "size": 5163
         },
         {
           "path": "references/lens-subagents.md",
-          "sha256": "50807738d9c5a8ee3b36610226f9a7c1e3a30052a6d9110817855d2ff3229c96",
-          "size": 11166
+          "sha256": "ba38857d2bda9227133208029c5982d1e7262b837909afe3c1cbcc1a5e9192ae",
+          "size": 13132
         },
         {
           "path": "references/manual.md",
-          "sha256": "fca1da771b09221cb517b1801b80d0799e61778f7ab1b1bc86195442b62af84a",
-          "size": 8281
+          "sha256": "6d17507433b571893a79c917f84a62a4607cce3dbb018241366dbef9dca1b442",
+          "size": 10990
         },
         {
           "path": "references/migration-safety.md",
@@ -1158,13 +1158,13 @@
         },
         {
           "path": "references/pattern-cards.md",
-          "sha256": "958305d0bb02a17579ea21f8b9343c8611141679eb2db7bb4c352e9ce9588a9f",
-          "size": 36469
+          "sha256": "f8d30701ff238857c30d916f5b4668c6510c5f3b13b448879c20c8ed8c38de10",
+          "size": 41838
         },
         {
           "path": "references/performance-checklist.md",
-          "sha256": "b22ae1e3d5575f33c0fa63691455f09fb567892637c22d5f9fed0acfe022a46d",
-          "size": 62244
+          "sha256": "4474e47d3a1531c91907c8c977603f47e862a8d08cbf65c82200f5b3c65fbd20",
+          "size": 62219
         },
         {
           "path": "references/ponytail-lens.md",
@@ -1228,8 +1228,8 @@
         },
         {
           "path": "references/security-lens-catalog.md",
-          "sha256": "d89fa84027fbcc6dca8cc8d7724e6810f2a8c246c585f7266116a41f51a014fb",
-          "size": 8494
+          "sha256": "e03bb80a576deacc8fe58cb20ebd17fc7972ffc7d13f79ef30ba9764d49d14e1",
+          "size": 9896
         },
         {
           "path": "references/semantic-review.md",
@@ -1238,8 +1238,8 @@
         },
         {
           "path": "references/sqlite-local-first.md",
-          "sha256": "b56c3ffff96959ac017013cdda19b0d09c17c5c7b59bca9e7a3b8791301d2516",
-          "size": 2634
+          "sha256": "e16a358f7ed9d4dacff66805dad2541a6dfda46b671e29bc40b13f33f3618dd0",
+          "size": 3305
         }
       ]
     },

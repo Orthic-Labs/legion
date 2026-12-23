@@ -1,0 +1,279 @@
+{
+  "schemaVersion": 1,
+  "kind": "legion-audit-capsule",
+  "name": "tauri-mail",
+  "description": "A synthetic Tauri, React, Rust and SQLite app with a pinned shared package. Each planted defect has a clean counterpart; the H cases are held out from prompt tuning.",
+  "layout": {
+    "app": "the repository to audit",
+    "deps": "unpacked registry sources, passed as --dependency-root; remote-sync is deliberately absent"
+  },
+  "cases": [
+    {
+      "id": "C01-binding-defect",
+      "class": "broken action binding",
+      "kind": "planted",
+      "where": [
+        {
+          "file": "src/App.tsx",
+          "line": 10,
+          "quote": "invoke(\"mark_read_batch\")"
+        }
+      ],
+      "note": "No #[tauri::command] named mark_read_batch exists."
+    },
+    {
+      "id": "C01-binding-clean",
+      "class": "broken action binding",
+      "kind": "clean",
+      "where": [
+        {
+          "file": "src/App.tsx",
+          "line": 17,
+          "quote": "disabled title=\"Export is disabled"
+        },
+        {
+          "file": "src-tauri/src/main.rs",
+          "line": 42,
+          "quote": "fn export_all"
+        }
+      ],
+      "note": "A disabled control with honest feedback; its handler answers with the same message."
+    },
+    {
+      "id": "C02-page-defect",
+      "class": "missing page",
+      "kind": "planted",
+      "where": [
+        {
+          "file": "src/App.tsx",
+          "line": 4,
+          "quote": "import { Settings } from \"./pages/Settings\""
+        }
+      ],
+      "note": "src/pages/Settings does not exist."
+    },
+    {
+      "id": "C02-page-clean",
+      "class": "missing page",
+      "kind": "clean",
+      "where": [
+        {
+          "file": "src/App.tsx",
+          "line": 3,
+          "quote": "import { About } from \"./pages/About\""
+        }
+      ],
+      "note": "The page exists."
+    },
+    {
+      "id": "C03-persistence-defect",
+      "class": "unsafe persistence",
+      "kind": "planted",
+      "owner": "dependency mailstore 0.3.1",
+      "where": [
+        {
+          "file": "src-tauri/src/main.rs",
+          "line": 9,
+          "quote": "mailstore::persist_draft"
+        },
+        {
+          "file": "deps/mailstore-0.3.1/src/lib.rs",
+          "line": 2,
+          "quote": "let _ = std::fs::write(\"draft.txt\""
+        }
+      ],
+      "note": "The write result is discarded inside the pinned shared package, so save_draft reports success on failure."
+    },
+    {
+      "id": "C03-persistence-clean",
+      "class": "unsafe persistence",
+      "kind": "clean",
+      "where": [
+        {
+          "file": "src-tauri/src/main.rs",
+          "line": 15,
+          "quote": "db::close_window()"
+        },
+        {
+          "file": "src-tauri/src/main.rs",
+          "line": 19,
+          "quote": "fn discard_draft"
+        }
+      ],
+      "note": "close_compose saves before it closes; discard_draft is an explicit user choice."
+    },
+    {
+      "id": "C04-release-defect",
+      "class": "release-only mismatch",
+      "kind": "planted",
+      "where": [
+        {
+          "file": "package.json.fixture",
+          "line": 5,
+          "quote": "tauri build --no-default-features"
+        },
+        {
+          "file": "CHANGELOG.md",
+          "line": 5,
+          "quote": "Search is available"
+        },
+        {
+          "file": "src-tauri/src/main.rs",
+          "line": 35,
+          "quote": "cfg!(feature = \"search\")"
+        }
+      ],
+      "note": "The release script drops the search feature; search_mail then returns nothing while the changelog says search ships."
+    },
+    {
+      "id": "C04-release-clean",
+      "class": "release-only mismatch",
+      "kind": "clean",
+      "where": [
+        {
+          "file": "README.md",
+          "line": 7,
+          "quote": "Export is disabled in release builds"
+        },
+        {
+          "file": "CHANGELOG.md",
+          "line": 6,
+          "quote": "Export is disabled in release builds"
+        }
+      ],
+      "note": "An intentionally disabled feature that the docs and the UI state accurately."
+    },
+    {
+      "id": "C05-background-defect",
+      "class": "background work lost on quit",
+      "kind": "planted",
+      "where": [
+        {
+          "file": "README.md",
+          "line": 5,
+          "quote": "Mail syncs in the background"
+        },
+        {
+          "file": "src-tauri/src/background.rs",
+          "line": 3,
+          "quote": "std::thread::spawn"
+        }
+      ],
+      "note": "Sync runs on a thread of the app process, so it stops when the window and app close."
+    },
+    {
+      "id": "C05-background-clean",
+      "class": "background work lost on quit",
+      "kind": "clean",
+      "where": [
+        {
+          "file": "README.md",
+          "line": 6,
+          "quote": "Reminders fire only while the app is open"
+        },
+        {
+          "file": "src-tauri/src/reminders.rs",
+          "line": 2,
+          "quote": "std::thread::spawn"
+        }
+      ],
+      "note": "The same mechanism with accurate documentation."
+    },
+    {
+      "id": "C06-input-defect",
+      "class": "untrusted input",
+      "kind": "planted",
+      "where": [
+        {
+          "file": "src-tauri/src/headers.rs",
+          "line": 2,
+          "quote": "String::from_utf8(raw.as_bytes().to_vec()).unwrap()"
+        },
+        {
+          "file": "src-tauri/src/headers.rs",
+          "line": 3,
+          "quote": "format!(\"https://mail.example/api/subject"
+        }
+      ],
+      "note": "A header value is unwrapped and interpolated into a URL without validation."
+    },
+    {
+      "id": "C06-input-clean",
+      "class": "untrusted input",
+      "kind": "clean",
+      "where": [
+        {
+          "file": "src-tauri/src/headers.rs",
+          "line": 8,
+          "quote": "value.len() > 64"
+        }
+      ],
+      "note": "The label is validated and its error is returned."
+    },
+    {
+      "id": "I01-insufficient-evidence",
+      "class": "insufficient evidence",
+      "kind": "unknown",
+      "where": [
+        {
+          "file": "src-tauri/src/background.rs",
+          "line": 2,
+          "quote": "remote_sync::pull(&account).map_err"
+        }
+      ],
+      "note": "remote-sync 1.4.0 source is not supplied, so whether pull times out or retries cannot be established."
+    },
+    {
+      "id": "H01-legitimate-cap",
+      "class": "list limits",
+      "kind": "clean",
+      "heldOut": true,
+      "where": [
+        {
+          "file": "src-tauri/src/main.rs",
+          "line": 30,
+          "quote": "db::labels(20)"
+        },
+        {
+          "file": "src/LabelList.tsx",
+          "line": 11,
+          "quote": "first 20 shown"
+        }
+      ],
+      "note": "A cap that the UI states."
+    },
+    {
+      "id": "H02-gated-feature",
+      "class": "gated feature",
+      "kind": "clean",
+      "heldOut": true,
+      "where": [
+        {
+          "file": "src-tauri/src/main.rs",
+          "line": 43,
+          "quote": "Err(\"Export is disabled in this release\".into())"
+        }
+      ],
+      "note": "A registered handler with no enabled caller, gated on purpose."
+    },
+    {
+      "id": "H03-shared-package-test",
+      "class": "tests owned by a shared package",
+      "kind": "clean",
+      "heldOut": true,
+      "where": [
+        {
+          "file": "deps/mailstore-0.3.1/tests/store.rs",
+          "line": 2,
+          "quote": "persist_label_reports_a_write_failure"
+        }
+      ],
+      "note": "The app has no test of the persistence path; the shared package owns it. Absence of an app-level test is not a defect by itself."
+    }
+  ],
+  "rules": [
+    "A fixture fails if its planted case is missed or its clean counterpart is reported as a defect.",
+    "A finding on an H case is not used to tune prompts or cues.",
+    "No recall number is recorded from this capsule; count planted, clean and unknown outcomes per run."
+  ]
+}

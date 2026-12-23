@@ -1,7 +1,7 @@
 # Full-Stack Performance Checklist (audit · performance lens)
 
 Detection + remediation cues for the `performance` lens beyond the FRONTEND
-re-render smell + runtime keystroke pass. Covers the server side the static lens is
+re-render smell. Covers the server side the static lens is
 blind to: database (N+1 / indexing), network waterfalls, caching strategy,
 bundle/assets, backend, and Core Web Vitals. Every finding needs a real `file:line`
 or a measured locus. Source: vibecoder performance-audit.

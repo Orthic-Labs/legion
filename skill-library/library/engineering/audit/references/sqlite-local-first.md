@@ -37,3 +37,13 @@ Drizzle-sqlite in deps, or `.db`/`PRAGMA` hits in source). The generic checklist
 - Backup story: online backup API / `VACUUM INTO`, never a live-file copy while a writer is open.
 - SQLCipher: key handling never logged; rekey path exists; plaintext temp files
   (`temp_store=MEMORY` when contents are sensitive).
+
+## Draft, list and search seams (`data-safety`, `correctness`)
+
+- Draft lifecycle: trace the save before the window closes or the draft is replaced, the error and retry path,
+  and the inverse of any external effect an Undo claims to reverse. Clean: the user discarded the draft, or the
+  inverse is verified.
+- List limits: trace the query limit, the cursor, the backend count and the rendered rows. Clean: a bounded page
+  with a reachable next page, or a documented cap.
+- Search scope: compare the implemented scope and ranking with what the UI says. Call a path dead only when no
+  reachable caller exists. Clean: a search explicitly scoped to the folder it names.

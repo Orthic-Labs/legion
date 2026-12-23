@@ -30,6 +30,12 @@ func TransitionInvocation(env Envelope, prior InvocationState) InvocationTransit
 
 	prompt := invocationPromptPrefix(*env.Prompt)
 	next := InvocationState{Session: session, Prompt: prompt, HasPrompt: true}
+	if env.InvocationNum != nil {
+		return InvocationTransition{
+			NewPrompt: *env.InvocationNum == 0,
+			Next:      next,
+		}
+	}
 	priorSession := prior.Session
 	if priorSession == "" {
 		priorSession = "default"

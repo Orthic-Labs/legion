@@ -6,7 +6,8 @@
     "frontier-judgment": {
       "hosts": {
         "claude-code": "opus",
-        "codex": "gpt-6.2-sol"
+        "codex": "gpt-6.2-sol",
+        "antigravity": "pro"
       },
       "effort": {
         "codex": "high"
@@ -15,7 +16,8 @@
     "balanced-executor": {
       "hosts": {
         "claude-code": "sonnet",
-        "codex": "gpt-6.2-sol"
+        "codex": "gpt-6.2-sol",
+        "antigravity": "pro"
       },
       "effort": {
         "codex": "medium"
@@ -24,7 +26,8 @@
     "mechanical-cheap": {
       "hosts": {
         "claude-code": "haiku",
-        "codex": "gpt-6-luna"
+        "codex": "gpt-6-luna",
+        "antigravity": "flash"
       },
       "effort": {
         "codex": "low"
@@ -33,7 +36,8 @@
     "deliberation": {
       "hosts": {
         "claude-code": "opus",
-        "codex": "gpt-6.3-astra"
+        "codex": "gpt-6.3-astra",
+        "antigravity": "pro"
       },
       "effort": {
         "codex": "medium"

@@ -1,0 +1,15 @@
+[package]
+name = "mail-capsule"
+version = "0.2.0"
+edition = "2021"
+
+[features]
+default = ["search", "export"]
+search = []
+export = []
+
+[dependencies]
+tauri = "2"
+rusqlite = "0.31"
+mailstore = "0.3.1"
+remote-sync = "1.4.0"

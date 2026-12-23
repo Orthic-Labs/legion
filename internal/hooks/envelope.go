@@ -98,6 +98,8 @@ type Envelope struct {
 	Trigger        string
 	Source         string
 	TranscriptPath string
+	ArtifactDir    string
+	InvocationNum  *int
 	Extra          map[string]json.RawMessage
 	Native         map[string]json.RawMessage
 }
@@ -262,6 +264,14 @@ func decodeAgy(env *Envelope, m map[string]json.RawMessage) {
 	}
 	env.StopReentry = truthy(m["continuationActive"])
 	env.TranscriptPath = orString(m, "transcriptPath")
+	if ad := slash(orString(m, "artifactDirectoryPath")); ad != "" {
+		env.ArtifactDir = ad
+	}
+	if raw := bytes.TrimSpace(m["invocationNum"]); len(raw) > 0 && raw[0] != '"' && raw[0] != 'n' && raw[0] != 't' && raw[0] != 'f' {
+		if n, err := strconv.Atoi(string(raw)); err == nil && n >= 0 {
+			env.InvocationNum = &n
+		}
+	}
 }
 
 func decodeGeneric(env *Envelope, m map[string]json.RawMessage) {
