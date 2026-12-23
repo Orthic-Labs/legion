@@ -24,6 +24,12 @@ Subcommands:
   apply      --run DIR [--close-implemented] [--close-duplicates] [--post-comments] [--max-closes N] [--write-plan FILE] [--approved-plan FILE --confirm]
   quality    --run DIR --reviews FILE
   reconcile  --run DIR
+
+Worker Receipt Contract (v2-digest-required):
+  Receipts for close/merge-eligible dispositions (implemented, superseded_by,
+  pr_ready_for_authorized_merge) MUST include "issueContentDigest" (64-char hex SHA-256
+  over canonical {"title","body"}) matching the leased AssignedItem.issueContentDigest.
+  Blank or mismatching digests are never auto-filled and are requeued for review.
 `
 
 func RunCLI(args []string, out, errOut io.Writer) int {
@@ -275,20 +281,21 @@ func writeIndented(w io.Writer, v any) int {
 }
 
 type applyDryRunReport struct {
-	Mode             string            `json:"mode"`
-	RunID            string            `json:"runId"`
-	Repo             string            `json:"repo"`
-	PostComments     bool              `json:"postComments,omitempty"`
-	PlanDigest       string            `json:"planDigest"`
-	PlanFile         string            `json:"planFile,omitempty"`
-	MaxCloses        int               `json:"maxCloses"`
-	PlannedCount     int               `json:"plannedCount"`
-	CapExceeded      bool              `json:"capExceeded"`
-	PlannedCloses    []ApprovedTarget  `json:"plannedCloses"`
-	AlreadySatisfied []ApprovedTarget  `json:"alreadySatisfied,omitempty"`
-	InFlightRecovery []ApprovedTarget  `json:"inFlightRecovery,omitempty"`
-	Blocked          map[string]string `json:"blocked,omitempty"`
-	MutationsIssued  int               `json:"mutationsIssued"`
+	Mode              string            `json:"mode"`
+	RunID             string            `json:"runId"`
+	Repo              string            `json:"repo"`
+	PostComments      bool              `json:"postComments,omitempty"`
+	PlanDigest        string            `json:"planDigest"`
+	PlanFile          string            `json:"planFile,omitempty"`
+	MaxCloses         int               `json:"maxCloses"`
+	PlannedCount      int               `json:"plannedCount"`
+	CapExceeded       bool              `json:"capExceeded"`
+	PlannedCloses     []ApprovedTarget  `json:"plannedCloses"`
+	AlreadySatisfied  []ApprovedTarget  `json:"alreadySatisfied,omitempty"`
+	InFlightRecovery  []ApprovedTarget  `json:"inFlightRecovery,omitempty"`
+	RequeuedForReview []RequeuedTarget  `json:"requeuedForReview,omitempty"`
+	Blocked           map[string]string `json:"blocked,omitempty"`
+	MutationsIssued   int               `json:"mutationsIssued"`
 }
 
 func runSuperviseCLI(ctx context.Context, args []string, out, errOut io.Writer) int {
@@ -406,7 +413,17 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 	if readProv == nil {
 		readProv = &GitHubProvider{AllowMutations: false}
 	}
-	// Dry-run and pre-cap planning use PreviewGraph so local manifest.db is never mutated before --confirm.
+	allItems, err := st.ListItems(ctx)
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	itemsByKey := make(map[nodeKey]ItemRow, len(allItems))
+	for _, it := range allItems {
+		itemsByKey[nodeKey{it.Repo, it.IssueNumber}] = it
+	}
+
+	// Dry-run and pre-cap planning use PreviewGraph so graph cycle checks do not mutate rows before --confirm.
 	plan, err := st.PreviewGraph(ctx, readProv, 0)
 	if err != nil {
 		fmt.Fprintln(errOut, err)
@@ -416,6 +433,8 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 	var planned []ApprovedTarget
 	var alreadyClosed []ApprovedTarget
 	var inFlight []ApprovedTarget
+	var requeued []RequeuedTarget
+	requeuedSet := map[nodeKey]bool{}
 	for _, row := range plan.OrderedApply {
 		if row.VerifiedResult == VerifyChangedByRun || row.VerifiedResult == VerifyAlreadySatisfied || row.VerifiedResult == VerifyClosedAttributionUnknown || row.VerifiedResult == VerifyBlocked || row.VerifiedResult == VerifyUnknown {
 			continue
@@ -433,6 +452,48 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 				inFlight = append(inFlight, action)
 				continue
 			}
+			if row.Disposition == DispSupersededBy {
+				if tRepo, tNum, ok := parseTargetRef(row.Repo, row.ProposedTarget); ok {
+					tk := nodeKey{tRepo, tNum}
+					if requeuedSet[tk] {
+						continue
+					}
+					if canonRow, inManifest := itemsByKey[tk]; inManifest {
+						if canonRow.State != StateAccepted {
+							continue
+						}
+						liveCanon, cerr := readProv.GetIssueState(ctx, tk.repo, tk.num)
+						if cerr != nil {
+							fmt.Fprintf(errOut, "legion triage apply: live read failed for canonical %s#%d: %v\n", tk.repo, tk.num, cerr)
+							return 1
+						}
+						canonDigest := ComputeIssueContentDigest(liveCanon.Title, liveCanon.Body)
+						canonReviewed := strings.TrimSpace(canonRow.ReviewedContentDigest)
+						if canonReviewed == "" || canonDigest != canonReviewed {
+							reason := "canonical issue title/body changed after worker review; sent back for review"
+							sent, serr := st.SendBackForReview(ctx, tk.repo, tk.num, liveCanon.Title, liveCanon.Body, canonDigest, reason, 0)
+							if serr != nil {
+								fmt.Fprintln(errOut, serr)
+								return 1
+							}
+							if sent {
+								requeuedSet[tk] = true
+								canonRow.State = StateReady
+								itemsByKey[tk] = canonRow
+								requeued = append(requeued, RequeuedTarget{
+									Repo:                  tk.repo,
+									IssueNumber:           tk.num,
+									PreviousDisposition:   canonRow.Disposition,
+									ReviewedContentDigest: canonReviewed,
+									CurrentContentDigest:  canonDigest,
+									Reason:                reason,
+								})
+							}
+							continue
+						}
+					}
+				}
+			}
 			live, lerr := readProv.GetIssueState(ctx, row.Repo, row.IssueNumber)
 			if lerr != nil {
 				fmt.Fprintf(errOut, "legion triage apply: live read failed for %s#%d: %v\n", row.Repo, row.IssueNumber, lerr)
@@ -442,7 +503,38 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 				alreadyClosed = append(alreadyClosed, action)
 				continue
 			}
-			action.IssueContentDigest = ComputeIssueContentDigest(live.Title, live.Body)
+			liveDigest := ComputeIssueContentDigest(live.Title, live.Body)
+			reviewedDigest := strings.TrimSpace(row.ReviewedContentDigest)
+			if reviewedDigest == "" || liveDigest != reviewedDigest {
+				reason := "issue title/body changed after worker review before plan creation; sent back for review"
+				if reviewedDigest == "" {
+					reason = "missing worker-reviewed content digest; sent back for versioned review"
+				}
+				sent, serr := st.SendBackForReview(ctx, row.Repo, row.IssueNumber, live.Title, live.Body, liveDigest, reason, 0)
+				if serr != nil {
+					fmt.Fprintln(errOut, serr)
+					return 1
+				}
+				if sent {
+					k := nodeKey{row.Repo, row.IssueNumber}
+					requeuedSet[k] = true
+					if prev, ok := itemsByKey[k]; ok {
+						prev.State = StateReady
+						itemsByKey[k] = prev
+					}
+					requeued = append(requeued, RequeuedTarget{
+						Repo:                  row.Repo,
+						IssueNumber:           row.IssueNumber,
+						PreviousDisposition:   row.Disposition,
+						ReviewedContentDigest: reviewedDigest,
+						CurrentContentDigest:  liveDigest,
+						Reason:                reason,
+					})
+				}
+				continue
+			}
+			// Carry the exact issue revision the worker reviewed into the close plan.
+			action.IssueContentDigest = reviewedDigest
 			planned = append(planned, action)
 		}
 	}
@@ -472,21 +564,26 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 			}
 		}
 		return writeIndented(out, applyDryRunReport{
-			Mode:             "dry_run",
-			RunID:            meta.RunID,
-			Repo:             meta.Repo,
-			PostComments:     *postComments,
-			PlanDigest:       digest,
-			PlanFile:         *writePlan,
-			MaxCloses:        *maxCloses,
-			PlannedCount:     len(planned),
-			CapExceeded:      capExceeded,
-			PlannedCloses:    planned,
-			AlreadySatisfied: alreadyClosed,
-			InFlightRecovery: inFlight,
-			Blocked:          plan.Blocked,
-			MutationsIssued:  0,
+			Mode:              "dry_run",
+			RunID:             meta.RunID,
+			Repo:              meta.Repo,
+			PostComments:      *postComments,
+			PlanDigest:        digest,
+			PlanFile:          *writePlan,
+			MaxCloses:         *maxCloses,
+			PlannedCount:      len(planned),
+			CapExceeded:       capExceeded,
+			PlannedCloses:     planned,
+			AlreadySatisfied:  alreadyClosed,
+			InFlightRecovery:  inFlight,
+			RequeuedForReview: requeued,
+			Blocked:           plan.Blocked,
+			MutationsIssued:   0,
 		})
+	}
+	if len(requeued) > 0 {
+		fmt.Fprintf(errOut, "legion triage apply: refusing live apply because %d issue(s) changed since review and were sent back for review; fresh review required\n", len(requeued))
+		return 2
 	}
 	if capExceeded {
 		fmt.Fprintf(errOut, "legion triage apply: refusing live apply because %d planned external effects (%d closes) exceed --max-closes=%d\n", len(planned)*effectsPerClose, len(planned), *maxCloses)
@@ -513,6 +610,17 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 	if approved.PostComments != *postComments {
 		fmt.Fprintf(errOut, "legion triage apply: approved plan postComments=%v does not match --post-comments=%v\n", approved.PostComments, *postComments)
 		return 2
+	}
+	for _, at := range approved.Targets {
+		curRow, exists := itemsByKey[nodeKey{at.Repo, at.IssueNumber}]
+		if !exists || curRow.State != StateAccepted {
+			fmt.Fprintf(errOut, "legion triage apply: approved target %s#%d is not in accepted state (state=%q); fresh review required\n", at.Repo, at.IssueNumber, curRow.State)
+			return 2
+		}
+		if strings.TrimSpace(curRow.ReviewedContentDigest) == "" || at.IssueContentDigest != curRow.ReviewedContentDigest {
+			fmt.Fprintf(errOut, "legion triage apply: approved target %s#%d digest does not match worker-reviewed revision; fresh review required\n", at.Repo, at.IssueNumber)
+			return 2
+		}
 	}
 	if err := ValidateApprovedPlan(approved, meta.RunID, meta.Repo, *postComments, plannedToCheck); err != nil {
 		fmt.Fprintln(errOut, err)

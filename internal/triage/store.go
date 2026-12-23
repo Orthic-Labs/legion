@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -91,6 +92,9 @@ CREATE TABLE IF NOT EXISTS items (
 	repo TEXT NOT NULL,
 	issue_number INTEGER NOT NULL,
 	title TEXT NOT NULL DEFAULT '',
+	body TEXT NOT NULL DEFAULT '',
+	content_digest TEXT NOT NULL DEFAULT '',
+	reviewed_content_digest TEXT NOT NULL DEFAULT '',
 	labels_json TEXT NOT NULL DEFAULT '[]',
 	linked_prs_json TEXT NOT NULL DEFAULT '[]',
 	url TEXT NOT NULL DEFAULT '',
@@ -171,6 +175,9 @@ CREATE TABLE IF NOT EXISTS quality_reviews (
 		`ALTER TABLE apply_intents ADD COLUMN close_confirmed INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE apply_intents ADD COLUMN close_receipt_id TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE apply_intents ADD COLUMN before_receipts TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE items ADD COLUMN body TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE items ADD COLUMN content_digest TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE items ADD COLUMN reviewed_content_digest TEXT NOT NULL DEFAULT ''`,
 	} {
 		_, _ = s.db.Exec(alter)
 	}
@@ -282,15 +289,21 @@ func (s *Store) FreezeIntake(ctx context.Context, provider Provider, opts Freeze
 		return RunMeta{}, err
 	}
 	stmt, err := tx.PrepareContext(ctx,
-		`INSERT INTO items (repo, issue_number, title, labels_json, linked_prs_json, url, state, max_attempts, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?)`,
+		`INSERT INTO items (repo, issue_number, title, body, content_digest, labels_json, linked_prs_json, url, state, max_attempts, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ready', ?, ?)`,
 	)
 	if err != nil {
 		return RunMeta{}, err
 	}
 	defer stmt.Close()
 
-	for _, item := range frozen {
+	for i := range frozen {
+		item := &frozen[i]
+		digest := strings.TrimSpace(item.IssueContentDigest)
+		if digest == "" {
+			digest = ComputeIssueContentDigest(item.Title, item.Body)
+			item.IssueContentDigest = digest
+		}
 		labels := item.Labels
 		if labels == nil {
 			labels = []string{}
@@ -301,7 +314,7 @@ func (s *Store) FreezeIntake(ctx context.Context, provider Provider, opts Freeze
 		}
 		lb, _ := json.Marshal(labels)
 		pb, _ := json.Marshal(prs)
-		if _, err := stmt.ExecContext(ctx, item.Repo, item.Number, item.Title, string(lb), string(pb), item.URL, maxAttempts, nowMs); err != nil {
+		if _, err := stmt.ExecContext(ctx, item.Repo, item.Number, item.Title, item.Body, digest, string(lb), string(pb), item.URL, maxAttempts, nowMs); err != nil {
 			return RunMeta{}, err
 		}
 	}
@@ -322,12 +335,13 @@ func (s *Store) FreezeIntake(ctx context.Context, provider Provider, opts Freeze
 }
 
 type IndexEntry struct {
-	Ref       string   `json:"ref"`
-	Repo      string   `json:"repo"`
-	Number    int      `json:"number"`
-	Title     string   `json:"title"`
-	Labels    []string `json:"labels"`
-	LinkedPRs []int    `json:"linkedPrs"`
+	Ref                string   `json:"ref"`
+	Repo               string   `json:"repo"`
+	Number             int      `json:"number"`
+	Title              string   `json:"title"`
+	IssueContentDigest string   `json:"issueContentDigest,omitempty"`
+	Labels             []string `json:"labels"`
+	LinkedPRs          []int    `json:"linkedPrs"`
 }
 
 func (s *Store) writeCompactIndex(items []IssueSummary) error {
@@ -344,12 +358,13 @@ func (s *Store) writeCompactIndex(items []IssueSummary) error {
 			prs = []int{}
 		}
 		if err := enc.Encode(IndexEntry{
-			Ref:       fmt.Sprintf("%s#%d", it.Repo, it.Number),
-			Repo:      it.Repo,
-			Number:    it.Number,
-			Title:     it.Title,
-			Labels:    labels,
-			LinkedPRs: prs,
+			Ref:                fmt.Sprintf("%s#%d", it.Repo, it.Number),
+			Repo:               it.Repo,
+			Number:             it.Number,
+			Title:              it.Title,
+			IssueContentDigest: it.IssueContentDigest,
+			Labels:             labels,
+			LinkedPRs:          prs,
 		}); err != nil {
 			return err
 		}
@@ -359,6 +374,27 @@ func (s *Store) writeCompactIndex(items []IssueSummary) error {
 		return err
 	}
 	return os.Rename(tmp, s.IndexPath())
+}
+
+func (s *Store) refreshCompactIndex(ctx context.Context) error {
+	rows, err := s.ListItems(ctx)
+	if err != nil {
+		return err
+	}
+	summaries := make([]IssueSummary, 0, len(rows))
+	for _, r := range rows {
+		summaries = append(summaries, IssueSummary{
+			Repo:               r.Repo,
+			Number:             r.IssueNumber,
+			Title:              r.Title,
+			Body:               r.Body,
+			IssueContentDigest: r.IssueContentDigest,
+			Labels:             r.Labels,
+			LinkedPRs:          r.LinkedPRs,
+			URL:                r.URL,
+		})
+	}
+	return s.writeCompactIndex(summaries)
 }
 
 func SearchIndex(indexPath, query string, limit int) ([]IndexEntry, error) {
@@ -472,7 +508,7 @@ func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, 
 	}
 
 	rows, err := tx.QueryContext(ctx,
-		`SELECT repo, issue_number, title, labels_json, linked_prs_json, url
+		`SELECT repo, issue_number, title, body, content_digest, labels_json, linked_prs_json, url
 		 FROM items WHERE state = 'ready'
 		 ORDER BY repo ASC, issue_number ASC LIMIT ?`,
 		batchSize,
@@ -484,7 +520,7 @@ func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, 
 	for rows.Next() {
 		var it AssignedItem
 		var lb, pb string
-		if err := rows.Scan(&it.Repo, &it.IssueNumber, &it.Title, &lb, &pb, &it.URL); err != nil {
+		if err := rows.Scan(&it.Repo, &it.IssueNumber, &it.Title, &it.Body, &it.IssueContentDigest, &lb, &pb, &it.URL); err != nil {
 			rows.Close()
 			return WorkerBatch{}, err
 		}
@@ -497,7 +533,7 @@ func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, 
 		return WorkerBatch{}, err
 	}
 	if len(candidates) == 0 {
-		return WorkerBatch{RunID: runID, WorkerID: workerID, IndexPath: s.IndexPath()}, tx.Commit()
+		return WorkerBatch{RunID: runID, WorkerID: workerID, ContractVersion: WorkerContractV2DigestRequired, IndexPath: s.IndexPath()}, tx.Commit()
 	}
 
 	expiresAt := nowMs + leaseTTL.Milliseconds()
@@ -525,10 +561,11 @@ func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, 
 		return WorkerBatch{}, err
 	}
 	return WorkerBatch{
-		RunID:     runID,
-		WorkerID:  workerID,
-		IndexPath: s.IndexPath(),
-		Items:     candidates,
+		RunID:           runID,
+		WorkerID:        workerID,
+		ContractVersion: WorkerContractV2DigestRequired,
+		IndexPath:       s.IndexPath(),
+		Items:           candidates,
 	}, nil
 }
 
@@ -559,10 +596,19 @@ func parseTargetRef(defaultRepo, raw string) (string, int, bool) {
 }
 
 func validateReceipt(r Receipt) (effect string, verified string, err error) {
+	d := strings.ToLower(strings.TrimSpace(r.IssueContentDigest))
+	if d != "" {
+		if _, herr := hex.DecodeString(d); herr != nil || len(d) != 64 {
+			return "", "", fmt.Errorf("invalid issueContentDigest %q (want 64-char hex SHA-256)", r.IssueContentDigest)
+		}
+	}
 	switch r.Disposition {
 	case DispImplemented:
 		if strings.TrimSpace(r.EvidenceURL) == "" {
 			return "", "", errors.New("implemented requires evidenceUrl")
+		}
+		if d == "" {
+			return "", "", errors.New("implemented receipt requires issueContentDigest confirming reviewed revision")
 		}
 		return EffectCloseCompleted, VerifyPending, nil
 	case DispCodedQualificationPending:
@@ -574,10 +620,16 @@ func validateReceipt(r Receipt) (effect string, verified string, err error) {
 		if _, _, ok := parseTargetRef(r.Repo, r.ProposedTarget); !ok {
 			return "", "", fmt.Errorf("invalid proposedTarget %q", r.ProposedTarget)
 		}
+		if d == "" {
+			return "", "", errors.New("superseded_by receipt requires issueContentDigest confirming reviewed revision")
+		}
 		return EffectCloseDuplicate, VerifyPending, nil
 	case DispPRReadyForAuthorizedMerge:
 		if strings.TrimSpace(r.EvidenceURL) == "" || strings.TrimSpace(r.ProposedTarget) == "" || strings.TrimSpace(r.PRHeadSHA) == "" {
 			return "", "", errors.New("pr_ready_for_authorized_merge requires proposedTarget, prHeadSha and evidenceUrl")
+		}
+		if d == "" {
+			return "", "", errors.New("pr_ready_for_authorized_merge receipt requires issueContentDigest confirming reviewed revision")
 		}
 		return EffectMergePR, VerifyPending, nil
 	case DispKeepOpen:
@@ -610,13 +662,13 @@ func (s *Store) SubmitBatch(ctx context.Context, leased []AssignedItem, receipts
 	var out SubmitOutcome
 
 	for _, r := range receipts {
-		var curState string
+		var curState, curDigest string
 		var curAttempt int64
 		err := tx.QueryRowContext(ctx,
-			`SELECT state, attempt_id FROM items WHERE repo = ? AND issue_number = ?`,
+			`SELECT state, attempt_id, content_digest FROM items WHERE repo = ? AND issue_number = ?`,
 			r.Repo, r.IssueNumber,
-		).Scan(&curState, &curAttempt)
-		if errors.Is(err, sql.ErrNoRows) || curState == StateAccepted || curAttempt != r.AttemptID || r.AttemptID <= 0 {
+		).Scan(&curState, &curAttempt, &curDigest)
+		if errors.Is(err, sql.ErrNoRows) || curState != StateLeased || curAttempt != r.AttemptID || r.AttemptID <= 0 {
 			out.StaleRejected++
 			if _, e := tx.ExecContext(ctx, `UPDATE run_meta SET stale_rejected = stale_rejected + 1 WHERE id = 1`); e != nil {
 				return SubmitOutcome{}, e
@@ -636,6 +688,23 @@ func (s *Store) SubmitBatch(ctx context.Context, leased []AssignedItem, receipts
 			}
 			continue
 		}
+		reviewedDigest := strings.ToLower(strings.TrimSpace(r.IssueContentDigest))
+		leasedDigest := strings.ToLower(strings.TrimSpace(curDigest))
+		// Never backfill a missing worker digest: close/merge-eligible receipts require both digests non-empty and equal;
+		// non-close receipts with an explicit digest must also match a non-empty leased digest.
+		if effect != EffectNone {
+			if reviewedDigest == "" || leasedDigest == "" || reviewedDigest != leasedDigest {
+				if err := requeueOrBlockTx(ctx, tx, r.Repo, r.IssueNumber, r.AttemptID, "close-eligible receipt requires non-empty issueContentDigest matching leased snapshot", nowMs, &out); err != nil {
+					return SubmitOutcome{}, err
+				}
+				continue
+			}
+		} else if reviewedDigest != "" && (leasedDigest == "" || reviewedDigest != leasedDigest) {
+			if err := requeueOrBlockTx(ctx, tx, r.Repo, r.IssueNumber, r.AttemptID, "receipt issueContentDigest does not match leased snapshot", nowMs, &out); err != nil {
+				return SubmitOutcome{}, err
+			}
+			continue
+		}
 		nextState := StateAccepted
 		if r.Disposition == DispBlocked {
 			nextState = StateBlocked
@@ -646,10 +715,10 @@ func (s *Store) SubmitBatch(ctx context.Context, leased []AssignedItem, receipts
 		}
 		res, err := tx.ExecContext(ctx,
 			`UPDATE items
-			 SET state = ?, disposition = ?, evidence_url = ?, proposed_target = ?, pr_head_sha = ?, pr_checks_green = ?,
+			 SET state = ?, disposition = ?, reviewed_content_digest = ?, evidence_url = ?, proposed_target = ?, pr_head_sha = ?, pr_checks_green = ?,
 			     required_effect = ?, verified_result = ?, notes = ?, blocker = ?, lease_expires_at = 0, updated_at = ?
-			 WHERE repo = ? AND issue_number = ? AND attempt_id = ? AND state != 'accepted'`,
-			nextState, r.Disposition, strings.TrimSpace(r.EvidenceURL), strings.TrimSpace(r.ProposedTarget),
+			 WHERE repo = ? AND issue_number = ? AND attempt_id = ? AND state = 'leased'`,
+			nextState, r.Disposition, reviewedDigest, strings.TrimSpace(r.EvidenceURL), strings.TrimSpace(r.ProposedTarget),
 			strings.TrimSpace(r.PRHeadSHA), checksInt, effect, verified, strings.TrimSpace(r.Notes),
 			strings.TrimSpace(r.Blocker), nowMs, r.Repo, r.IssueNumber, r.AttemptID,
 		)
@@ -783,7 +852,7 @@ func (s *Store) RecordFalseFinish(ctx context.Context) error {
 
 func (s *Store) ListItems(ctx context.Context) ([]ItemRow, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT repo, issue_number, title, labels_json, linked_prs_json, url, state, attempt_id, attempts, max_attempts,
+		`SELECT repo, issue_number, title, body, content_digest, reviewed_content_digest, labels_json, linked_prs_json, url, state, attempt_id, attempts, max_attempts,
 		        lease_expires_at, disposition, evidence_url, proposed_target, pr_head_sha, pr_checks_green,
 		        required_effect, verified_result, notes, blocker, updated_at
 		 FROM items ORDER BY repo ASC, issue_number ASC`,
@@ -798,7 +867,8 @@ func (s *Store) ListItems(ctx context.Context) ([]ItemRow, error) {
 		var lb, pb string
 		var checks int
 		if err := rows.Scan(
-			&r.Repo, &r.IssueNumber, &r.Title, &lb, &pb, &r.URL, &r.State, &r.AttemptID, &r.Attempts, &r.MaxAttempts,
+			&r.Repo, &r.IssueNumber, &r.Title, &r.Body, &r.IssueContentDigest, &r.ReviewedContentDigest,
+			&lb, &pb, &r.URL, &r.State, &r.AttemptID, &r.Attempts, &r.MaxAttempts,
 			&r.LeaseExpiresAt, &r.Disposition, &r.EvidenceURL, &r.ProposedTarget, &r.PRHeadSHA, &checks,
 			&r.RequiredEffect, &r.VerifiedResult, &r.Notes, &r.Blocker, &r.UpdatedAt,
 		); err != nil {
@@ -810,6 +880,152 @@ func (s *Store) ListItems(ctx context.Context) ([]ItemRow, error) {
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// SendBackForReview resets an accepted item back to state='ready' with the refreshed live title, body,
+// and content_digest when an edit occurred after worker review and before plan creation or apply.
+func (s *Store) SendBackForReview(ctx context.Context, repo string, num int, newTitle, newBody, newContentDigest, reason string, nowMs int64) (bool, error) {
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	if strings.TrimSpace(newContentDigest) == "" {
+		newContentDigest = ComputeIssueContentDigest(newTitle, newBody)
+	}
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return false, err
+	}
+	committed := false
+	defer func() {
+		if conn != nil {
+			if !committed {
+				_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+			}
+			_ = conn.Close()
+		}
+	}()
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return false, err
+	}
+	var curOwner string
+	var curExp int64
+	err = conn.QueryRowContext(ctx, `SELECT owner_id, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curExp)
+	if err == nil && curOwner != "" && curExp > nowMs {
+		return false, fmt.Errorf("%w (owner=%s)", ErrCoordinatorActive, curOwner)
+	}
+	var existingIntent string
+	if ierr := conn.QueryRowContext(ctx, `SELECT status FROM apply_intents WHERE repo = ? AND issue_number = ?`, repo, num).Scan(&existingIntent); ierr == nil {
+		return false, nil
+	} else if !errors.Is(ierr, sql.ErrNoRows) {
+		return false, ierr
+	}
+	res, err := conn.ExecContext(ctx,
+		`UPDATE items
+		 SET title = ?, body = ?, content_digest = ?, reviewed_content_digest = '',
+		     state = 'ready', attempt_id = 0, attempts = 0, lease_expires_at = 0, worker_id = '',
+		     disposition = '', evidence_url = '', proposed_target = '', pr_head_sha = '', pr_checks_green = 0,
+		     required_effect = 'none', verified_result = 'pending', notes = ?, blocker = '', updated_at = ?
+		 WHERE repo = ? AND issue_number = ? AND state = 'accepted'`,
+		newTitle, newBody, newContentDigest, reason, nowMs, repo, num,
+	)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	if n > 0 {
+		if _, err := conn.ExecContext(ctx, `DELETE FROM edges WHERE from_repo = ? AND from_issue = ?`, repo, num); err != nil {
+			return false, err
+		}
+	}
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return false, err
+	}
+	committed = true
+	_ = conn.Close()
+	conn = nil
+	if n > 0 {
+		_ = s.refreshCompactIndex(ctx)
+	}
+	return n > 0, nil
+}
+
+// SendBackForReviewFenced atomically resets an accepted item back to state='ready' under the active coordinator lease.
+func (s *Store) SendBackForReviewFenced(ctx context.Context, ownerID string, epoch int64, ttl time.Duration, repo string, num int, newTitle, newBody, newContentDigest, reason string, nowMs int64) error {
+	if ttl <= 0 {
+		ttl = 5 * time.Minute
+	}
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	if strings.TrimSpace(newContentDigest) == "" {
+		newContentDigest = ComputeIssueContentDigest(newTitle, newBody)
+	}
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	committed := false
+	defer func() {
+		if conn != nil {
+			if !committed {
+				_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+			}
+			_ = conn.Close()
+		}
+	}()
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return err
+	}
+	var curOwner string
+	var curEpoch, curExp int64
+	err = conn.QueryRowContext(ctx, `SELECT owner_id, epoch, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curEpoch, &curExp)
+	if err != nil || curOwner != ownerID || curEpoch != epoch || curExp <= nowMs {
+		return fmt.Errorf("%w (owner=%s epoch=%d activeOwner=%s activeEpoch=%d)", ErrCoordinatorLost, ownerID, epoch, curOwner, curEpoch)
+	}
+	if _, err := conn.ExecContext(ctx,
+		`UPDATE coordinator_lease SET expires_at_ms = ? WHERE id = 1 AND owner_id = ? AND epoch = ?`,
+		nowMs+ttl.Milliseconds(), ownerID, epoch,
+	); err != nil {
+		return err
+	}
+	var existingIntent string
+	if ierr := conn.QueryRowContext(ctx, `SELECT status FROM apply_intents WHERE repo = ? AND issue_number = ?`, repo, num).Scan(&existingIntent); ierr == nil {
+		if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+			return err
+		}
+		committed = true
+		return nil
+	} else if !errors.Is(ierr, sql.ErrNoRows) {
+		return ierr
+	}
+	res, err := conn.ExecContext(ctx,
+		`UPDATE items
+		 SET title = ?, body = ?, content_digest = ?, reviewed_content_digest = '',
+		     state = 'ready', attempt_id = 0, attempts = 0, lease_expires_at = 0, worker_id = '',
+		     disposition = '', evidence_url = '', proposed_target = '', pr_head_sha = '', pr_checks_green = 0,
+		     required_effect = 'none', verified_result = 'pending', notes = ?, blocker = '', updated_at = ?
+		 WHERE repo = ? AND issue_number = ? AND state = 'accepted'`,
+		newTitle, newBody, newContentDigest, reason, nowMs, repo, num,
+	)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n > 0 {
+		if _, err := conn.ExecContext(ctx, `DELETE FROM edges WHERE from_repo = ? AND from_issue = ?`, repo, num); err != nil {
+			return err
+		}
+	}
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return err
+	}
+	committed = true
+	_ = conn.Close()
+	conn = nil
+	if n > 0 {
+		_ = s.refreshCompactIndex(ctx)
+	}
+	return nil
 }
 
 func (s *Store) Reconcile(ctx context.Context, nowMs int64) (ReconcileReport, error) {
@@ -1007,16 +1223,18 @@ func (s *Store) RenewCoordinator(ctx context.Context, ownerID string, epoch int6
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	committed := false
+	defer func() {
+		if conn != nil {
+			if !committed {
+				_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+			}
+			_ = conn.Close()
+		}
+	}()
 	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		return err
 	}
-	committed := false
-	defer func() {
-		if !committed {
-			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
-		}
-	}()
 	var curOwner string
 	var curEpoch, curExp int64
 	err = conn.QueryRowContext(ctx, `SELECT owner_id, epoch, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curEpoch, &curExp)
@@ -1057,16 +1275,18 @@ func (s *Store) QuarantineItemFenced(ctx context.Context, ownerID string, epoch 
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	committed := false
+	defer func() {
+		if conn != nil {
+			if !committed {
+				_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+			}
+			_ = conn.Close()
+		}
+	}()
 	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		return err
 	}
-	committed := false
-	defer func() {
-		if !committed {
-			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
-		}
-	}()
 	var curOwner string
 	var curEpoch, curExp int64
 	err = conn.QueryRowContext(ctx, `SELECT owner_id, epoch, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curEpoch, &curExp)
@@ -1153,16 +1373,18 @@ func (s *Store) AdmitApplyIntent(ctx context.Context, ownerID string, epoch int6
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	committed := false
+	defer func() {
+		if conn != nil {
+			if !committed {
+				_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+			}
+			_ = conn.Close()
+		}
+	}()
 	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		return err
 	}
-	committed := false
-	defer func() {
-		if !committed {
-			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
-		}
-	}()
 	var curOwner string
 	var curEpoch, curExp int64
 	err = conn.QueryRowContext(ctx, `SELECT owner_id, epoch, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curEpoch, &curExp)
@@ -1210,16 +1432,18 @@ func (s *Store) AbortUnfiredApplyIntent(ctx context.Context, ownerID string, epo
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	committed := false
+	defer func() {
+		if conn != nil {
+			if !committed {
+				_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+			}
+			_ = conn.Close()
+		}
+	}()
 	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		return err
 	}
-	committed := false
-	defer func() {
-		if !committed {
-			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
-		}
-	}()
 	var curOwner string
 	var curEpoch, curExp int64
 	err = conn.QueryRowContext(ctx, `SELECT owner_id, epoch, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curEpoch, &curExp)
@@ -1255,16 +1479,18 @@ func (s *Store) ReconcileApplyOutcome(ctx context.Context, ownerID string, epoch
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	committed := false
+	defer func() {
+		if conn != nil {
+			if !committed {
+				_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+			}
+			_ = conn.Close()
+		}
+	}()
 	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		return err
 	}
-	committed := false
-	defer func() {
-		if !committed {
-			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
-		}
-	}()
 	var curOwner string
 	var curEpoch, curExp int64
 	err = conn.QueryRowContext(ctx, `SELECT owner_id, epoch, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curEpoch, &curExp)

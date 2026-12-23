@@ -199,11 +199,12 @@ func TestOverlappingCoordinatorsAcrossLeaseExpiry(t *testing.T) {
 	var recs []Receipt
 	for _, it := range b.Items {
 		recs = append(recs, Receipt{
-			Repo:        it.Repo,
-			IssueNumber: it.IssueNumber,
-			AttemptID:   it.AttemptID,
-			Disposition: DispImplemented,
-			EvidenceURL: "https://example.invalid/pr/1",
+			Repo:               it.Repo,
+			IssueNumber:        it.IssueNumber,
+			AttemptID:          it.AttemptID,
+			IssueContentDigest: it.IssueContentDigest,
+			Disposition:        DispImplemented,
+			EvidenceURL:        "https://example.invalid/pr/1",
 		})
 	}
 	if _, err := st.SubmitBatch(ctx, b.Items, recs, nowFn()); err != nil {
@@ -289,11 +290,12 @@ func TestAttributionSeparationAndAtomicReconciliation(t *testing.T) {
 	var recs []Receipt
 	for _, it := range b.Items {
 		recs = append(recs, Receipt{
-			Repo:        it.Repo,
-			IssueNumber: it.IssueNumber,
-			AttemptID:   it.AttemptID,
-			Disposition: DispImplemented,
-			EvidenceURL: "https://example.invalid/commit/abc",
+			Repo:               it.Repo,
+			IssueNumber:        it.IssueNumber,
+			AttemptID:          it.AttemptID,
+			IssueContentDigest: it.IssueContentDigest,
+			Disposition:        DispImplemented,
+			EvidenceURL:        "https://example.invalid/commit/abc",
 		})
 	}
 	if _, err := st.SubmitBatch(ctx, b.Items, recs, 1100); err != nil {
@@ -412,11 +414,12 @@ func TestProviderContractCommentSuccessFailedCloseIndependentClose(t *testing.T)
 	var recs []Receipt
 	for _, it := range b.Items {
 		recs = append(recs, Receipt{
-			Repo:        it.Repo,
-			IssueNumber: it.IssueNumber,
-			AttemptID:   it.AttemptID,
-			Disposition: DispImplemented,
-			EvidenceURL: "https://example.invalid/commit/123",
+			Repo:               it.Repo,
+			IssueNumber:        it.IssueNumber,
+			AttemptID:          it.AttemptID,
+			IssueContentDigest: it.IssueContentDigest,
+			Disposition:        DispImplemented,
+			EvidenceURL:        "https://example.invalid/commit/123",
 		})
 	}
 	if _, err := st.SubmitBatch(ctx, b.Items, recs, 1100); err != nil {
@@ -504,7 +507,7 @@ func TestProviderContractCommentSuccessFailedCloseIndependentClose(t *testing.T)
 	_, _ = capSt.FreezeIntake(ctx, fpCap, FreezeOptions{RunID: "cap-effects", Repo: fpCap.repo})
 	cb, _ := capSt.LeaseBatch(ctx, "w1", 5, time.Minute, 1000)
 	_, _ = capSt.SubmitBatch(ctx, cb.Items, []Receipt{{
-		Repo: fpCap.repo, IssueNumber: 201, AttemptID: cb.Items[0].AttemptID,
+		Repo: fpCap.repo, IssueNumber: 201, AttemptID: cb.Items[0].AttemptID, IssueContentDigest: cb.Items[0].IssueContentDigest,
 		Disposition: DispImplemented, EvidenceURL: "https://example.invalid/1",
 	}}, 1100)
 	if _, capErr := ApplyAuthorized(ctx, capSt, fpCap, ApplyOptions{
@@ -616,9 +619,9 @@ func TestInitialReadOpenOtherActorClosesPatchReturnsClosedZeroCreditZeroRetries(
 			switch {
 			case len(args) >= 2 && args[0] == "api" && args[1] == "graphql":
 				return []byte(`{"data":{"repository":{
-					"i0":{"number":301,"title":"Race before pre-PATCH snapshot","state":"OPEN","url":"https://example.invalid/301"},
-					"i1":{"number":302,"title":"Race between pre-PATCH snapshot and PATCH","state":"OPEN","url":"https://example.invalid/302"},
-					"i2":{"number":303,"title":"Dedicated writer attributable close","state":"OPEN","url":"https://example.invalid/303"}
+					"i0":{"number":301,"title":"Issue 301","body":"Body 301","state":"OPEN","url":"https://example.invalid/301"},
+					"i1":{"number":302,"title":"Issue 302","body":"Body 302","state":"OPEN","url":"https://example.invalid/302"},
+					"i2":{"number":303,"title":"Issue 303","body":"Body 303","state":"OPEN","url":"https://example.invalid/303"}
 				}}}`), nil
 			case joined == "api user":
 				return []byte(`{"login":"legion-triage[bot]"}`), nil
@@ -691,11 +694,12 @@ func TestInitialReadOpenOtherActorClosesPatchReturnsClosedZeroCreditZeroRetries(
 	var recs []Receipt
 	for _, it := range b.Items {
 		recs = append(recs, Receipt{
-			Repo:        it.Repo,
-			IssueNumber: it.IssueNumber,
-			AttemptID:   it.AttemptID,
-			Disposition: DispImplemented,
-			EvidenceURL: "https://example.invalid/commit/fix",
+			Repo:               it.Repo,
+			IssueNumber:        it.IssueNumber,
+			AttemptID:          it.AttemptID,
+			IssueContentDigest: it.IssueContentDigest,
+			Disposition:        DispImplemented,
+			EvidenceURL:        "https://example.invalid/commit/fix",
 		})
 	}
 	if _, err := st.SubmitBatch(ctx, b.Items, recs, 1100); err != nil {
@@ -793,8 +797,8 @@ func TestSameAccountConcurrentCloseUnderSharedIdentityZeroCreditZeroRetries(t *t
 			switch {
 			case len(args) >= 2 && args[0] == "api" && args[1] == "graphql":
 				return []byte(`{"data":{"repository":{
-					"i0":{"number":401,"title":"Same-account bogusyogi close before PATCH","state":"OPEN","url":"https://example.invalid/401"},
-					"i1":{"number":402,"title":"Shared-identity close without dedicated writer","state":"OPEN","url":"https://example.invalid/402"}
+					"i0":{"number":401,"title":"Shared identity issue 401","body":"Acceptance criteria 401","state":"OPEN","url":"https://example.invalid/401"},
+					"i1":{"number":402,"title":"Shared identity issue 402","body":"Acceptance criteria 402","state":"OPEN","url":"https://example.invalid/402"}
 				}}}`), nil
 			case joined == "api user":
 				return []byte(`{"login":"bogusyogi"}`), nil
@@ -864,11 +868,12 @@ func TestSameAccountConcurrentCloseUnderSharedIdentityZeroCreditZeroRetries(t *t
 	var recs []Receipt
 	for _, it := range b.Items {
 		recs = append(recs, Receipt{
-			Repo:        it.Repo,
-			IssueNumber: it.IssueNumber,
-			AttemptID:   it.AttemptID,
-			Disposition: DispImplemented,
-			EvidenceURL: "https://example.invalid/commit/fix",
+			Repo:               it.Repo,
+			IssueNumber:        it.IssueNumber,
+			AttemptID:          it.AttemptID,
+			IssueContentDigest: it.IssueContentDigest,
+			Disposition:        DispImplemented,
+			EvidenceURL:        "https://example.invalid/commit/fix",
 		})
 	}
 	if _, err := st.SubmitBatch(ctx, b.Items, recs, 1100); err != nil {
@@ -927,7 +932,7 @@ func TestApprovedIssueModifiedImmediatelyBeforePatchAbortsWithZeroWrites(t *test
 			joined := strings.Join(args, " ")
 			switch {
 			case len(args) >= 2 && args[0] == "api" && args[1] == "graphql":
-				return []byte(`{"data":{"repository":{"i0":{"number":501,"title":"Ember canary #501","state":"OPEN","url":"https://example.invalid/501"}}}}`), nil
+				return []byte(`{"data":{"repository":{"i0":{"number":501,"title":"Ember canary #501","body":"- [x] Verified parity checklist row 792","state":"OPEN","url":"https://example.invalid/501"}}}}`), nil
 			case len(args) >= 3 && args[0] == "issue" && args[1] == "view":
 				return json.Marshal(map[string]any{
 					"number":   501,
@@ -962,11 +967,12 @@ func TestApprovedIssueModifiedImmediatelyBeforePatchAbortsWithZeroWrites(t *test
 		t.Fatal(err)
 	}
 	if _, err := st.SubmitBatch(ctx, b.Items, []Receipt{{
-		Repo:        repo,
-		IssueNumber: 501,
-		AttemptID:   b.Items[0].AttemptID,
-		Disposition: DispImplemented,
-		EvidenceURL: "https://example.invalid/checklist#L792",
+		Repo:               repo,
+		IssueNumber:        501,
+		AttemptID:          b.Items[0].AttemptID,
+		IssueContentDigest: b.Items[0].IssueContentDigest,
+		Disposition:        DispImplemented,
+		EvidenceURL:        "https://example.invalid/checklist#L792",
 	}}, 1100); err != nil {
 		t.Fatal(err)
 	}

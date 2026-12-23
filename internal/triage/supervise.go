@@ -159,7 +159,17 @@ func (f *FileFakeProvider) ListIssuesPage(_ context.Context, _, _, cursor string
 	if hasMore {
 		next = strconv.Itoa(end)
 	}
-	return Page{Items: append([]IssueSummary(nil), st.Issues[start:end]...), NextCursor: next, HasNextPage: hasMore}, nil
+	items := make([]IssueSummary, 0, end-start)
+	for _, iss := range st.Issues[start:end] {
+		if iss.Body == "" && st.Bodies != nil {
+			iss.Body = st.Bodies[iss.Number]
+		}
+		if iss.IssueContentDigest == "" && !iss.IsPullRequest {
+			iss.IssueContentDigest = ComputeIssueContentDigest(iss.Title, iss.Body)
+		}
+		items = append(items, iss)
+	}
+	return Page{Items: items, NextCursor: next, HasNextPage: hasMore}, nil
 }
 
 func (f *FileFakeProvider) GetIssueState(_ context.Context, repo string, number int) (LiveIssueState, error) {
@@ -447,12 +457,13 @@ func RunCoordinatorProcess(ctx context.Context, cfg CoordinatorProcessConfig) (R
 			recs := make([]Receipt, 0, len(batch.Items))
 			for _, it := range batch.Items {
 				recs = append(recs, Receipt{
-					Repo:        it.Repo,
-					IssueNumber: it.IssueNumber,
-					AttemptID:   it.AttemptID,
-					Disposition: DispKeepOpen,
-					EvidenceURL: it.URL,
-					Notes:       fmt.Sprintf("processed by pid=%d", os.Getpid()),
+					Repo:               it.Repo,
+					IssueNumber:        it.IssueNumber,
+					AttemptID:          it.AttemptID,
+					IssueContentDigest: it.IssueContentDigest,
+					Disposition:        DispKeepOpen,
+					EvidenceURL:        it.URL,
+					Notes:              fmt.Sprintf("processed by pid=%d", os.Getpid()),
 				})
 			}
 			return recs, nil
@@ -498,6 +509,7 @@ func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
 			"LEGION_TRIAGE_BATCH_FILE="+inPath,
 			"LEGION_TRIAGE_RECEIPTS_FILE="+outPath,
 			"LEGION_TRIAGE_RUN_DIR="+runDir,
+			"LEGION_TRIAGE_RECEIPT_CONTRACT="+WorkerContractV2DigestRequired,
 		)
 		out, err := cmd.Output()
 		if err != nil {
