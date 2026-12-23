@@ -1,6 +1,7 @@
 package triage
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -262,20 +263,22 @@ type SupervisorEvent struct {
 }
 
 type ProcessSupervisorConfig struct {
-	RunDir       string
-	Repo         string
-	Filter       string
-	RunID        string
-	BinaryPath   string
-	BinaryArgs   []string // prefix args before "coordinate", default ["triage"]
-	FakeProvider string
-	WorkerCmd    string
-	BatchSize    int
-	Concurrency  int
-	LeaseTTL     time.Duration
-	CoordTTL     time.Duration
-	StepDelay    time.Duration
-	MaxRestarts  int
+	QuotaBackoff  time.Duration
+	WorkerTimeout time.Duration
+	RunDir        string
+	Repo          string
+	Filter        string
+	RunID         string
+	BinaryPath    string
+	BinaryArgs    []string // prefix args before "coordinate", default ["triage"]
+	FakeProvider  string
+	WorkerCmd     string
+	BatchSize     int
+	Concurrency   int
+	LeaseTTL      time.Duration
+	CoordTTL      time.Duration
+	StepDelay     time.Duration
+	MaxRestarts   int
 }
 
 func appendSupervisorEvent(runDir string, ev SupervisorEvent) {
@@ -298,9 +301,18 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 	if strings.TrimSpace(cfg.RunDir) == "" {
 		return ReconcileReport{}, errors.New("triage supervise: --run is required")
 	}
+	if err := checkWorkerCommand(cfg.WorkerCmd); err != nil {
+		return ReconcileReport{}, err
+	}
 	if err := os.MkdirAll(cfg.RunDir, 0o755); err != nil {
 		return ReconcileReport{}, err
 	}
+	// One supervisor per run: restart cleanup expires leases, so it must never run beside a live owner.
+	unlock, err := lockRun(cfg.RunDir)
+	if err != nil {
+		return ReconcileReport{}, err
+	}
+	defer unlock()
 	bin := cfg.BinaryPath
 	if bin == "" {
 		exe, err := os.Executable()
@@ -321,24 +333,17 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 
 	var prevCoordID string
 	for attempt := 0; attempt <= maxRestarts; attempt++ {
-		if attempt > 0 {
-			st, err := OpenStore(cfg.RunDir)
-			if err != nil {
-				return ReconcileReport{}, err
-			}
-			_ = st.RecordDriverRestart(ctx)
-			// Only release the coordinator lease if our own dead child owned it (never clobber a foreign active coordinator).
-			_ = st.ForceExpireDeadCoordinator(ctx, prevCoordID)
-			_, _ = st.db.ExecContext(ctx, `UPDATE items SET lease_expires_at = 1 WHERE state = 'leased'`)
-			_, _ = st.ReclaimExpiredLeases(ctx, time.Now().UnixMilli()+10)
-			rep, rerr := st.Reconcile(ctx, 0)
-			st.Close()
-			if rerr == nil && rep.Complete {
-				appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
-					Event: "complete", Attempt: attempt, RunID: rep.Meta.RunID, AcceptedCount: rep.AcceptedCount, TimestampMs: time.Now().UnixMilli(),
-				})
-				return rep, nil
-			}
+		// Cleanup needs coordinator ownership: a coordinator that outlived its supervisor keeps
+		// its leases and receipts, and this supervisor waits for it.
+		rep, waited, err := recoverWhenOwned(ctx, cfg.RunDir, attempt, prevCoordID)
+		if err != nil {
+			return ReconcileReport{}, err
+		}
+		if (attempt > 0 || waited) && rep.Complete {
+			appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
+				Event: "complete", Attempt: attempt, RunID: rep.Meta.RunID, AcceptedCount: rep.AcceptedCount, TimestampMs: time.Now().UnixMilli(),
+			})
+			return rep, nil
 		}
 
 		coordID := fmt.Sprintf("sup-%d-a%d-%d", os.Getpid(), attempt, time.Now().UnixNano())
@@ -359,6 +364,12 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 		}
 		if cfg.WorkerCmd != "" {
 			args = append(args, "--worker-cmd", cfg.WorkerCmd)
+		}
+		if cfg.WorkerTimeout > 0 {
+			args = append(args, "--worker-timeout", cfg.WorkerTimeout.String())
+		}
+		if cfg.QuotaBackoff > 0 {
+			args = append(args, "--quota-backoff", cfg.QuotaBackoff.String())
 		}
 		if cfg.BatchSize > 0 {
 			args = append(args, "--batch", strconv.Itoa(cfg.BatchSize))
@@ -415,22 +426,65 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 	return ReconcileReport{}, fmt.Errorf("triage supervise: exhausted %d restarts without completion", maxRestarts)
 }
 
+func recoverWhenOwned(ctx context.Context, runDir string, attempt int, deadCoordID string) (ReconcileReport, bool, error) {
+	st, err := OpenStore(runDir)
+	if err != nil {
+		return ReconcileReport{}, false, err
+	}
+	defer st.Close()
+	if attempt > 0 {
+		_ = st.RecordDriverRestart(ctx)
+		// Only release the coordinator lease if our own dead child owned it (never clobber a foreign active coordinator).
+		_ = st.ForceExpireDeadCoordinator(ctx, deadCoordID)
+	}
+	ownerID := fmt.Sprintf("recover-%d-%d", os.Getpid(), time.Now().UnixNano())
+	waited := false
+	for {
+		err := st.RecoverDeadLeases(ctx, ownerID, time.Now().UnixMilli())
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, ErrCoordinatorActive) {
+			return ReconcileReport{}, waited, err
+		}
+		if !waited {
+			waited = true
+			appendSupervisorEvent(runDir, SupervisorEvent{Event: "waiting_for_coordinator", Attempt: attempt, ExitError: err.Error(), TimestampMs: time.Now().UnixMilli()})
+		}
+		select {
+		case <-ctx.Done():
+			return ReconcileReport{}, waited, ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	rep, err := st.Reconcile(ctx, 0)
+	if err != nil {
+		rep = ReconcileReport{} // an unreadable or unfrozen run is not complete; the coordinator reports why
+	}
+	return rep, waited, nil
+}
+
 type CoordinatorProcessConfig struct {
-	RunDir       string
-	Repo         string
-	Filter       string
-	RunID        string
-	CoordID      string
-	FakeProvider string
-	WorkerCmd    string
-	BatchSize    int
-	Concurrency  int
-	LeaseTTL     time.Duration
-	CoordTTL     time.Duration
-	StepDelay    time.Duration
+	QuotaBackoff  time.Duration
+	WorkerTimeout time.Duration
+	RunDir        string
+	Repo          string
+	Filter        string
+	RunID         string
+	CoordID       string
+	FakeProvider  string
+	WorkerCmd     string
+	BatchSize     int
+	Concurrency   int
+	LeaseTTL      time.Duration
+	CoordTTL      time.Duration
+	StepDelay     time.Duration
 }
 
 func RunCoordinatorProcess(ctx context.Context, cfg CoordinatorProcessConfig) (ReconcileReport, error) {
+	if err := checkWorkerCommand(cfg.WorkerCmd); err != nil {
+		return ReconcileReport{}, err
+	}
 	st, err := OpenStore(cfg.RunDir)
 	if err != nil {
 		return ReconcileReport{}, err
@@ -485,13 +539,15 @@ func RunCoordinatorProcess(ctx context.Context, cfg CoordinatorProcessConfig) (R
 		BatchSize:      cfg.BatchSize,
 		Concurrency:    cfg.Concurrency,
 		LeaseTTL:       cfg.LeaseTTL,
+		QuotaBackoff:   cfg.QuotaBackoff,
+		WorkerTimeout:  cfg.WorkerTimeout,
 	})
 }
 
 func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
 	return func(ctx context.Context, batch WorkerBatch) ([]Receipt, error) {
 		tmpDir := filepath.Join(runDir, "batches")
-		if err := os.MkdirAll(tmpDir, 0o755); err != nil {
+		if err := os.MkdirAll(tmpDir, 0o700); err != nil {
 			return nil, err
 		}
 		tag := fmt.Sprintf("%s-%d", batch.WorkerID, time.Now().UnixNano())
@@ -501,19 +557,31 @@ func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
 		if err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(inPath, raw, 0o644); err != nil {
+		if err := os.WriteFile(inPath, raw, 0o600); err != nil {
 			return nil, err
 		}
-		cmd := exec.CommandContext(ctx, "sh", "-c", workerCmd)
+		cmd, err := shellWorkerCommand(ctx, workerCmd)
+		if err != nil {
+			return nil, err
+		}
 		cmd.Env = append(os.Environ(),
 			"LEGION_TRIAGE_BATCH_FILE="+inPath,
 			"LEGION_TRIAGE_RECEIPTS_FILE="+outPath,
 			"LEGION_TRIAGE_RUN_DIR="+runDir,
 			"LEGION_TRIAGE_RECEIPT_CONTRACT="+WorkerContractV2DigestRequired,
 		)
-		out, err := cmd.Output()
-		if err != nil {
-			return nil, err
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		out, runErr := cmd.Output()
+		if ctx.Err() != nil {
+			runErr = ctx.Err()
+		} else if runErr != nil {
+			var exit *exec.ExitError
+			if errors.As(runErr, &exit) && exit.ExitCode() == workerQuotaExit {
+				runErr = ErrWorkerQuota
+			} else {
+				runErr = fmt.Errorf("worker: %w: %s", runErr, tail(stderr.String()))
+			}
 		}
 		recBytes, rerr := os.ReadFile(outPath)
 		if rerr != nil {
@@ -521,8 +589,11 @@ func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
 		}
 		var recs []Receipt
 		if err := json.Unmarshal(recBytes, &recs); err != nil {
+			if runErr != nil {
+				return nil, runErr
+			}
 			return nil, err
 		}
-		return recs, nil
+		return recs, runErr
 	}
 }

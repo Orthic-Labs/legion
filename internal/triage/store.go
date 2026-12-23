@@ -151,6 +151,11 @@ CREATE TABLE IF NOT EXISTS apply_intents (
 	updated_at_ms INTEGER NOT NULL,
 	PRIMARY KEY (repo, issue_number)
 );
+CREATE TABLE IF NOT EXISTS quota_pause (
+	id INTEGER PRIMARY KEY,
+	resume_at_ms INTEGER NOT NULL,
+	pause_ms INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS quality_reviews (
 	repo TEXT NOT NULL,
 	issue_number INTEGER NOT NULL,
@@ -1622,4 +1627,31 @@ func (s *Store) qualitySummary(ctx context.Context) (QualitySummary, error) {
 		q.AgreementRate = float64(q.Agreed) / float64(q.Sampled)
 	}
 	return q, nil
+}
+
+// ExtendLeases pushes out the expiry of rows a live worker still holds.
+func (s *Store) ExtendLeases(ctx context.Context, items []AssignedItem, ttl time.Duration, nowMs int64) error {
+	for _, it := range items {
+		if _, err := s.db.ExecContext(ctx,
+			`UPDATE items SET lease_expires_at = ? WHERE repo = ? AND issue_number = ? AND attempt_id = ? AND state = 'leased'`,
+			nowMs+ttl.Milliseconds(), it.Repo, it.IssueNumber, it.AttemptID,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ReleaseLeases returns rows a worker never attempted (quota) without spending a retry.
+func (s *Store) ReleaseLeases(ctx context.Context, items []AssignedItem, nowMs int64) error {
+	for _, it := range items {
+		if _, err := s.db.ExecContext(ctx,
+			`UPDATE items SET state = 'ready', attempts = attempts - 1, lease_expires_at = 0, worker_id = '', updated_at = ?
+			 WHERE repo = ? AND issue_number = ? AND attempt_id = ? AND state = 'leased'`,
+			nowMs, it.Repo, it.IssueNumber, it.AttemptID,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
 }

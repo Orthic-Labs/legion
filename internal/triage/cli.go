@@ -19,9 +19,11 @@ Subcommands:
   submit     --run DIR --receipts FILE [--leased FILE]
   search     --run DIR --query TEXT [--limit N]
   validate   --run DIR [--live]
-  supervise  --run DIR --repo OWNER/NAME [--worker-cmd CMD | --fake-provider FILE] [--batch N] [--concurrency N] [--max-restarts N]
-  coordinate --run DIR --repo OWNER/NAME [--worker-cmd CMD | --fake-provider FILE] [--batch N] [--concurrency N]
+  supervise  --run DIR --repo OWNER/NAME [--worker-cmd CMD | --fake-provider FILE] [--batch N] [--concurrency N] [--max-restarts N] [--worker-timeout D]
+  coordinate --run DIR --repo OWNER/NAME [--worker-cmd CMD | --fake-provider FILE] [--batch N] [--concurrency N] [--worker-timeout D]
   apply      --run DIR [--close-implemented] [--close-duplicates] [--post-comments] [--max-closes N] [--write-plan FILE] [--approved-plan FILE --confirm]
+  worker     [--import FILE,...] [--import-only] [--model NAME] [--model-timeout D] [--chunk N] [--repo-dir DIR] [--claude-bin PATH]
+             (model worker; shell-backed supervise/coordinate supported on macOS/Linux only)
   quality    --run DIR --reviews FILE
   reconcile  --run DIR
 
@@ -41,6 +43,8 @@ func RunCLI(args []string, out, errOut io.Writer) int {
 	ctx := context.Background()
 
 	switch sub {
+	case "worker":
+		return runWorkerCLI(ctx, args[1:], errOut)
 	case "freeze":
 		fs := flag.NewFlagSet("triage freeze", flag.ContinueOnError)
 		fs.SetOutput(errOut)
@@ -313,23 +317,27 @@ func runSuperviseCLI(ctx context.Context, args []string, out, errOut io.Writer) 
 	coordTTL := fs.Duration("coord-ttl", 1*time.Minute, "coordinator lease TTL")
 	stepDelay := fs.Duration("step-delay", 0, "optional delay per batch in fake mode")
 	maxRestarts := fs.Int("max-restarts", 8, "maximum child restarts")
-	if err := fs.Parse(args); err != nil || *runDir == "" {
+	quotaBackoff := fs.Duration("quota-backoff", time.Minute, "first pause after a worker hits quota; doubles to 30m")
+	workerTimeout := fs.Duration("worker-timeout", defaultWorkerTimeout, "maximum time for a leased worker batch")
+	if err := fs.Parse(args); err != nil || (*runDir == "" || *workerTimeout <= 0) {
 		fmt.Fprint(errOut, cliUsage)
 		return 2
 	}
 	rep, err := RunProcessSupervisor(ctx, ProcessSupervisorConfig{
-		RunDir:       *runDir,
-		Repo:         *repo,
-		Filter:       *filter,
-		RunID:        *runID,
-		FakeProvider: *fakeProv,
-		WorkerCmd:    *workerCmd,
-		BatchSize:    *batchSize,
-		Concurrency:  *concurrency,
-		LeaseTTL:     *leaseTTL,
-		CoordTTL:     *coordTTL,
-		StepDelay:    *stepDelay,
-		MaxRestarts:  *maxRestarts,
+		RunDir:        *runDir,
+		Repo:          *repo,
+		Filter:        *filter,
+		RunID:         *runID,
+		FakeProvider:  *fakeProv,
+		WorkerCmd:     *workerCmd,
+		QuotaBackoff:  *quotaBackoff,
+		WorkerTimeout: *workerTimeout,
+		BatchSize:     *batchSize,
+		Concurrency:   *concurrency,
+		LeaseTTL:      *leaseTTL,
+		CoordTTL:      *coordTTL,
+		StepDelay:     *stepDelay,
+		MaxRestarts:   *maxRestarts,
 	})
 	if err != nil {
 		fmt.Fprintln(errOut, err)
@@ -353,23 +361,27 @@ func runCoordinateCLI(ctx context.Context, args []string, out, errOut io.Writer)
 	leaseTTL := fs.Duration("lease-ttl", 2*time.Minute, "worker lease TTL")
 	coordTTL := fs.Duration("coord-ttl", 1*time.Minute, "coordinator lease TTL")
 	stepDelay := fs.Duration("step-delay", 0, "optional delay per batch in fake mode")
-	if err := fs.Parse(args); err != nil || *runDir == "" {
+	quotaBackoff := fs.Duration("quota-backoff", time.Minute, "first pause after a worker hits quota; doubles to 30m")
+	workerTimeout := fs.Duration("worker-timeout", defaultWorkerTimeout, "maximum time for a leased worker batch")
+	if err := fs.Parse(args); err != nil || (*runDir == "" || *workerTimeout <= 0) {
 		fmt.Fprint(errOut, cliUsage)
 		return 2
 	}
 	rep, err := RunCoordinatorProcess(ctx, CoordinatorProcessConfig{
-		RunDir:       *runDir,
-		Repo:         *repo,
-		Filter:       *filter,
-		RunID:        *runID,
-		CoordID:      *coordID,
-		FakeProvider: *fakeProv,
-		WorkerCmd:    *workerCmd,
-		BatchSize:    *batchSize,
-		Concurrency:  *concurrency,
-		LeaseTTL:     *leaseTTL,
-		CoordTTL:     *coordTTL,
-		StepDelay:    *stepDelay,
+		RunDir:        *runDir,
+		Repo:          *repo,
+		Filter:        *filter,
+		RunID:         *runID,
+		CoordID:       *coordID,
+		FakeProvider:  *fakeProv,
+		WorkerCmd:     *workerCmd,
+		QuotaBackoff:  *quotaBackoff,
+		WorkerTimeout: *workerTimeout,
+		BatchSize:     *batchSize,
+		Concurrency:   *concurrency,
+		LeaseTTL:      *leaseTTL,
+		CoordTTL:      *coordTTL,
+		StepDelay:     *stepDelay,
 	})
 	if err != nil {
 		fmt.Fprintln(errOut, err)
