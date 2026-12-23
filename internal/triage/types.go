@@ -53,10 +53,11 @@ type Page struct {
 }
 
 type LiveIssueState struct {
-	Repo   string `json:"repo"`
-	Number int    `json:"number"`
-	State  string `json:"state"` // "OPEN" or "CLOSED"
-	Title  string `json:"title,omitempty"`
+	Repo          string   `json:"repo"`
+	Number        int      `json:"number"`
+	State         string   `json:"state"` // "OPEN" or "CLOSED"
+	Title         string   `json:"title,omitempty"`
+	CommentBodies []string `json:"commentBodies,omitempty"`
 }
 
 type LivePRState struct {

@@ -15,6 +15,7 @@ type fakeProvider struct {
 	repo               string
 	issues             []IssueSummary
 	states             map[int]string
+	comments           map[int][]string
 	prs                map[int]LivePRState
 	dropCloseAck       map[int]bool
 	failReadbackAfter  map[int]bool
@@ -25,8 +26,9 @@ type fakeProvider struct {
 
 func newFake60Provider() *fakeProvider {
 	fp := &fakeProvider{
-		repo:   "Orthic-Labs/fake",
-		states: map[int]string{},
+		repo:     "Orthic-Labs/fake",
+		states:   map[int]string{},
+		comments: map[int][]string{},
 		prs: map[int]LivePRState{
 			900: {Repo: "Orthic-Labs/fake", Number: 900, State: "MERGED", Merged: true, HeadSHA: "abc1234", ChecksGreen: true},
 			901: {Repo: "Orthic-Labs/fake", Number: 901, State: "OPEN", Merged: false, HeadSHA: "new-sha-901", ChecksGreen: true},
@@ -90,7 +92,7 @@ func (f *fakeProvider) GetIssueState(_ context.Context, repo string, number int)
 	if !ok {
 		return LiveIssueState{}, fmt.Errorf("unknown issue %d", number)
 	}
-	return LiveIssueState{Repo: repo, Number: number, State: st}, nil
+	return LiveIssueState{Repo: repo, Number: number, State: st, CommentBodies: append([]string(nil), f.comments[number]...)}, nil
 }
 
 func (f *fakeProvider) GetPRState(_ context.Context, _ string, number int) (LivePRState, error) {
@@ -103,7 +105,7 @@ func (f *fakeProvider) GetPRState(_ context.Context, _ string, number int) (Live
 	return pr, nil
 }
 
-func (f *fakeProvider) CloseIssue(_ context.Context, _ string, number int, _, _ string) error {
+func (f *fakeProvider) CloseIssue(_ context.Context, _ string, number int, _, comment string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.states[number] = "CLOSED"
@@ -112,6 +114,9 @@ func (f *fakeProvider) CloseIssue(_ context.Context, _ string, number int, _, _ 
 	if f.dropCloseAck[number] {
 		delete(f.dropCloseAck, number)
 		return errors.New("simulated HTTP close ack dropped after server commit")
+	}
+	if comment != "" {
+		f.comments[number] = append(f.comments[number], comment)
 	}
 	return nil
 }

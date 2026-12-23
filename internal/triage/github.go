@@ -212,19 +212,34 @@ func (g *GitHubProvider) fetchFixedBatch(ctx context.Context, repo string, numbe
 }
 
 func (g *GitHubProvider) GetIssueState(ctx context.Context, repo string, number int) (LiveIssueState, error) {
-	raw, err := runGH(ctx, "api", fmt.Sprintf("repos/%s/issues/%d", repo, number))
+	raw, err := runGH(ctx, "issue", "view", strconv.Itoa(number), "--repo", repo, "--json", "number,state,title,comments")
 	if err != nil {
 		return LiveIssueState{}, err
 	}
 	var doc struct {
-		Number int    `json:"number"`
-		State  string `json:"state"`
-		Title  string `json:"title"`
+		Number   int    `json:"number"`
+		State    string `json:"state"`
+		Title    string `json:"title"`
+		Comments []struct {
+			Body string `json:"body"`
+		} `json:"comments"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		return LiveIssueState{}, err
 	}
-	return LiveIssueState{Repo: repo, Number: doc.Number, State: strings.ToUpper(doc.State), Title: doc.Title}, nil
+	bodies := make([]string, 0, len(doc.Comments))
+	for _, c := range doc.Comments {
+		if c.Body != "" {
+			bodies = append(bodies, c.Body)
+		}
+	}
+	return LiveIssueState{
+		Repo:          repo,
+		Number:        doc.Number,
+		State:         strings.ToUpper(doc.State),
+		Title:         doc.Title,
+		CommentBodies: bodies,
+	}, nil
 }
 
 func (g *GitHubProvider) GetPRState(ctx context.Context, repo string, number int) (LivePRState, error) {
@@ -261,12 +276,15 @@ func (g *GitHubProvider) CloseIssue(ctx context.Context, repo string, number int
 	if !g.AllowMutations {
 		return errors.New("triage: GitHub mutations are disabled (read-only mode)")
 	}
-	if strings.TrimSpace(comment) != "" {
-		if _, err := runGH(ctx, "issue", "comment", strconv.Itoa(number), "--repo", repo, "--body", comment); err != nil {
-			return err
-		}
+	ghReason := strings.TrimSpace(reason)
+	if ghReason == "not_planned" {
+		ghReason = "not planned"
 	}
-	_, err := runGH(ctx, "issue", "close", strconv.Itoa(number), "--repo", repo, "--reason", reason)
+	args := []string{"issue", "close", strconv.Itoa(number), "--repo", repo, "--reason", ghReason}
+	if strings.TrimSpace(comment) != "" {
+		args = append(args, "--comment", comment)
+	}
+	_, err := runGH(ctx, args...)
 	return err
 }
 

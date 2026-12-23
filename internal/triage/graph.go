@@ -58,6 +58,14 @@ func (s *Store) quarantineItem(ctx context.Context, repo string, num int, reason
 }
 
 func (s *Store) ValidateGraph(ctx context.Context, provider Provider, nowMs int64) (ValidatedPlan, error) {
+	return s.evaluateGraph(ctx, provider, nowMs, true)
+}
+
+func (s *Store) PreviewGraph(ctx context.Context, provider Provider, nowMs int64) (ValidatedPlan, error) {
+	return s.evaluateGraph(ctx, provider, nowMs, false)
+}
+
+func (s *Store) evaluateGraph(ctx context.Context, provider Provider, nowMs int64, persist bool) (ValidatedPlan, error) {
 	if nowMs <= 0 {
 		nowMs = time.Now().UnixMilli()
 	}
@@ -185,8 +193,8 @@ func (s *Store) ValidateGraph(ctx context.Context, provider Provider, nowMs int6
 				}
 			} else if provider != nil {
 				live, err := provider.GetIssueState(ctx, tk.repo, tk.num)
-				if err != nil || (live.State != "OPEN" && live.State != "CLOSED") {
-					quarantined[fk] = fmt.Sprintf("canonical target %s could not be verified on provider", tk.String())
+				if err != nil || live.State != "OPEN" {
+					quarantined[fk] = fmt.Sprintf("canonical target %s is not open on provider", tk.String())
 					changed = true
 					continue
 				}
@@ -230,8 +238,10 @@ func (s *Store) ValidateGraph(ctx context.Context, provider Provider, nowMs int6
 	blockedOut := map[string]string{}
 	for k, reason := range quarantined {
 		blockedOut[k.String()] = reason
-		if err := s.quarantineItem(ctx, k.repo, k.num, reason, nowMs); err != nil {
-			return ValidatedPlan{}, err
+		if persist {
+			if err := s.quarantineItem(ctx, k.repo, k.num, reason, nowMs); err != nil {
+				return ValidatedPlan{}, err
+			}
 		}
 	}
 
@@ -241,7 +251,15 @@ func (s *Store) ValidateGraph(ctx context.Context, provider Provider, nowMs int6
 	}
 	refMap := map[nodeKey]ItemRow{}
 	for _, r := range refreshed {
-		refMap[nodeKey{r.Repo, r.IssueNumber}] = r
+		k := nodeKey{r.Repo, r.IssueNumber}
+		if reason, bad := quarantined[k]; bad && !persist {
+			r.State = StateBlocked
+			r.Disposition = DispBlocked
+			r.RequiredEffect = EffectNone
+			r.VerifiedResult = VerifyBlocked
+			r.Blocker = reason
+		}
+		refMap[k] = r
 	}
 
 	// Order canonical targets before duplicates that point to them so canonical survival is checked/applied first.

@@ -276,13 +276,15 @@ type applyDryRunAction struct {
 }
 
 type applyDryRunReport struct {
-	Mode            string              `json:"mode"`
-	MaxCloses       int                 `json:"maxCloses"`
-	PlannedCount    int                 `json:"plannedCount"`
-	CapExceeded     bool                `json:"capExceeded"`
-	PlannedCloses   []applyDryRunAction `json:"plannedCloses"`
-	Blocked         map[string]string   `json:"blocked,omitempty"`
-	MutationsIssued int                 `json:"mutationsIssued"`
+	Mode             string              `json:"mode"`
+	MaxCloses        int                 `json:"maxCloses"`
+	PlannedCount     int                 `json:"plannedCount"`
+	CapExceeded      bool                `json:"capExceeded"`
+	PlannedCloses    []applyDryRunAction `json:"plannedCloses"`
+	AlreadySatisfied []applyDryRunAction `json:"alreadySatisfied,omitempty"`
+	InFlightRecovery []applyDryRunAction `json:"inFlightRecovery,omitempty"`
+	Blocked          map[string]string   `json:"blocked,omitempty"`
+	MutationsIssued  int                 `json:"mutationsIssued"`
 }
 
 func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, out, errOut io.Writer) int {
@@ -312,38 +314,52 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 	if readProv == nil {
 		readProv = &GitHubProvider{AllowMutations: false}
 	}
-	plan, err := st.ValidateGraph(ctx, readProv, 0)
+	// Dry-run and pre-cap planning use PreviewGraph so local manifest.db is never mutated before --confirm.
+	plan, err := st.PreviewGraph(ctx, readProv, 0)
 	if err != nil {
 		fmt.Fprintln(errOut, err)
 		return 1
 	}
 
 	var planned []applyDryRunAction
+	var alreadyClosed []applyDryRunAction
+	var inFlight []applyDryRunAction
 	for _, row := range plan.OrderedApply {
 		if row.VerifiedResult == VerifyChangedByRun || row.VerifiedResult == VerifyAlreadySatisfied || row.VerifiedResult == VerifyBlocked || row.VerifiedResult == VerifyUnknown {
 			continue
 		}
 		if (row.Disposition == DispImplemented && *closeImpl) || (row.Disposition == DispSupersededBy && *closeDups) {
-			planned = append(planned, applyDryRunAction{
+			action := applyDryRunAction{
 				Repo:           row.Repo,
 				IssueNumber:    row.IssueNumber,
 				Disposition:    row.Disposition,
 				RequiredEffect: row.RequiredEffect,
 				ProposedTarget: row.ProposedTarget,
 				EvidenceURL:    row.EvidenceURL,
-			})
+			}
+			if priorIntent, hasIntent, ierr := st.getApplyIntent(ctx, row.Repo, row.IssueNumber); ierr == nil && hasIntent && priorIntent.Status == "in_flight" {
+				inFlight = append(inFlight, action)
+				continue
+			}
+			if live, lerr := readProv.GetIssueState(ctx, row.Repo, row.IssueNumber); lerr == nil && live.State == "CLOSED" {
+				alreadyClosed = append(alreadyClosed, action)
+				continue
+			}
+			planned = append(planned, action)
 		}
 	}
 	capExceeded := len(planned) > *maxCloses
 	if !*confirm {
 		return writeIndented(out, applyDryRunReport{
-			Mode:            "dry_run",
-			MaxCloses:       *maxCloses,
-			PlannedCount:    len(planned),
-			CapExceeded:     capExceeded,
-			PlannedCloses:   planned,
-			Blocked:         plan.Blocked,
-			MutationsIssued: 0,
+			Mode:             "dry_run",
+			MaxCloses:        *maxCloses,
+			PlannedCount:     len(planned),
+			CapExceeded:      capExceeded,
+			PlannedCloses:    planned,
+			AlreadySatisfied: alreadyClosed,
+			InFlightRecovery: inFlight,
+			Blocked:          plan.Blocked,
+			MutationsIssued:  0,
 		})
 	}
 	if capExceeded {

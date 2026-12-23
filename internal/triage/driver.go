@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -224,6 +225,7 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 	for _, it := range allItems {
 		byKey[nodeKey{it.Repo, it.IssueNumber}] = it
 	}
+	runID := store.runID(ctx)
 
 	haltedTargets := map[nodeKey]string{}
 	mutationsThisCall := 0
@@ -250,7 +252,9 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 					continue
 				}
 				// Verify canonical target still survives on live GitHub before closing duplicate.
-				if canon, inManifest := byKey[tk]; inManifest && canon.Disposition == DispKeepOpen {
+				canon, inManifest := byKey[tk]
+				mustSurviveOpen := !inManifest || canon.Disposition != DispImplemented
+				if mustSurviveOpen {
 					liveCanon, err := provider.GetIssueState(ctx, tk.repo, tk.num)
 					if err != nil || liveCanon.State != "OPEN" {
 						reason := fmt.Sprintf("canonical issue %s failed live survival check before duplicate close", tk.String())
@@ -270,12 +274,13 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			if !authorized {
 				continue
 			}
+			runMarker := closeRunMarker(runID, row.IssueNumber)
 			if priorIntent, hasIntent, ierr := store.getApplyIntent(ctx, row.Repo, row.IssueNumber); ierr == nil && hasIntent && priorIntent.Status == "in_flight" {
 				liveAfter, readErr := provider.GetIssueState(ctx, row.Repo, row.IssueNumber)
 				if readErr == nil && liveAfter.State == "CLOSED" {
-					verdict := VerifyChangedByRun
-					if priorIntent.BeforeState == "CLOSED" {
-						verdict = VerifyAlreadySatisfied
+					verdict := VerifyAlreadySatisfied
+					if priorIntent.BeforeState != "CLOSED" && hasRunMarker(liveAfter.CommentBodies, runMarker) {
+						verdict = VerifyChangedByRun
 					}
 					_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "resolved", nowFn())
 					_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, verdict, "", nowFn())
@@ -300,12 +305,12 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			}
 
 			closeReason := "completed"
-			comment := "Verified implemented: " + row.EvidenceURL
+			comment := "Verified implemented: " + row.EvidenceURL + "\n\n" + runMarker
 			if row.Disposition == DispSupersededBy {
 				closeReason = "not_planned"
-				comment = fmt.Sprintf("Superseded by %s (%s)", row.ProposedTarget, row.EvidenceURL)
+				comment = fmt.Sprintf("Superseded by %s (%s)\n\n%s", row.ProposedTarget, row.EvidenceURL, runMarker)
 			} else if row.Disposition == DispCodedQualificationPending {
-				comment = "Administrative close (coded, qualification pending): " + row.EvidenceURL
+				comment = "Administrative close (coded, qualification pending): " + row.EvidenceURL + "\n\n" + runMarker
 			}
 
 			if opts.MaxMutations > 0 && mutationsThisCall >= opts.MaxMutations {
@@ -331,8 +336,12 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			liveAfter, readErr := provider.GetIssueState(ctx, row.Repo, row.IssueNumber)
 			if writeErr != nil {
 				if readErr == nil && liveAfter.State == "CLOSED" {
+					verdict := VerifyAlreadySatisfied
+					if hasRunMarker(liveAfter.CommentBodies, runMarker) {
+						verdict = VerifyChangedByRun
+					}
 					_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "resolved", nowFn())
-					_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyAlreadySatisfied, "", nowFn())
+					_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, verdict, "", nowFn())
 					continue
 				}
 				reason := fmt.Sprintf("close ack failed (%v) and live readback unresolved", writeErr)
@@ -373,6 +382,10 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 				_ = store.quarantineItem(ctx, row.Repo, row.IssueNumber, "PR head SHA drifted or checks not green", nowFn())
 				continue
 			}
+			if opts.MaxMutations > 0 && mutationsThisCall >= opts.MaxMutations {
+				return ReconcileReport{}, fmt.Errorf("triage apply: max mutations cap (%d) reached before PR %s#%d", opts.MaxMutations, prRepo, prNum)
+			}
+			mutationsThisCall++
 			_ = store.incMutationsIssued(ctx)
 			merr := provider.MergePR(ctx, prRepo, prNum, row.PRHeadSHA)
 			prAfter, rerr := provider.GetPRState(ctx, prRepo, prNum)
@@ -407,4 +420,29 @@ func (s *Store) setVerifiedResult(ctx context.Context, repo string, num int, ver
 func (s *Store) incMutationsIssued(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE run_meta SET mutations_issued = mutations_issued + 1 WHERE id = 1`)
 	return err
+}
+
+func (s *Store) runID(ctx context.Context) string {
+	var id string
+	_ = s.db.QueryRowContext(ctx, `SELECT run_id FROM run_meta WHERE id = 1`).Scan(&id)
+	return id
+}
+
+func closeRunMarker(runID string, issueNumber int) string {
+	if strings.TrimSpace(runID) == "" {
+		runID = "triage"
+	}
+	return fmt.Sprintf("[legion-triage:%s#%d]", runID, issueNumber)
+}
+
+func hasRunMarker(comments []string, marker string) bool {
+	if marker == "" {
+		return false
+	}
+	for _, body := range comments {
+		if strings.Contains(body, marker) {
+			return true
+		}
+	}
+	return false
 }
