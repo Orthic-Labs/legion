@@ -27,12 +27,18 @@ const (
 	EffectCloseAdmin     = "close_admin"
 	EffectMergePR        = "merge_pr"
 
-	VerifyPending          = "pending"
-	VerifyChangedByRun     = "verified_changed_by_run"
-	VerifyAlreadySatisfied = "already_satisfied"
-	VerifyKeepOpen         = "keep_open"
-	VerifyBlocked          = "blocked"
-	VerifyUnknown          = "unknown"
+	VerifyPending                  = "pending"
+	VerifyChangedByRun             = "verified_changed_by_run"
+	VerifyAlreadySatisfied         = "already_satisfied"
+	VerifyClosedAttributionUnknown = "closed_attribution_unknown"
+	VerifyKeepOpen                 = "keep_open"
+	VerifyBlocked                  = "blocked"
+	VerifyUnknown                  = "unknown"
+
+	CommentOutcomeNone      = "none"
+	CommentOutcomePosted    = "posted"
+	CommentOutcomeFailed    = "failed"
+	CommentOutcomeAmbiguous = "ambiguous"
 )
 
 type IssueSummary struct {
@@ -53,10 +59,19 @@ type Page struct {
 }
 
 type LiveIssueState struct {
-	Repo   string `json:"repo"`
-	Number int    `json:"number"`
-	State  string `json:"state"` // "OPEN" or "CLOSED"
-	Title  string `json:"title,omitempty"`
+	Repo            string   `json:"repo"`
+	Number          int      `json:"number"`
+	State           string   `json:"state"` // "OPEN" or "CLOSED"
+	Title           string   `json:"title,omitempty"`
+	Body            string   `json:"body,omitempty"`
+	CommentBodies   []string `json:"commentBodies,omitempty"`
+	CloseReceiptIDs []string `json:"closeReceiptIds,omitempty"`
+}
+
+type CloseResult struct {
+	CloseConfirmed bool   `json:"closeConfirmed"`
+	CloseReceiptID string `json:"closeReceiptId,omitempty"`
+	CommentOutcome string `json:"commentOutcome"`
 }
 
 type LivePRState struct {
@@ -72,7 +87,7 @@ type Provider interface {
 	ListIssuesPage(ctx context.Context, repo, filter, cursor string) (Page, error)
 	GetIssueState(ctx context.Context, repo string, number int) (LiveIssueState, error)
 	GetPRState(ctx context.Context, repo string, number int) (LivePRState, error)
-	CloseIssue(ctx context.Context, repo string, number int, reason, comment string) error
+	CloseIssue(ctx context.Context, repo string, number int, reason, comment string) (CloseResult, error)
 	MergePR(ctx context.Context, repo string, number int, expectedHeadSHA string) error
 }
 
@@ -196,11 +211,13 @@ type QualitySummary struct {
 }
 
 type EffectsSummary struct {
-	MutationsIssued      int `json:"mutationsIssued"`
-	DuplicateMutations   int `json:"duplicateMutations"`
-	VerifiedChangedByRun int `json:"verifiedChangedByRun"`
-	AlreadySatisfied     int `json:"alreadySatisfied"`
-	Unknown              int `json:"unknown"`
+	MutationsIssued          int `json:"mutationsIssued"`
+	CommentsPosted           int `json:"commentsPosted"`
+	DuplicateMutations       int `json:"duplicateMutations"`
+	VerifiedChangedByRun     int `json:"verifiedChangedByRun"`
+	AlreadySatisfied         int `json:"alreadySatisfied"`
+	ClosedAttributionUnknown int `json:"closedAttributionUnknown"`
+	Unknown                  int `json:"unknown"`
 }
 
 type ReconcileReport struct {
@@ -220,13 +237,36 @@ type ReconcileReport struct {
 	Telemetry         Telemetry       `json:"telemetry"`
 }
 
+type ApprovedTarget struct {
+	Repo               string `json:"repo"`
+	IssueNumber        int    `json:"issueNumber"`
+	Disposition        string `json:"disposition"`
+	RequiredEffect     string `json:"requiredEffect"`
+	ProposedTarget     string `json:"proposedTarget,omitempty"`
+	EvidenceURL        string `json:"evidenceUrl,omitempty"`
+	IssueContentDigest string `json:"issueContentDigest"`
+}
+
+type ApprovedPlan struct {
+	RunID        string           `json:"runId"`
+	Repo         string           `json:"repo"`
+	PostComments bool             `json:"postComments,omitempty"`
+	PlanDigest   string           `json:"planDigest"`
+	Targets      []ApprovedTarget `json:"targets"`
+}
+
 type ApplyOptions struct {
 	AuthorizeCloseImplemented bool
 	AuthorizeCloseDuplicates  bool
 	AuthorizeAdminCloseCoded  bool
+	AuthorizePostComments     bool
 	AuthorizeMergePRs         bool
+	MaxMutations              int
+	ApprovedPlan              *ApprovedPlan
 	CoordinatorID             string
 	CoordinatorTTL            time.Duration
+	AfterIntentBeforeEffect   func(repo string, issueNumber int) error
 	AfterEffectBeforeReceipt  func(repo string, issueNumber int) error
+	BeforeOutcomeCommit       func(repo string, issueNumber int) error
 	NowMs                     func() int64
 }

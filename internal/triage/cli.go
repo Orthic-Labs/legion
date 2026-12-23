@@ -19,6 +19,9 @@ Subcommands:
   submit     --run DIR --receipts FILE [--leased FILE]
   search     --run DIR --query TEXT [--limit N]
   validate   --run DIR [--live]
+  supervise  --run DIR --repo OWNER/NAME [--worker-cmd CMD | --fake-provider FILE] [--batch N] [--concurrency N] [--max-restarts N]
+  coordinate --run DIR --repo OWNER/NAME [--worker-cmd CMD | --fake-provider FILE] [--batch N] [--concurrency N]
+  apply      --run DIR [--close-implemented] [--close-duplicates] [--post-comments] [--max-closes N] [--write-plan FILE] [--approved-plan FILE --confirm]
   quality    --run DIR --reviews FILE
   reconcile  --run DIR
 `
@@ -194,6 +197,15 @@ func RunCLI(args []string, out, errOut io.Writer) int {
 		}
 		return writeIndented(out, plan)
 
+	case "supervise":
+		return runSuperviseCLI(ctx, args[1:], out, errOut)
+
+	case "coordinate":
+		return runCoordinateCLI(ctx, args[1:], out, errOut)
+
+	case "apply":
+		return runApplyCLI(ctx, args[1:], nil, out, errOut)
+
 	case "quality":
 		fs := flag.NewFlagSet("triage quality", flag.ContinueOnError)
 		fs.SetOutput(errOut)
@@ -260,4 +272,269 @@ func writeIndented(w io.Writer, v any) int {
 		return 1
 	}
 	return 0
+}
+
+type applyDryRunReport struct {
+	Mode             string            `json:"mode"`
+	RunID            string            `json:"runId"`
+	Repo             string            `json:"repo"`
+	PostComments     bool              `json:"postComments,omitempty"`
+	PlanDigest       string            `json:"planDigest"`
+	PlanFile         string            `json:"planFile,omitempty"`
+	MaxCloses        int               `json:"maxCloses"`
+	PlannedCount     int               `json:"plannedCount"`
+	CapExceeded      bool              `json:"capExceeded"`
+	PlannedCloses    []ApprovedTarget  `json:"plannedCloses"`
+	AlreadySatisfied []ApprovedTarget  `json:"alreadySatisfied,omitempty"`
+	InFlightRecovery []ApprovedTarget  `json:"inFlightRecovery,omitempty"`
+	Blocked          map[string]string `json:"blocked,omitempty"`
+	MutationsIssued  int               `json:"mutationsIssued"`
+}
+
+func runSuperviseCLI(ctx context.Context, args []string, out, errOut io.Writer) int {
+	fs := flag.NewFlagSet("triage supervise", flag.ContinueOnError)
+	fs.SetOutput(errOut)
+	runDir := fs.String("run", "", "run directory")
+	repo := fs.String("repo", "", "GitHub owner/repo")
+	filter := fs.String("filter", "state:open", "issue filter")
+	runID := fs.String("run-id", "", "run identifier")
+	fakeProv := fs.String("fake-provider", "", "file-backed fake provider JSON (qualification/testing)")
+	workerCmd := fs.String("worker-cmd", "", "shell command executed per leased batch")
+	batchSize := fs.Int("batch", 10, "batch size")
+	concurrency := fs.Int("concurrency", 2, "worker concurrency")
+	leaseTTL := fs.Duration("lease-ttl", 2*time.Minute, "worker lease TTL")
+	coordTTL := fs.Duration("coord-ttl", 1*time.Minute, "coordinator lease TTL")
+	stepDelay := fs.Duration("step-delay", 0, "optional delay per batch in fake mode")
+	maxRestarts := fs.Int("max-restarts", 8, "maximum child restarts")
+	if err := fs.Parse(args); err != nil || *runDir == "" {
+		fmt.Fprint(errOut, cliUsage)
+		return 2
+	}
+	rep, err := RunProcessSupervisor(ctx, ProcessSupervisorConfig{
+		RunDir:       *runDir,
+		Repo:         *repo,
+		Filter:       *filter,
+		RunID:        *runID,
+		FakeProvider: *fakeProv,
+		WorkerCmd:    *workerCmd,
+		BatchSize:    *batchSize,
+		Concurrency:  *concurrency,
+		LeaseTTL:     *leaseTTL,
+		CoordTTL:     *coordTTL,
+		StepDelay:    *stepDelay,
+		MaxRestarts:  *maxRestarts,
+	})
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	return writeIndented(out, rep)
+}
+
+func runCoordinateCLI(ctx context.Context, args []string, out, errOut io.Writer) int {
+	fs := flag.NewFlagSet("triage coordinate", flag.ContinueOnError)
+	fs.SetOutput(errOut)
+	runDir := fs.String("run", "", "run directory")
+	repo := fs.String("repo", "", "GitHub owner/repo")
+	filter := fs.String("filter", "state:open", "issue filter")
+	runID := fs.String("run-id", "", "run identifier")
+	coordID := fs.String("coord-id", "", "explicit coordinator owner id")
+	fakeProv := fs.String("fake-provider", "", "file-backed fake provider JSON (qualification/testing)")
+	workerCmd := fs.String("worker-cmd", "", "shell command executed per leased batch")
+	batchSize := fs.Int("batch", 10, "batch size")
+	concurrency := fs.Int("concurrency", 2, "worker concurrency")
+	leaseTTL := fs.Duration("lease-ttl", 2*time.Minute, "worker lease TTL")
+	coordTTL := fs.Duration("coord-ttl", 1*time.Minute, "coordinator lease TTL")
+	stepDelay := fs.Duration("step-delay", 0, "optional delay per batch in fake mode")
+	if err := fs.Parse(args); err != nil || *runDir == "" {
+		fmt.Fprint(errOut, cliUsage)
+		return 2
+	}
+	rep, err := RunCoordinatorProcess(ctx, CoordinatorProcessConfig{
+		RunDir:       *runDir,
+		Repo:         *repo,
+		Filter:       *filter,
+		RunID:        *runID,
+		CoordID:      *coordID,
+		FakeProvider: *fakeProv,
+		WorkerCmd:    *workerCmd,
+		BatchSize:    *batchSize,
+		Concurrency:  *concurrency,
+		LeaseTTL:     *leaseTTL,
+		CoordTTL:     *coordTTL,
+		StepDelay:    *stepDelay,
+	})
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	return writeIndented(out, rep)
+}
+
+func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, out, errOut io.Writer) int {
+	fs := flag.NewFlagSet("triage apply", flag.ContinueOnError)
+	fs.SetOutput(errOut)
+	runDir := fs.String("run", "", "run directory")
+	closeImpl := fs.Bool("close-implemented", false, "authorize closing verified implemented issues")
+	closeDups := fs.Bool("close-duplicates", false, "authorize closing verified duplicate/superseded issues")
+	postComments := fs.Bool("post-comments", false, "also post closing comments after close succeeds (default is close-only with no extra comments; counts toward effect cap)")
+	maxCloses := fs.Int("max-closes", 5, "maximum external write effects allowed in this invocation (refuses if exceeded)")
+	writePlan := fs.String("write-plan", "", "dry-run only: write exact ApprovedPlan JSON bound by SHA-256 digest")
+	approvedPlanPath := fs.String("approved-plan", "", "required with --confirm: exact ApprovedPlan JSON file previously reviewed")
+	confirm := fs.Bool("confirm", false, "execute live close mutations (default is read-only dry-run)")
+	if err := fs.Parse(args); err != nil || *runDir == "" || *maxCloses < 1 {
+		fmt.Fprint(errOut, cliUsage)
+		return 2
+	}
+	if !*closeImpl && !*closeDups {
+		fmt.Fprintln(errOut, "legion triage apply: pass --close-implemented and/or --close-duplicates")
+		return 2
+	}
+	st, err := OpenStore(*runDir)
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	defer st.Close()
+	_, meta, err := st.HasFrozenIntake(ctx)
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+
+	readProv := providerOverride
+	if readProv == nil {
+		readProv = &GitHubProvider{AllowMutations: false}
+	}
+	// Dry-run and pre-cap planning use PreviewGraph so local manifest.db is never mutated before --confirm.
+	plan, err := st.PreviewGraph(ctx, readProv, 0)
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+
+	var planned []ApprovedTarget
+	var alreadyClosed []ApprovedTarget
+	var inFlight []ApprovedTarget
+	for _, row := range plan.OrderedApply {
+		if row.VerifiedResult == VerifyChangedByRun || row.VerifiedResult == VerifyAlreadySatisfied || row.VerifiedResult == VerifyClosedAttributionUnknown || row.VerifiedResult == VerifyBlocked || row.VerifiedResult == VerifyUnknown {
+			continue
+		}
+		if (row.Disposition == DispImplemented && *closeImpl) || (row.Disposition == DispSupersededBy && *closeDups) {
+			action := ApprovedTarget{
+				Repo:           row.Repo,
+				IssueNumber:    row.IssueNumber,
+				Disposition:    row.Disposition,
+				RequiredEffect: row.RequiredEffect,
+				ProposedTarget: row.ProposedTarget,
+				EvidenceURL:    row.EvidenceURL,
+			}
+			if priorIntent, hasIntent, ierr := st.getApplyIntent(ctx, row.Repo, row.IssueNumber); ierr == nil && hasIntent && priorIntent.Status == "in_flight" {
+				inFlight = append(inFlight, action)
+				continue
+			}
+			live, lerr := readProv.GetIssueState(ctx, row.Repo, row.IssueNumber)
+			if lerr != nil {
+				fmt.Fprintf(errOut, "legion triage apply: live read failed for %s#%d: %v\n", row.Repo, row.IssueNumber, lerr)
+				return 1
+			}
+			if live.State == "CLOSED" {
+				alreadyClosed = append(alreadyClosed, action)
+				continue
+			}
+			action.IssueContentDigest = ComputeIssueContentDigest(live.Title, live.Body)
+			planned = append(planned, action)
+		}
+	}
+	digest := ComputePlanDigest(meta.RunID, meta.Repo, *postComments, planned)
+	effectsPerClose := 1
+	if *postComments {
+		effectsPerClose = 2
+	}
+	capExceeded := len(planned)*effectsPerClose > *maxCloses
+	if !*confirm {
+		if *writePlan != "" {
+			ap := ApprovedPlan{
+				RunID:        meta.RunID,
+				Repo:         meta.Repo,
+				PostComments: *postComments,
+				PlanDigest:   digest,
+				Targets:      planned,
+			}
+			raw, err := json.MarshalIndent(ap, "", "  ")
+			if err != nil {
+				fmt.Fprintln(errOut, err)
+				return 1
+			}
+			if err := os.WriteFile(*writePlan, append(raw, '\n'), 0o644); err != nil {
+				fmt.Fprintln(errOut, err)
+				return 1
+			}
+		}
+		return writeIndented(out, applyDryRunReport{
+			Mode:             "dry_run",
+			RunID:            meta.RunID,
+			Repo:             meta.Repo,
+			PostComments:     *postComments,
+			PlanDigest:       digest,
+			PlanFile:         *writePlan,
+			MaxCloses:        *maxCloses,
+			PlannedCount:     len(planned),
+			CapExceeded:      capExceeded,
+			PlannedCloses:    planned,
+			AlreadySatisfied: alreadyClosed,
+			InFlightRecovery: inFlight,
+			Blocked:          plan.Blocked,
+			MutationsIssued:  0,
+		})
+	}
+	if capExceeded {
+		fmt.Fprintf(errOut, "legion triage apply: refusing live apply because %d planned external effects (%d closes) exceed --max-closes=%d\n", len(planned)*effectsPerClose, len(planned), *maxCloses)
+		return 2
+	}
+	if strings.TrimSpace(*approvedPlanPath) == "" {
+		fmt.Fprintln(errOut, "legion triage apply: --confirm requires --approved-plan FILE binding exact reviewed IDs and dispositions")
+		return 2
+	}
+	rawPlan, err := os.ReadFile(*approvedPlanPath)
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	var approved ApprovedPlan
+	if err := json.Unmarshal(rawPlan, &approved); err != nil {
+		fmt.Fprintf(errOut, "legion triage apply: invalid --approved-plan JSON: %v\n", err)
+		return 2
+	}
+	var plannedToCheck []ApprovedTarget
+	if len(planned) > 0 {
+		plannedToCheck = planned
+	}
+	if approved.PostComments != *postComments {
+		fmt.Fprintf(errOut, "legion triage apply: approved plan postComments=%v does not match --post-comments=%v\n", approved.PostComments, *postComments)
+		return 2
+	}
+	if err := ValidateApprovedPlan(approved, meta.RunID, meta.Repo, *postComments, plannedToCheck); err != nil {
+		fmt.Fprintln(errOut, err)
+		return 2
+	}
+
+	writeProv := providerOverride
+	if writeProv == nil {
+		writeProv = &GitHubProvider{AllowMutations: true}
+	}
+	rep, err := ApplyAuthorized(ctx, st, writeProv, ApplyOptions{
+		AuthorizeCloseImplemented: *closeImpl,
+		AuthorizeCloseDuplicates:  *closeDups,
+		AuthorizeAdminCloseCoded:  false,
+		AuthorizePostComments:     *postComments,
+		AuthorizeMergePRs:         false,
+		MaxMutations:              *maxCloses,
+		ApprovedPlan:              &approved,
+	})
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	return writeIndented(out, rep)
 }

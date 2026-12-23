@@ -10,11 +10,27 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 type GitHubProvider struct {
 	AllowMutations bool
-	FixedNumbers   []int
+	// DedicatedWriter is false by default (shared human/agent identity such as bogusyogi),
+	// so CloseIssue leaves CloseReceiptID empty and outcomes record closed_attribution_unknown
+	// without timestamp heuristics. Set true only for an exclusively dedicated writer account.
+	DedicatedWriter bool
+	FixedNumbers    []int
+	ViewerLogin     string
+	mu              sync.Mutex
+	cachedViewer    string
+	runGHFn         func(ctx context.Context, args ...string) ([]byte, error)
+}
+
+func (g *GitHubProvider) execGH(ctx context.Context, args ...string) ([]byte, error) {
+	if g.runGHFn != nil {
+		return g.runGHFn(ctx, args...)
+	}
+	return runGH(ctx, args...)
 }
 
 func (g *GitHubProvider) ListIssuesPage(ctx context.Context, repo, filter, cursor string) (Page, error) {
@@ -84,7 +100,7 @@ func (g *GitHubProvider) ListIssuesPage(ctx context.Context, repo, filter, curso
 	if cursor != "" {
 		args = append(args, "-f", "after="+cursor)
 	}
-	raw, err := runGH(ctx, args...)
+	raw, err := g.execGH(ctx, args...)
 	if err != nil {
 		return Page{}, err
 	}
@@ -189,7 +205,7 @@ func (g *GitHubProvider) fetchFixedBatch(ctx context.Context, repo string, numbe
     }`, i, num)
 	}
 	query := fmt.Sprintf(`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { %s } }`, fields.String())
-	raw, err := runGH(ctx, "api", "graphql", "-f", "query="+query, "-f", "owner="+owner, "-f", "name="+name)
+	raw, err := g.execGH(ctx, "api", "graphql", "-f", "query="+query, "-f", "owner="+owner, "-f", "name="+name)
 	if err != nil {
 		return nil, err
 	}
@@ -211,24 +227,132 @@ func (g *GitHubProvider) fetchFixedBatch(ctx context.Context, repo string, numbe
 	return out, nil
 }
 
+type ghCloseEvent struct {
+	ID          string
+	ActorLogin  string
+	CommitID    string
+	StateReason string
+}
+
+func (g *GitHubProvider) fetchCloseEvents(ctx context.Context, repo string, number int) ([]ghCloseEvent, error) {
+	raw, err := g.execGH(ctx, "api", "--paginate", "--slurp", fmt.Sprintf("repos/%s/issues/%d/events?per_page=100", repo, number))
+	if err != nil {
+		return nil, err
+	}
+	type rawEvent struct {
+		ID          int64  `json:"id"`
+		NodeID      string `json:"node_id"`
+		Event       string `json:"event"`
+		CommitID    string `json:"commit_id"`
+		StateReason string `json:"state_reason"`
+		Actor       struct {
+			Login string `json:"login"`
+		} `json:"actor"`
+	}
+	var pages [][]rawEvent
+	if err := json.Unmarshal(raw, &pages); err != nil {
+		var single []rawEvent
+		if serr := json.Unmarshal(raw, &single); serr != nil {
+			return nil, err
+		}
+		pages = [][]rawEvent{single}
+	}
+	var out []ghCloseEvent
+	for _, page := range pages {
+		for _, ev := range page {
+			if !strings.EqualFold(ev.Event, "closed") {
+				continue
+			}
+			id := strings.TrimSpace(ev.NodeID)
+			if id == "" && ev.ID > 0 {
+				id = strconv.FormatInt(ev.ID, 10)
+			}
+			if id == "" {
+				continue
+			}
+			out = append(out, ghCloseEvent{
+				ID:          id,
+				ActorLogin:  strings.TrimSpace(ev.Actor.Login),
+				CommitID:    strings.TrimSpace(ev.CommitID),
+				StateReason: strings.TrimSpace(ev.StateReason),
+			})
+		}
+	}
+	return out, nil
+}
+
+func (g *GitHubProvider) viewerLogin(ctx context.Context) (string, error) {
+	if strings.TrimSpace(g.ViewerLogin) != "" {
+		return strings.TrimSpace(g.ViewerLogin), nil
+	}
+	g.mu.Lock()
+	if g.cachedViewer != "" {
+		v := g.cachedViewer
+		g.mu.Unlock()
+		return v, nil
+	}
+	g.mu.Unlock()
+	raw, err := g.execGH(ctx, "api", "user")
+	if err != nil {
+		return "", err
+	}
+	var doc struct {
+		Login string `json:"login"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil || strings.TrimSpace(doc.Login) == "" {
+		return "", fmt.Errorf("triage: could not determine authenticated GitHub login")
+	}
+	login := strings.TrimSpace(doc.Login)
+	g.mu.Lock()
+	g.cachedViewer = login
+	g.mu.Unlock()
+	return login, nil
+}
+
 func (g *GitHubProvider) GetIssueState(ctx context.Context, repo string, number int) (LiveIssueState, error) {
-	raw, err := runGH(ctx, "api", fmt.Sprintf("repos/%s/issues/%d", repo, number))
+	raw, err := g.execGH(ctx, "issue", "view", strconv.Itoa(number), "--repo", repo, "--json", "number,state,title,body,comments")
 	if err != nil {
 		return LiveIssueState{}, err
 	}
 	var doc struct {
-		Number int    `json:"number"`
-		State  string `json:"state"`
-		Title  string `json:"title"`
+		Number   int    `json:"number"`
+		State    string `json:"state"`
+		Title    string `json:"title"`
+		Body     string `json:"body"`
+		Comments []struct {
+			Body string `json:"body"`
+		} `json:"comments"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		return LiveIssueState{}, err
 	}
-	return LiveIssueState{Repo: repo, Number: doc.Number, State: strings.ToUpper(doc.State), Title: doc.Title}, nil
+	closeEvents, err := g.fetchCloseEvents(ctx, repo, number)
+	if err != nil {
+		return LiveIssueState{}, err
+	}
+	receiptIDs := make([]string, 0, len(closeEvents))
+	for _, ev := range closeEvents {
+		receiptIDs = append(receiptIDs, ev.ID)
+	}
+	bodies := make([]string, 0, len(doc.Comments))
+	for _, c := range doc.Comments {
+		if c.Body != "" {
+			bodies = append(bodies, c.Body)
+		}
+	}
+	return LiveIssueState{
+		Repo:            repo,
+		Number:          doc.Number,
+		State:           strings.ToUpper(doc.State),
+		Title:           doc.Title,
+		Body:            doc.Body,
+		CommentBodies:   bodies,
+		CloseReceiptIDs: receiptIDs,
+	}, nil
 }
 
 func (g *GitHubProvider) GetPRState(ctx context.Context, repo string, number int) (LivePRState, error) {
-	raw, err := runGH(ctx, "api", fmt.Sprintf("repos/%s/pulls/%d", repo, number))
+	raw, err := g.execGH(ctx, "api", fmt.Sprintf("repos/%s/pulls/%d", repo, number))
 	if err != nil {
 		return LivePRState{}, err
 	}
@@ -247,27 +371,105 @@ func (g *GitHubProvider) GetPRState(ctx context.Context, repo string, number int
 	if doc.Merged {
 		state = "MERGED"
 	}
+	// Required status-check verification is not implemented yet; keep ChecksGreen fail-closed (false)
+	// while PR merges remain disabled in the close-only triage flow.
 	return LivePRState{
 		Repo:        repo,
 		Number:      doc.Number,
 		State:       state,
 		Merged:      doc.Merged,
 		HeadSHA:     doc.Head.SHA,
-		ChecksGreen: true,
+		ChecksGreen: false,
 	}, nil
 }
 
-func (g *GitHubProvider) CloseIssue(ctx context.Context, repo string, number int, reason, comment string) error {
+// CloseIssue executes the issue-close mutation directly via the GitHub Issues REST PATCH endpoint.
+// Because GitHub REST PATCH offers no request-bound close receipt and a shared GitHub account cannot
+// distinguish this run's PATCH from another human/agent closing as the same login between the event
+// snapshot and PATCH, CloseReceiptID is populated ONLY when g.DedicatedWriter is true (a dedicated
+// non-shared writer identity). Under a shared identity (the default), CloseReceiptID remains empty
+// so the driver records closed_attribution_unknown without retrying.
+func (g *GitHubProvider) CloseIssue(ctx context.Context, repo string, number int, reason, comment string) (CloseResult, error) {
 	if !g.AllowMutations {
-		return errors.New("triage: GitHub mutations are disabled (read-only mode)")
+		return CloseResult{CommentOutcome: CommentOutcomeNone}, errors.New("triage: GitHub mutations are disabled (read-only mode)")
 	}
-	if strings.TrimSpace(comment) != "" {
-		if _, err := runGH(ctx, "issue", "comment", strconv.Itoa(number), "--repo", repo, "--body", comment); err != nil {
-			return err
+	var stateReason string
+	switch strings.TrimSpace(reason) {
+	case "", "completed":
+		stateReason = "completed"
+	case "not_planned", "not planned":
+		stateReason = "not_planned"
+	case "duplicate":
+		stateReason = "duplicate"
+	default:
+		return CloseResult{CommentOutcome: CommentOutcomeNone}, fmt.Errorf("triage: unsupported close reason %q", reason)
+	}
+
+	var viewer string
+	var verr, berr error
+	var beforeIDs map[string]bool
+	if g.DedicatedWriter {
+		viewer, verr = g.viewerLogin(ctx)
+		var beforeEvents []ghCloseEvent
+		beforeEvents, berr = g.fetchCloseEvents(ctx, repo, number)
+		beforeIDs = make(map[string]bool, len(beforeEvents))
+		for _, ev := range beforeEvents {
+			beforeIDs[ev.ID] = true
 		}
 	}
-	_, err := runGH(ctx, "issue", "close", strconv.Itoa(number), "--repo", repo, "--reason", reason)
-	return err
+
+	raw, err := g.execGH(ctx, "api", "--method", "PATCH",
+		fmt.Sprintf("repos/%s/issues/%d", repo, number),
+		"-f", "state=closed",
+		"-f", "state_reason="+stateReason,
+	)
+	if err != nil {
+		return CloseResult{CloseConfirmed: false, CommentOutcome: CommentOutcomeNone}, err
+	}
+	var closedDoc struct {
+		Number   int    `json:"number"`
+		State    string `json:"state"`
+		ClosedBy struct {
+			Login string `json:"login"`
+		} `json:"closed_by"`
+	}
+	if uerr := json.Unmarshal(raw, &closedDoc); uerr != nil || !strings.EqualFold(closedDoc.State, "closed") {
+		return CloseResult{CloseConfirmed: false, CommentOutcome: CommentOutcomeNone}, fmt.Errorf("triage: close response did not confirm closed state (err=%v state=%q)", uerr, closedDoc.State)
+	}
+
+	res := CloseResult{CommentOutcome: CommentOutcomeNone}
+	if g.DedicatedWriter && verr == nil && viewer != "" && berr == nil {
+		if afterEvents, aerr := g.fetchCloseEvents(ctx, repo, number); aerr == nil {
+			var newEvents []ghCloseEvent
+			for _, ev := range afterEvents {
+				if !beforeIDs[ev.ID] {
+					newEvents = append(newEvents, ev)
+				}
+			}
+			// No timestamp heuristics: credit only when a dedicated writer sees exactly one new API close event
+			// authored by that dedicated writer login with a non-conflicting state_reason.
+			if len(newEvents) == 1 {
+				ev := newEvents[0]
+				actorOK := strings.EqualFold(ev.ActorLogin, viewer) &&
+					(closedDoc.ClosedBy.Login == "" || strings.EqualFold(closedDoc.ClosedBy.Login, viewer))
+				reasonOK := ev.StateReason == "" || strings.EqualFold(ev.StateReason, stateReason)
+				if actorOK && ev.CommitID == "" && reasonOK {
+					res.CloseConfirmed = true
+					res.CloseReceiptID = ev.ID
+				}
+			}
+		}
+	}
+
+	// Only post an optional closing comment when this run's close event was positively attributed.
+	if res.CloseConfirmed && res.CloseReceiptID != "" && strings.TrimSpace(comment) != "" {
+		if _, cerr := g.execGH(ctx, "issue", "comment", strconv.Itoa(number), "--repo", repo, "--body", comment); cerr != nil {
+			res.CommentOutcome = CommentOutcomeFailed
+			return res, fmt.Errorf("issue closed (event %s) but comment failed: %w", res.CloseReceiptID, cerr)
+		}
+		res.CommentOutcome = CommentOutcomePosted
+	}
+	return res, nil
 }
 
 func (g *GitHubProvider) MergePR(ctx context.Context, repo string, number int, expectedHeadSHA string) error {
@@ -278,7 +480,7 @@ func (g *GitHubProvider) MergePR(ctx context.Context, repo string, number int, e
 	if expectedHeadSHA != "" {
 		args = append(args, "--match-head-commit", expectedHeadSHA)
 	}
-	_, err := runGH(ctx, args...)
+	_, err := g.execGH(ctx, args...)
 	return err
 }
 
