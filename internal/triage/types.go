@@ -101,6 +101,10 @@ type ProposedEdge struct {
 	EvidenceURL  string `json:"evidenceUrl,omitempty"`
 }
 
+// Receipt is the worker output contract submitted via `legion triage submit` or `--worker-cmd`.
+// Every close- or merge-eligible disposition (implemented, superseded_by, pr_ready_for_authorized_merge)
+// MUST set IssueContentDigest to the 64-char hex SHA-256 of the reviewed {"title","body"} matching
+// the leased AssignedItem.IssueContentDigest; omitted or mismatching digests are never filled in and are requeued.
 type Receipt struct {
 	Repo               string         `json:"repo"`
 	IssueNumber        int            `json:"issueNumber"`
@@ -128,11 +132,14 @@ type AssignedItem struct {
 	URL                string   `json:"url,omitempty"`
 }
 
+const WorkerContractV2DigestRequired = "v2-digest-required"
+
 type WorkerBatch struct {
-	RunID     string         `json:"runId"`
-	WorkerID  string         `json:"workerId"`
-	IndexPath string         `json:"indexPath"`
-	Items     []AssignedItem `json:"items"`
+	RunID           string         `json:"runId"`
+	WorkerID        string         `json:"workerId"`
+	ContractVersion string         `json:"contractVersion,omitempty"`
+	IndexPath       string         `json:"indexPath"`
+	Items           []AssignedItem `json:"items"`
 }
 
 type WorkerRunner func(ctx context.Context, batch WorkerBatch) ([]Receipt, error)

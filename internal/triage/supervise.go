@@ -509,6 +509,7 @@ func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
 			"LEGION_TRIAGE_BATCH_FILE="+inPath,
 			"LEGION_TRIAGE_RECEIPTS_FILE="+outPath,
 			"LEGION_TRIAGE_RUN_DIR="+runDir,
+			"LEGION_TRIAGE_RECEIPT_CONTRACT="+WorkerContractV2DigestRequired,
 		)
 		out, err := cmd.Output()
 		if err != nil {

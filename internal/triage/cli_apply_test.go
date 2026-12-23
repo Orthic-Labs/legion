@@ -40,16 +40,17 @@ func TestRunApplyCLIDryRunCapAndConfirmIdempotency(t *testing.T) {
 	var recs []Receipt
 	for _, it := range batch.Items {
 		if it.IssueNumber == 13 {
-			recs = append(recs, Receipt{Repo: it.Repo, IssueNumber: it.IssueNumber, AttemptID: it.AttemptID, Disposition: DispKeepOpen, Notes: "still open"})
+			recs = append(recs, Receipt{Repo: it.Repo, IssueNumber: it.IssueNumber, AttemptID: it.AttemptID, IssueContentDigest: it.IssueContentDigest, Disposition: DispKeepOpen, Notes: "still open"})
 			continue
 		}
 		recs = append(recs, Receipt{
-			Repo:        it.Repo,
-			IssueNumber: it.IssueNumber,
-			AttemptID:   it.AttemptID,
-			Disposition: DispImplemented,
-			EvidenceURL: "https://example.invalid/pr/900",
-			Edges:       []ProposedEdge{{Kind: EdgeDependsOnPR, TargetRepo: fp.repo, TargetNumber: 900, EvidenceURL: "https://example.invalid/pr/900"}},
+			Repo:               it.Repo,
+			IssueNumber:        it.IssueNumber,
+			AttemptID:          it.AttemptID,
+			IssueContentDigest: it.IssueContentDigest,
+			Disposition:        DispImplemented,
+			EvidenceURL:        "https://example.invalid/pr/900",
+			Edges:              []ProposedEdge{{Kind: EdgeDependsOnPR, TargetRepo: fp.repo, TargetNumber: 900, EvidenceURL: "https://example.invalid/pr/900"}},
 		})
 	}
 	if _, err := st.SubmitBatch(ctx, batch.Items, recs, 1100); err != nil {
@@ -172,11 +173,11 @@ func TestDryRunDoesNotMutateStoreAndRestartDistinguishesExternalClose(t *testing
 		byNum[it.IssueNumber] = it
 	}
 	recs := []Receipt{
-		{Repo: fp.repo, IssueNumber: 1, AttemptID: byNum[1].AttemptID, Disposition: DispSupersededBy, ProposedTarget: fp.repo + "#2", EvidenceURL: "https://example.invalid/2"},
-		{Repo: fp.repo, IssueNumber: 2, AttemptID: byNum[2].AttemptID, Disposition: DispSupersededBy, ProposedTarget: fp.repo + "#1", EvidenceURL: "https://example.invalid/1"},
-		{Repo: fp.repo, IssueNumber: 3, AttemptID: byNum[3].AttemptID, Disposition: DispImplemented, EvidenceURL: "https://example.invalid/3"},
-		{Repo: fp.repo, IssueNumber: 4, AttemptID: byNum[4].AttemptID, Disposition: DispSupersededBy, ProposedTarget: fp.repo + "#5", EvidenceURL: "https://example.invalid/5"},
-		{Repo: fp.repo, IssueNumber: 5, AttemptID: byNum[5].AttemptID, Disposition: DispCodedQualificationPending, EvidenceURL: "https://example.invalid/5"},
+		{Repo: fp.repo, IssueNumber: 1, AttemptID: byNum[1].AttemptID, IssueContentDigest: byNum[1].IssueContentDigest, Disposition: DispSupersededBy, ProposedTarget: fp.repo + "#2", EvidenceURL: "https://example.invalid/2"},
+		{Repo: fp.repo, IssueNumber: 2, AttemptID: byNum[2].AttemptID, IssueContentDigest: byNum[2].IssueContentDigest, Disposition: DispSupersededBy, ProposedTarget: fp.repo + "#1", EvidenceURL: "https://example.invalid/1"},
+		{Repo: fp.repo, IssueNumber: 3, AttemptID: byNum[3].AttemptID, IssueContentDigest: byNum[3].IssueContentDigest, Disposition: DispImplemented, EvidenceURL: "https://example.invalid/3"},
+		{Repo: fp.repo, IssueNumber: 4, AttemptID: byNum[4].AttemptID, IssueContentDigest: byNum[4].IssueContentDigest, Disposition: DispSupersededBy, ProposedTarget: fp.repo + "#5", EvidenceURL: "https://example.invalid/5"},
+		{Repo: fp.repo, IssueNumber: 5, AttemptID: byNum[5].AttemptID, IssueContentDigest: byNum[5].IssueContentDigest, Disposition: DispCodedQualificationPending, EvidenceURL: "https://example.invalid/5"},
 	}
 	if _, err := st.SubmitBatch(ctx, batch.Items, recs, 1100); err != nil {
 		t.Fatal(err)
@@ -266,11 +267,12 @@ func TestApprovedIssueRequirementAddedAfterApprovalRefusesWithZeroWrites(t *test
 		t.Fatal(err)
 	}
 	if _, err := st.SubmitBatch(ctx, batch.Items, []Receipt{{
-		Repo:        fp.repo,
-		IssueNumber: 10,
-		AttemptID:   batch.Items[0].AttemptID,
-		Disposition: DispImplemented,
-		EvidenceURL: "https://example.invalid/pr/900",
+		Repo:               fp.repo,
+		IssueNumber:        10,
+		AttemptID:          batch.Items[0].AttemptID,
+		IssueContentDigest: batch.Items[0].IssueContentDigest,
+		Disposition:        DispImplemented,
+		EvidenceURL:        "https://example.invalid/pr/900",
 	}}, 1100); err != nil {
 		t.Fatal(err)
 	}
@@ -531,5 +533,155 @@ func TestIssueEditedAfterWorkerReviewBeforePlanCreationStaysOpenAndSentBackForRe
 	}
 	if fp.closeMutationsByID[10] != 0 || fp.states[10] != "OPEN" {
 		t.Fatalf("#10 must remain OPEN with zero writes: closeMutations=%d state=%s", fp.closeMutationsByID[10], fp.states[10])
+	}
+}
+
+func TestOmittedOrBlankWorkerDigestYieldsZeroAcceptedCloseTargets(t *testing.T) {
+	ctx := context.Background()
+	runDir := t.TempDir()
+	fp := newFake60Provider()
+	fp.issues = []IssueSummary{
+		{Repo: fp.repo, Number: 10, Title: "Implemented candidate", State: "OPEN", LinkedPRs: []int{900}},
+		{Repo: fp.repo, Number: 11, Title: "Duplicate candidate", State: "OPEN", LinkedPRs: []int{900}},
+		{Repo: fp.repo, Number: 12, Title: "Canonical keep-open", State: "OPEN"},
+	}
+	fp.states = map[int]string{10: "OPEN", 11: "OPEN", 12: "OPEN"}
+	fp.bodies = map[int]string{10: "Body 10", 11: "Body 11", 12: "Body 12"}
+
+	st, err := OpenStore(runDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.FreezeIntake(ctx, fp, FreezeOptions{RunID: "omitted-digest-test", Repo: fp.repo}); err != nil {
+		t.Fatal(err)
+	}
+	batch, err := st.LeaseBatch(ctx, "worker-omitted", 10, time.Minute, 1000)
+	if err != nil || len(batch.Items) != 3 {
+		t.Fatalf("LeaseBatch: items=%d err=%v", len(batch.Items), err)
+	}
+	if batch.ContractVersion != WorkerContractV2DigestRequired {
+		t.Fatalf("expected WorkerBatch contractVersion=%q, got %q", WorkerContractV2DigestRequired, batch.ContractVersion)
+	}
+
+	// 1. Worker omits IssueContentDigest on close-eligible #10 (implemented) and #11 (superseded_by),
+	// and also omits it on #12 (keep_open). SubmitBatch must NOT backfill leased digests!
+	out, err := st.SubmitBatch(ctx, batch.Items, []Receipt{
+		{
+			Repo:        fp.repo,
+			IssueNumber: 10,
+			AttemptID:   batch.Items[0].AttemptID,
+			// IssueContentDigest omitted!
+			Disposition: DispImplemented,
+			EvidenceURL: "https://example.invalid/pr/900",
+		},
+		{
+			Repo:        fp.repo,
+			IssueNumber: 11,
+			AttemptID:   batch.Items[1].AttemptID,
+			// IssueContentDigest omitted!
+			Disposition:    DispSupersededBy,
+			ProposedTarget: fp.repo + "#12",
+			EvidenceURL:    "https://example.invalid/issues/12",
+		},
+		{
+			Repo:        fp.repo,
+			IssueNumber: 12,
+			AttemptID:   batch.Items[2].AttemptID,
+			// IssueContentDigest omitted on keep_open -> reviewed_content_digest must remain empty, never filled in!
+			Disposition: DispKeepOpen,
+		},
+	}, 1100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Requeued != 2 || out.Accepted != 1 {
+		t.Fatalf("expected both omitted-digest close receipts requeued (Requeued=2, Accepted=1 keep_open), got %+v", out)
+	}
+
+	items, err := st.ListItems(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byNum := map[int]ItemRow{}
+	for _, it := range items {
+		byNum[it.IssueNumber] = it
+	}
+	for _, n := range []int{10, 11} {
+		if byNum[n].State != StateReady || byNum[n].Disposition != "" || byNum[n].ReviewedContentDigest != "" {
+			t.Fatalf("omitted-digest close target #%d must NOT be accepted or backfilled: %+v", n, byNum[n])
+		}
+	}
+	if byNum[12].ReviewedContentDigest != "" {
+		t.Fatalf("keep_open #12 with omitted digest must NOT have leased digest backfilled: %+v", byNum[12])
+	}
+
+	// 2. Also exercise `legion triage submit` CLI directly with an omitted-digest close receipt JSON file -> 0 accepted!
+	b2, err := st.LeaseBatch(ctx, "cli-worker", 1, time.Minute, 1200)
+	if err != nil || len(b2.Items) != 1 || b2.Items[0].IssueNumber != 10 {
+		t.Fatalf("LeaseBatch #10: %+v err=%v", b2.Items, err)
+	}
+	st.Close()
+	recFile := filepath.Join(runDir, "omitted-cli-receipt.json")
+	recRaw, _ := json.Marshal([]Receipt{{
+		Repo:        fp.repo,
+		IssueNumber: 10,
+		AttemptID:   b2.Items[0].AttemptID,
+		Disposition: DispImplemented,
+		EvidenceURL: "https://example.invalid/pr/900",
+	}})
+	_ = os.WriteFile(recFile, recRaw, 0o644)
+
+	var submitOut, submitErr bytes.Buffer
+	if code := RunCLI([]string{"submit", "--run", runDir, "--receipts", recFile}, &submitOut, &submitErr); code != 0 {
+		t.Fatalf("triage submit CLI exit=%d stderr=%s", code, submitErr.String())
+	}
+	var cliOutcome SubmitOutcome
+	if err := json.Unmarshal(submitOut.Bytes(), &cliOutcome); err != nil || cliOutcome.Accepted != 0 || cliOutcome.Requeued != 1 {
+		t.Fatalf("expected CLI submit with omitted digest to yield 0 accepted, 1 requeued: outcome=%+v err=%v", cliOutcome, err)
+	}
+
+	// 3. Also verify blank leased content_digest in DB (e.g. legacy unversioned row) rejects even a non-empty worker digest!
+	stLegacy, err := OpenStore(runDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stLegacy.db.ExecContext(ctx, `UPDATE items SET content_digest = '' WHERE repo = ? AND issue_number = 11`, fp.repo); err != nil {
+		t.Fatal(err)
+	}
+	bLegacy, err := stLegacy.LeaseBatch(ctx, "legacy-worker", 10, time.Minute, 1300)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var item11 AssignedItem
+	for _, it := range bLegacy.Items {
+		if it.IssueNumber == 11 {
+			item11 = it
+		}
+	}
+	legacyOut, err := stLegacy.SubmitBatch(ctx, []AssignedItem{item11}, []Receipt{{
+		Repo:               fp.repo,
+		IssueNumber:        11,
+		AttemptID:          item11.AttemptID,
+		IssueContentDigest: ComputeIssueContentDigest("Duplicate candidate", "Body 11"),
+		Disposition:        DispImplemented,
+		EvidenceURL:        "https://example.invalid/pr/900",
+	}}, 1400)
+	stLegacy.Close()
+	if err != nil || legacyOut.Accepted != 0 || legacyOut.Requeued != 1 {
+		t.Fatalf("expected blank leased content_digest to reject close receipt with 0 accepted: out=%+v err=%v", legacyOut, err)
+	}
+
+	// 4. Plan creation (`legion triage apply --close-implemented --close-duplicates --write-plan`) yields ZERO planned close targets and ZERO writes!
+	planPath := filepath.Join(runDir, "zero-targets-plan.json")
+	var applyOut, applyErr bytes.Buffer
+	if code := runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--close-duplicates", "--max-closes", "5", "--write-plan", planPath}, fp, &applyOut, &applyErr); code != 0 {
+		t.Fatalf("dry-run apply failed: code=%d stderr=%s", code, applyErr.String())
+	}
+	var dry applyDryRunReport
+	if err := json.Unmarshal(applyOut.Bytes(), &dry); err != nil {
+		t.Fatal(err)
+	}
+	if dry.PlannedCount != 0 || len(dry.PlannedCloses) != 0 || fp.totalMutations != 0 {
+		t.Fatalf("expected 0 accepted/planned close targets and 0 writes when worker omits digest, got dry=%+v mut=%d", dry, fp.totalMutations)
 	}
 }

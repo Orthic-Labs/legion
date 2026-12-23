@@ -199,11 +199,12 @@ func TestOverlappingCoordinatorsAcrossLeaseExpiry(t *testing.T) {
 	var recs []Receipt
 	for _, it := range b.Items {
 		recs = append(recs, Receipt{
-			Repo:        it.Repo,
-			IssueNumber: it.IssueNumber,
-			AttemptID:   it.AttemptID,
-			Disposition: DispImplemented,
-			EvidenceURL: "https://example.invalid/pr/1",
+			Repo:               it.Repo,
+			IssueNumber:        it.IssueNumber,
+			AttemptID:          it.AttemptID,
+			IssueContentDigest: it.IssueContentDigest,
+			Disposition:        DispImplemented,
+			EvidenceURL:        "https://example.invalid/pr/1",
 		})
 	}
 	if _, err := st.SubmitBatch(ctx, b.Items, recs, nowFn()); err != nil {
@@ -289,11 +290,12 @@ func TestAttributionSeparationAndAtomicReconciliation(t *testing.T) {
 	var recs []Receipt
 	for _, it := range b.Items {
 		recs = append(recs, Receipt{
-			Repo:        it.Repo,
-			IssueNumber: it.IssueNumber,
-			AttemptID:   it.AttemptID,
-			Disposition: DispImplemented,
-			EvidenceURL: "https://example.invalid/commit/abc",
+			Repo:               it.Repo,
+			IssueNumber:        it.IssueNumber,
+			AttemptID:          it.AttemptID,
+			IssueContentDigest: it.IssueContentDigest,
+			Disposition:        DispImplemented,
+			EvidenceURL:        "https://example.invalid/commit/abc",
 		})
 	}
 	if _, err := st.SubmitBatch(ctx, b.Items, recs, 1100); err != nil {
@@ -412,11 +414,12 @@ func TestProviderContractCommentSuccessFailedCloseIndependentClose(t *testing.T)
 	var recs []Receipt
 	for _, it := range b.Items {
 		recs = append(recs, Receipt{
-			Repo:        it.Repo,
-			IssueNumber: it.IssueNumber,
-			AttemptID:   it.AttemptID,
-			Disposition: DispImplemented,
-			EvidenceURL: "https://example.invalid/commit/123",
+			Repo:               it.Repo,
+			IssueNumber:        it.IssueNumber,
+			AttemptID:          it.AttemptID,
+			IssueContentDigest: it.IssueContentDigest,
+			Disposition:        DispImplemented,
+			EvidenceURL:        "https://example.invalid/commit/123",
 		})
 	}
 	if _, err := st.SubmitBatch(ctx, b.Items, recs, 1100); err != nil {
@@ -504,7 +507,7 @@ func TestProviderContractCommentSuccessFailedCloseIndependentClose(t *testing.T)
 	_, _ = capSt.FreezeIntake(ctx, fpCap, FreezeOptions{RunID: "cap-effects", Repo: fpCap.repo})
 	cb, _ := capSt.LeaseBatch(ctx, "w1", 5, time.Minute, 1000)
 	_, _ = capSt.SubmitBatch(ctx, cb.Items, []Receipt{{
-		Repo: fpCap.repo, IssueNumber: 201, AttemptID: cb.Items[0].AttemptID,
+		Repo: fpCap.repo, IssueNumber: 201, AttemptID: cb.Items[0].AttemptID, IssueContentDigest: cb.Items[0].IssueContentDigest,
 		Disposition: DispImplemented, EvidenceURL: "https://example.invalid/1",
 	}}, 1100)
 	if _, capErr := ApplyAuthorized(ctx, capSt, fpCap, ApplyOptions{
@@ -691,11 +694,12 @@ func TestInitialReadOpenOtherActorClosesPatchReturnsClosedZeroCreditZeroRetries(
 	var recs []Receipt
 	for _, it := range b.Items {
 		recs = append(recs, Receipt{
-			Repo:        it.Repo,
-			IssueNumber: it.IssueNumber,
-			AttemptID:   it.AttemptID,
-			Disposition: DispImplemented,
-			EvidenceURL: "https://example.invalid/commit/fix",
+			Repo:               it.Repo,
+			IssueNumber:        it.IssueNumber,
+			AttemptID:          it.AttemptID,
+			IssueContentDigest: it.IssueContentDigest,
+			Disposition:        DispImplemented,
+			EvidenceURL:        "https://example.invalid/commit/fix",
 		})
 	}
 	if _, err := st.SubmitBatch(ctx, b.Items, recs, 1100); err != nil {
@@ -864,11 +868,12 @@ func TestSameAccountConcurrentCloseUnderSharedIdentityZeroCreditZeroRetries(t *t
 	var recs []Receipt
 	for _, it := range b.Items {
 		recs = append(recs, Receipt{
-			Repo:        it.Repo,
-			IssueNumber: it.IssueNumber,
-			AttemptID:   it.AttemptID,
-			Disposition: DispImplemented,
-			EvidenceURL: "https://example.invalid/commit/fix",
+			Repo:               it.Repo,
+			IssueNumber:        it.IssueNumber,
+			AttemptID:          it.AttemptID,
+			IssueContentDigest: it.IssueContentDigest,
+			Disposition:        DispImplemented,
+			EvidenceURL:        "https://example.invalid/commit/fix",
 		})
 	}
 	if _, err := st.SubmitBatch(ctx, b.Items, recs, 1100); err != nil {
@@ -962,11 +967,12 @@ func TestApprovedIssueModifiedImmediatelyBeforePatchAbortsWithZeroWrites(t *test
 		t.Fatal(err)
 	}
 	if _, err := st.SubmitBatch(ctx, b.Items, []Receipt{{
-		Repo:        repo,
-		IssueNumber: 501,
-		AttemptID:   b.Items[0].AttemptID,
-		Disposition: DispImplemented,
-		EvidenceURL: "https://example.invalid/checklist#L792",
+		Repo:               repo,
+		IssueNumber:        501,
+		AttemptID:          b.Items[0].AttemptID,
+		IssueContentDigest: b.Items[0].IssueContentDigest,
+		Disposition:        DispImplemented,
+		EvidenceURL:        "https://example.invalid/checklist#L792",
 	}}, 1100); err != nil {
 		t.Fatal(err)
 	}

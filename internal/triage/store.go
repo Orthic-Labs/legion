@@ -524,9 +524,6 @@ func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, 
 			rows.Close()
 			return WorkerBatch{}, err
 		}
-		if strings.TrimSpace(it.IssueContentDigest) == "" {
-			it.IssueContentDigest = ComputeIssueContentDigest(it.Title, it.Body)
-		}
 		_ = json.Unmarshal([]byte(lb), &it.Labels)
 		_ = json.Unmarshal([]byte(pb), &it.LinkedPRs)
 		candidates = append(candidates, it)
@@ -536,7 +533,7 @@ func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, 
 		return WorkerBatch{}, err
 	}
 	if len(candidates) == 0 {
-		return WorkerBatch{RunID: runID, WorkerID: workerID, IndexPath: s.IndexPath()}, tx.Commit()
+		return WorkerBatch{RunID: runID, WorkerID: workerID, ContractVersion: WorkerContractV2DigestRequired, IndexPath: s.IndexPath()}, tx.Commit()
 	}
 
 	expiresAt := nowMs + leaseTTL.Milliseconds()
@@ -564,10 +561,11 @@ func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, 
 		return WorkerBatch{}, err
 	}
 	return WorkerBatch{
-		RunID:     runID,
-		WorkerID:  workerID,
-		IndexPath: s.IndexPath(),
-		Items:     candidates,
+		RunID:           runID,
+		WorkerID:        workerID,
+		ContractVersion: WorkerContractV2DigestRequired,
+		IndexPath:       s.IndexPath(),
+		Items:           candidates,
 	}, nil
 }
 
@@ -598,7 +596,8 @@ func parseTargetRef(defaultRepo, raw string) (string, int, bool) {
 }
 
 func validateReceipt(r Receipt) (effect string, verified string, err error) {
-	if d := strings.TrimSpace(r.IssueContentDigest); d != "" {
+	d := strings.ToLower(strings.TrimSpace(r.IssueContentDigest))
+	if d != "" {
 		if _, herr := hex.DecodeString(d); herr != nil || len(d) != 64 {
 			return "", "", fmt.Errorf("invalid issueContentDigest %q (want 64-char hex SHA-256)", r.IssueContentDigest)
 		}
@@ -607,6 +606,9 @@ func validateReceipt(r Receipt) (effect string, verified string, err error) {
 	case DispImplemented:
 		if strings.TrimSpace(r.EvidenceURL) == "" {
 			return "", "", errors.New("implemented requires evidenceUrl")
+		}
+		if d == "" {
+			return "", "", errors.New("implemented receipt requires issueContentDigest confirming reviewed revision")
 		}
 		return EffectCloseCompleted, VerifyPending, nil
 	case DispCodedQualificationPending:
@@ -618,10 +620,16 @@ func validateReceipt(r Receipt) (effect string, verified string, err error) {
 		if _, _, ok := parseTargetRef(r.Repo, r.ProposedTarget); !ok {
 			return "", "", fmt.Errorf("invalid proposedTarget %q", r.ProposedTarget)
 		}
+		if d == "" {
+			return "", "", errors.New("superseded_by receipt requires issueContentDigest confirming reviewed revision")
+		}
 		return EffectCloseDuplicate, VerifyPending, nil
 	case DispPRReadyForAuthorizedMerge:
 		if strings.TrimSpace(r.EvidenceURL) == "" || strings.TrimSpace(r.ProposedTarget) == "" || strings.TrimSpace(r.PRHeadSHA) == "" {
 			return "", "", errors.New("pr_ready_for_authorized_merge requires proposedTarget, prHeadSha and evidenceUrl")
+		}
+		if d == "" {
+			return "", "", errors.New("pr_ready_for_authorized_merge receipt requires issueContentDigest confirming reviewed revision")
 		}
 		return EffectMergePR, VerifyPending, nil
 	case DispKeepOpen:
@@ -682,14 +690,20 @@ func (s *Store) SubmitBatch(ctx context.Context, leased []AssignedItem, receipts
 		}
 		reviewedDigest := strings.ToLower(strings.TrimSpace(r.IssueContentDigest))
 		leasedDigest := strings.ToLower(strings.TrimSpace(curDigest))
-		if reviewedDigest != "" && leasedDigest != "" && reviewedDigest != leasedDigest {
+		// Never backfill a missing worker digest: close/merge-eligible receipts require both digests non-empty and equal;
+		// non-close receipts with an explicit digest must also match a non-empty leased digest.
+		if effect != EffectNone {
+			if reviewedDigest == "" || leasedDigest == "" || reviewedDigest != leasedDigest {
+				if err := requeueOrBlockTx(ctx, tx, r.Repo, r.IssueNumber, r.AttemptID, "close-eligible receipt requires non-empty issueContentDigest matching leased snapshot", nowMs, &out); err != nil {
+					return SubmitOutcome{}, err
+				}
+				continue
+			}
+		} else if reviewedDigest != "" && (leasedDigest == "" || reviewedDigest != leasedDigest) {
 			if err := requeueOrBlockTx(ctx, tx, r.Repo, r.IssueNumber, r.AttemptID, "receipt issueContentDigest does not match leased snapshot", nowMs, &out); err != nil {
 				return SubmitOutcome{}, err
 			}
 			continue
-		}
-		if reviewedDigest == "" {
-			reviewedDigest = leasedDigest
 		}
 		nextState := StateAccepted
 		if r.Disposition == DispBlocked {

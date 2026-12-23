@@ -24,6 +24,12 @@ Subcommands:
   apply      --run DIR [--close-implemented] [--close-duplicates] [--post-comments] [--max-closes N] [--write-plan FILE] [--approved-plan FILE --confirm]
   quality    --run DIR --reviews FILE
   reconcile  --run DIR
+
+Worker Receipt Contract (v2-digest-required):
+  Receipts for close/merge-eligible dispositions (implemented, superseded_by,
+  pr_ready_for_authorized_merge) MUST include "issueContentDigest" (64-char hex SHA-256
+  over canonical {"title","body"}) matching the leased AssignedItem.issueContentDigest.
+  Blank or mismatching digests are never auto-filled and are requeued for review.
 `
 
 func RunCLI(args []string, out, errOut io.Writer) int {

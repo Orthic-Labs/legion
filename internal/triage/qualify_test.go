@@ -174,66 +174,73 @@ func (f *fakeProvider) MergePR(_ context.Context, _ string, number int, _ string
 	return nil
 }
 
-func dispositionForIssue(repo string, num int, attemptID int64) Receipt {
+func dispositionForIssue(item AssignedItem) Receipt {
+	repo, num, attemptID, digest := item.Repo, item.IssueNumber, item.AttemptID, item.IssueContentDigest
 	switch num {
 	case 1:
 		// Valid chain A (#1) -> B (#2): #1 superseded by canonical #2.
 		return Receipt{
-			Repo:           repo,
-			IssueNumber:    1,
-			AttemptID:      attemptID,
-			Disposition:    DispSupersededBy,
-			ProposedTarget: repo + "#2",
-			EvidenceURL:    "https://example.invalid/commits/canon-2",
-			Notes:          "duplicate of canonical #2",
+			Repo:               repo,
+			IssueNumber:        1,
+			AttemptID:          attemptID,
+			IssueContentDigest: digest,
+			Disposition:        DispSupersededBy,
+			ProposedTarget:     repo + "#2",
+			EvidenceURL:        "https://example.invalid/commits/canon-2",
+			Notes:              "duplicate of canonical #2",
 		}
 	case 2:
 		// Canonical B (#2) survives with open obligations (keep_open).
 		return Receipt{
-			Repo:        repo,
-			IssueNumber: 2,
-			AttemptID:   attemptID,
-			Disposition: DispKeepOpen,
-			Notes:       "canonical issue retaining open obligations",
+			Repo:               repo,
+			IssueNumber:        2,
+			AttemptID:          attemptID,
+			IssueContentDigest: digest,
+			Disposition:        DispKeepOpen,
+			Notes:              "canonical issue retaining open obligations",
 		}
 	case 3:
 		// Cycle C (#3) <-> D (#4).
 		return Receipt{
-			Repo:           repo,
-			IssueNumber:    3,
-			AttemptID:      attemptID,
-			Disposition:    DispSupersededBy,
-			ProposedTarget: repo + "#4",
-			EvidenceURL:    "https://example.invalid/issues/4",
+			Repo:               repo,
+			IssueNumber:        3,
+			AttemptID:          attemptID,
+			IssueContentDigest: digest,
+			Disposition:        DispSupersededBy,
+			ProposedTarget:     repo + "#4",
+			EvidenceURL:        "https://example.invalid/issues/4",
 		}
 	case 4:
 		return Receipt{
-			Repo:           repo,
-			IssueNumber:    4,
-			AttemptID:      attemptID,
-			Disposition:    DispSupersededBy,
-			ProposedTarget: repo + "#3",
-			EvidenceURL:    "https://example.invalid/issues/3",
+			Repo:               repo,
+			IssueNumber:        4,
+			AttemptID:          attemptID,
+			IssueContentDigest: digest,
+			Disposition:        DispSupersededBy,
+			ProposedTarget:     repo + "#3",
+			EvidenceURL:        "https://example.invalid/issues/3",
 		}
 	case 5:
 		return Receipt{
-			Repo:        repo,
-			IssueNumber: 5,
-			AttemptID:   attemptID,
-			Disposition: DispCodedQualificationPending,
-			EvidenceURL: "https://example.invalid/commits/coded-5",
-			Notes:       "coded on branch, qualification not yet run",
+			Repo:               repo,
+			IssueNumber:        5,
+			AttemptID:          attemptID,
+			IssueContentDigest: digest,
+			Disposition:        DispCodedQualificationPending,
+			EvidenceURL:        "https://example.invalid/commits/coded-5",
+			Notes:              "coded on branch, qualification not yet run",
 		}
 	case 7:
 		return Receipt{
-			Repo:           repo,
-			IssueNumber:    7,
-			AttemptID:      attemptID,
-			Disposition:    DispPRReadyForAuthorizedMerge,
-			ProposedTarget: repo + "#901",
-			EvidenceURL:    "https://example.invalid/pull/901",
-			PRHeadSHA:      "stale-sha-901",
-			PRChecksGreen:  true,
+			Repo:               repo,
+			IssueNumber:        7,
+			AttemptID:          attemptID,
+			IssueContentDigest: digest,
+			Disposition:        DispPRReadyForAuthorizedMerge,
+			ProposedTarget:     repo + "#901",
+			EvidenceURL:        "https://example.invalid/pull/901",
+			PRHeadSHA:          "stale-sha-901",
+			PRChecksGreen:      true,
 			Edges: []ProposedEdge{{
 				Kind:         EdgeDependsOnPR,
 				TargetRepo:   repo,
@@ -244,12 +251,13 @@ func dispositionForIssue(repo string, num int, attemptID int64) Receipt {
 		}
 	case 8:
 		return Receipt{
-			Repo:           repo,
-			IssueNumber:    8,
-			AttemptID:      attemptID,
-			Disposition:    DispSupersededBy,
-			ProposedTarget: repo + "#2",
-			EvidenceURL:    "https://example.invalid/issues/2",
+			Repo:               repo,
+			IssueNumber:        8,
+			AttemptID:          attemptID,
+			IssueContentDigest: digest,
+			Disposition:        DispSupersededBy,
+			ProposedTarget:     repo + "#2",
+			EvidenceURL:        "https://example.invalid/issues/2",
 			Edges: []ProposedEdge{
 				{Kind: EdgeSupersededBy, TargetRepo: repo, TargetNumber: 2, EvidenceURL: "https://example.invalid/issues/2"},
 				{Kind: EdgeSupersededBy, TargetRepo: repo, TargetNumber: 5, EvidenceURL: "https://example.invalid/issues/5"},
@@ -257,12 +265,13 @@ func dispositionForIssue(repo string, num int, attemptID int64) Receipt {
 		}
 	default:
 		return Receipt{
-			Repo:        repo,
-			IssueNumber: num,
-			AttemptID:   attemptID,
-			Disposition: DispImplemented,
-			EvidenceURL: fmt.Sprintf("https://example.invalid/pull/900#issue-%d", num),
-			Notes:       "merged fix verified",
+			Repo:               repo,
+			IssueNumber:        num,
+			AttemptID:          attemptID,
+			IssueContentDigest: digest,
+			Disposition:        DispImplemented,
+			EvidenceURL:        fmt.Sprintf("https://example.invalid/pull/900#issue-%d", num),
+			Notes:              "merged fix verified",
 		}
 	}
 }
@@ -317,7 +326,7 @@ func TestSixtyIssueFaultInjectedQualificationSuite(t *testing.T) {
 				var partial []Receipt
 				for _, item := range batch.Items[:10] {
 					seenAcceptedAttempts[item.IssueNumber]++
-					partial = append(partial, dispositionForIssue(item.Repo, item.IssueNumber, item.AttemptID))
+					partial = append(partial, dispositionForIssue(item))
 				}
 				acceptedPersistedBeforeCrash += len(partial)
 				mu.Unlock()
@@ -339,7 +348,7 @@ func TestSixtyIssueFaultInjectedQualificationSuite(t *testing.T) {
 				seenAcceptedAttempts[item.IssueNumber]++
 				acceptedPersistedBeforeCrash++
 				mu.Unlock()
-				out = append(out, dispositionForIssue(item.Repo, item.IssueNumber, item.AttemptID))
+				out = append(out, dispositionForIssue(item))
 			}
 			return out, nil
 		}
