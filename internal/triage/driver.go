@@ -228,7 +228,7 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 		return ReconcileReport{}, err
 	}
 	defer func() { _ = store.ReleaseCoordinator(context.Background(), coordID, epoch) }()
-	plan, err := store.ValidateGraph(ctx, provider, nowFn())
+	plan, err := store.ValidateGraphFenced(ctx, coordID, epoch, coordTTL, provider, nowFn())
 	if err != nil {
 		return ReconcileReport{}, err
 	}
@@ -241,11 +241,21 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 	for _, it := range allItems {
 		byKey[nodeKey{it.Repo, it.IssueNumber}] = it
 	}
-	runID := store.runID(ctx)
+	_, meta, err := store.HasFrozenIntake(ctx)
+	if err != nil {
+		return ReconcileReport{}, err
+	}
+	runID := meta.RunID
 	var approvedByKey map[nodeKey]ApprovedTarget
 	if opts.ApprovedPlan != nil {
-		if opts.ApprovedPlan.RunID != "" && opts.ApprovedPlan.RunID != runID {
+		if strings.TrimSpace(opts.ApprovedPlan.RunID) == "" || strings.TrimSpace(opts.ApprovedPlan.Repo) == "" {
+			return ReconcileReport{}, errors.New("triage apply: approved plan must bind non-empty runId and repo")
+		}
+		if opts.ApprovedPlan.RunID != runID {
 			return ReconcileReport{}, fmt.Errorf("triage apply: approved plan runId %q does not match store runId %q", opts.ApprovedPlan.RunID, runID)
+		}
+		if opts.ApprovedPlan.Repo != meta.Repo {
+			return ReconcileReport{}, fmt.Errorf("triage apply: approved plan repo %q does not match store repo %q", opts.ApprovedPlan.Repo, meta.Repo)
 		}
 		if expected := ComputePlanDigest(opts.ApprovedPlan.RunID, opts.ApprovedPlan.Repo, opts.ApprovedPlan.Targets); expected != opts.ApprovedPlan.PlanDigest {
 			return ReconcileReport{}, fmt.Errorf("triage apply: approved plan digest mismatch (want %s got %s)", expected, opts.ApprovedPlan.PlanDigest)
@@ -267,11 +277,15 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			continue
 		}
 		if row.Disposition == DispKeepOpen {
-			_ = store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "", VerifyKeepOpen, "", nowFn())
+			if rerr := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "", VerifyKeepOpen, "", nowFn()); rerr != nil {
+				return ReconcileReport{}, rerr
+			}
 			continue
 		}
 		if row.Disposition == DispCodedQualificationPending && !opts.AuthorizeAdminCloseCoded {
-			_ = store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "", VerifyKeepOpen, "", nowFn())
+			if rerr := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "", VerifyKeepOpen, "", nowFn()); rerr != nil {
+				return ReconcileReport{}, rerr
+			}
 			continue
 		}
 
@@ -280,7 +294,9 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			if tRepo, tNum, ok := parseTargetRef(row.Repo, row.ProposedTarget); ok {
 				tk := nodeKey{tRepo, tNum}
 				if reason, halted := haltedTargets[tk]; halted {
-					_ = store.quarantineItem(ctx, row.Repo, row.IssueNumber, "canonical cluster halted: "+reason, nowFn())
+					if qerr := store.QuarantineItemFenced(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "canonical cluster halted: "+reason, nowFn()); qerr != nil {
+						return ReconcileReport{}, qerr
+					}
 					continue
 				}
 				// Verify canonical target still survives on live GitHub before closing duplicate.
@@ -291,7 +307,9 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 					if err != nil || liveCanon.State != "OPEN" {
 						reason := fmt.Sprintf("canonical issue %s failed live survival check before duplicate close", tk.String())
 						haltedTargets[tk] = reason
-						_ = store.quarantineItem(ctx, row.Repo, row.IssueNumber, reason, nowFn())
+						if qerr := store.QuarantineItemFenced(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, reason, nowFn()); qerr != nil {
+							return ReconcileReport{}, qerr
+						}
 						continue
 					}
 				}
@@ -306,7 +324,11 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			if !authorized {
 				continue
 			}
-			if priorIntent, hasIntent, ierr := store.getApplyIntent(ctx, row.Repo, row.IssueNumber); ierr == nil && hasIntent && priorIntent.Status == "in_flight" {
+			priorIntent, hasIntent, ierr := store.getApplyIntent(ctx, row.Repo, row.IssueNumber)
+			if ierr != nil {
+				return ReconcileReport{}, ierr
+			}
+			if hasIntent && priorIntent.Status == "in_flight" {
 				liveAfter, readErr := provider.GetIssueState(ctx, row.Repo, row.IssueNumber)
 				if readErr == nil && liveAfter.State == "CLOSED" {
 					verdict := VerifyClosedAttributionUnknown
@@ -426,7 +448,9 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			}
 			prRepo, prNum, ok := parseTargetRef(row.Repo, row.ProposedTarget)
 			if !ok {
-				_ = store.quarantineItem(ctx, row.Repo, row.IssueNumber, "invalid PR target", nowFn())
+				if qerr := store.QuarantineItemFenced(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "invalid PR target", nowFn()); qerr != nil {
+					return ReconcileReport{}, qerr
+				}
 				continue
 			}
 			prBefore, err := provider.GetPRState(ctx, prRepo, prNum)
@@ -443,7 +467,9 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 				continue
 			}
 			if prBefore.HeadSHA != row.PRHeadSHA || !prBefore.ChecksGreen {
-				_ = store.quarantineItem(ctx, row.Repo, row.IssueNumber, "PR head SHA drifted or checks not green", nowFn())
+				if qerr := store.QuarantineItemFenced(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "PR head SHA drifted or checks not green", nowFn()); qerr != nil {
+					return ReconcileReport{}, qerr
+				}
 				continue
 			}
 			if opts.MaxMutations > 0 && mutationsThisCall >= opts.MaxMutations {
@@ -463,6 +489,9 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 				return ReconcileReport{}, err
 			}
 			mutationsThisCall++
+			if err := store.RenewCoordinator(ctx, coordID, epoch, coordTTL, nowFn()); err != nil {
+				return ReconcileReport{}, err
+			}
 			merr := provider.MergePR(ctx, prRepo, prNum, row.PRHeadSHA)
 			prAfter, rerr := provider.GetPRState(ctx, prRepo, prNum)
 			if merr != nil {

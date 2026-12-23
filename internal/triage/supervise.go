@@ -38,18 +38,23 @@ func ValidateApprovedPlan(plan ApprovedPlan, runID, repo string, planned []Appro
 	if strings.TrimSpace(plan.PlanDigest) == "" {
 		return errors.New("triage apply: approved plan is missing planDigest")
 	}
-	if plan.RunID != "" && runID != "" && plan.RunID != runID {
+	if strings.TrimSpace(plan.RunID) == "" || strings.TrimSpace(plan.Repo) == "" {
+		return errors.New("triage apply: approved plan must bind non-empty runId and repo")
+	}
+	if plan.RunID != runID {
 		return fmt.Errorf("triage apply: approved plan runId %q does not match run %q", plan.RunID, runID)
 	}
-	if plan.Repo != "" && repo != "" && plan.Repo != repo {
+	if plan.Repo != repo {
 		return fmt.Errorf("triage apply: approved plan repo %q does not match run repo %q", plan.Repo, repo)
 	}
 	if got := ComputePlanDigest(plan.RunID, plan.Repo, plan.Targets); got != plan.PlanDigest {
 		return fmt.Errorf("triage apply: approved plan digest mismatch (computed=%s declared=%s)", got, plan.PlanDigest)
 	}
-	wantDigest := ComputePlanDigest(plan.RunID, plan.Repo, planned)
-	if wantDigest != plan.PlanDigest {
-		return fmt.Errorf("triage apply: live planned close targets diverged from approved plan (planned=%d approved=%d)", len(planned), len(plan.Targets))
+	if planned != nil {
+		wantDigest := ComputePlanDigest(plan.RunID, plan.Repo, planned)
+		if wantDigest != plan.PlanDigest {
+			return fmt.Errorf("triage apply: live planned close targets diverged from approved plan (planned=%d approved=%d)", len(planned), len(plan.Targets))
+		}
 	}
 	return nil
 }
@@ -173,12 +178,14 @@ func (f *FileFakeProvider) MergePR(_ context.Context, _ string, number int, _ st
 }
 
 type SupervisorEvent struct {
-	Event       string `json:"event"`
-	Attempt     int    `json:"attempt"`
-	ChildPID    int    `json:"childPid,omitempty"`
-	RunID       string `json:"runId,omitempty"`
-	ExitError   string `json:"exitError,omitempty"`
-	TimestampMs int64  `json:"timestampMs"`
+	Event         string `json:"event"`
+	Attempt       int    `json:"attempt"`
+	ChildPID      int    `json:"childPid,omitempty"`
+	CoordID       string `json:"coordId,omitempty"`
+	RunID         string `json:"runId,omitempty"`
+	AcceptedCount int    `json:"acceptedCount,omitempty"`
+	ExitError     string `json:"exitError,omitempty"`
+	TimestampMs   int64  `json:"timestampMs"`
 }
 
 type ProcessSupervisorConfig struct {
@@ -239,6 +246,7 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 	}
 	_ = os.WriteFile(filepath.Join(cfg.RunDir, "supervisor.pid"), []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644)
 
+	var prevCoordID string
 	for attempt := 0; attempt <= maxRestarts; attempt++ {
 		if attempt > 0 {
 			st, err := OpenStore(cfg.RunDir)
@@ -246,22 +254,24 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 				return ReconcileReport{}, err
 			}
 			_ = st.RecordDriverRestart(ctx)
-			// Previous child PID has already exited (cmd.Wait returned), so reclaim its orphaned coordinator & worker leases.
-			_ = st.ForceExpireDeadCoordinator(ctx)
+			// Only release the coordinator lease if our own dead child owned it (never clobber a foreign active coordinator).
+			_ = st.ForceExpireDeadCoordinator(ctx, prevCoordID)
 			_, _ = st.db.ExecContext(ctx, `UPDATE items SET lease_expires_at = 1 WHERE state = 'leased'`)
 			_, _ = st.ReclaimExpiredLeases(ctx, time.Now().UnixMilli()+10)
 			rep, rerr := st.Reconcile(ctx, 0)
 			st.Close()
 			if rerr == nil && rep.Complete {
 				appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
-					Event: "complete", Attempt: attempt, RunID: rep.Meta.RunID, TimestampMs: time.Now().UnixMilli(),
+					Event: "complete", Attempt: attempt, RunID: rep.Meta.RunID, AcceptedCount: rep.AcceptedCount, TimestampMs: time.Now().UnixMilli(),
 				})
 				return rep, nil
 			}
 		}
 
+		coordID := fmt.Sprintf("sup-%d-a%d-%d", os.Getpid(), attempt, time.Now().UnixNano())
+		prevCoordID = coordID
 		args := append([]string(nil), prefix...)
-		args = append(args, "coordinate", "--run", cfg.RunDir)
+		args = append(args, "coordinate", "--run", cfg.RunDir, "--coord-id", coordID)
 		if cfg.Repo != "" {
 			args = append(args, "--repo", cfg.Repo)
 		}
@@ -301,7 +311,7 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 		childPID := cmd.Process.Pid
 		_ = os.WriteFile(filepath.Join(cfg.RunDir, "coordinator.pid"), []byte(strconv.Itoa(childPID)+"\n"), 0o644)
 		appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
-			Event: "spawn", Attempt: attempt, ChildPID: childPID, RunID: cfg.RunID, TimestampMs: time.Now().UnixMilli(),
+			Event: "spawn", Attempt: attempt, ChildPID: childPID, CoordID: coordID, RunID: cfg.RunID, TimestampMs: time.Now().UnixMilli(),
 		})
 
 		waitErr := cmd.Wait()
@@ -309,9 +319,6 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 		if waitErr != nil {
 			exitMsg = waitErr.Error()
 		}
-		appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
-			Event: "exit", Attempt: attempt, ChildPID: childPID, RunID: cfg.RunID, ExitError: exitMsg, TimestampMs: time.Now().UnixMilli(),
-		})
 
 		st, err := OpenStore(cfg.RunDir)
 		if err != nil {
@@ -319,9 +326,12 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 		}
 		rep, rerr := st.Reconcile(ctx, 0)
 		st.Close()
+		appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
+			Event: "exit", Attempt: attempt, ChildPID: childPID, CoordID: coordID, RunID: rep.Meta.RunID, AcceptedCount: rep.AcceptedCount, ExitError: exitMsg, TimestampMs: time.Now().UnixMilli(),
+		})
 		if rerr == nil && rep.Complete {
 			appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
-				Event: "complete", Attempt: attempt, ChildPID: childPID, RunID: rep.Meta.RunID, TimestampMs: time.Now().UnixMilli(),
+				Event: "complete", Attempt: attempt, ChildPID: childPID, CoordID: coordID, RunID: rep.Meta.RunID, AcceptedCount: rep.AcceptedCount, TimestampMs: time.Now().UnixMilli(),
 			})
 			return rep, nil
 		}
@@ -337,6 +347,7 @@ type CoordinatorProcessConfig struct {
 	Repo         string
 	Filter       string
 	RunID        string
+	CoordID      string
 	FakeProvider string
 	WorkerCmd    string
 	BatchSize    int
@@ -387,11 +398,15 @@ func RunCoordinatorProcess(ctx context.Context, cfg CoordinatorProcessConfig) (R
 		return ReconcileReport{}, errors.New("triage coordinate: --worker-cmd or --fake-provider is required")
 	}
 
+	coordID := strings.TrimSpace(cfg.CoordID)
+	if coordID == "" {
+		coordID = fmt.Sprintf("pid-%d-%d", os.Getpid(), time.Now().UnixNano())
+	}
 	return RunDriverOnce(ctx, st, prov, worker, DriverConfig{
 		RunID:          cfg.RunID,
 		Repo:           cfg.Repo,
 		Filter:         cfg.Filter,
-		CoordinatorID:  fmt.Sprintf("pid-%d-%d", os.Getpid(), time.Now().UnixNano()),
+		CoordinatorID:  coordID,
 		CoordinatorTTL: cfg.CoordTTL,
 		BatchSize:      cfg.BatchSize,
 		Concurrency:    cfg.Concurrency,

@@ -1027,9 +1027,60 @@ func (s *Store) ReleaseCoordinator(ctx context.Context, ownerID string, epoch in
 	return err
 }
 
-func (s *Store) ForceExpireDeadCoordinator(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE coordinator_lease SET owner_id = '', expires_at_ms = 0 WHERE id = 1`)
+func (s *Store) ForceExpireDeadCoordinator(ctx context.Context, deadOwnerID string) error {
+	if strings.TrimSpace(deadOwnerID) == "" {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE coordinator_lease SET owner_id = '', expires_at_ms = 0 WHERE id = 1 AND owner_id = ?`, deadOwnerID)
 	return err
+}
+
+func (s *Store) QuarantineItemFenced(ctx context.Context, ownerID string, epoch int64, ttl time.Duration, repo string, num int, reason string, nowMs int64) error {
+	if ttl <= 0 {
+		ttl = 5 * time.Minute
+	}
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+		}
+	}()
+	var curOwner string
+	var curEpoch, curExp int64
+	err = conn.QueryRowContext(ctx, `SELECT owner_id, epoch, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curEpoch, &curExp)
+	if err != nil || curOwner != ownerID || curEpoch != epoch || curExp <= nowMs {
+		return fmt.Errorf("%w (owner=%s epoch=%d activeOwner=%s activeEpoch=%d)", ErrCoordinatorLost, ownerID, epoch, curOwner, curEpoch)
+	}
+	if _, err := conn.ExecContext(ctx,
+		`UPDATE coordinator_lease SET expires_at_ms = ? WHERE id = 1 AND owner_id = ? AND epoch = ?`,
+		nowMs+ttl.Milliseconds(), ownerID, epoch,
+	); err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx,
+		`UPDATE items
+		 SET state = 'blocked', disposition = 'blocked', required_effect = 'none', verified_result = 'blocked', blocker = ?, updated_at = ?
+		 WHERE repo = ? AND issue_number = ?`,
+		reason, nowMs, repo, num,
+	); err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return err
+	}
+	committed = true
+	return nil
 }
 
 type applyIntent struct {

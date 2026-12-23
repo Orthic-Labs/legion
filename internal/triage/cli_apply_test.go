@@ -207,7 +207,7 @@ func TestDryRunDoesNotMutateStoreAndRestartDistinguishesExternalClose(t *testing
 			t.Fatalf("dry-run mutated local DB for #%d: state=%s", it.IssueNumber, it.State)
 		}
 	}
-	// Now run live ApplyAuthorized: #3 must resolve as already_satisfied (no run marker), #4 must be quarantined because canonical #5 is not OPEN.
+	// Now run live ApplyAuthorized: #3 must resolve as closed_attribution_unknown (no run marker), #4 must be quarantined because canonical #5 is not OPEN.
 	rep, err := ApplyAuthorized(ctx, st2, fp, ApplyOptions{
 		AuthorizeCloseImplemented: true,
 		AuthorizeCloseDuplicates:  true,

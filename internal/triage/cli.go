@@ -337,6 +337,7 @@ func runCoordinateCLI(ctx context.Context, args []string, out, errOut io.Writer)
 	repo := fs.String("repo", "", "GitHub owner/repo")
 	filter := fs.String("filter", "state:open", "issue filter")
 	runID := fs.String("run-id", "", "run identifier")
+	coordID := fs.String("coord-id", "", "explicit coordinator owner id")
 	fakeProv := fs.String("fake-provider", "", "file-backed fake provider JSON (qualification/testing)")
 	workerCmd := fs.String("worker-cmd", "", "shell command executed per leased batch")
 	batchSize := fs.Int("batch", 10, "batch size")
@@ -353,6 +354,7 @@ func runCoordinateCLI(ctx context.Context, args []string, out, errOut io.Writer)
 		Repo:         *repo,
 		Filter:       *filter,
 		RunID:        *runID,
+		CoordID:      *coordID,
 		FakeProvider: *fakeProv,
 		WorkerCmd:    *workerCmd,
 		BatchSize:    *batchSize,
@@ -490,11 +492,13 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 		fmt.Fprintf(errOut, "legion triage apply: invalid --approved-plan JSON: %v\n", err)
 		return 2
 	}
+	var plannedToCheck []ApprovedTarget
 	if len(planned) > 0 {
-		if err := ValidateApprovedPlan(approved, meta.RunID, meta.Repo, planned); err != nil {
-			fmt.Fprintln(errOut, err)
-			return 2
-		}
+		plannedToCheck = planned
+	}
+	if err := ValidateApprovedPlan(approved, meta.RunID, meta.Repo, plannedToCheck); err != nil {
+		fmt.Fprintln(errOut, err)
+		return 2
 	}
 
 	writeProv := providerOverride

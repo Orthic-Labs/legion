@@ -58,14 +58,18 @@ func (s *Store) quarantineItem(ctx context.Context, repo string, num int, reason
 }
 
 func (s *Store) ValidateGraph(ctx context.Context, provider Provider, nowMs int64) (ValidatedPlan, error) {
-	return s.evaluateGraph(ctx, provider, nowMs, true)
+	return s.evaluateGraph(ctx, provider, nowMs, true, "", 0, 0)
+}
+
+func (s *Store) ValidateGraphFenced(ctx context.Context, ownerID string, epoch int64, ttl time.Duration, provider Provider, nowMs int64) (ValidatedPlan, error) {
+	return s.evaluateGraph(ctx, provider, nowMs, true, ownerID, epoch, ttl)
 }
 
 func (s *Store) PreviewGraph(ctx context.Context, provider Provider, nowMs int64) (ValidatedPlan, error) {
-	return s.evaluateGraph(ctx, provider, nowMs, false)
+	return s.evaluateGraph(ctx, provider, nowMs, false, "", 0, 0)
 }
 
-func (s *Store) evaluateGraph(ctx context.Context, provider Provider, nowMs int64, persist bool) (ValidatedPlan, error) {
+func (s *Store) evaluateGraph(ctx context.Context, provider Provider, nowMs int64, persist bool, ownerID string, epoch int64, ttl time.Duration) (ValidatedPlan, error) {
 	if nowMs <= 0 {
 		nowMs = time.Now().UnixMilli()
 	}
@@ -239,8 +243,14 @@ func (s *Store) evaluateGraph(ctx context.Context, provider Provider, nowMs int6
 	for k, reason := range quarantined {
 		blockedOut[k.String()] = reason
 		if persist {
-			if err := s.quarantineItem(ctx, k.repo, k.num, reason, nowMs); err != nil {
-				return ValidatedPlan{}, err
+			var qerr error
+			if ownerID != "" {
+				qerr = s.QuarantineItemFenced(ctx, ownerID, epoch, ttl, k.repo, k.num, reason, nowMs)
+			} else {
+				qerr = s.quarantineItem(ctx, k.repo, k.num, reason, nowMs)
+			}
+			if qerr != nil {
+				return ValidatedPlan{}, qerr
 			}
 		}
 	}
