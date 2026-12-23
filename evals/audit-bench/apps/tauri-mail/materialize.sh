@@ -1,6 +1,4 @@
 #!/bin/sh
-# Copies the capsule to OUT_DIR/app and OUT_DIR/deps, dropping the .fixture suffix
-# that keeps build tools from discovering the sample manifests in this repository.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 out=${1:?usage: materialize.sh OUT_DIR}
