@@ -113,6 +113,21 @@ print(json.dumps({"is_error":False,"result":"","structured_output":{"judgments":
 	for _, c := range seen {
 		redone += c - 1
 	}
+	// The 1 <-> 2 duplicate cycle stays open: neither side is eligible to close.
+	st, err := OpenStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	plan, err := st.PreviewGraph(ctx, &FileFakeProvider{Path: fakePath}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range plan.OrderedApply {
+		if (row.IssueNumber == 1 || row.IssueNumber == 2) && row.Disposition == DispSupersededBy {
+			t.Fatalf("cycle member #%d is still in the apply order", row.IssueNumber)
+		}
+	}
 	// Only the chunk in flight when the coordinator died may be judged twice.
 	if len(seen) != 25 || redone > 10 {
 		t.Fatalf("judged %d distinct, %d repeats", len(seen), redone)
