@@ -303,6 +303,12 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 	if err := os.MkdirAll(cfg.RunDir, 0o755); err != nil {
 		return ReconcileReport{}, err
 	}
+	// One supervisor per run: restart cleanup expires leases, so it must never run beside a live owner.
+	unlock, err := lockRun(cfg.RunDir)
+	if err != nil {
+		return ReconcileReport{}, err
+	}
+	defer unlock()
 	bin := cfg.BinaryPath
 	if bin == "" {
 		exe, err := os.Executable()

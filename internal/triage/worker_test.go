@@ -226,3 +226,26 @@ print(json.dumps({"is_error":False,"structured_output":{"judgments":[{"issueNumb
 		}
 	}
 }
+
+// A second supervisor on a live run must be refused before it touches receipts or leases.
+func TestSecondSupervisorLeavesLiveRunUntouched(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	unlock, err := lockRun(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = RunProcessSupervisor(ctx, ProcessSupervisorConfig{RunDir: dir, Repo: "o/r", FakeProvider: "unused", WorkerCmd: "false"})
+	if err == nil || !strings.Contains(err.Error(), "already supervising") {
+		t.Fatalf("second supervisor was not refused: %v", err)
+	}
+	if _, serr := os.Stat(filepath.Join(dir, "supervisor.jsonl")); serr == nil {
+		t.Fatal("refused supervisor still spawned a coordinator")
+	}
+	unlock()
+	again, err := lockRun(dir)
+	if err != nil {
+		t.Fatalf("lock not released: %v", err)
+	}
+	again()
+}
