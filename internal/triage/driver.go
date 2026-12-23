@@ -6,12 +6,11 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"time"
 )
 
 type DriverConfig struct {
+	QuotaBackoff   time.Duration
 	RunID          string
 	Repo           string
 	Filter         string
@@ -80,7 +79,36 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 		return ReconcileReport{}, err
 	}
 
-	var workerSeq atomic.Int64
+	quotaBase := cfg.QuotaBackoff
+	if quotaBase <= 0 {
+		quotaBase = time.Minute
+	}
+	heartbeat := min(coordTTL, leaseTTL) / 3
+	heartbeat = max(heartbeat, 10*time.Millisecond)
+
+	type workerResult struct {
+		batch    WorkerBatch
+		receipts []Receipt
+		err      error
+	}
+	results := make(chan workerResult, concurrency)
+	inflight := map[string]WorkerBatch{}
+	workerCtx, stopWorkers := context.WithCancel(ctx)
+	defer stopWorkers()
+
+	// Every exit, including an error from the store, first commits what running workers completed.
+	defer func() {
+		for len(inflight) > 0 {
+			other := <-results
+			delete(inflight, other.batch.WorkerID)
+			done, _ := splitByReceipt(other.batch.Items, other.receipts)
+			_, _ = store.SubmitBatch(context.WithoutCancel(ctx), done, other.receipts, cfg.now())
+		}
+	}()
+
+	var workerSeq int
+	var pause time.Duration
+	var resumeAt time.Time
 	for {
 		if err := ctx.Err(); err != nil {
 			return ReconcileReport{}, err
@@ -88,20 +116,29 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 		if err := store.RenewCoordinator(ctx, coordID, epoch, coordTTL, cfg.now()); err != nil {
 			return ReconcileReport{}, err
 		}
-		var batches []WorkerBatch
-		for i := 0; i < concurrency; i++ {
-			wID := fmt.Sprintf("worker-%d", workerSeq.Add(1))
-			batch, err := store.LeaseBatch(ctx, wID, batchSize, leaseTTL, cfg.now())
+		// Keep running workers' leases alive so a slow batch is never reclaimed and redone.
+		for _, b := range inflight {
+			if err := store.ExtendLeases(ctx, b.Items, leaseTTL, cfg.now()); err != nil {
+				return ReconcileReport{}, err
+			}
+		}
+		for len(inflight) < concurrency && !time.Now().Before(resumeAt) {
+			workerSeq++
+			batch, err := store.LeaseBatch(ctx, fmt.Sprintf("worker-%d", workerSeq), batchSize, leaseTTL, cfg.now())
 			if err != nil {
 				return ReconcileReport{}, err
 			}
 			if len(batch.Items) == 0 {
 				break
 			}
-			batches = append(batches, batch)
+			inflight[batch.WorkerID] = batch
+			go func() {
+				recs, werr := worker(workerCtx, batch)
+				results <- workerResult{batch: batch, receipts: recs, err: werr}
+			}()
 		}
 
-		if len(batches) == 0 {
+		if len(inflight) == 0 && !time.Now().Before(resumeAt) {
 			rep, err := store.Reconcile(ctx, cfg.now())
 			if err != nil {
 				return ReconcileReport{}, err
@@ -109,46 +146,64 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 			if rep.ReadyCount == 0 && rep.LeasedCount == 0 {
 				return rep, nil
 			}
-			idleStart := time.Now()
-			select {
-			case <-ctx.Done():
-				return ReconcileReport{}, ctx.Err()
-			case <-time.After(15 * time.Millisecond):
-			}
-			_ = store.AddIdleMs(ctx, time.Since(idleStart).Milliseconds())
-			if _, err := store.ReclaimExpiredLeases(ctx, cfg.now()); err != nil {
-				return ReconcileReport{}, err
+		}
+
+		wait := heartbeat
+		if len(inflight) == 0 {
+			wait = 15 * time.Millisecond
+		}
+		idleStart := time.Now()
+		var res workerResult
+		select {
+		case <-ctx.Done():
+			return ReconcileReport{}, ctx.Err()
+		case <-time.After(wait):
+			if len(inflight) == 0 {
+				_ = store.AddIdleMs(ctx, time.Since(idleStart).Milliseconds())
+				if _, err := store.ReclaimExpiredLeases(ctx, cfg.now()); err != nil {
+					return ReconcileReport{}, err
+				}
 			}
 			continue
+		case res = <-results:
 		}
-
-		type workerResult struct {
-			batch    WorkerBatch
-			receipts []Receipt
-			err      error
+		cancelled := errors.Is(res.err, context.Canceled) || errors.Is(res.err, context.DeadlineExceeded)
+		if cancelled || ctx.Err() != nil {
+			results <- res // the slot just freed; the deferred save commits it with the rest
+			return ReconcileReport{}, errors.Join(res.err, ctx.Err())
 		}
-		results := make([]workerResult, len(batches))
-		var wg sync.WaitGroup
-		for i, b := range batches {
-			wg.Add(1)
-			go func(idx int, wb WorkerBatch) {
-				defer wg.Done()
-				recs, werr := worker(ctx, wb)
-				results[idx] = workerResult{batch: wb, receipts: recs, err: werr}
-			}(i, b)
+		delete(inflight, res.batch.WorkerID)
+		// A cancel arriving from here on must not drop a result already taken off the channel.
+		saveCtx := context.WithoutCancel(ctx)
+		if err := store.RenewCoordinator(saveCtx, coordID, epoch, coordTTL, cfg.now()); err != nil {
+			return ReconcileReport{}, err
 		}
-		wg.Wait()
-
-		for _, res := range results {
-			if errors.Is(res.err, context.Canceled) || errors.Is(res.err, context.DeadlineExceeded) {
-				return ReconcileReport{}, res.err
-			}
-			if err := store.RenewCoordinator(ctx, coordID, epoch, coordTTL, cfg.now()); err != nil {
+		leased, unattempted := res.batch.Items, []AssignedItem(nil)
+		if errors.Is(res.err, ErrWorkerQuota) {
+			// Quota is not the issue's fault: keep what finished, return the rest without using an attempt.
+			leased, unattempted = splitByReceipt(res.batch.Items, res.receipts)
+		}
+		if _, err := store.SubmitBatch(saveCtx, leased, res.receipts, cfg.now()); err != nil {
+			return ReconcileReport{}, err
+		}
+		switch {
+		case errors.Is(res.err, ErrWorkerQuota):
+			if err := store.ReleaseLeases(saveCtx, unattempted, cfg.now()); err != nil {
 				return ReconcileReport{}, err
 			}
-			if _, err := store.SubmitBatch(ctx, res.batch.Items, res.receipts, cfg.now()); err != nil {
-				return ReconcileReport{}, err
+			if !time.Now().Before(resumeAt) {
+				pause = min(max(pause*2, quotaBase), 30*time.Minute)
+				resumeAt = time.Now().Add(pause)
+				appendSupervisorEvent(store.Dir(), SupervisorEvent{
+					Event: "quota_pause", CoordID: coordID, AcceptedCount: len(res.receipts), ExitError: fmt.Sprintf("pausing %s", pause), TimestampMs: cfg.now(),
+				})
 			}
+		case res.err == nil:
+			pause = 0
+		default:
+			appendSupervisorEvent(store.Dir(), SupervisorEvent{
+				Event: "worker_error", CoordID: coordID, AcceptedCount: len(res.receipts), ExitError: res.err.Error(), TimestampMs: cfg.now(),
+			})
 		}
 	}
 }
@@ -642,4 +697,20 @@ func hasAuthoritativeCloseEvidence(beforeReceiptIDs []string, closeReceiptID str
 		return false
 	}
 	return slices.Contains(liveAfter.CloseReceiptIDs, id)
+}
+
+// splitByReceipt separates leased items that have a receipt from those the worker never reached.
+func splitByReceipt(items []AssignedItem, receipts []Receipt) (done, rest []AssignedItem) {
+	got := map[int64]bool{}
+	for _, r := range receipts {
+		got[r.AttemptID] = true
+	}
+	for _, it := range items {
+		if got[it.AttemptID] {
+			done = append(done, it)
+		} else {
+			rest = append(rest, it)
+		}
+	}
+	return done, rest
 }

@@ -22,6 +22,8 @@ Subcommands:
   supervise  --run DIR --repo OWNER/NAME [--worker-cmd CMD | --fake-provider FILE] [--batch N] [--concurrency N] [--max-restarts N]
   coordinate --run DIR --repo OWNER/NAME [--worker-cmd CMD | --fake-provider FILE] [--batch N] [--concurrency N]
   apply      --run DIR [--close-implemented] [--close-duplicates] [--post-comments] [--max-closes N] [--write-plan FILE] [--approved-plan FILE --confirm]
+  worker     [--import FILE,...] [--import-only] [--model NAME] [--chunk N] [--repo-dir DIR] [--claude-bin PATH]
+             (model worker; use as --worker-cmd "legion triage worker")
   quality    --run DIR --reviews FILE
   reconcile  --run DIR
 
@@ -41,6 +43,8 @@ func RunCLI(args []string, out, errOut io.Writer) int {
 	ctx := context.Background()
 
 	switch sub {
+	case "worker":
+		return runWorkerCLI(ctx, args[1:], errOut)
 	case "freeze":
 		fs := flag.NewFlagSet("triage freeze", flag.ContinueOnError)
 		fs.SetOutput(errOut)
@@ -313,6 +317,7 @@ func runSuperviseCLI(ctx context.Context, args []string, out, errOut io.Writer) 
 	coordTTL := fs.Duration("coord-ttl", 1*time.Minute, "coordinator lease TTL")
 	stepDelay := fs.Duration("step-delay", 0, "optional delay per batch in fake mode")
 	maxRestarts := fs.Int("max-restarts", 8, "maximum child restarts")
+	quotaBackoff := fs.Duration("quota-backoff", time.Minute, "first pause after a worker hits quota; doubles to 30m")
 	if err := fs.Parse(args); err != nil || *runDir == "" {
 		fmt.Fprint(errOut, cliUsage)
 		return 2
@@ -324,6 +329,7 @@ func runSuperviseCLI(ctx context.Context, args []string, out, errOut io.Writer) 
 		RunID:        *runID,
 		FakeProvider: *fakeProv,
 		WorkerCmd:    *workerCmd,
+		QuotaBackoff: *quotaBackoff,
 		BatchSize:    *batchSize,
 		Concurrency:  *concurrency,
 		LeaseTTL:     *leaseTTL,
@@ -353,6 +359,7 @@ func runCoordinateCLI(ctx context.Context, args []string, out, errOut io.Writer)
 	leaseTTL := fs.Duration("lease-ttl", 2*time.Minute, "worker lease TTL")
 	coordTTL := fs.Duration("coord-ttl", 1*time.Minute, "coordinator lease TTL")
 	stepDelay := fs.Duration("step-delay", 0, "optional delay per batch in fake mode")
+	quotaBackoff := fs.Duration("quota-backoff", time.Minute, "first pause after a worker hits quota; doubles to 30m")
 	if err := fs.Parse(args); err != nil || *runDir == "" {
 		fmt.Fprint(errOut, cliUsage)
 		return 2
@@ -365,6 +372,7 @@ func runCoordinateCLI(ctx context.Context, args []string, out, errOut io.Writer)
 		CoordID:      *coordID,
 		FakeProvider: *fakeProv,
 		WorkerCmd:    *workerCmd,
+		QuotaBackoff: *quotaBackoff,
 		BatchSize:    *batchSize,
 		Concurrency:  *concurrency,
 		LeaseTTL:     *leaseTTL,

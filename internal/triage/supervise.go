@@ -1,6 +1,7 @@
 package triage
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -262,6 +263,7 @@ type SupervisorEvent struct {
 }
 
 type ProcessSupervisorConfig struct {
+	QuotaBackoff time.Duration
 	RunDir       string
 	Repo         string
 	Filter       string
@@ -360,6 +362,9 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 		if cfg.WorkerCmd != "" {
 			args = append(args, "--worker-cmd", cfg.WorkerCmd)
 		}
+		if cfg.QuotaBackoff > 0 {
+			args = append(args, "--quota-backoff", cfg.QuotaBackoff.String())
+		}
 		if cfg.BatchSize > 0 {
 			args = append(args, "--batch", strconv.Itoa(cfg.BatchSize))
 		}
@@ -416,6 +421,7 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 }
 
 type CoordinatorProcessConfig struct {
+	QuotaBackoff time.Duration
 	RunDir       string
 	Repo         string
 	Filter       string
@@ -485,6 +491,7 @@ func RunCoordinatorProcess(ctx context.Context, cfg CoordinatorProcessConfig) (R
 		BatchSize:      cfg.BatchSize,
 		Concurrency:    cfg.Concurrency,
 		LeaseTTL:       cfg.LeaseTTL,
+		QuotaBackoff:   cfg.QuotaBackoff,
 	})
 }
 
@@ -511,9 +518,16 @@ func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
 			"LEGION_TRIAGE_RUN_DIR="+runDir,
 			"LEGION_TRIAGE_RECEIPT_CONTRACT="+WorkerContractV2DigestRequired,
 		)
-		out, err := cmd.Output()
-		if err != nil {
-			return nil, err
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		out, runErr := cmd.Output()
+		if runErr != nil {
+			var exit *exec.ExitError
+			if errors.As(runErr, &exit) && exit.ExitCode() == workerQuotaExit {
+				runErr = ErrWorkerQuota
+			} else {
+				runErr = fmt.Errorf("worker: %w: %s", runErr, tail(stderr.String()))
+			}
 		}
 		recBytes, rerr := os.ReadFile(outPath)
 		if rerr != nil {
@@ -521,8 +535,11 @@ func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
 		}
 		var recs []Receipt
 		if err := json.Unmarshal(recBytes, &recs); err != nil {
+			if runErr != nil {
+				return nil, runErr
+			}
 			return nil, err
 		}
-		return recs, nil
+		return recs, runErr
 	}
 }
