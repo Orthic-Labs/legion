@@ -263,21 +263,22 @@ type SupervisorEvent struct {
 }
 
 type ProcessSupervisorConfig struct {
-	QuotaBackoff time.Duration
-	RunDir       string
-	Repo         string
-	Filter       string
-	RunID        string
-	BinaryPath   string
-	BinaryArgs   []string // prefix args before "coordinate", default ["triage"]
-	FakeProvider string
-	WorkerCmd    string
-	BatchSize    int
-	Concurrency  int
-	LeaseTTL     time.Duration
-	CoordTTL     time.Duration
-	StepDelay    time.Duration
-	MaxRestarts  int
+	QuotaBackoff  time.Duration
+	WorkerTimeout time.Duration
+	RunDir        string
+	Repo          string
+	Filter        string
+	RunID         string
+	BinaryPath    string
+	BinaryArgs    []string // prefix args before "coordinate", default ["triage"]
+	FakeProvider  string
+	WorkerCmd     string
+	BatchSize     int
+	Concurrency   int
+	LeaseTTL      time.Duration
+	CoordTTL      time.Duration
+	StepDelay     time.Duration
+	MaxRestarts   int
 }
 
 func appendSupervisorEvent(runDir string, ev SupervisorEvent) {
@@ -299,6 +300,9 @@ func appendSupervisorEvent(runDir string, ev SupervisorEvent) {
 func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (ReconcileReport, error) {
 	if strings.TrimSpace(cfg.RunDir) == "" {
 		return ReconcileReport{}, errors.New("triage supervise: --run is required")
+	}
+	if err := checkWorkerCommand(cfg.WorkerCmd); err != nil {
+		return ReconcileReport{}, err
 	}
 	if err := os.MkdirAll(cfg.RunDir, 0o755); err != nil {
 		return ReconcileReport{}, err
@@ -360,6 +364,9 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 		}
 		if cfg.WorkerCmd != "" {
 			args = append(args, "--worker-cmd", cfg.WorkerCmd)
+		}
+		if cfg.WorkerTimeout > 0 {
+			args = append(args, "--worker-timeout", cfg.WorkerTimeout.String())
 		}
 		if cfg.QuotaBackoff > 0 {
 			args = append(args, "--quota-backoff", cfg.QuotaBackoff.String())
@@ -458,22 +465,26 @@ func recoverWhenOwned(ctx context.Context, runDir string, attempt int, deadCoord
 }
 
 type CoordinatorProcessConfig struct {
-	QuotaBackoff time.Duration
-	RunDir       string
-	Repo         string
-	Filter       string
-	RunID        string
-	CoordID      string
-	FakeProvider string
-	WorkerCmd    string
-	BatchSize    int
-	Concurrency  int
-	LeaseTTL     time.Duration
-	CoordTTL     time.Duration
-	StepDelay    time.Duration
+	QuotaBackoff  time.Duration
+	WorkerTimeout time.Duration
+	RunDir        string
+	Repo          string
+	Filter        string
+	RunID         string
+	CoordID       string
+	FakeProvider  string
+	WorkerCmd     string
+	BatchSize     int
+	Concurrency   int
+	LeaseTTL      time.Duration
+	CoordTTL      time.Duration
+	StepDelay     time.Duration
 }
 
 func RunCoordinatorProcess(ctx context.Context, cfg CoordinatorProcessConfig) (ReconcileReport, error) {
+	if err := checkWorkerCommand(cfg.WorkerCmd); err != nil {
+		return ReconcileReport{}, err
+	}
 	st, err := OpenStore(cfg.RunDir)
 	if err != nil {
 		return ReconcileReport{}, err
@@ -529,13 +540,14 @@ func RunCoordinatorProcess(ctx context.Context, cfg CoordinatorProcessConfig) (R
 		Concurrency:    cfg.Concurrency,
 		LeaseTTL:       cfg.LeaseTTL,
 		QuotaBackoff:   cfg.QuotaBackoff,
+		WorkerTimeout:  cfg.WorkerTimeout,
 	})
 }
 
 func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
 	return func(ctx context.Context, batch WorkerBatch) ([]Receipt, error) {
 		tmpDir := filepath.Join(runDir, "batches")
-		if err := os.MkdirAll(tmpDir, 0o755); err != nil {
+		if err := os.MkdirAll(tmpDir, 0o700); err != nil {
 			return nil, err
 		}
 		tag := fmt.Sprintf("%s-%d", batch.WorkerID, time.Now().UnixNano())
@@ -545,10 +557,13 @@ func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
 		if err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(inPath, raw, 0o644); err != nil {
+		if err := os.WriteFile(inPath, raw, 0o600); err != nil {
 			return nil, err
 		}
-		cmd := exec.CommandContext(ctx, "sh", "-c", workerCmd)
+		cmd, err := shellWorkerCommand(ctx, workerCmd)
+		if err != nil {
+			return nil, err
+		}
 		cmd.Env = append(os.Environ(),
 			"LEGION_TRIAGE_BATCH_FILE="+inPath,
 			"LEGION_TRIAGE_RECEIPTS_FILE="+outPath,
@@ -558,7 +573,9 @@ func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
 		out, runErr := cmd.Output()
-		if runErr != nil {
+		if ctx.Err() != nil {
+			runErr = ctx.Err()
+		} else if runErr != nil {
 			var exit *exec.ExitError
 			if errors.As(runErr, &exit) && exit.ExitCode() == workerQuotaExit {
 				runErr = ErrWorkerQuota

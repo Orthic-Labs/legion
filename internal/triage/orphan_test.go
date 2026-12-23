@@ -30,6 +30,9 @@ func TestHelperTriageSupervisor(t *testing.T) {
 // Only the supervisor dies; its coordinator lives on with leased work and a saved chunk.
 // The replacement must change none of it, and finishes the run once the orphan is done.
 func TestReplacementSupervisorLeavesLiveCoordinatorAlone(t *testing.T) {
+	if err := checkWorkerCommand("required"); err != nil {
+		t.Skip(err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	dir := t.TempDir()
@@ -87,7 +90,11 @@ print(json.dumps({"is_error":False,"result":"","structured_output":{"judgments":
 		}
 		return all.String()
 	}
-	for saved() == "" {
+	for {
+		var receipts []Receipt
+		if json.Unmarshal([]byte(saved()), &receipts) == nil && len(receipts) == 5 {
+			break
+		}
 		if ctx.Err() != nil {
 			t.Fatal("orphan never saved a chunk")
 		}

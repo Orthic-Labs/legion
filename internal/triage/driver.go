@@ -9,8 +9,11 @@ import (
 	"time"
 )
 
+const defaultWorkerTimeout = 15 * time.Minute
+
 type DriverConfig struct {
 	QuotaBackoff   time.Duration
+	WorkerTimeout  time.Duration
 	RunID          string
 	Repo           string
 	Filter         string
@@ -88,24 +91,44 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 	}
 	heartbeat := min(coordTTL, leaseTTL) / 3
 	heartbeat = max(heartbeat, 10*time.Millisecond)
+	workerTimeout := cfg.WorkerTimeout
+	if workerTimeout <= 0 {
+		workerTimeout = defaultWorkerTimeout
+	}
 
 	type workerResult struct {
-		batch    WorkerBatch
-		receipts []Receipt
-		err      error
+		batch     WorkerBatch
+		receipts  []Receipt
+		err       error
+		startedAt time.Time
 	}
 	results := make(chan workerResult, concurrency)
 	inflight := map[string]WorkerBatch{}
 	workerCtx, stopWorkers := context.WithCancel(ctx)
-	defer stopWorkers()
 
 	// Every exit, including an error from the store, first commits what running workers completed.
 	defer func() {
+		stopWorkers()
+		if len(inflight) == 0 {
+			return
+		}
+		saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
 		for len(inflight) > 0 {
-			other := <-results
-			delete(inflight, other.batch.WorkerID)
-			done, _ := splitByReceipt(other.batch.Items, other.receipts)
-			_, _ = store.SubmitBatch(context.WithoutCancel(ctx), done, other.receipts, cfg.now())
+			select {
+			case other := <-results:
+				delete(inflight, other.batch.WorkerID)
+				if len(other.receipts) == 0 {
+					continue
+				}
+				if err := store.RenewCoordinator(saveCtx, coordID, epoch, coordTTL, cfg.now()); err != nil {
+					return
+				}
+				done, _ := splitByReceipt(other.batch.Items, other.receipts)
+				_, _ = store.SubmitBatch(saveCtx, done, other.receipts, cfg.now())
+			case <-saveCtx.Done():
+				return
+			}
 		}
 	}()
 
@@ -137,9 +160,15 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 				break
 			}
 			inflight[batch.WorkerID] = batch
+			startedAt := time.Now()
 			go func() {
-				recs, werr := worker(workerCtx, batch)
-				results <- workerResult{batch: batch, receipts: recs, err: werr}
+				batchCtx, cancel := context.WithTimeout(workerCtx, workerTimeout)
+				defer cancel()
+				recs, werr := worker(batchCtx, batch)
+				if errors.Is(batchCtx.Err(), context.DeadlineExceeded) && workerCtx.Err() == nil {
+					werr = fmt.Errorf("triage worker batch exceeded %s: %w", workerTimeout, context.DeadlineExceeded)
+				}
+				results <- workerResult{batch: batch, receipts: recs, err: werr, startedAt: startedAt}
 			}()
 		}
 
@@ -172,8 +201,7 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 			continue
 		case res = <-results:
 		}
-		cancelled := errors.Is(res.err, context.Canceled) || errors.Is(res.err, context.DeadlineExceeded)
-		if cancelled || ctx.Err() != nil {
+		if ctx.Err() != nil {
 			results <- res // the slot just freed; the deferred save commits it with the rest
 			return ReconcileReport{}, errors.Join(res.err, ctx.Err())
 		}
@@ -193,9 +221,6 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 		}
 		switch {
 		case errors.Is(res.err, ErrWorkerQuota):
-			if err := store.ReleaseLeases(saveCtx, unattempted, cfg.now()); err != nil {
-				return ReconcileReport{}, err
-			}
 			if !time.Now().Before(resumeAt) {
 				pause = min(max(pause*2, quotaBase), 30*time.Minute)
 				resumeAt = time.Now().Add(pause)
@@ -206,7 +231,10 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 					Event: "quota_pause", CoordID: coordID, AcceptedCount: len(res.receipts), ExitError: fmt.Sprintf("pausing %s", pause), TimestampMs: cfg.now(),
 				})
 			}
-		case res.err == nil && pause > 0:
+			if err := store.ReleaseLeases(saveCtx, unattempted, cfg.now()); err != nil {
+				return ReconcileReport{}, err
+			}
+		case res.err == nil && pause > 0 && !res.startedAt.Before(resumeAt):
 			pause = 0
 			if err := store.SetQuotaPause(saveCtx, resumeAt, 0); err != nil {
 				return ReconcileReport{}, err

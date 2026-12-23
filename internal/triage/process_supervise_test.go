@@ -11,14 +11,13 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
 )
 
 // TestHelperTriageCoordinatorProcess is invoked as a separate OS process by
 // TestRealProcessSuperviseKillAndRestart so RunProcessSupervisor launches, monitors,
-// and relaunches a real child OS process across SIGKILL.
+// and relaunches a real child OS process across forced termination.
 func TestHelperTriageCoordinatorProcess(t *testing.T) {
 	if os.Getenv("LEGION_TRIAGE_HELPER_PROCESS") != "1" {
 		return
@@ -88,7 +87,7 @@ func TestRealProcessSuperviseKillAndRestart(t *testing.T) {
 		doneCh <- supRes{rep: rep, err: err}
 	}()
 
-	// Wait until >= 20 accepted receipts are durably persisted in manifest.db, then SIGKILL the real child PID with no cleanup.
+	// Wait until >= 20 accepted receipts are durably persisted in manifest.db, then kill the real child PID with no cleanup.
 	var killedPID int
 	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
@@ -100,9 +99,13 @@ func TestRealProcessSuperviseKillAndRestart(t *testing.T) {
 					rep, rerr := st.Reconcile(ctx, 0)
 					st.Close()
 					if rerr == nil && rep.AcceptedCount >= 20 && rep.AcceptedCount < 55 {
-						if err := syscall.Kill(pid, syscall.SIGKILL); err == nil {
-							killedPID = pid
-							break
+						if child, err := os.FindProcess(pid); err == nil {
+							killErr := child.Kill()
+							_ = child.Release()
+							if killErr == nil {
+								killedPID = pid
+								break
+							}
 						}
 					}
 				}
@@ -116,13 +119,13 @@ func TestRealProcessSuperviseKillAndRestart(t *testing.T) {
 
 	res := <-doneCh
 	if res.err != nil {
-		t.Fatalf("RunProcessSupervisor failed after SIGKILL: %v", res.err)
+		t.Fatalf("RunProcessSupervisor failed after forced termination: %v", res.err)
 	}
 	if !res.rep.Complete || res.rep.Meta.RunID != runID || res.rep.Coverage.ExpectedTotal != 60 || res.rep.Coverage.Accounted != 60 || res.rep.AcceptedCount != 60 {
 		t.Fatalf("unexpected supervisor completion report: %+v", res.rep)
 	}
 	if res.rep.Telemetry.DriverRestarts < 1 {
-		t.Fatalf("expected driverRestarts >= 1 after real SIGKILL, got %d", res.rep.Telemetry.DriverRestarts)
+		t.Fatalf("expected driverRestarts >= 1 after real process death, got %d", res.rep.Telemetry.DriverRestarts)
 	}
 
 	// Verify supervisor.jsonl recorded at least two distinct child OS PIDs (killed PID != relaunched PID).
@@ -140,13 +143,13 @@ func TestRealProcessSuperviseKillAndRestart(t *testing.T) {
 			if ev.Event == "spawn" && ev.ChildPID > 0 {
 				spawnPIDs[ev.ChildPID] = true
 			}
-			if ev.Event == "exit" && ev.ChildPID == killedPID && strings.Contains(ev.ExitError, "killed") {
+			if ev.Event == "exit" && ev.ChildPID == killedPID && ev.ExitError != "" {
 				sawKilledExit = true
 			}
 		}
 	}
 	if len(spawnPIDs) < 2 || !sawKilledExit {
-		t.Fatalf("expected >=2 distinct child PIDs and SIGKILL exit in supervisor.jsonl, spawnPIDs=%v sawKilledExit=%v", spawnPIDs, sawKilledExit)
+		t.Fatalf("expected >=2 distinct child PIDs and a failed exit in supervisor.jsonl, spawnPIDs=%v sawKilledExit=%v", spawnPIDs, sawKilledExit)
 	}
 
 	// Verify exactly one accepted receipt row per issue ID 1..60 in manifest.db.

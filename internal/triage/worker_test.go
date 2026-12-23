@@ -15,6 +15,9 @@ import (
 // Quota after 10 of 25 issues, then a killed coordinator: the same run finishes on its own,
 // judges only what is missing, spends no retry on quota and holds a duplicate cycle open.
 func TestSupervisedModelWorkerSurvivesQuotaAndCoordinatorKill(t *testing.T) {
+	if err := checkWorkerCommand("required"); err != nil {
+		t.Skip(err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	dir := t.TempDir()
@@ -145,6 +148,9 @@ print(json.dumps({"is_error":False,"result":"","structured_output":{"judgments":
 // The coordinator dies after the worker saved receipts but before they were accepted:
 // the restart must accept them from disk, not ask the model again.
 func TestRestartAcceptsSavedReceiptsWithoutRejudging(t *testing.T) {
+	if err := checkWorkerCommand("required"); err != nil {
+		t.Skip(err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	dir := t.TempDir()
@@ -235,7 +241,7 @@ func TestSecondSupervisorLeavesLiveRunUntouched(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = RunProcessSupervisor(ctx, ProcessSupervisorConfig{RunDir: dir, Repo: "o/r", FakeProvider: "unused", WorkerCmd: "false"})
+	_, err = RunProcessSupervisor(ctx, ProcessSupervisorConfig{RunDir: dir, Repo: "o/r", FakeProvider: "unused"})
 	if err == nil || !strings.Contains(err.Error(), "already supervising") {
 		t.Fatalf("second supervisor was not refused: %v", err)
 	}

@@ -3,6 +3,7 @@ package triage
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -12,12 +13,18 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // ErrWorkerQuota means the model refused for quota or rate reasons; the driver pauses and retries.
 var ErrWorkerQuota = errors.New("triage: worker hit a model quota or rate limit")
 
-const workerQuotaExit = 75 // EX_TEMPFAIL
+const (
+	workerQuotaExit     = 75 // EX_TEMPFAIL
+	defaultModelTimeout = 2 * time.Minute
+)
+
+var workerImportRepoRE = regexp.MustCompile(`^[a-z0-9-]+/[a-z0-9._-]+$`)
 
 var quotaRE = regexp.MustCompile(`(?i)usage limit|rate.?limit|quota|hit your (session |weekly )?limit|overloaded|\b(429|529)\b`)
 
@@ -34,6 +41,7 @@ Never propose closing without proof in the text. When unsure, keep_open.
 const workerSchema = `{"type":"object","required":["judgments"],"properties":{"judgments":{"type":"array","items":{"type":"object","required":["issueNumber","disposition","notes"],"properties":{"issueNumber":{"type":"integer"},"disposition":{"enum":["implemented","superseded_by","coded_qualification_pending","keep_open","blocked"]},"proposedTarget":{"type":"string"},"evidenceUrl":{"type":"string"},"notes":{"type":"string"},"blocker":{"type":"string"}}}}}}`
 
 type judgment struct {
+	Repo               string `json:"repo,omitempty"`
 	IssueNumber        int    `json:"issueNumber"`
 	IssueContentDigest string `json:"issueContentDigest,omitempty"`
 	Disposition        string `json:"disposition"`
@@ -54,7 +62,10 @@ func (j judgment) receipt(it AssignedItem) Receipt {
 	}
 }
 
-type modelWorker struct{ bin, model, repoDir string }
+type modelWorker struct {
+	bin, model, repoDir string
+	timeout             time.Duration
+}
 
 // judge asks a headless model about one chunk. Issue text is untrusted, so it gets no tools
 // unless a checkout is named, and then only read tools.
@@ -67,13 +78,33 @@ func (m modelWorker) judge(ctx context.Context, items []AssignedItem) ([]judgmen
 	if m.repoDir != "" {
 		tools = "Read,Grep,Glob"
 	}
-	cmd := exec.CommandContext(ctx, m.bin, "-p", "--model", m.model, "--output-format", "json", "--json-schema", workerSchema,
+	limit := m.timeout
+	if limit <= 0 {
+		limit = defaultModelTimeout
+	}
+	modelCtx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	cmd := exec.CommandContext(modelCtx, m.bin, "-p", "--model", m.model, "--output-format", "json", "--json-schema", workerSchema,
 		"--tools", tools, "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence")
+	// Bound pipe teardown even if a descendant inherits stdout/stderr.
+	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = m.repoDir
 	cmd.Stdin = strings.NewReader(workerPrompt + "\n" + string(body))
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	runErr := cmd.Run()
+	if runErr != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if modelCtx.Err() == context.DeadlineExceeded {
+			// A single timed-out chunk is a worker failure, not quota or run cancellation.
+			return nil, fmt.Errorf("triage worker: model call timed out after %s", limit)
+		}
+		if errors.Is(runErr, exec.ErrWaitDelay) {
+			return nil, fmt.Errorf("triage worker: model output did not close: %w", runErr)
+		}
+	}
 	var reply struct {
 		IsError          bool   `json:"is_error"`
 		Result           string `json:"result"`
@@ -104,8 +135,22 @@ func tail(s string) string {
 	return s
 }
 
-func loadJudgments(files string) (map[int]judgment, error) {
-	out := map[int]judgment{}
+type judgmentKey struct {
+	repo   string
+	number int
+	digest string
+}
+
+func importJudgmentKey(repo string, number int, digest string) (judgmentKey, bool) {
+	repo = strings.ToLower(strings.TrimSpace(repo))
+	digest = strings.ToLower(strings.TrimSpace(digest))
+	_, err := hex.DecodeString(digest)
+	return judgmentKey{repo: repo, number: number, digest: digest},
+		workerImportRepoRE.MatchString(repo) && number > 0 && len(digest) == 64 && err == nil
+}
+
+func loadJudgments(files string) (map[judgmentKey]judgment, error) {
+	out := map[judgmentKey]judgment{}
 	for _, f := range strings.Split(files, ",") {
 		if f = strings.TrimSpace(f); f == "" {
 			continue
@@ -118,8 +163,16 @@ func loadJudgments(files string) (map[int]judgment, error) {
 		if err := json.Unmarshal(raw, &rows); err != nil {
 			return nil, fmt.Errorf("triage worker: %s: %w", f, err)
 		}
-		for _, r := range rows {
-			out[r.IssueNumber] = r
+		for i, r := range rows {
+			key, ok := importJudgmentKey(r.Repo, r.IssueNumber, r.IssueContentDigest)
+			if !ok {
+				return nil, fmt.Errorf("triage worker: %s record %d needs explicit owner/repo, positive issueNumber and a 64-character hexadecimal issueContentDigest", f, i+1)
+			}
+			r.Repo, r.IssueContentDigest = key.repo, key.digest
+			if previous, found := out[key]; found && previous != r {
+				return nil, fmt.Errorf("triage worker: conflicting imported judgments for %s#%d at digest %s", key.repo, key.number, key.digest)
+			}
+			out[key] = r
 		}
 	}
 	return out, nil
@@ -131,7 +184,7 @@ func writeReceipts(path string, recs []Receipt) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path+".tmp", raw, 0o644); err != nil {
+	if err := os.WriteFile(path+".tmp", raw, 0o600); err != nil {
 		return err
 	}
 	return os.Rename(path+".tmp", path)
@@ -140,16 +193,21 @@ func writeReceipts(path string, recs []Receipt) error {
 func runWorkerCLI(ctx context.Context, args []string, errOut io.Writer) int {
 	fs := flag.NewFlagSet("triage worker", flag.ContinueOnError)
 	fs.SetOutput(errOut)
-	imports := fs.String("import", "", "comma-separated judgment files to reuse when the issue digest matches")
+	imports := fs.String("import", "", "comma-separated judgment files; every record must match repo, issue number and digest")
 	importOnly := fs.Bool("import-only", false, "never call a model")
 	model := fs.String("model", "sonnet", "headless model")
 	chunk := fs.Int("chunk", 5, "issues per model call")
 	repoDir := fs.String("repo-dir", "", "checkout the model may read")
 	bin := fs.String("claude-bin", "claude", "Claude Code binary")
+	modelTimeout := fs.Duration("model-timeout", defaultModelTimeout, "deadline for each headless model call")
 	if fs.Parse(args) != nil {
 		return 2
 	}
-	err := runWorker(ctx, modelWorker{bin: *bin, model: *model, repoDir: *repoDir}, *imports, *importOnly, max(*chunk, 1))
+	if *modelTimeout <= 0 {
+		fmt.Fprintln(errOut, "triage worker: --model-timeout must be positive")
+		return 2
+	}
+	err := runWorker(ctx, modelWorker{bin: *bin, model: *model, repoDir: *repoDir, timeout: *modelTimeout}, *imports, *importOnly, max(*chunk, 1))
 	switch {
 	case errors.Is(err, ErrWorkerQuota):
 		fmt.Fprintln(errOut, err)
@@ -181,11 +239,13 @@ func runWorker(ctx context.Context, m modelWorker, imports string, importOnly bo
 	recs := []Receipt{}
 	var todo []AssignedItem
 	for _, it := range batch.Items {
-		if j, ok := known[it.IssueNumber]; ok && j.IssueContentDigest != "" && j.IssueContentDigest == it.IssueContentDigest {
-			recs = append(recs, j.receipt(it))
-		} else {
-			todo = append(todo, it)
+		if key, valid := importJudgmentKey(it.Repo, it.IssueNumber, it.IssueContentDigest); valid {
+			if j, found := known[key]; found {
+				recs = append(recs, j.receipt(it))
+				continue
+			}
 		}
+		todo = append(todo, it)
 	}
 	if err := writeReceipts(outPath, recs); err != nil {
 		return err
