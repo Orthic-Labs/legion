@@ -25,8 +25,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Orthic-Labs/legion/internal/pluginbundle"
 	"github.com/Orthic-Labs/legion/internal/productstatus"
+	plugininstall "github.com/bogusyogi/rightkit/plugin-install"
 )
 
 // AssembleOptions configures AssembleNativeRelease.
@@ -783,16 +783,15 @@ func assemblePluginSkills(repo, plugin string, filter assembleFilter) error {
 }
 
 func assembleRootManifest(plugin, version string) error {
-	return pluginbundle.WriteRootManifest(plugin, pluginbundle.RootManifestSpec{
-		Name:        "legion",
-		Version:     version,
+	return plugininstall.WriteRootManifest(plugin, plugininstall.BundleSpec{
+		ID:          "legion",
 		Description: "Legion routes work to the right role, keeps agents inside their scope and checks completion against evidence.",
-		Author:      &pluginbundle.Author{Name: "Orthic Labs"},
+		Author:      &plugininstall.BundleAuthor{Name: "Orthic Labs"},
 		License:     "SEE LICENSE IN LICENSE",
 		Homepage:    "https://github.com/Orthic-Labs/legion",
 		Repository:  "https://github.com/Orthic-Labs/legion",
 		Keywords:    []string{"legion", "agents", "verification", "hooks", "skills", "review"},
-	})
+	}, version)
 }
 
 // assembleWindowsClaudeHooks rewrites Claude Code's hook registration for a
@@ -1046,22 +1045,22 @@ func assemblePlugin(repo, out, version, platform string) error {
 	if err := assemblePluginSkills(repo, plugin, filter); err != nil {
 		return err
 	}
-	if _, err := pluginbundle.ProjectAntigravityAgents(plugin, pluginbundle.AntigravityAgentSpec{
+	if _, err := plugininstall.ProjectAntigravityAgents(plugin, plugininstall.BundleAntigravityAgents{
 		SourceDir: "adapters/claude/agents",
 	}); err != nil {
 		return err
 	}
-	if err := pluginbundle.NormalizeAntigravityManifest(plugin, pluginbundle.AntigravityManifestSpec{
+	if err := plugininstall.NormalizeAntigravityManifest(plugin, plugininstall.BundleAntigravityManifest{
 		DisplayName:      "Legion",
 		Logo:             "assets/logo.svg",
 		Homepage:         "https://github.com/Orthic-Labs/legion",
 		Repository:       "https://github.com/Orthic-Labs/legion",
-		Author:           &pluginbundle.Author{Name: "Orthic Labs"},
+		Author:           &plugininstall.BundleAuthor{Name: "Orthic Labs"},
 		SuggestedPrompts: []string{"Audit this repository", "Review my current branch", "Plan this feature"},
 	}); err != nil {
 		return err
 	}
-	if err := pluginbundle.RewriteMuseSkillPaths(plugin); err != nil {
+	if err := plugininstall.RewriteMuseSkillPaths(plugin); err != nil {
 		return err
 	}
 	if err := assembleRootManifest(plugin, version); err != nil {
