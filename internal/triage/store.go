@@ -1,0 +1,854 @@
+package triage
+
+import (
+	"bufio"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+type Store struct {
+	dir string
+	db  *sql.DB
+}
+
+func OpenStore(dir string) (*Store, error) {
+	if strings.TrimSpace(dir) == "" {
+		return nil, errors.New("triage: run directory is required")
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	dbPath := filepath.Join(dir, "manifest.db")
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	for _, pragma := range []string{
+		"PRAGMA journal_mode=WAL",
+		"PRAGMA synchronous=NORMAL",
+		"PRAGMA busy_timeout=5000",
+		"PRAGMA foreign_keys=ON",
+	} {
+		if _, err := db.Exec(pragma); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
+	st := &Store{dir: dir, db: db}
+	if err := st.initSchema(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return st, nil
+}
+
+func (s *Store) Close() error {
+	if s == nil || s.db == nil {
+		return nil
+	}
+	return s.db.Close()
+}
+
+func (s *Store) Dir() string       { return s.dir }
+func (s *Store) IndexPath() string { return filepath.Join(s.dir, "index.jsonl") }
+
+func (s *Store) initSchema() error {
+	ddl := `
+CREATE TABLE IF NOT EXISTS run_meta (
+	id INTEGER PRIMARY KEY CHECK (id = 1),
+	run_id TEXT NOT NULL,
+	repo TEXT NOT NULL,
+	filter TEXT NOT NULL,
+	snapshot_at INTEGER NOT NULL,
+	policy_version TEXT NOT NULL,
+	expected_total INTEGER NOT NULL,
+	next_attempt_id INTEGER NOT NULL DEFAULT 1,
+	started_at_ms INTEGER NOT NULL,
+	first_accepted_at_ms INTEGER NOT NULL DEFAULT 0,
+	lease_retries INTEGER NOT NULL DEFAULT 0,
+	stale_rejected INTEGER NOT NULL DEFAULT 0,
+	driver_restarts INTEGER NOT NULL DEFAULT 0,
+	idle_ms INTEGER NOT NULL DEFAULT 0,
+	false_finishes INTEGER NOT NULL DEFAULT 0,
+	owner_interventions INTEGER NOT NULL DEFAULT 0,
+	mutations_issued INTEGER NOT NULL DEFAULT 0,
+	duplicate_mutations INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS items (
+	repo TEXT NOT NULL,
+	issue_number INTEGER NOT NULL,
+	title TEXT NOT NULL DEFAULT '',
+	labels_json TEXT NOT NULL DEFAULT '[]',
+	linked_prs_json TEXT NOT NULL DEFAULT '[]',
+	url TEXT NOT NULL DEFAULT '',
+	state TEXT NOT NULL DEFAULT 'ready',
+	attempt_id INTEGER NOT NULL DEFAULT 0,
+	attempts INTEGER NOT NULL DEFAULT 0,
+	max_attempts INTEGER NOT NULL DEFAULT 3,
+	lease_expires_at INTEGER NOT NULL DEFAULT 0,
+	worker_id TEXT NOT NULL DEFAULT '',
+	disposition TEXT NOT NULL DEFAULT '',
+	evidence_url TEXT NOT NULL DEFAULT '',
+	proposed_target TEXT NOT NULL DEFAULT '',
+	pr_head_sha TEXT NOT NULL DEFAULT '',
+	pr_checks_green INTEGER NOT NULL DEFAULT 0,
+	required_effect TEXT NOT NULL DEFAULT 'none',
+	verified_result TEXT NOT NULL DEFAULT 'pending',
+	notes TEXT NOT NULL DEFAULT '',
+	blocker TEXT NOT NULL DEFAULT '',
+	updated_at INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (repo, issue_number)
+);
+CREATE TABLE IF NOT EXISTS edges (
+	from_repo TEXT NOT NULL,
+	from_issue INTEGER NOT NULL,
+	kind TEXT NOT NULL,
+	target_repo TEXT NOT NULL,
+	target_number INTEGER NOT NULL,
+	head_sha TEXT NOT NULL DEFAULT '',
+	evidence_url TEXT NOT NULL DEFAULT '',
+	attempt_id INTEGER NOT NULL,
+	PRIMARY KEY (from_repo, from_issue, kind, target_repo, target_number)
+);`
+	_, err := s.db.Exec(ddl)
+	return err
+}
+
+func (s *Store) HasFrozenIntake(ctx context.Context) (bool, RunMeta, error) {
+	var m RunMeta
+	err := s.db.QueryRowContext(ctx,
+		`SELECT run_id, repo, filter, snapshot_at, policy_version, expected_total FROM run_meta WHERE id = 1`,
+	).Scan(&m.RunID, &m.Repo, &m.Filter, &m.SnapshotAt, &m.PolicyVersion, &m.ExpectedTotal)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, RunMeta{}, nil
+	}
+	if err != nil {
+		return false, RunMeta{}, err
+	}
+	return true, m, nil
+}
+
+type FreezeOptions struct {
+	RunID         string
+	Repo          string
+	Filter        string
+	PolicyVersion string
+	MaxAttempts   int
+	NowMs         int64
+}
+
+func (s *Store) FreezeIntake(ctx context.Context, provider Provider, opts FreezeOptions) (RunMeta, error) {
+	if exists, meta, err := s.HasFrozenIntake(ctx); err != nil || exists {
+		return meta, err
+	}
+	if strings.TrimSpace(opts.Repo) == "" {
+		return RunMeta{}, errors.New("triage: repo is required")
+	}
+	nowMs := opts.NowMs
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	runID := strings.TrimSpace(opts.RunID)
+	if runID == "" {
+		runID = fmt.Sprintf("triage-%d", nowMs)
+	}
+	policy := strings.TrimSpace(opts.PolicyVersion)
+	if policy == "" {
+		policy = "v1"
+	}
+	maxAttempts := opts.MaxAttempts
+	if maxAttempts <= 0 {
+		maxAttempts = 3
+	}
+
+	type key struct {
+		repo string
+		num  int
+	}
+	seen := map[key]bool{}
+	var frozen []IssueSummary
+	cursor := ""
+	for {
+		page, err := provider.ListIssuesPage(ctx, opts.Repo, opts.Filter, cursor)
+		if err != nil {
+			return RunMeta{}, fmt.Errorf("triage intake pagination: %w", err)
+		}
+		for _, item := range page.Items {
+			if item.IsPullRequest || item.Number <= 0 {
+				continue
+			}
+			repo := strings.TrimSpace(item.Repo)
+			if repo == "" {
+				repo = opts.Repo
+			}
+			k := key{repo: repo, num: item.Number}
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			item.Repo = repo
+			frozen = append(frozen, item)
+		}
+		if !page.HasNextPage {
+			break
+		}
+		if page.NextCursor == "" || page.NextCursor == cursor {
+			return RunMeta{}, errors.New("triage intake pagination stalled: hasNextPage without advancing cursor")
+		}
+		cursor = page.NextCursor
+	}
+	sort.Slice(frozen, func(i, j int) bool {
+		if frozen[i].Repo != frozen[j].Repo {
+			return frozen[i].Repo < frozen[j].Repo
+		}
+		return frozen[i].Number < frozen[j].Number
+	})
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return RunMeta{}, err
+	}
+	defer tx.Rollback()
+
+	snapshotSec := nowMs / 1000
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO run_meta (id, run_id, repo, filter, snapshot_at, policy_version, expected_total, next_attempt_id, started_at_ms)
+		 VALUES (1, ?, ?, ?, ?, ?, ?, 1, ?)`,
+		runID, opts.Repo, opts.Filter, snapshotSec, policy, len(frozen), nowMs,
+	); err != nil {
+		return RunMeta{}, err
+	}
+	stmt, err := tx.PrepareContext(ctx,
+		`INSERT INTO items (repo, issue_number, title, labels_json, linked_prs_json, url, state, max_attempts, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?)`,
+	)
+	if err != nil {
+		return RunMeta{}, err
+	}
+	defer stmt.Close()
+
+	for _, item := range frozen {
+		labels := item.Labels
+		if labels == nil {
+			labels = []string{}
+		}
+		prs := item.LinkedPRs
+		if prs == nil {
+			prs = []int{}
+		}
+		lb, _ := json.Marshal(labels)
+		pb, _ := json.Marshal(prs)
+		if _, err := stmt.ExecContext(ctx, item.Repo, item.Number, item.Title, string(lb), string(pb), item.URL, maxAttempts, nowMs); err != nil {
+			return RunMeta{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return RunMeta{}, err
+	}
+	if err := s.writeCompactIndex(frozen); err != nil {
+		return RunMeta{}, err
+	}
+	return RunMeta{
+		RunID:         runID,
+		Repo:          opts.Repo,
+		Filter:        opts.Filter,
+		SnapshotAt:    snapshotSec,
+		PolicyVersion: policy,
+		ExpectedTotal: len(frozen),
+	}, nil
+}
+
+type IndexEntry struct {
+	Ref       string   `json:"ref"`
+	Repo      string   `json:"repo"`
+	Number    int      `json:"number"`
+	Title     string   `json:"title"`
+	Labels    []string `json:"labels"`
+	LinkedPRs []int    `json:"linkedPrs"`
+}
+
+func (s *Store) writeCompactIndex(items []IssueSummary) error {
+	var buf strings.Builder
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	for _, it := range items {
+		labels := it.Labels
+		if labels == nil {
+			labels = []string{}
+		}
+		prs := it.LinkedPRs
+		if prs == nil {
+			prs = []int{}
+		}
+		if err := enc.Encode(IndexEntry{
+			Ref:       fmt.Sprintf("%s#%d", it.Repo, it.Number),
+			Repo:      it.Repo,
+			Number:    it.Number,
+			Title:     it.Title,
+			Labels:    labels,
+			LinkedPRs: prs,
+		}); err != nil {
+			return err
+		}
+	}
+	tmp := s.IndexPath() + ".tmp"
+	if err := os.WriteFile(tmp, []byte(buf.String()), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.IndexPath())
+}
+
+func SearchIndex(indexPath, query string, limit int) ([]IndexEntry, error) {
+	f, err := os.Open(indexPath)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if limit <= 0 {
+		limit = 25
+	}
+	terms := strings.Fields(strings.ToLower(strings.TrimSpace(query)))
+	var out []IndexEntry
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		var e IndexEntry
+		if json.Unmarshal([]byte(line), &e) != nil {
+			continue
+		}
+		hay := strings.ToLower(e.Ref + " " + e.Title + " " + strings.Join(e.Labels, " "))
+		for _, pr := range e.LinkedPRs {
+			hay += fmt.Sprintf(" pr#%d #%d", pr, pr)
+		}
+		matched := true
+		for _, term := range terms {
+			if !strings.Contains(hay, term) {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			out = append(out, e)
+			if len(out) >= limit {
+				break
+			}
+		}
+	}
+	return out, scanner.Err()
+}
+
+func (s *Store) ReclaimExpiredLeases(ctx context.Context, nowMs int64) (int, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	reclaimed, err := reclaimExpiredTx(ctx, tx, nowMs)
+	if err != nil {
+		return 0, err
+	}
+	return reclaimed, tx.Commit()
+}
+
+func reclaimExpiredTx(ctx context.Context, tx *sql.Tx, nowMs int64) (int, error) {
+	res1, err := tx.ExecContext(ctx,
+		`UPDATE items
+		 SET state = 'blocked', verified_result = 'blocked', blocker = 'max lease attempts exhausted without valid receipt', lease_expires_at = 0, updated_at = ?
+		 WHERE state = 'leased' AND lease_expires_at > 0 AND lease_expires_at <= ? AND attempts >= max_attempts`,
+		nowMs, nowMs,
+	)
+	if err != nil {
+		return 0, err
+	}
+	n1, _ := res1.RowsAffected()
+	res2, err := tx.ExecContext(ctx,
+		`UPDATE items
+		 SET state = 'ready', lease_expires_at = 0, worker_id = '', updated_at = ?
+		 WHERE state = 'leased' AND lease_expires_at > 0 AND lease_expires_at <= ? AND attempts < max_attempts`,
+		nowMs, nowMs,
+	)
+	if err != nil {
+		return 0, err
+	}
+	n2, _ := res2.RowsAffected()
+	total := int(n1 + n2)
+	if total > 0 {
+		if _, err := tx.ExecContext(ctx, `UPDATE run_meta SET lease_retries = lease_retries + ? WHERE id = 1`, total); err != nil {
+			return 0, err
+		}
+	}
+	return total, nil
+}
+
+func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, leaseTTL time.Duration, nowMs int64) (WorkerBatch, error) {
+	if batchSize <= 0 {
+		batchSize = 25
+	}
+	if leaseTTL <= 0 {
+		leaseTTL = 5 * time.Minute
+	}
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return WorkerBatch{}, err
+	}
+	defer tx.Rollback()
+
+	if _, err := reclaimExpiredTx(ctx, tx, nowMs); err != nil {
+		return WorkerBatch{}, err
+	}
+	var runID string
+	var nextAttempt int64
+	if err := tx.QueryRowContext(ctx, `SELECT run_id, next_attempt_id FROM run_meta WHERE id = 1`).Scan(&runID, &nextAttempt); err != nil {
+		return WorkerBatch{}, err
+	}
+
+	rows, err := tx.QueryContext(ctx,
+		`SELECT repo, issue_number, title, labels_json, linked_prs_json, url
+		 FROM items WHERE state = 'ready'
+		 ORDER BY repo ASC, issue_number ASC LIMIT ?`,
+		batchSize,
+	)
+	if err != nil {
+		return WorkerBatch{}, err
+	}
+	var candidates []AssignedItem
+	for rows.Next() {
+		var it AssignedItem
+		var lb, pb string
+		if err := rows.Scan(&it.Repo, &it.IssueNumber, &it.Title, &lb, &pb, &it.URL); err != nil {
+			rows.Close()
+			return WorkerBatch{}, err
+		}
+		_ = json.Unmarshal([]byte(lb), &it.Labels)
+		_ = json.Unmarshal([]byte(pb), &it.LinkedPRs)
+		candidates = append(candidates, it)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return WorkerBatch{}, err
+	}
+	if len(candidates) == 0 {
+		return WorkerBatch{RunID: runID, WorkerID: workerID, IndexPath: s.IndexPath()}, tx.Commit()
+	}
+
+	expiresAt := nowMs + leaseTTL.Milliseconds()
+	for i := range candidates {
+		attemptID := nextAttempt
+		nextAttempt++
+		candidates[i].AttemptID = attemptID
+		res, err := tx.ExecContext(ctx,
+			`UPDATE items
+			 SET state = 'leased', attempt_id = ?, attempts = attempts + 1, lease_expires_at = ?, worker_id = ?, updated_at = ?
+			 WHERE repo = ? AND issue_number = ? AND state = 'ready'`,
+			attemptID, expiresAt, workerID, nowMs, candidates[i].Repo, candidates[i].IssueNumber,
+		)
+		if err != nil {
+			return WorkerBatch{}, err
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return WorkerBatch{}, fmt.Errorf("triage lease contention on %s#%d", candidates[i].Repo, candidates[i].IssueNumber)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE run_meta SET next_attempt_id = ? WHERE id = 1`, nextAttempt); err != nil {
+		return WorkerBatch{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return WorkerBatch{}, err
+	}
+	return WorkerBatch{
+		RunID:     runID,
+		WorkerID:  workerID,
+		IndexPath: s.IndexPath(),
+		Items:     candidates,
+	}, nil
+}
+
+type SubmitOutcome struct {
+	Accepted      int `json:"accepted"`
+	StaleRejected int `json:"staleRejected"`
+	Requeued      int `json:"requeued"`
+	Blocked       int `json:"blocked"`
+}
+
+var targetRefRE = regexp.MustCompile(`^(?:([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+))?#([0-9]+)$|^PR#([0-9]+)$`)
+
+func parseTargetRef(defaultRepo, raw string) (string, int, bool) {
+	m := targetRefRE.FindStringSubmatch(strings.TrimSpace(raw))
+	if m == nil {
+		return "", 0, false
+	}
+	if m[3] != "" {
+		n, err := strconv.Atoi(m[3])
+		return defaultRepo, n, err == nil && n > 0
+	}
+	repo := m[1]
+	if repo == "" {
+		repo = defaultRepo
+	}
+	n, err := strconv.Atoi(m[2])
+	return repo, n, err == nil && n > 0
+}
+
+func validateReceipt(r Receipt) (effect string, verified string, err error) {
+	switch r.Disposition {
+	case DispImplemented:
+		if strings.TrimSpace(r.EvidenceURL) == "" {
+			return "", "", errors.New("implemented requires evidenceUrl")
+		}
+		return EffectCloseCompleted, VerifyPending, nil
+	case DispCodedQualificationPending:
+		return EffectNone, VerifyKeepOpen, nil
+	case DispSupersededBy:
+		if strings.TrimSpace(r.EvidenceURL) == "" || strings.TrimSpace(r.ProposedTarget) == "" {
+			return "", "", errors.New("superseded_by requires proposedTarget and evidenceUrl")
+		}
+		if _, _, ok := parseTargetRef(r.Repo, r.ProposedTarget); !ok {
+			return "", "", fmt.Errorf("invalid proposedTarget %q", r.ProposedTarget)
+		}
+		return EffectCloseDuplicate, VerifyPending, nil
+	case DispPRReadyForAuthorizedMerge:
+		if strings.TrimSpace(r.EvidenceURL) == "" || strings.TrimSpace(r.ProposedTarget) == "" || strings.TrimSpace(r.PRHeadSHA) == "" {
+			return "", "", errors.New("pr_ready_for_authorized_merge requires proposedTarget, prHeadSha and evidenceUrl")
+		}
+		return EffectMergePR, VerifyPending, nil
+	case DispKeepOpen:
+		return EffectNone, VerifyKeepOpen, nil
+	case DispBlocked:
+		if strings.TrimSpace(r.Blocker) == "" {
+			return "", "", errors.New("blocked disposition requires blocker reason")
+		}
+		return EffectNone, VerifyBlocked, nil
+	default:
+		return "", "", fmt.Errorf("unknown disposition %q", r.Disposition)
+	}
+}
+
+func (s *Store) SubmitBatch(ctx context.Context, leased []AssignedItem, receipts []Receipt, nowMs int64) (SubmitOutcome, error) {
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return SubmitOutcome{}, err
+	}
+	defer tx.Rollback()
+
+	type itemKey struct {
+		repo string
+		num  int
+	}
+	returned := map[itemKey]bool{}
+	var out SubmitOutcome
+
+	for _, r := range receipts {
+		var curState string
+		var curAttempt int64
+		err := tx.QueryRowContext(ctx,
+			`SELECT state, attempt_id FROM items WHERE repo = ? AND issue_number = ?`,
+			r.Repo, r.IssueNumber,
+		).Scan(&curState, &curAttempt)
+		if errors.Is(err, sql.ErrNoRows) || curState == StateAccepted || curAttempt != r.AttemptID || r.AttemptID <= 0 {
+			out.StaleRejected++
+			if _, e := tx.ExecContext(ctx, `UPDATE run_meta SET stale_rejected = stale_rejected + 1 WHERE id = 1`); e != nil {
+				return SubmitOutcome{}, e
+			}
+			continue
+		}
+		if err != nil {
+			return SubmitOutcome{}, err
+		}
+		returned[itemKey{r.Repo, r.IssueNumber}] = true
+
+		effect, verified, verr := validateReceipt(r)
+		if verr != nil {
+			// Invalid receipt payload returns row to ready (or blocked at max_attempts) rather than accepting corrupt triage.
+			if err := requeueOrBlockTx(ctx, tx, r.Repo, r.IssueNumber, r.AttemptID, verr.Error(), nowMs, &out); err != nil {
+				return SubmitOutcome{}, err
+			}
+			continue
+		}
+		nextState := StateAccepted
+		if r.Disposition == DispBlocked {
+			nextState = StateBlocked
+		}
+		checksInt := 0
+		if r.PRChecksGreen {
+			checksInt = 1
+		}
+		res, err := tx.ExecContext(ctx,
+			`UPDATE items
+			 SET state = ?, disposition = ?, evidence_url = ?, proposed_target = ?, pr_head_sha = ?, pr_checks_green = ?,
+			     required_effect = ?, verified_result = ?, notes = ?, blocker = ?, lease_expires_at = 0, updated_at = ?
+			 WHERE repo = ? AND issue_number = ? AND attempt_id = ? AND state != 'accepted'`,
+			nextState, r.Disposition, strings.TrimSpace(r.EvidenceURL), strings.TrimSpace(r.ProposedTarget),
+			strings.TrimSpace(r.PRHeadSHA), checksInt, effect, verified, strings.TrimSpace(r.Notes),
+			strings.TrimSpace(r.Blocker), nowMs, r.Repo, r.IssueNumber, r.AttemptID,
+		)
+		if err != nil {
+			return SubmitOutcome{}, err
+		}
+		n, _ := res.RowsAffected()
+		if n != 1 {
+			out.StaleRejected++
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM edges WHERE from_repo = ? AND from_issue = ?`, r.Repo, r.IssueNumber); err != nil {
+			return SubmitOutcome{}, err
+		}
+		edges := r.Edges
+		if r.Disposition == DispSupersededBy {
+			if tRepo, tNum, ok := parseTargetRef(r.Repo, r.ProposedTarget); ok {
+				has := false
+				for _, e := range edges {
+					if e.Kind == EdgeSupersededBy && (e.TargetRepo == tRepo || e.TargetRepo == "") && e.TargetNumber == tNum {
+						has = true
+						break
+					}
+				}
+				if !has {
+					edges = append(edges, ProposedEdge{Kind: EdgeSupersededBy, TargetRepo: tRepo, TargetNumber: tNum, EvidenceURL: r.EvidenceURL})
+				}
+			}
+		}
+		if r.Disposition == DispPRReadyForAuthorizedMerge {
+			if tRepo, tNum, ok := parseTargetRef(r.Repo, r.ProposedTarget); ok {
+				edges = append(edges, ProposedEdge{Kind: EdgeDependsOnPR, TargetRepo: tRepo, TargetNumber: tNum, HeadSHA: r.PRHeadSHA, EvidenceURL: r.EvidenceURL})
+			}
+		}
+		for _, edge := range edges {
+			tRepo := strings.TrimSpace(edge.TargetRepo)
+			if tRepo == "" {
+				tRepo = r.Repo
+			}
+			if edge.TargetNumber <= 0 || (edge.Kind != EdgeSupersededBy && edge.Kind != EdgeDependsOnPR) {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx,
+				`INSERT OR REPLACE INTO edges (from_repo, from_issue, kind, target_repo, target_number, head_sha, evidence_url, attempt_id)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				r.Repo, r.IssueNumber, edge.Kind, tRepo, edge.TargetNumber, edge.HeadSHA, edge.EvidenceURL, r.AttemptID,
+			); err != nil {
+				return SubmitOutcome{}, err
+			}
+		}
+		if nextState == StateBlocked {
+			out.Blocked++
+		} else {
+			out.Accepted++
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE run_meta SET first_accepted_at_ms = CASE WHEN first_accepted_at_ms = 0 THEN ? ELSE first_accepted_at_ms END WHERE id = 1`,
+			nowMs,
+		); err != nil {
+			return SubmitOutcome{}, err
+		}
+	}
+
+	for _, assigned := range leased {
+		if returned[itemKey{assigned.Repo, assigned.IssueNumber}] {
+			continue
+		}
+		if err := requeueOrBlockTx(ctx, tx, assigned.Repo, assigned.IssueNumber, assigned.AttemptID, "worker exited without returning disposition", nowMs, &out); err != nil {
+			return SubmitOutcome{}, err
+		}
+	}
+	return out, tx.Commit()
+}
+
+func requeueOrBlockTx(ctx context.Context, tx *sql.Tx, repo string, issueNum int, attemptID int64, reason string, nowMs int64, out *SubmitOutcome) error {
+	var attempts, maxAttempts int
+	var curState string
+	var curAttempt int64
+	err := tx.QueryRowContext(ctx,
+		`SELECT state, attempt_id, attempts, max_attempts FROM items WHERE repo = ? AND issue_number = ?`,
+		repo, issueNum,
+	).Scan(&curState, &curAttempt, &attempts, &maxAttempts)
+	if errors.Is(err, sql.ErrNoRows) || curState != StateLeased || curAttempt != attemptID {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if attempts >= maxAttempts {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE items SET state = 'blocked', disposition = 'blocked', verified_result = 'blocked', blocker = ?, lease_expires_at = 0, updated_at = ?
+			 WHERE repo = ? AND issue_number = ? AND attempt_id = ? AND state = 'leased'`,
+			reason, nowMs, repo, issueNum, attemptID,
+		); err != nil {
+			return err
+		}
+		out.Blocked++
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE items SET state = 'ready', lease_expires_at = 0, worker_id = '', updated_at = ?
+		 WHERE repo = ? AND issue_number = ? AND attempt_id = ? AND state = 'leased'`,
+		nowMs, repo, issueNum, attemptID,
+	); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE run_meta SET lease_retries = lease_retries + 1 WHERE id = 1`); err != nil {
+		return err
+	}
+	out.Requeued++
+	return nil
+}
+
+func (s *Store) RecordDriverRestart(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE run_meta SET driver_restarts = driver_restarts + 1 WHERE id = 1`)
+	return err
+}
+
+func (s *Store) AddIdleMs(ctx context.Context, deltaMs int64) error {
+	if deltaMs <= 0 {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE run_meta SET idle_ms = idle_ms + ? WHERE id = 1`, deltaMs)
+	return err
+}
+
+func (s *Store) RecordFalseFinish(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE run_meta SET false_finishes = false_finishes + 1 WHERE id = 1`)
+	return err
+}
+
+func (s *Store) ListItems(ctx context.Context) ([]ItemRow, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT repo, issue_number, title, labels_json, linked_prs_json, url, state, attempt_id, attempts, max_attempts,
+		        lease_expires_at, disposition, evidence_url, proposed_target, pr_head_sha, pr_checks_green,
+		        required_effect, verified_result, notes, blocker, updated_at
+		 FROM items ORDER BY repo ASC, issue_number ASC`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ItemRow
+	for rows.Next() {
+		var r ItemRow
+		var lb, pb string
+		var checks int
+		if err := rows.Scan(
+			&r.Repo, &r.IssueNumber, &r.Title, &lb, &pb, &r.URL, &r.State, &r.AttemptID, &r.Attempts, &r.MaxAttempts,
+			&r.LeaseExpiresAt, &r.Disposition, &r.EvidenceURL, &r.ProposedTarget, &r.PRHeadSHA, &checks,
+			&r.RequiredEffect, &r.VerifiedResult, &r.Notes, &r.Blocker, &r.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		_ = json.Unmarshal([]byte(lb), &r.Labels)
+		_ = json.Unmarshal([]byte(pb), &r.LinkedPRs)
+		r.PRChecksGreen = checks != 0
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Reconcile(ctx context.Context, nowMs int64) (ReconcileReport, error) {
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	var meta RunMeta
+	var tel Telemetry
+	err := s.db.QueryRowContext(ctx,
+		`SELECT run_id, repo, filter, snapshot_at, policy_version, expected_total,
+		        started_at_ms, first_accepted_at_ms, lease_retries, stale_rejected,
+		        driver_restarts, idle_ms, false_finishes, owner_interventions,
+		        mutations_issued, duplicate_mutations
+		 FROM run_meta WHERE id = 1`,
+	).Scan(
+		&meta.RunID, &meta.Repo, &meta.Filter, &meta.SnapshotAt, &meta.PolicyVersion, &meta.ExpectedTotal,
+		&tel.StartedAtMs, &tel.FirstAcceptedAtMs, &tel.LeaseRetries, &tel.StaleRejected,
+		&tel.DriverRestarts, &tel.IdleMs, &tel.FalseFinishes, &tel.OwnerInterventions,
+		&tel.MutationsIssued, &tel.DuplicateMutations,
+	)
+	if err != nil {
+		return ReconcileReport{}, err
+	}
+	items, err := s.ListItems(ctx)
+	if err != nil {
+		return ReconcileReport{}, err
+	}
+
+	dispCounts := map[string]int{}
+	mutCounts := map[string]int{}
+	var readyN, leasedN, acceptedN, blockedN int
+	for _, it := range items {
+		switch it.State {
+		case StateReady:
+			readyN++
+			dispCounts["unaccounted"]++
+		case StateLeased:
+			leasedN++
+			dispCounts["unaccounted"]++
+		case StateAccepted:
+			acceptedN++
+			dispCounts[it.Disposition]++
+		case StateBlocked:
+			blockedN++
+			dispCounts[DispBlocked]++
+		}
+		vr := it.VerifiedResult
+		if vr == "" {
+			vr = VerifyPending
+		}
+		mutCounts[vr]++
+	}
+
+	dispTotal := 0
+	for _, v := range dispCounts {
+		dispTotal += v
+	}
+	mutTotal := 0
+	for _, v := range mutCounts {
+		mutTotal += v
+	}
+	if tel.FirstAcceptedAtMs > 0 && tel.FirstAcceptedAtMs >= tel.StartedAtMs {
+		tel.TimeToFirstAcceptedMs = tel.FirstAcceptedAtMs - tel.StartedAtMs
+	}
+	elapsed := nowMs - tel.StartedAtMs
+	if elapsed <= 0 {
+		elapsed = 1
+	}
+	tel.ElapsedMs = elapsed
+	hours := float64(elapsed) / 3600000.0
+	tel.DispositionsPerHour = map[string]float64{}
+	for k, v := range dispCounts {
+		if k == "unaccounted" || v == 0 {
+			continue
+		}
+		tel.DispositionsPerHour[k] = float64(v) / hours
+	}
+
+	return ReconcileReport{
+		Meta:              meta,
+		DispositionCounts: dispCounts,
+		DispositionTotal:  dispTotal,
+		MutationCounts:    mutCounts,
+		MutationTotal:     mutTotal,
+		ReadyCount:        readyN,
+		LeasedCount:       leasedN,
+		AcceptedCount:     acceptedN,
+		BlockedCount:      blockedN,
+		Complete:          readyN == 0 && leasedN == 0 && dispTotal == meta.ExpectedTotal && mutTotal == meta.ExpectedTotal,
+		Telemetry:         tel,
+	}, nil
+}

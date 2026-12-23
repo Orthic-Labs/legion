@@ -1,0 +1,186 @@
+package triage
+
+import "context"
+
+const (
+	StateReady    = "ready"
+	StateLeased   = "leased"
+	StateAccepted = "accepted"
+	StateBlocked  = "blocked"
+
+	DispImplemented               = "implemented"
+	DispCodedQualificationPending = "coded_qualification_pending"
+	DispSupersededBy              = "superseded_by"
+	DispPRReadyForAuthorizedMerge = "pr_ready_for_authorized_merge"
+	DispKeepOpen                  = "keep_open"
+	DispBlocked                   = "blocked"
+
+	EdgeSupersededBy = "superseded_by"
+	EdgeDependsOnPR  = "depends_on_pr"
+
+	EffectNone           = "none"
+	EffectCloseCompleted = "close_completed"
+	EffectCloseDuplicate = "close_duplicate"
+	EffectCloseAdmin     = "close_admin"
+	EffectMergePR        = "merge_pr"
+
+	VerifyPending          = "pending"
+	VerifyChangedByRun     = "verified_changed_by_run"
+	VerifyAlreadySatisfied = "already_satisfied"
+	VerifyKeepOpen         = "keep_open"
+	VerifyBlocked          = "blocked"
+	VerifyUnknown          = "unknown"
+)
+
+type IssueSummary struct {
+	Repo          string   `json:"repo"`
+	Number        int      `json:"number"`
+	Title         string   `json:"title"`
+	State         string   `json:"state,omitempty"`
+	Labels        []string `json:"labels,omitempty"`
+	LinkedPRs     []int    `json:"linkedPrs,omitempty"`
+	URL           string   `json:"url,omitempty"`
+	IsPullRequest bool     `json:"isPullRequest,omitempty"`
+}
+
+type Page struct {
+	Items       []IssueSummary `json:"items"`
+	NextCursor  string         `json:"nextCursor,omitempty"`
+	HasNextPage bool           `json:"hasNextPage"`
+}
+
+type LiveIssueState struct {
+	Repo   string `json:"repo"`
+	Number int    `json:"number"`
+	State  string `json:"state"` // "OPEN" or "CLOSED"
+	Title  string `json:"title,omitempty"`
+}
+
+type LivePRState struct {
+	Repo        string `json:"repo"`
+	Number      int    `json:"number"`
+	State       string `json:"state"` // "OPEN", "MERGED", "CLOSED"
+	Merged      bool   `json:"merged"`
+	HeadSHA     string `json:"headSha"`
+	ChecksGreen bool   `json:"checksGreen"`
+}
+
+type Provider interface {
+	ListIssuesPage(ctx context.Context, repo, filter, cursor string) (Page, error)
+	GetIssueState(ctx context.Context, repo string, number int) (LiveIssueState, error)
+	GetPRState(ctx context.Context, repo string, number int) (LivePRState, error)
+	CloseIssue(ctx context.Context, repo string, number int, reason, comment string) error
+	MergePR(ctx context.Context, repo string, number int, expectedHeadSHA string) error
+}
+
+type ProposedEdge struct {
+	Kind         string `json:"kind"`
+	TargetRepo   string `json:"targetRepo"`
+	TargetNumber int    `json:"targetNumber"`
+	HeadSHA      string `json:"headSha,omitempty"`
+	EvidenceURL  string `json:"evidenceUrl,omitempty"`
+}
+
+type Receipt struct {
+	Repo           string         `json:"repo"`
+	IssueNumber    int            `json:"issueNumber"`
+	AttemptID      int64          `json:"attemptId"`
+	Disposition    string         `json:"disposition"`
+	EvidenceURL    string         `json:"evidenceUrl,omitempty"`
+	ProposedTarget string         `json:"proposedTarget,omitempty"`
+	PRHeadSHA      string         `json:"prHeadSha,omitempty"`
+	PRChecksGreen  bool           `json:"prChecksGreen,omitempty"`
+	Notes          string         `json:"notes,omitempty"`
+	Blocker        string         `json:"blocker,omitempty"`
+	Edges          []ProposedEdge `json:"edges,omitempty"`
+}
+
+type AssignedItem struct {
+	Repo        string   `json:"repo"`
+	IssueNumber int      `json:"issueNumber"`
+	AttemptID   int64    `json:"attemptId"`
+	Title       string   `json:"title"`
+	Labels      []string `json:"labels,omitempty"`
+	LinkedPRs   []int    `json:"linkedPrs,omitempty"`
+	URL         string   `json:"url,omitempty"`
+}
+
+type WorkerBatch struct {
+	RunID     string         `json:"runId"`
+	WorkerID  string         `json:"workerId"`
+	IndexPath string         `json:"indexPath"`
+	Items     []AssignedItem `json:"items"`
+}
+
+type WorkerRunner func(ctx context.Context, batch WorkerBatch) ([]Receipt, error)
+
+type RunMeta struct {
+	RunID         string `json:"runId"`
+	Repo          string `json:"repo"`
+	Filter        string `json:"filter"`
+	SnapshotAt    int64  `json:"snapshotAt"`
+	PolicyVersion string `json:"policyVersion"`
+	ExpectedTotal int    `json:"expectedTotal"`
+}
+
+type ItemRow struct {
+	Repo           string   `json:"repo"`
+	IssueNumber    int      `json:"issueNumber"`
+	Title          string   `json:"title"`
+	Labels         []string `json:"labels,omitempty"`
+	LinkedPRs      []int    `json:"linkedPrs,omitempty"`
+	URL            string   `json:"url,omitempty"`
+	State          string   `json:"state"`
+	AttemptID      int64    `json:"attemptId"`
+	Attempts       int      `json:"attempts"`
+	MaxAttempts    int      `json:"maxAttempts"`
+	LeaseExpiresAt int64    `json:"leaseExpiresAt"`
+	Disposition    string   `json:"disposition,omitempty"`
+	EvidenceURL    string   `json:"evidenceUrl,omitempty"`
+	ProposedTarget string   `json:"proposedTarget,omitempty"`
+	PRHeadSHA      string   `json:"prHeadSha,omitempty"`
+	PRChecksGreen  bool     `json:"prChecksGreen,omitempty"`
+	RequiredEffect string   `json:"requiredEffect"`
+	VerifiedResult string   `json:"verifiedResult"`
+	Notes          string   `json:"notes,omitempty"`
+	Blocker        string   `json:"blocker,omitempty"`
+	UpdatedAt      int64    `json:"updatedAt"`
+}
+
+type Telemetry struct {
+	StartedAtMs           int64              `json:"startedAtMs"`
+	FirstAcceptedAtMs     int64              `json:"firstAcceptedAtMs"`
+	TimeToFirstAcceptedMs int64              `json:"timeToFirstAcceptedMs"`
+	ElapsedMs             int64              `json:"elapsedMs"`
+	DispositionsPerHour   map[string]float64 `json:"dispositionsPerHourByClass"`
+	LeaseRetries          int                `json:"leaseRetries"`
+	StaleRejected         int                `json:"staleRejected"`
+	DriverRestarts        int                `json:"driverRestarts"`
+	IdleMs                int64              `json:"idleMs"`
+	FalseFinishes         int                `json:"falseFinishes"`
+	OwnerInterventions    int                `json:"ownerInterventions"`
+	MutationsIssued       int                `json:"mutationsIssued"`
+	DuplicateMutations    int                `json:"duplicateMutations"`
+}
+
+type ReconcileReport struct {
+	Meta              RunMeta        `json:"meta"`
+	DispositionCounts map[string]int `json:"dispositionCounts"`
+	DispositionTotal  int            `json:"dispositionTotal"`
+	MutationCounts    map[string]int `json:"mutationCounts"`
+	MutationTotal     int            `json:"mutationTotal"`
+	ReadyCount        int            `json:"readyCount"`
+	LeasedCount       int            `json:"leasedCount"`
+	AcceptedCount     int            `json:"acceptedCount"`
+	BlockedCount      int            `json:"blockedCount"`
+	Complete          bool           `json:"complete"`
+	Telemetry         Telemetry      `json:"telemetry"`
+}
+
+type ApplyOptions struct {
+	AuthorizeCloseImplemented bool
+	AuthorizeCloseDuplicates  bool
+	AuthorizeAdminCloseCoded  bool
+	AuthorizeMergePRs         bool
+	NowMs                     func() int64
+}
