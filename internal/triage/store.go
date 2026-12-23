@@ -151,6 +151,11 @@ CREATE TABLE IF NOT EXISTS apply_intents (
 	updated_at_ms INTEGER NOT NULL,
 	PRIMARY KEY (repo, issue_number)
 );
+CREATE TABLE IF NOT EXISTS quota_pause (
+	id INTEGER PRIMARY KEY,
+	resume_at_ms INTEGER NOT NULL,
+	pause_ms INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS quality_reviews (
 	repo TEXT NOT NULL,
 	issue_number INTEGER NOT NULL,

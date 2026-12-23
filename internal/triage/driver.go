@@ -75,6 +75,9 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 		leaseTTL = 5 * time.Minute
 	}
 
+	if err := store.RecoverSavedReceipts(ctx, cfg.now()); err != nil {
+		return ReconcileReport{}, err
+	}
 	if _, err := store.ReclaimExpiredLeases(ctx, cfg.now()); err != nil {
 		return ReconcileReport{}, err
 	}
@@ -107,8 +110,10 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 	}()
 
 	var workerSeq int
-	var pause time.Duration
-	var resumeAt time.Time
+	resumeAt, pause, err := store.QuotaPause(ctx)
+	if err != nil {
+		return ReconcileReport{}, err
+	}
 	for {
 		if err := ctx.Err(); err != nil {
 			return ReconcileReport{}, err
@@ -194,12 +199,19 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 			if !time.Now().Before(resumeAt) {
 				pause = min(max(pause*2, quotaBase), 30*time.Minute)
 				resumeAt = time.Now().Add(pause)
+				if err := store.SetQuotaPause(saveCtx, resumeAt, pause); err != nil {
+					return ReconcileReport{}, err
+				}
 				appendSupervisorEvent(store.Dir(), SupervisorEvent{
 					Event: "quota_pause", CoordID: coordID, AcceptedCount: len(res.receipts), ExitError: fmt.Sprintf("pausing %s", pause), TimestampMs: cfg.now(),
 				})
 			}
-		case res.err == nil:
+		case res.err == nil && pause > 0:
 			pause = 0
+			if err := store.SetQuotaPause(saveCtx, resumeAt, 0); err != nil {
+				return ReconcileReport{}, err
+			}
+		case res.err == nil:
 		default:
 			appendSupervisorEvent(store.Dir(), SupervisorEvent{
 				Event: "worker_error", CoordID: coordID, AcceptedCount: len(res.receipts), ExitError: res.err.Error(), TimestampMs: cfg.now(),

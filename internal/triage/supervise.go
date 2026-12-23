@@ -331,6 +331,10 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 			_ = st.RecordDriverRestart(ctx)
 			// Only release the coordinator lease if our own dead child owned it (never clobber a foreign active coordinator).
 			_ = st.ForceExpireDeadCoordinator(ctx, prevCoordID)
+			if err := st.RecoverSavedReceipts(ctx, time.Now().UnixMilli()); err != nil {
+				st.Close()
+				return ReconcileReport{}, err
+			}
 			_, _ = st.db.ExecContext(ctx, `UPDATE items SET lease_expires_at = 1 WHERE state = 'leased'`)
 			_, _ = st.ReclaimExpiredLeases(ctx, time.Now().UnixMilli()+10)
 			rep, rerr := st.Reconcile(ctx, 0)
