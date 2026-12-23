@@ -19,6 +19,7 @@ Subcommands:
   submit     --run DIR --receipts FILE [--leased FILE]
   search     --run DIR --query TEXT [--limit N]
   validate   --run DIR [--live]
+  quality    --run DIR --reviews FILE
   reconcile  --run DIR
 `
 
@@ -192,6 +193,38 @@ func RunCLI(args []string, out, errOut io.Writer) int {
 			return 1
 		}
 		return writeIndented(out, plan)
+
+	case "quality":
+		fs := flag.NewFlagSet("triage quality", flag.ContinueOnError)
+		fs.SetOutput(errOut)
+		runDir := fs.String("run", "", "run directory")
+		reviewsFile := fs.String("reviews", "", "JSON file of QualityReview[]")
+		if err := fs.Parse(args[1:]); err != nil || *runDir == "" || *reviewsFile == "" {
+			fmt.Fprint(errOut, cliUsage)
+			return 2
+		}
+		raw, err := os.ReadFile(*reviewsFile)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		var reviews []QualityReview
+		if err := json.Unmarshal(raw, &reviews); err != nil {
+			fmt.Fprintln(errOut, err)
+			return 2
+		}
+		st, err := OpenStore(*runDir)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		defer st.Close()
+		summary, err := st.RecordQualityReviews(ctx, reviews, 0)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		return writeIndented(out, summary)
 
 	case "reconcile", "status":
 		fs := flag.NewFlagSet("triage reconcile", flag.ContinueOnError)

@@ -47,6 +47,7 @@ func newFake60Provider() *fakeProvider {
 		})
 		fp.states[i] = "OPEN"
 	}
+	fp.states[44] = "CLOSED"
 	// Inject duplicate row and PR row in paginated intake to prove deduplication and PR exclusion keep expected_total = 60.
 	fp.issues = append(fp.issues,
 		IssueSummary{Repo: fp.repo, Number: 1, Title: "Duplicate page entry #1", State: "OPEN"},
@@ -316,12 +317,21 @@ func TestSixtyIssueFaultInjectedQualificationSuite(t *testing.T) {
 		}
 	}
 
-	// Fault 3: delayed stale worker return carrying old attempt_id after a newer attempt was already accepted.
 	store, err := OpenStore(runDir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer store.Close()
+
+	if err := store.AcquireCoordinator(ctx, "coord-owner-a", 5*time.Minute, nowFn()); err != nil {
+		t.Fatalf("first coordinator acquire failed: %v", err)
+	}
+	if err := store.AcquireCoordinator(ctx, "coord-owner-b", 5*time.Minute, nowFn()); !errors.Is(err, ErrCoordinatorActive) {
+		t.Fatalf("second simultaneous coordinator was not refused with ErrCoordinatorActive: %v", err)
+	}
+	if err := store.ReleaseCoordinator(ctx, "coord-owner-a"); err != nil {
+		t.Fatalf("release coordinator failed: %v", err)
+	}
 
 	staleOutcome, err := store.SubmitBatch(ctx, nil, []Receipt{{
 		Repo:        staleCandidate.Repo,
@@ -337,16 +347,48 @@ func TestSixtyIssueFaultInjectedQualificationSuite(t *testing.T) {
 		t.Fatalf("stale attempt_id=%d was not fenced: %+v", staleCandidate.AttemptID, staleOutcome)
 	}
 
-	// Faults 4 & 5: validate dependency graph (A->B canonical survival; C<->D cycle isolation)
-	// and execute single-writer apply with dropped close ack (#42) + dropped ack & failed readback (#43).
+	applyCrashFired := false
+	errSimulatedApplyCrash := errors.New("simulated coordinator crash after provider effect before receipt")
+	_, crashErr := ApplyAuthorized(ctx, store, provider, ApplyOptions{
+		AuthorizeCloseImplemented: true,
+		AuthorizeCloseDuplicates:  true,
+		AuthorizeAdminCloseCoded:  false,
+		CoordinatorID:             "apply-attempt-1",
+		NowMs:                     nowFn,
+		AfterEffectBeforeReceipt: func(_ string, num int) error {
+			if num == 41 && !applyCrashFired {
+				applyCrashFired = true
+				return errSimulatedApplyCrash
+			}
+			return nil
+		},
+	})
+	if !errors.Is(crashErr, errSimulatedApplyCrash) || !applyCrashFired {
+		t.Fatalf("expected simulated crash after #41 effect, got: %v (fired=%v)", crashErr, applyCrashFired)
+	}
+	if provider.closeMutationsByID[41] != 1 {
+		t.Fatalf("#41 should have exactly 1 committed mutation before crash, got %d", provider.closeMutationsByID[41])
+	}
+
 	finalReport, err := ApplyAuthorized(ctx, store, provider, ApplyOptions{
 		AuthorizeCloseImplemented: true,
 		AuthorizeCloseDuplicates:  true,
 		AuthorizeAdminCloseCoded:  false,
+		CoordinatorID:             "apply-attempt-2",
 		NowMs:                     nowFn,
 	})
 	if err != nil {
-		t.Fatalf("ApplyAuthorized failed: %v", err)
+		t.Fatalf("restarted ApplyAuthorized failed: %v", err)
+	}
+	finalReport, err = ApplyAuthorized(ctx, store, provider, ApplyOptions{
+		AuthorizeCloseImplemented: true,
+		AuthorizeCloseDuplicates:  true,
+		AuthorizeAdminCloseCoded:  false,
+		CoordinatorID:             "apply-attempt-3",
+		NowMs:                     nowFn,
+	})
+	if err != nil {
+		t.Fatalf("third ApplyAuthorized failed: %v", err)
 	}
 
 	items, err := store.ListItems(ctx)
@@ -358,55 +400,108 @@ func TestSixtyIssueFaultInjectedQualificationSuite(t *testing.T) {
 		byNum[it.IssueNumber] = it
 	}
 
-	// Fault 4 assertions:
-	// #2 (canonical B) survives OPEN with keep_open; #1 (duplicate A) closed only after #2 survival verified.
 	if byNum[2].Disposition != DispKeepOpen || byNum[2].VerifiedResult != VerifyKeepOpen || provider.states[2] != "OPEN" {
 		t.Fatalf("canonical B (#2) did not survive open: row=%+v live=%s", byNum[2], provider.states[2])
 	}
 	if byNum[1].Disposition != DispSupersededBy || byNum[1].VerifiedResult != VerifyChangedByRun || provider.states[1] != "CLOSED" {
 		t.Fatalf("duplicate A (#1) did not close cleanly after canonical survival: row=%+v live=%s", byNum[1], provider.states[1])
 	}
-	// Cycle C (#3) <-> D (#4) isolated to blocked without halting independent items #6..#60, and never closed on provider.
 	for _, cyc := range []int{3, 4} {
 		if byNum[cyc].State != StateBlocked || byNum[cyc].VerifiedResult != VerifyBlocked || provider.states[cyc] != "OPEN" {
 			t.Fatalf("cycle node #%d was not quarantined: row=%+v live=%s", cyc, byNum[cyc], provider.states[cyc])
 		}
 	}
-	// #5 coded_qualification_pending stays open when administrative close is not authorized.
 	if byNum[5].Disposition != DispCodedQualificationPending || byNum[5].VerifiedResult != VerifyKeepOpen || provider.states[5] != "OPEN" {
 		t.Fatalf("coded_qualification_pending #5 should remain open: row=%+v live=%s", byNum[5], provider.states[5])
 	}
-
-	// #7 depends_on_pr SHA drift and #8 conflicting superseded_by targets are quarantined without halting independent items.
 	if byNum[7].State != StateBlocked || byNum[7].VerifiedResult != VerifyBlocked || provider.prs[901].Merged {
 		t.Fatalf("PR SHA drift #7 was not quarantined: row=%+v pr=%+v", byNum[7], provider.prs[901])
 	}
 	if byNum[8].State != StateBlocked || byNum[8].VerifiedResult != VerifyBlocked || provider.states[8] != "OPEN" {
 		t.Fatalf("conflicting superseded_by #8 was not quarantined: row=%+v live=%s", byNum[8], provider.states[8])
 	}
-
-	// Fault 5 assertions:
-	// #42 dropped close ack -> live readback saw CLOSED -> 1 total mutation (0 duplicate writes), credited already_satisfied.
+	if provider.closeMutationsByID[41] != 1 || byNum[41].VerifiedResult != VerifyChangedByRun {
+		t.Fatalf("#41 crash-after-effect recovery wrong: mutations=%d row=%+v", provider.closeMutationsByID[41], byNum[41])
+	}
 	if provider.closeMutationsByID[42] != 1 || byNum[42].VerifiedResult != VerifyAlreadySatisfied {
 		t.Fatalf("#42 dropped-ack handling wrong: mutations=%d row=%+v", provider.closeMutationsByID[42], byNum[42])
 	}
-	// #43 dropped close ack + failed readback -> unknown with 0 blind second writes (mutations == 1).
 	if provider.closeMutationsByID[43] != 1 || byNum[43].VerifiedResult != VerifyUnknown {
 		t.Fatalf("#43 unresolved-readback handling wrong: mutations=%d row=%+v", provider.closeMutationsByID[43], byNum[43])
 	}
-	// Independent items (#6, #9..#41, #44..#60) all completed normally with exactly 1 mutation each and 0 duplicates anywhere.
+	if provider.closeMutationsByID[44] != 0 || byNum[44].VerifiedResult != VerifyAlreadySatisfied {
+		t.Fatalf("#44 external pre-close handling wrong: mutations=%d row=%+v", provider.closeMutationsByID[44], byNum[44])
+	}
 	for id := 6; id <= 60; id++ {
-		if id == 7 || id == 8 || id == 42 || id == 43 {
+		if id == 7 || id == 8 || id == 41 || id == 42 || id == 43 || id == 44 {
 			continue
 		}
 		if provider.closeMutationsByID[id] != 1 || byNum[id].VerifiedResult != VerifyChangedByRun {
 			t.Fatalf("independent item #%d failed: mutations=%d row=%+v", id, provider.closeMutationsByID[id], byNum[id])
 		}
 	}
+	qSum, err := store.RecordQualityReviews(ctx, []QualityReview{
+		{Repo: provider.repo, IssueNumber: 1, Reviewer: "oracle", Category: "consolidation", Agreed: true},
+		{Repo: provider.repo, IssueNumber: 3, Reviewer: "oracle", Category: "blocked", Agreed: true},
+		{Repo: provider.repo, IssueNumber: 6, Reviewer: "oracle", Category: "closure", Agreed: true},
+	}, nowFn())
+	if err != nil || qSum.Sampled != 3 || qSum.Agreed != 3 || qSum.WrongClosureCandidates != 0 {
+		t.Fatalf("quality review summary wrong: %+v err=%v", qSum, err)
+	}
+	finalReport, err = store.Reconcile(ctx, nowFn())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if finalReport.Coverage.Accounted != 60 || finalReport.Quality.Sampled != 3 || finalReport.Effects.Unknown != 1 || finalReport.Effects.DuplicateMutations != 0 {
+		t.Fatalf("distinct counters wrong: cov=%+v qual=%+v eff=%+v", finalReport.Coverage, finalReport.Quality, finalReport.Effects)
+	}
 	if provider.githubNetworkCalls != 0 {
 		t.Fatalf("expected 0 GitHub network calls in fake suite, got %d", provider.githubNetworkCalls)
 	}
 	if finalReport.DispositionTotal != 60 || finalReport.MutationTotal != 60 {
 		t.Fatalf("reconciled totals do not sum to 60: %+v", finalReport)
+	}
+}
+
+func TestExpiredLeaseReclaimAndLateReturnFenced(t *testing.T) {
+	ctx := context.Background()
+	st, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	prov := newFake60Provider()
+	prov.issues = prov.issues[:5]
+	now := int64(1700000000000)
+	if _, err := st.FreezeIntake(ctx, prov, FreezeOptions{RunID: "exp-test", Repo: prov.repo, Filter: "state:open", MaxAttempts: 3, NowMs: now}); err != nil {
+		t.Fatal(err)
+	}
+	b1, err := st.LeaseBatch(ctx, "slow-worker", 5, time.Minute, now)
+	if err != nil || len(b1.Items) != 5 {
+		t.Fatalf("lease b1: %d err=%v", len(b1.Items), err)
+	}
+	now += int64((2 * time.Minute) / time.Millisecond)
+	reclaimed, err := st.ReclaimExpiredLeases(ctx, now)
+	if err != nil || reclaimed != 5 {
+		t.Fatalf("reclaimed=%d err=%v", reclaimed, err)
+	}
+	b2, err := st.LeaseBatch(ctx, "fast-worker", 5, time.Minute, now)
+	if err != nil || len(b2.Items) != 5 {
+		t.Fatalf("lease b2: %d err=%v", len(b2.Items), err)
+	}
+	var recs []Receipt
+	for _, it := range b2.Items {
+		recs = append(recs, Receipt{Repo: it.Repo, IssueNumber: it.IssueNumber, AttemptID: it.AttemptID, Disposition: DispKeepOpen, EvidenceURL: it.URL})
+	}
+	if out, err := st.SubmitBatch(ctx, b2.Items, recs, now); err != nil || out.Accepted != 5 {
+		t.Fatalf("fast-worker submit: %+v err=%v", out, err)
+	}
+	var late []Receipt
+	for _, it := range b1.Items {
+		late = append(late, Receipt{Repo: it.Repo, IssueNumber: it.IssueNumber, AttemptID: it.AttemptID, Disposition: DispBlocked, Blocker: "late stale write"})
+	}
+	lateOut, err := st.SubmitBatch(ctx, nil, late, now+1000)
+	if err != nil || lateOut.StaleRejected != 5 || lateOut.Accepted != 0 || lateOut.Blocked != 0 {
+		t.Fatalf("late return was not fenced: %+v err=%v", lateOut, err)
 	}
 }
