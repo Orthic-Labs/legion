@@ -147,7 +147,7 @@ var (
 // maxInvocationGuides apply; the rest are listed as omitted, never dropped silently.
 var guideSpecs = []guideSpec{
 	{id: "pattern-cards", file: "references/pattern-cards.md", cards: true,
-		lenses: []string{"a11y", "architecture", "correctness", "data-safety", "doc-drift", "performance", "release-readiness", "resilience", "security"},
+		lenses: []string{"a11y", "architecture", "correctness", "data-safety", "doc-drift", "performance", "release-readiness", "resilience", "security", "platform-parity"},
 		match:  func([]string, guideSignals) bool { return true }},
 	{id: "desktop-tauri", file: "references/desktop-tauri-checklist.md", lenses: desktopSeam,
 		match: func(_ []string, s guideSignals) bool { return s.tauri }},
