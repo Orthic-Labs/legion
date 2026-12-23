@@ -2,6 +2,21 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.20] — 2026-12-23
+
+- Research: `--domain`, `--sensitivity` and a repeated `--source-record` work, and a run whose sources were opened by
+  the agent can reach `ok`. Independent sources are counted by who published them; two addresses of one site or two
+  copies of one paper count once. Every run has an id, and a result that is not `ok` names each record and why.
+- Research: `--step retraction` looks each DOI up live at Crossref and OpenAlex. It tells a retracted paper from the
+  notice about it. "No notice found" needs both to answer; anything less is `unknown`, and `unknown` blocks a brief.
+- Research: `--step citecheck` compares each claim with the passage it cites and lists what it did not judge.
+- Research: the JSON `kind` is `legion-research` or `legion-research-step`.
+- `setup` and `update` also show whether Codex has approved Legion's hooks. The installer for the harnesses is
+  RightKit's shared one. An old hook that cannot be removed without moving another program's hook is reported.
+- `legion setup status` offers only a newer or pinned release as an update; an old check could offer 1.0.14 to 1.0.19.
+- Hooks: the time limit follows each harness's own registration, so the short ones end in time.
+- Codex: one dead hook that must stay no longer keeps the others from being cleaned up.
+
 ## [1.0.19] — 2026-12-22
 
 - Shell commands: Legion decides none. Its rules for builds, pushes, deletes, secrets in a commit and runs after a
