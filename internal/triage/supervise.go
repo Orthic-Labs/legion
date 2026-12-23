@@ -65,12 +65,13 @@ func ValidateApprovedPlan(plan ApprovedPlan, runID, repo string, postComments bo
 
 // FileFakeState backs FileFakeProvider across independent OS processes for qualification.
 type FileFakeState struct {
-	Repo     string              `json:"repo"`
-	Issues   []IssueSummary      `json:"issues"`
-	States   map[int]string      `json:"states"`
-	Comments map[int][]string    `json:"comments,omitempty"`
-	PRs      map[int]LivePRState `json:"prs,omitempty"`
-	StepMs   int                 `json:"stepMs,omitempty"`
+	Repo          string              `json:"repo"`
+	Issues        []IssueSummary      `json:"issues"`
+	States        map[int]string      `json:"states"`
+	Comments      map[int][]string    `json:"comments,omitempty"`
+	CloseReceipts map[int][]string    `json:"closeReceipts,omitempty"`
+	PRs           map[int]LivePRState `json:"prs,omitempty"`
+	StepMs        int                 `json:"stepMs,omitempty"`
 }
 
 type FileFakeProvider struct {
@@ -103,6 +104,9 @@ func (f *FileFakeProvider) load() (FileFakeState, error) {
 	}
 	if st.Comments == nil {
 		st.Comments = map[int][]string{}
+	}
+	if st.CloseReceipts == nil {
+		st.CloseReceipts = map[int][]string{}
 	}
 	return st, nil
 }
@@ -142,7 +146,13 @@ func (f *FileFakeProvider) GetIssueState(_ context.Context, repo string, number 
 	if !ok {
 		return LiveIssueState{}, fmt.Errorf("unknown issue %d", number)
 	}
-	return LiveIssueState{Repo: repo, Number: number, State: s, CommentBodies: append([]string(nil), st.Comments[number]...)}, nil
+	return LiveIssueState{
+		Repo:            repo,
+		Number:          number,
+		State:           s,
+		CommentBodies:   append([]string(nil), st.Comments[number]...),
+		CloseReceiptIDs: append([]string(nil), st.CloseReceipts[number]...),
+	}, nil
 }
 
 func (f *FileFakeProvider) GetPRState(_ context.Context, _ string, number int) (LivePRState, error) {
@@ -162,16 +172,22 @@ func (f *FileFakeProvider) CloseIssue(_ context.Context, _ string, number int, _
 	if err != nil {
 		return CloseResult{CommentOutcome: CommentOutcomeNone}, err
 	}
+	wasOpen := st.States[number] != "CLOSED"
 	st.States[number] = "CLOSED"
+	var receiptID string
+	if wasOpen {
+		receiptID = fmt.Sprintf("CE_filefake_%d_%d", number, len(st.CloseReceipts[number])+1)
+		st.CloseReceipts[number] = append(st.CloseReceipts[number], receiptID)
+	}
 	commentOut := CommentOutcomeNone
-	if comment != "" {
+	if wasOpen && comment != "" {
 		st.Comments[number] = append(st.Comments[number], comment)
 		commentOut = CommentOutcomePosted
 	}
 	if err := WriteFileFakeState(f.Path, st); err != nil {
 		return CloseResult{CommentOutcome: CommentOutcomeNone}, err
 	}
-	return CloseResult{CloseConfirmed: true, CommentOutcome: commentOut}, nil
+	return CloseResult{CloseConfirmed: wasOpen, CloseReceiptID: receiptID, CommentOutcome: commentOut}, nil
 }
 
 func (f *FileFakeProvider) MergePR(_ context.Context, _ string, number int, _ string) error {

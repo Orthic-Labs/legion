@@ -338,7 +338,7 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 					verdict := VerifyClosedAttributionUnknown
 					if priorIntent.BeforeState == "CLOSED" {
 						verdict = VerifyAlreadySatisfied
-					} else if hasAuthoritativeCloseEvidence(priorIntent.CloseConfirmed, priorIntent.CloseReceiptID, liveAfter) {
+					} else if hasAuthoritativeCloseEvidence(priorIntent.BeforeReceipts, priorIntent.CloseReceiptID, liveAfter) {
 						verdict = VerifyChangedByRun
 					}
 					if err := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "resolved", CloseResult{}, verdict, "", nowFn()); err != nil {
@@ -404,12 +404,13 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 				return ReconcileReport{}, fmt.Errorf("triage apply: max mutations cap (%d) would be exceeded before %s#%d (need %d external effects)", opts.MaxMutations, row.Repo, row.IssueNumber, effectUnits)
 			}
 			if err := store.AdmitApplyIntent(ctx, coordID, epoch, coordTTL, applyIntent{
-				Repo:        row.Repo,
-				IssueNumber: row.IssueNumber,
-				Action:      row.RequiredEffect,
-				TargetRef:   row.ProposedTarget,
-				BeforeState: liveBefore.State,
-				RunMarker:   runMarker,
+				Repo:           row.Repo,
+				IssueNumber:    row.IssueNumber,
+				Action:         row.RequiredEffect,
+				TargetRef:      row.ProposedTarget,
+				BeforeState:    liveBefore.State,
+				BeforeReceipts: liveBefore.CloseReceiptIDs,
+				RunMarker:      runMarker,
 			}, 1, nowFn()); err != nil {
 				if errors.Is(err, ErrIntentAlreadyExists) {
 					continue
@@ -448,7 +449,7 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			}
 			if readErr == nil && liveAfter.State == "CLOSED" {
 				verdict := VerifyClosedAttributionUnknown
-				if hasAuthoritativeCloseEvidence(closeRes.CloseConfirmed, closeRes.CloseReceiptID, liveAfter) {
+				if hasAuthoritativeCloseEvidence(liveBefore.CloseReceiptIDs, closeRes.CloseReceiptID, liveAfter) {
 					verdict = VerifyChangedByRun
 				}
 				if err := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "resolved", closeRes, verdict, "", nowFn()); err != nil {
@@ -552,18 +553,17 @@ func closeRunMarker(runID string, issueNumber int, epoch int64) string {
 	return fmt.Sprintf("[legion-triage:%s#%d:e%d]", runID, issueNumber, epoch)
 }
 
-// hasAuthoritativeCloseEvidence requires close-specific confirmation (never a comment marker).
-// On ambiguous close acknowledgment or restart (closeConfirmed == false), it credits the run only
-// when a non-empty provider closeReceiptID matches liveAfter.CloseReceiptIDs.
-func hasAuthoritativeCloseEvidence(closeConfirmed bool, closeReceiptID string, liveAfter LiveIssueState) bool {
-	if liveAfter.State != "CLOSED" {
+// hasAuthoritativeCloseEvidence credits verified_changed_by_run only when a non-empty close-event
+// receipt ID was produced after liveBefore (not present in beforeReceiptIDs) and is verified in
+// liveAfter.CloseReceiptIDs. A PATCH response reporting "closed" without a new attributable close
+// event falls back to closed_attribution_unknown.
+func hasAuthoritativeCloseEvidence(beforeReceiptIDs []string, closeReceiptID string, liveAfter LiveIssueState) bool {
+	id := strings.TrimSpace(closeReceiptID)
+	if liveAfter.State != "CLOSED" || id == "" {
 		return false
 	}
-	if closeReceiptID != "" && len(liveAfter.CloseReceiptIDs) > 0 {
-		return slices.Contains(liveAfter.CloseReceiptIDs, closeReceiptID)
-	}
-	if closeReceiptID != "" && !closeConfirmed {
+	if slices.Contains(beforeReceiptIDs, id) {
 		return false
 	}
-	return closeConfirmed
+	return slices.Contains(liveAfter.CloseReceiptIDs, id)
 }

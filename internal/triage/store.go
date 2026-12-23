@@ -138,6 +138,7 @@ CREATE TABLE IF NOT EXISTS apply_intents (
 	owner_id TEXT NOT NULL DEFAULT '',
 	owner_epoch INTEGER NOT NULL DEFAULT 0,
 	run_marker TEXT NOT NULL DEFAULT '',
+	before_receipts TEXT NOT NULL DEFAULT '',
 	comment_status TEXT NOT NULL DEFAULT 'none',
 	close_confirmed INTEGER NOT NULL DEFAULT 0,
 	close_receipt_id TEXT NOT NULL DEFAULT '',
@@ -169,6 +170,7 @@ CREATE TABLE IF NOT EXISTS quality_reviews (
 		`ALTER TABLE apply_intents ADD COLUMN comment_status TEXT NOT NULL DEFAULT 'none'`,
 		`ALTER TABLE apply_intents ADD COLUMN close_confirmed INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE apply_intents ADD COLUMN close_receipt_id TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE apply_intents ADD COLUMN before_receipts TEXT NOT NULL DEFAULT ''`,
 	} {
 		_, _ = s.db.Exec(alter)
 	}
@@ -1098,6 +1100,7 @@ type applyIntent struct {
 	Action         string
 	TargetRef      string
 	BeforeState    string
+	BeforeReceipts []string
 	OwnerID        string
 	OwnerEpoch     int64
 	RunMarker      string
@@ -1110,16 +1113,20 @@ type applyIntent struct {
 func (s *Store) getApplyIntent(ctx context.Context, repo string, num int) (applyIntent, bool, error) {
 	var in applyIntent
 	var closeConf int
+	var beforeRecStr string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT repo, issue_number, action, target_ref, before_state, owner_id, owner_epoch, run_marker, comment_status, close_confirmed, close_receipt_id, status
+		`SELECT repo, issue_number, action, target_ref, before_state, before_receipts, owner_id, owner_epoch, run_marker, comment_status, close_confirmed, close_receipt_id, status
 		 FROM apply_intents WHERE repo = ? AND issue_number = ?`,
 		repo, num,
-	).Scan(&in.Repo, &in.IssueNumber, &in.Action, &in.TargetRef, &in.BeforeState, &in.OwnerID, &in.OwnerEpoch, &in.RunMarker, &in.CommentStatus, &closeConf, &in.CloseReceiptID, &in.Status)
+	).Scan(&in.Repo, &in.IssueNumber, &in.Action, &in.TargetRef, &in.BeforeState, &beforeRecStr, &in.OwnerID, &in.OwnerEpoch, &in.RunMarker, &in.CommentStatus, &closeConf, &in.CloseReceiptID, &in.Status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return applyIntent{}, false, nil
 	}
 	if err != nil {
 		return applyIntent{}, false, err
+	}
+	if strings.TrimSpace(beforeRecStr) != "" {
+		in.BeforeReceipts = strings.Split(beforeRecStr, ",")
 	}
 	in.CloseConfirmed = closeConf != 0
 	return in, true, nil
@@ -1177,9 +1184,9 @@ func (s *Store) AdmitApplyIntent(ctx context.Context, ownerID string, epoch int6
 		return err
 	}
 	if _, err := conn.ExecContext(ctx,
-		`INSERT INTO apply_intents (repo, issue_number, action, target_ref, before_state, owner_id, owner_epoch, run_marker, comment_status, close_confirmed, close_receipt_id, status, created_at_ms, updated_at_ms)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'in_flight', ?, ?)`,
-		in.Repo, in.IssueNumber, in.Action, in.TargetRef, in.BeforeState, ownerID, epoch, in.RunMarker, commentStatus, in.CloseReceiptID, nowMs, nowMs,
+		`INSERT INTO apply_intents (repo, issue_number, action, target_ref, before_state, before_receipts, owner_id, owner_epoch, run_marker, comment_status, close_confirmed, close_receipt_id, status, created_at_ms, updated_at_ms)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'in_flight', ?, ?)`,
+		in.Repo, in.IssueNumber, in.Action, in.TargetRef, in.BeforeState, strings.Join(in.BeforeReceipts, ","), ownerID, epoch, in.RunMarker, commentStatus, in.CloseReceiptID, nowMs, nowMs,
 	); err != nil {
 		return err
 	}

@@ -527,7 +527,9 @@ func (a *attrTestProvider) GetIssueState(ctx context.Context, repo string, numbe
 		return st, err
 	}
 	a.mu.Lock()
-	st.CloseReceiptIDs = append([]string(nil), a.closeReceiptID[number]...)
+	if extra, ok := a.closeReceiptID[number]; ok {
+		st.CloseReceiptIDs = append([]string(nil), extra...)
+	}
 	a.mu.Unlock()
 	return st, nil
 }
@@ -570,4 +572,187 @@ func (a *attrTestProvider) CloseIssue(ctx context.Context, repo string, number i
 		return CloseResult{CloseConfirmed: false, CloseReceiptID: "CE_authoritative_26", CommentOutcome: CommentOutcomeNone}, errors.New("transport reset after close event receipt header")
 	}
 	return a.fakeProvider.CloseIssue(ctx, repo, number, reason, comment)
+}
+
+func TestInitialReadOpenOtherActorClosesPatchReturnsClosedZeroCreditZeroRetries(t *testing.T) {
+	ctx := context.Background()
+	const repo = "Orthic-Labs/gh-race"
+
+	type mockEvent struct {
+		ID          int64  `json:"id"`
+		NodeID      string `json:"node_id"`
+		Event       string `json:"event"`
+		CommitID    string `json:"commit_id,omitempty"`
+		StateReason string `json:"state_reason,omitempty"`
+		CreatedAt   string `json:"created_at"`
+		Actor       struct {
+			Login string `json:"login"`
+		} `json:"actor"`
+	}
+	makeClosedEvent := func(nodeID, actor, reason, ts string) mockEvent {
+		var ev mockEvent
+		ev.ID = 1
+		ev.NodeID = nodeID
+		ev.Event = "closed"
+		ev.StateReason = reason
+		ev.CreatedAt = ts
+		ev.Actor.Login = actor
+		return ev
+	}
+
+	// Simulate real GitHub REST API responses behind GitHubProvider:
+	// - #301: Initial read OPEN -> another actor closes BEFORE CloseIssue's pre-PATCH /events read -> PATCH returns 200 OK CLOSED -> 0 run credit, 0 retries.
+	// - #302: Initial read OPEN -> CloseIssue reads pre-PATCH /events [] -> another actor ("teammate") closes right before PATCH -> PATCH returns 200 OK CLOSED -> post-PATCH /events shows teammate's close event -> 0 run credit, 0 retries.
+	// - #303: Initial read OPEN -> Legion's PATCH transitions OPEN -> CLOSED and emits attributable close event by "bogusyogi" -> verified_changed_by_run (1 credit, 0 retries).
+	states := map[int]string{301: "OPEN", 302: "OPEN", 303: "OPEN"}
+	closedBy := map[int]string{}
+	closedAt := map[int]string{}
+	eventsByIssue := map[int][]mockEvent{}
+	patchCalls := map[int]int{}
+
+	ghProv := &GitHubProvider{
+		AllowMutations: true,
+		FixedNumbers:   []int{301, 302, 303},
+		runGHFn: func(_ context.Context, args ...string) ([]byte, error) {
+			joined := strings.Join(args, " ")
+			switch {
+			case len(args) >= 2 && args[0] == "api" && args[1] == "graphql":
+				return []byte(`{"data":{"repository":{
+					"i0":{"number":301,"title":"Race before pre-PATCH snapshot","state":"OPEN","url":"https://example.invalid/301"},
+					"i1":{"number":302,"title":"Race between pre-PATCH snapshot and PATCH","state":"OPEN","url":"https://example.invalid/302"},
+					"i2":{"number":303,"title":"Clean attributable close","state":"OPEN","url":"https://example.invalid/303"}
+				}}}`), nil
+			case joined == "api user":
+				return []byte(`{"login":"bogusyogi"}`), nil
+			case len(args) >= 3 && args[0] == "issue" && args[1] == "view":
+				num, _ := strconv.Atoi(args[2])
+				return json.Marshal(map[string]any{
+					"number":   num,
+					"state":    states[num],
+					"title":    fmt.Sprintf("Issue %d", num),
+					"comments": []any{},
+				})
+			case strings.Contains(joined, "/events?per_page=100"):
+				var num int
+				for _, n := range []int{301, 302, 303} {
+					if strings.Contains(joined, fmt.Sprintf("/issues/%d/events", n)) {
+						num = n
+						break
+					}
+				}
+				page := eventsByIssue[num]
+				if page == nil {
+					page = []mockEvent{}
+				}
+				return json.Marshal([][]mockEvent{page})
+			case len(args) >= 4 && args[0] == "api" && args[1] == "--method" && args[2] == "PATCH":
+				var num int
+				for _, n := range []int{301, 302, 303} {
+					if strings.HasSuffix(args[3], fmt.Sprintf("/issues/%d", n)) {
+						num = n
+						break
+					}
+				}
+				patchCalls[num]++
+				if num == 302 && states[302] == "OPEN" {
+					// Another actor ("teammate") closed #302 milliseconds before Legion's PATCH arrived!
+					// GitHub's idempotent PATCH returns 200 OK state="closed" without creating a second close event.
+					states[302] = "CLOSED"
+					closedBy[302] = "teammate"
+					closedAt[302] = "2026-12-23T13:45:00Z"
+					eventsByIssue[302] = append(eventsByIssue[302], makeClosedEvent("CE_teammate_302", "teammate", "completed", "2026-12-23T13:45:00Z"))
+				} else if states[num] == "OPEN" {
+					states[num] = "CLOSED"
+					closedBy[num] = "bogusyogi"
+					closedAt[num] = "2026-12-23T13:45:01Z"
+					eventsByIssue[num] = append(eventsByIssue[num], makeClosedEvent(fmt.Sprintf("CE_legion_%d", num), "bogusyogi", "completed", "2026-12-23T13:45:01Z"))
+				}
+				return json.Marshal(map[string]any{
+					"number":    num,
+					"state":     "closed",
+					"closed_at": closedAt[num],
+					"closed_by": map[string]any{"login": closedBy[num]},
+				})
+			default:
+				return nil, fmt.Errorf("unexpected gh invocation: %s", joined)
+			}
+		},
+	}
+
+	runDir := t.TempDir()
+	st, err := OpenStore(runDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if _, err := st.FreezeIntake(ctx, ghProv, FreezeOptions{RunID: "gh-patch-race", Repo: repo}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := st.LeaseBatch(ctx, "w1", 10, time.Minute, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recs []Receipt
+	for _, it := range b.Items {
+		recs = append(recs, Receipt{
+			Repo:        it.Repo,
+			IssueNumber: it.IssueNumber,
+			AttemptID:   it.AttemptID,
+			Disposition: DispImplemented,
+			EvidenceURL: "https://example.invalid/commit/fix",
+		})
+	}
+	if _, err := st.SubmitBatch(ctx, b.Items, recs, 1100); err != nil {
+		t.Fatal(err)
+	}
+
+	rep, err := ApplyAuthorized(ctx, st, ghProv, ApplyOptions{
+		AuthorizeCloseImplemented: true,
+		CoordinatorID:             "race-coord-1",
+		AfterIntentBeforeEffect: func(_ string, num int) error {
+			if num == 301 {
+				// Initial GetIssueState saw OPEN; another actor closes #301 before Legion's CloseIssue runs!
+				// Legion's PATCH will still return 200 OK {"state":"closed"}.
+				states[301] = "CLOSED"
+				closedBy[301] = "other-actor"
+				closedAt[301] = "2026-12-23T13:44:59Z"
+				eventsByIssue[301] = append(eventsByIssue[301], makeClosedEvent("CE_other_301", "other-actor", "completed", "2026-12-23T13:44:59Z"))
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("ApplyAuthorized failed: %v", err)
+	}
+
+	// Second pass must issue ZERO retries on #301, #302, or #303.
+	rep2, err := ApplyAuthorized(ctx, st, ghProv, ApplyOptions{
+		AuthorizeCloseImplemented: true,
+		CoordinatorID:             "race-coord-2",
+	})
+	if err != nil {
+		t.Fatalf("second ApplyAuthorized failed: %v", err)
+	}
+
+	items, err := st.ListItems(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byNum := map[int]ItemRow{}
+	for _, it := range items {
+		byNum[it.IssueNumber] = it
+	}
+
+	if byNum[301].VerifiedResult != VerifyClosedAttributionUnknown || patchCalls[301] != 1 {
+		t.Fatalf("#301 concurrent close before pre-PATCH snapshot must record closed_attribution_unknown with 1 PATCH and 0 retries: row=%+v patches=%d", byNum[301], patchCalls[301])
+	}
+	if byNum[302].VerifiedResult != VerifyClosedAttributionUnknown || patchCalls[302] != 1 {
+		t.Fatalf("#302 concurrent close right before PATCH must record closed_attribution_unknown with 1 PATCH and 0 retries: row=%+v patches=%d", byNum[302], patchCalls[302])
+	}
+	if byNum[303].VerifiedResult != VerifyChangedByRun || patchCalls[303] != 1 {
+		t.Fatalf("#303 attributable close must record verified_changed_by_run with 1 PATCH: row=%+v patches=%d", byNum[303], patchCalls[303])
+	}
+	if rep.Effects.VerifiedChangedByRun != 1 || rep.Effects.ClosedAttributionUnknown != 2 || rep2.Effects.MutationsIssued != rep.Effects.MutationsIssued {
+		t.Fatalf("unexpected effect attribution or retry count: rep1=%+v rep2=%+v", rep.Effects, rep2.Effects)
+	}
 }

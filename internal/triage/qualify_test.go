@@ -16,6 +16,7 @@ type fakeProvider struct {
 	issues             []IssueSummary
 	states             map[int]string
 	comments           map[int][]string
+	closeReceipts      map[int][]string
 	prs                map[int]LivePRState
 	dropCloseAck       map[int]bool
 	failReadbackAfter  map[int]bool
@@ -26,9 +27,10 @@ type fakeProvider struct {
 
 func newFake60Provider() *fakeProvider {
 	fp := &fakeProvider{
-		repo:     "Orthic-Labs/fake",
-		states:   map[int]string{},
-		comments: map[int][]string{},
+		repo:          "Orthic-Labs/fake",
+		states:        map[int]string{},
+		comments:      map[int][]string{},
+		closeReceipts: map[int][]string{},
 		prs: map[int]LivePRState{
 			900: {Repo: "Orthic-Labs/fake", Number: 900, State: "MERGED", Merged: true, HeadSHA: "abc1234", ChecksGreen: true},
 			901: {Repo: "Orthic-Labs/fake", Number: 901, State: "OPEN", Merged: false, HeadSHA: "new-sha-901", ChecksGreen: true},
@@ -92,7 +94,13 @@ func (f *fakeProvider) GetIssueState(_ context.Context, repo string, number int)
 	if !ok {
 		return LiveIssueState{}, fmt.Errorf("unknown issue %d", number)
 	}
-	return LiveIssueState{Repo: repo, Number: number, State: st, CommentBodies: append([]string(nil), f.comments[number]...)}, nil
+	return LiveIssueState{
+		Repo:            repo,
+		Number:          number,
+		State:           st,
+		CommentBodies:   append([]string(nil), f.comments[number]...),
+		CloseReceiptIDs: append([]string(nil), f.closeReceipts[number]...),
+	}, nil
 }
 
 func (f *fakeProvider) GetPRState(_ context.Context, _ string, number int) (LivePRState, error) {
@@ -108,19 +116,25 @@ func (f *fakeProvider) GetPRState(_ context.Context, _ string, number int) (Live
 func (f *fakeProvider) CloseIssue(_ context.Context, _ string, number int, _, comment string) (CloseResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	wasOpen := f.states[number] != "CLOSED"
 	f.states[number] = "CLOSED"
 	f.closeMutationsByID[number]++
 	f.totalMutations++
+	var receiptID string
+	if wasOpen {
+		receiptID = fmt.Sprintf("CE_fake_%d_%d", number, len(f.closeReceipts[number])+1)
+		f.closeReceipts[number] = append(f.closeReceipts[number], receiptID)
+	}
 	if f.dropCloseAck[number] {
 		delete(f.dropCloseAck, number)
 		return CloseResult{CloseConfirmed: false, CommentOutcome: CommentOutcomeNone}, errors.New("simulated HTTP close ack dropped after server commit")
 	}
 	commentOut := CommentOutcomeNone
-	if comment != "" {
+	if wasOpen && comment != "" {
 		f.comments[number] = append(f.comments[number], comment)
 		commentOut = CommentOutcomePosted
 	}
-	return CloseResult{CloseConfirmed: true, CommentOutcome: commentOut}, nil
+	return CloseResult{CloseConfirmed: wasOpen, CloseReceiptID: receiptID, CommentOutcome: commentOut}, nil
 }
 
 func (f *fakeProvider) MergePR(_ context.Context, _ string, number int, _ string) error {
