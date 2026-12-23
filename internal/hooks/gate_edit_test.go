@@ -179,17 +179,26 @@ func TestEditGuardOutsideProjectAndScratch(t *testing.T) {
 	proj := t.TempDir()
 	sibling := filepath.Join(filepath.Dir(proj), "elsewhere.txt")
 	got := hgGuardRun(t, nil, hgEditEnv(proj, "write", "Write", map[string]any{"file_path": sibling, "content": "x"}))
-	if got.Decision != "deny" || !strings.Contains(got.Reason, "outside the project root") {
-		t.Fatalf("an outside path must be refused: %+v", got)
+	if got.Decision != "" {
+		t.Fatalf("external paths belong to the harness under L6 and must not be denied by Legion: %+v", got)
 	}
-	if runtime.GOOS == "windows" {
-		got = hgGuardRun(t, nil, hgEditEnv(proj, "write", "Write", map[string]any{"file_path": `D:\scratch\lane\note.md`, "content": "x"}))
-		if got.Decision != "" {
-			t.Fatalf("a scratch path is allowed: %+v", got)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	userState := filepath.Join(home, ".legion", "config.json")
+	got = hgGuardRun(t, nil, hgEditEnv(proj, "write", "Write", map[string]any{"file_path": userState, "content": "{}"}))
+	if got.Decision != "deny" || got.Code != "protected" {
+		t.Fatalf("Legion user state outside the project must stay protected: %+v", got)
+	}
+	if runtime.GOOS != "windows" {
+		linkDir := t.TempDir()
+		linkPath := filepath.Join(linkDir, "cfg.json")
+		if err := os.Symlink(filepath.Join(proj, ".legion", "config.json"), linkPath); err != nil {
+			t.Fatal(err)
 		}
-		got = hgGuardRun(t, nil, hgEditEnv(proj, "write", "Write", map[string]any{"file_path": `D:\scratch\..\Claude\legion\x.go`, "content": "x"}))
-		if got.Decision != "deny" {
-			t.Fatalf("traversal out of scratch must be refused: %+v", got)
+		got = hgGuardRun(t, nil, hgEditEnv(proj, "write", "Write", map[string]any{"file_path": linkPath, "content": "{}"}))
+		if got.Decision != "deny" || got.Code != "protected" {
+			t.Fatalf("external symlink into project Legion policy must stay protected: %+v", got)
 		}
 	}
 }

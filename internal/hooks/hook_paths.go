@@ -168,12 +168,24 @@ func hgProtectedGlobs(rel string, cfg map[string]any) bool {
 func hgRealpath(p string) string {
 	p = filepath.Clean(p)
 	cur, rest := p, ""
-	for {
+	for hops := 0; hops < 16; {
 		if r, err := filepath.EvalSymlinks(cur); err == nil {
 			if rest == "" {
 				return r
 			}
 			return filepath.Join(r, rest)
+		}
+		if target, err := os.Readlink(cur); err == nil {
+			hops++
+			if !filepath.IsAbs(target) {
+				target = filepath.Join(filepath.Dir(cur), target)
+			}
+			if rest != "" {
+				target = filepath.Join(target, rest)
+				rest = ""
+			}
+			cur = filepath.Clean(target)
+			continue
 		}
 		parent := filepath.Dir(cur)
 		if parent == cur {
@@ -186,6 +198,7 @@ func hgRealpath(p string) string {
 		}
 		cur = parent
 	}
+	return p
 }
 
 func hgIsUNC(p string) bool {
@@ -509,6 +522,29 @@ func hgPathState(path, proj string, cfg map[string]any) (state, rel string) {
 		return "policy", path
 	}
 	if external {
+		native := filepath.FromSlash(hgSlash(anchored))
+		if filepath.IsAbs(native) {
+			resolved := filepath.ToSlash(hgRealpath(native))
+			if hgIsUserState(resolved) || hgUnderGitLegion(resolved, proj) {
+				return "policy", path
+			}
+			realProj := filepath.ToSlash(hgRealpath(filepath.FromSlash(hgSlash(proj))))
+			if rel, err := relativeEditPathFor(resolved, realProj, runtime.GOOS); err == nil && rel != "." {
+				if hgProtectedPolicy(rel) {
+					return "policy", rel
+				}
+				if hgProtectedGlobs(rel, cfg) {
+					return "protected", rel
+				}
+				authorised := hgFrozenAuthorised(rel, proj, "")
+				if _, frozen := hgFrozenFor(rel, proj); frozen && !authorised {
+					return "frozen", rel
+				}
+				if hgFrozenRecord(rel) && (!authorised || hgFold(rel) == hgFrozenAuth) {
+					return "policy", rel
+				}
+			}
+		}
 		return "external", ""
 	}
 	return "", lexical

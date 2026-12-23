@@ -440,11 +440,7 @@ func liveEditGuardCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[str
 			r := hgEditDeny(fmt.Sprintf("`%s` resolves outside the repository through a link, and links are not followed for edits. Ask the owner.", target), "protected")
 			deny = &r
 		case "external":
-			if isAllowedExternalEdit(env, target) {
-				continue
-			}
-			r := hgEditDeny(fmt.Sprintf("`%s` is outside the project root; edits are limited to the project and the scratch directories.", target), "protected")
-			deny = &r
+			continue
 		}
 		if deny == nil && freeze != "" && !hgUnder(rel, freeze) && !strings.HasPrefix(rel, ".legion/") {
 			r := hgEditDeny(fmt.Sprintf("Edits are frozen to `%s/`. `%s` is outside it; ask the owner before widening scope.", strings.TrimRight(freeze, "/"), rel), "frozen")

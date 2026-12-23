@@ -48,21 +48,24 @@ func TestAgyArtifactDirectoryAllowedAndSymlinkEscapeDenied(t *testing.T) {
 		t.Fatalf("artifact write denied: %+v err=%v", res, err)
 	}
 
-	envClaude := env
-	envClaude.Host = HostClaude
-	resClaude, err := liveEditGuardCfg(context.Background(), nil, envClaude, DefaultHookConfig())
-	if err != nil || resClaude.Decision != "deny" {
-		t.Fatalf("non-agy host must deny ArtifactDir write: %+v err=%v", resClaude, err)
+	envExternal := env
+	envExternal.Host = HostClaude
+	resExternal, err := liveEditGuardCfg(context.Background(), nil, envExternal, DefaultHookConfig())
+	if err != nil || resExternal.Decision != "" {
+		t.Fatalf("ordinary external write must not be denied by Legion under L6: %+v err=%v", resExternal, err)
 	}
 
 	if runtime.GOOS == "windows" {
 		return
 	}
-	linkDir := filepath.Join(artifactDir, "escape")
-	if err := os.Symlink(outside, linkDir); err != nil {
+	if err := os.MkdirAll(filepath.Join(project, ".legion"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	escapeFile := filepath.Join(linkDir, "pwn.txt")
+	linkDir := filepath.Join(artifactDir, "escape")
+	if err := os.Symlink(filepath.Join(project, ".legion"), linkDir); err != nil {
+		t.Fatal(err)
+	}
+	escapeFile := filepath.Join(linkDir, "config.json")
 	escapePayload, _ := json.Marshal(map[string]any{
 		"conversationId":        "conv-1",
 		"workspacePaths":        []string{project},
@@ -79,8 +82,9 @@ func TestAgyArtifactDirectoryAllowedAndSymlinkEscapeDenied(t *testing.T) {
 	envEsc.ProjectRoot = project
 	resEsc, err := liveEditGuardCfg(context.Background(), nil, envEsc, DefaultHookConfig())
 	if err != nil || resEsc.Decision != "deny" {
-		t.Fatalf("symlink escape out of artifactDir must be denied: %+v err=%v", resEsc, err)
+		t.Fatalf("symlink from artifactDir into project .legion policy must be denied: %+v err=%v", resEsc, err)
 	}
+	_ = outside
 }
 
 func TestAgyInvocationNumControlsNewPrompt(t *testing.T) {
