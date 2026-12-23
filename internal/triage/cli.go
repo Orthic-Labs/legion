@@ -433,10 +433,16 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 				inFlight = append(inFlight, action)
 				continue
 			}
-			if live, lerr := readProv.GetIssueState(ctx, row.Repo, row.IssueNumber); lerr == nil && live.State == "CLOSED" {
+			live, lerr := readProv.GetIssueState(ctx, row.Repo, row.IssueNumber)
+			if lerr != nil {
+				fmt.Fprintf(errOut, "legion triage apply: live read failed for %s#%d: %v\n", row.Repo, row.IssueNumber, lerr)
+				return 1
+			}
+			if live.State == "CLOSED" {
 				alreadyClosed = append(alreadyClosed, action)
 				continue
 			}
+			action.IssueContentDigest = ComputeIssueContentDigest(live.Title, live.Body)
 			planned = append(planned, action)
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -238,5 +239,105 @@ func TestDryRunDoesNotMutateStoreAndRestartDistinguishesExternalClose(t *testing
 	}
 	if rep.Effects.MutationsIssued != 0 {
 		t.Fatalf("expected 0 live mutations in this test, got %+v", rep.Effects)
+	}
+}
+
+func TestApprovedIssueRequirementAddedAfterApprovalRefusesWithZeroWrites(t *testing.T) {
+	ctx := context.Background()
+	runDir := t.TempDir()
+	fp := newFake60Provider()
+	const origTitle = "Implement horizontal layout pass"
+	const origBody = "## Acceptance\n- [x] Horizontal flexbox pass verified"
+	fp.issues = []IssueSummary{
+		{Repo: fp.repo, Number: 10, Title: origTitle, State: "OPEN", LinkedPRs: []int{900}},
+	}
+	fp.states = map[int]string{10: "OPEN"}
+	fp.bodies = map[int]string{10: origBody}
+
+	st, err := OpenStore(runDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.FreezeIntake(ctx, fp, FreezeOptions{RunID: "digest-bind-test", Repo: fp.repo}); err != nil {
+		t.Fatal(err)
+	}
+	batch, err := st.LeaseBatch(ctx, "w1", 5, time.Minute, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SubmitBatch(ctx, batch.Items, []Receipt{{
+		Repo:        fp.repo,
+		IssueNumber: 10,
+		AttemptID:   batch.Items[0].AttemptID,
+		Disposition: DispImplemented,
+		EvidenceURL: "https://example.invalid/pr/900",
+	}}, 1100); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+
+	// Step 1: Dry-run writes approved-plan.json binding reviewed title+body digest.
+	planPath := filepath.Join(runDir, "approved-plan.json")
+	var stdout, stderr bytes.Buffer
+	code := runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "1", "--write-plan", planPath}, fp, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("dry-run failed: code=%d stderr=%s", code, stderr.String())
+	}
+	var dry applyDryRunReport
+	if err := json.Unmarshal(stdout.Bytes(), &dry); err != nil {
+		t.Fatal(err)
+	}
+	wantContentDigest := ComputeIssueContentDigest(origTitle, origBody)
+	if len(dry.PlannedCloses) != 1 || dry.PlannedCloses[0].IssueContentDigest != wantContentDigest {
+		t.Fatalf("expected dry-run plan to bind content digest %s, got %+v", wantContentDigest, dry.PlannedCloses)
+	}
+
+	// Step 2a: Issue #10 remains OPEN, but someone adds a new requirement to its body after approval!
+	fp.mu.Lock()
+	fp.bodies[10] = origBody + "\n- [ ] Must also support vertical CJK layout"
+	fp.mu.Unlock()
+
+	stdout.Reset()
+	stderr.Reset()
+	code = runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "1", "--approved-plan", planPath, "--confirm"}, fp, &stdout, &stderr)
+	if code != 2 {
+		t.Fatalf("expected exit=2 when body requirement added after approval, got code=%d stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "fresh review required") {
+		t.Fatalf("expected 'fresh review required' error, got stderr=%q", stderr.String())
+	}
+	if fp.totalMutations != 0 || fp.closeMutationsByID[10] != 0 || fp.states[10] != "OPEN" {
+		t.Fatalf("expected zero writes and OPEN state after post-approval body edit: totalMutations=%d closeMutations=%d state=%s", fp.totalMutations, fp.closeMutationsByID[10], fp.states[10])
+	}
+
+	// Step 2b: Restore body, but someone edits #10's title after approval while #10 stays OPEN -> still 0 writes!
+	fp.mu.Lock()
+	fp.bodies[10] = origBody
+	fp.issues[0].Title = origTitle + " and RTL"
+	fp.mu.Unlock()
+
+	stdout.Reset()
+	stderr.Reset()
+	code = runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "1", "--approved-plan", planPath, "--confirm"}, fp, &stdout, &stderr)
+	if code != 2 || !strings.Contains(stderr.String(), "fresh review required") {
+		t.Fatalf("expected exit=2 'fresh review required' on title edit, got code=%d stderr=%q", code, stderr.String())
+	}
+	if fp.totalMutations != 0 || fp.states[10] != "OPEN" {
+		t.Fatalf("expected zero writes after post-approval title edit: totalMutations=%d state=%s", fp.totalMutations, fp.states[10])
+	}
+
+	// Step 2c: Verify manifest.db still has 0 mutations_issued and 0 apply_intents.
+	stCheck, err := OpenStore(runDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := stCheck.Reconcile(ctx, 2000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, hasIntent, _ := stCheck.getApplyIntent(ctx, fp.repo, 10)
+	stCheck.Close()
+	if rep.Effects.MutationsIssued != 0 || hasIntent {
+		t.Fatalf("expected 0 mutationsIssued and no apply_intent after refused apply: effects=%+v hasIntent=%v", rep.Effects, hasIntent)
 	}
 }

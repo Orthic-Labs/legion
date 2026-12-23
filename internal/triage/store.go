@@ -1200,6 +1200,48 @@ func (s *Store) AdmitApplyIntent(ctx context.Context, ownerID string, epoch int6
 	return nil
 }
 
+// AbortUnfiredApplyIntent deletes an admitted in_flight intent before any external write was sent
+// and rolls back its reserved mutations_issued increment in one fenced BEGIN IMMEDIATE transaction.
+func (s *Store) AbortUnfiredApplyIntent(ctx context.Context, ownerID string, epoch int64, repo string, num int, nowMs int64) error {
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+		}
+	}()
+	var curOwner string
+	var curEpoch, curExp int64
+	err = conn.QueryRowContext(ctx, `SELECT owner_id, epoch, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curEpoch, &curExp)
+	if err != nil || curOwner != ownerID || curEpoch != epoch || curExp <= nowMs {
+		return fmt.Errorf("%w (owner=%s epoch=%d activeOwner=%s activeEpoch=%d)", ErrCoordinatorLost, ownerID, epoch, curOwner, curEpoch)
+	}
+	res, err := conn.ExecContext(ctx, `DELETE FROM apply_intents WHERE repo = ? AND issue_number = ? AND status = 'in_flight' AND owner_id = ? AND owner_epoch = ?`, repo, num, ownerID, epoch)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if _, err := conn.ExecContext(ctx, `UPDATE run_meta SET mutations_issued = CASE WHEN mutations_issued > 0 THEN mutations_issued - 1 ELSE 0 END WHERE id = 1`); err != nil {
+			return err
+		}
+	}
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return err
+	}
+	committed = true
+	return nil
+}
+
 // ReconcileApplyOutcome commits apply_intents (status, comment_status, close_confirmed, close_receipt_id)
 // and item verified_result/blocker in a single atomic BEGIN IMMEDIATE transaction, fenced by current coordinator ownership.
 func (s *Store) ReconcileApplyOutcome(ctx context.Context, ownerID string, epoch int64, ttl time.Duration, repo string, num int, intentStatus string, closeRes CloseResult, verifiedResult, blocker string, nowMs int64) error {

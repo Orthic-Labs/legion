@@ -15,6 +15,7 @@ type fakeProvider struct {
 	repo               string
 	issues             []IssueSummary
 	states             map[int]string
+	bodies             map[int]string
 	comments           map[int][]string
 	closeReceipts      map[int][]string
 	prs                map[int]LivePRState
@@ -29,6 +30,7 @@ func newFake60Provider() *fakeProvider {
 	fp := &fakeProvider{
 		repo:          "Orthic-Labs/fake",
 		states:        map[int]string{},
+		bodies:        map[int]string{},
 		comments:      map[int][]string{},
 		closeReceipts: map[int][]string{},
 		prs: map[int]LivePRState{
@@ -50,6 +52,7 @@ func newFake60Provider() *fakeProvider {
 			URL:       fmt.Sprintf("https://example.invalid/%s/issues/%d", fp.repo, i),
 		})
 		fp.states[i] = "OPEN"
+		fp.bodies[i] = fmt.Sprintf("Acceptance criteria for synthetic issue #%d", i)
 	}
 	fp.states[44] = "CLOSED"
 	// Inject duplicate row and PR row in paginated intake to prove deduplication and PR exclusion keep expected_total = 60.
@@ -94,10 +97,23 @@ func (f *fakeProvider) GetIssueState(_ context.Context, repo string, number int)
 	if !ok {
 		return LiveIssueState{}, fmt.Errorf("unknown issue %d", number)
 	}
+	var title string
+	for _, iss := range f.issues {
+		if iss.Number == number && !iss.IsPullRequest {
+			title = iss.Title
+			break
+		}
+	}
+	var body string
+	if f.bodies != nil {
+		body = f.bodies[number]
+	}
 	return LiveIssueState{
 		Repo:            repo,
 		Number:          number,
 		State:           st,
+		Title:           title,
+		Body:            body,
 		CommentBodies:   append([]string(nil), f.comments[number]...),
 		CloseReceiptIDs: append([]string(nil), f.closeReceipts[number]...),
 	}, nil

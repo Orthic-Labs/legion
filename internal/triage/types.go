@@ -63,6 +63,7 @@ type LiveIssueState struct {
 	Number          int      `json:"number"`
 	State           string   `json:"state"` // "OPEN" or "CLOSED"
 	Title           string   `json:"title,omitempty"`
+	Body            string   `json:"body,omitempty"`
 	CommentBodies   []string `json:"commentBodies,omitempty"`
 	CloseReceiptIDs []string `json:"closeReceiptIds,omitempty"`
 }
@@ -237,12 +238,13 @@ type ReconcileReport struct {
 }
 
 type ApprovedTarget struct {
-	Repo           string `json:"repo"`
-	IssueNumber    int    `json:"issueNumber"`
-	Disposition    string `json:"disposition"`
-	RequiredEffect string `json:"requiredEffect"`
-	ProposedTarget string `json:"proposedTarget,omitempty"`
-	EvidenceURL    string `json:"evidenceUrl,omitempty"`
+	Repo               string `json:"repo"`
+	IssueNumber        int    `json:"issueNumber"`
+	Disposition        string `json:"disposition"`
+	RequiredEffect     string `json:"requiredEffect"`
+	ProposedTarget     string `json:"proposedTarget,omitempty"`
+	EvidenceURL        string `json:"evidenceUrl,omitempty"`
+	IssueContentDigest string `json:"issueContentDigest"`
 }
 
 type ApprovedPlan struct {

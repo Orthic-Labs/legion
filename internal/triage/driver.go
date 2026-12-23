@@ -266,6 +266,9 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 		}
 		approvedByKey = map[nodeKey]ApprovedTarget{}
 		for _, t := range opts.ApprovedPlan.Targets {
+			if strings.TrimSpace(t.IssueContentDigest) == "" {
+				return ReconcileReport{}, fmt.Errorf("triage apply: approved plan target %s#%d is missing issueContentDigest", t.Repo, t.IssueNumber)
+			}
 			approvedByKey[nodeKey{t.Repo, t.IssueNumber}] = t
 		}
 	}
@@ -369,6 +372,7 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 				continue
 			}
 
+			var approvedTarget ApprovedTarget
 			if approvedByKey != nil {
 				at, ok := approvedByKey[nodeKey{row.Repo, row.IssueNumber}]
 				if !ok {
@@ -377,6 +381,10 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 				if at.Disposition != row.Disposition || at.RequiredEffect != row.RequiredEffect || at.ProposedTarget != row.ProposedTarget || at.EvidenceURL != row.EvidenceURL {
 					return ReconcileReport{}, fmt.Errorf("triage apply: %s#%d diverged from approved plan", row.Repo, row.IssueNumber)
 				}
+				if ComputeIssueContentDigest(liveBefore.Title, liveBefore.Body) != at.IssueContentDigest {
+					return ReconcileReport{}, fmt.Errorf("triage apply: issue %s#%d title/body changed since approval; fresh review required", row.Repo, row.IssueNumber)
+				}
+				approvedTarget = at
 			}
 
 			runMarker := closeRunMarker(runID, row.IssueNumber, epoch)
@@ -423,9 +431,29 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 					return ReconcileReport{}, hookErr
 				}
 			}
-			// Re-verify active ownership immediately before emitting provider write when hook/delay elapsed.
+			// Re-verify active ownership and approved title/body digest immediately before PATCH.
 			if err := store.RenewCoordinator(ctx, coordID, epoch, coordTTL, nowFn()); err != nil {
 				return ReconcileReport{}, err
+			}
+			if approvedByKey != nil {
+				livePrePatch, perr := provider.GetIssueState(ctx, row.Repo, row.IssueNumber)
+				if perr != nil {
+					_ = store.AbortUnfiredApplyIntent(ctx, coordID, epoch, row.Repo, row.IssueNumber, nowFn())
+					return ReconcileReport{}, fmt.Errorf("triage apply: pre-PATCH live read failed for %s#%d: %w", row.Repo, row.IssueNumber, perr)
+				}
+				if ComputeIssueContentDigest(livePrePatch.Title, livePrePatch.Body) != approvedTarget.IssueContentDigest {
+					_ = store.AbortUnfiredApplyIntent(ctx, coordID, epoch, row.Repo, row.IssueNumber, nowFn())
+					return ReconcileReport{}, fmt.Errorf("triage apply: issue %s#%d title/body changed before PATCH; fresh review required", row.Repo, row.IssueNumber)
+				}
+				if livePrePatch.State == "CLOSED" {
+					if err := store.AbortUnfiredApplyIntent(ctx, coordID, epoch, row.Repo, row.IssueNumber, nowFn()); err != nil {
+						return ReconcileReport{}, err
+					}
+					if rerr := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "", CloseResult{}, VerifyAlreadySatisfied, "", nowFn()); rerr != nil {
+						return ReconcileReport{}, rerr
+					}
+					continue
+				}
 			}
 			closeRes, writeErr := provider.CloseIssue(ctx, row.Repo, row.IssueNumber, closeReason, comment)
 			if writeErr != nil {

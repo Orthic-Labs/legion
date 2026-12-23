@@ -16,6 +16,16 @@ import (
 	"time"
 )
 
+func ComputeIssueContentDigest(title, body string) string {
+	payload := struct {
+		Title string `json:"title"`
+		Body  string `json:"body"`
+	}{Title: title, Body: body}
+	raw, _ := json.Marshal(payload)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
 func ComputePlanDigest(runID, repo string, postComments bool, targets []ApprovedTarget) string {
 	sorted := append([]ApprovedTarget(nil), targets...)
 	sort.Slice(sorted, func(i, j int) bool {
@@ -51,10 +61,24 @@ func ValidateApprovedPlan(plan ApprovedPlan, runID, repo string, postComments bo
 	if plan.PostComments != postComments {
 		return fmt.Errorf("triage apply: approved plan postComments=%v does not match requested postComments=%v", plan.PostComments, postComments)
 	}
+	for _, t := range plan.Targets {
+		if strings.TrimSpace(t.IssueContentDigest) == "" {
+			return fmt.Errorf("triage apply: approved plan target %s#%d is missing issueContentDigest", t.Repo, t.IssueNumber)
+		}
+	}
 	if got := ComputePlanDigest(plan.RunID, plan.Repo, plan.PostComments, plan.Targets); got != plan.PlanDigest {
 		return fmt.Errorf("triage apply: approved plan digest mismatch (computed=%s declared=%s)", got, plan.PlanDigest)
 	}
 	if planned != nil {
+		approvedByKey := make(map[nodeKey]ApprovedTarget, len(plan.Targets))
+		for _, t := range plan.Targets {
+			approvedByKey[nodeKey{t.Repo, t.IssueNumber}] = t
+		}
+		for _, cur := range planned {
+			if prev, ok := approvedByKey[nodeKey{cur.Repo, cur.IssueNumber}]; ok && prev.IssueContentDigest != cur.IssueContentDigest {
+				return fmt.Errorf("triage apply: issue %s#%d title/body changed since approval; fresh review required", cur.Repo, cur.IssueNumber)
+			}
+		}
 		wantDigest := ComputePlanDigest(plan.RunID, plan.Repo, postComments, planned)
 		if wantDigest != plan.PlanDigest {
 			return fmt.Errorf("triage apply: live planned close targets diverged from approved plan (planned=%d approved=%d)", len(planned), len(plan.Targets))
@@ -68,6 +92,7 @@ type FileFakeState struct {
 	Repo          string              `json:"repo"`
 	Issues        []IssueSummary      `json:"issues"`
 	States        map[int]string      `json:"states"`
+	Bodies        map[int]string      `json:"bodies,omitempty"`
 	Comments      map[int][]string    `json:"comments,omitempty"`
 	CloseReceipts map[int][]string    `json:"closeReceipts,omitempty"`
 	PRs           map[int]LivePRState `json:"prs,omitempty"`
@@ -146,10 +171,23 @@ func (f *FileFakeProvider) GetIssueState(_ context.Context, repo string, number 
 	if !ok {
 		return LiveIssueState{}, fmt.Errorf("unknown issue %d", number)
 	}
+	var title string
+	for _, iss := range st.Issues {
+		if iss.Number == number {
+			title = iss.Title
+			break
+		}
+	}
+	var body string
+	if st.Bodies != nil {
+		body = st.Bodies[number]
+	}
 	return LiveIssueState{
 		Repo:            repo,
 		Number:          number,
 		State:           s,
+		Title:           title,
+		Body:            body,
 		CommentBodies:   append([]string(nil), st.Comments[number]...),
 		CloseReceiptIDs: append([]string(nil), st.CloseReceipts[number]...),
 	}, nil

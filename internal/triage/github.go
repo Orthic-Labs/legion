@@ -11,16 +11,19 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 )
 
 type GitHubProvider struct {
 	AllowMutations bool
-	FixedNumbers   []int
-	ViewerLogin    string
-	mu             sync.Mutex
-	cachedViewer   string
-	runGHFn        func(ctx context.Context, args ...string) ([]byte, error)
+	// DedicatedWriter is false by default (shared human/agent identity such as bogusyogi),
+	// so CloseIssue leaves CloseReceiptID empty and outcomes record closed_attribution_unknown
+	// without timestamp heuristics. Set true only for an exclusively dedicated writer account.
+	DedicatedWriter bool
+	FixedNumbers    []int
+	ViewerLogin     string
+	mu              sync.Mutex
+	cachedViewer    string
+	runGHFn         func(ctx context.Context, args ...string) ([]byte, error)
 }
 
 func (g *GitHubProvider) execGH(ctx context.Context, args ...string) ([]byte, error) {
@@ -229,7 +232,6 @@ type ghCloseEvent struct {
 	ActorLogin  string
 	CommitID    string
 	StateReason string
-	CreatedAt   time.Time
 }
 
 func (g *GitHubProvider) fetchCloseEvents(ctx context.Context, repo string, number int) ([]ghCloseEvent, error) {
@@ -243,7 +245,6 @@ func (g *GitHubProvider) fetchCloseEvents(ctx context.Context, repo string, numb
 		Event       string `json:"event"`
 		CommitID    string `json:"commit_id"`
 		StateReason string `json:"state_reason"`
-		CreatedAt   string `json:"created_at"`
 		Actor       struct {
 			Login string `json:"login"`
 		} `json:"actor"`
@@ -269,16 +270,11 @@ func (g *GitHubProvider) fetchCloseEvents(ctx context.Context, repo string, numb
 			if id == "" {
 				continue
 			}
-			var ts time.Time
-			if ev.CreatedAt != "" {
-				ts, _ = time.Parse(time.RFC3339, ev.CreatedAt)
-			}
 			out = append(out, ghCloseEvent{
 				ID:          id,
 				ActorLogin:  strings.TrimSpace(ev.Actor.Login),
 				CommitID:    strings.TrimSpace(ev.CommitID),
 				StateReason: strings.TrimSpace(ev.StateReason),
-				CreatedAt:   ts,
 			})
 		}
 	}
@@ -314,7 +310,7 @@ func (g *GitHubProvider) viewerLogin(ctx context.Context) (string, error) {
 }
 
 func (g *GitHubProvider) GetIssueState(ctx context.Context, repo string, number int) (LiveIssueState, error) {
-	raw, err := g.execGH(ctx, "issue", "view", strconv.Itoa(number), "--repo", repo, "--json", "number,state,title,comments")
+	raw, err := g.execGH(ctx, "issue", "view", strconv.Itoa(number), "--repo", repo, "--json", "number,state,title,body,comments")
 	if err != nil {
 		return LiveIssueState{}, err
 	}
@@ -322,6 +318,7 @@ func (g *GitHubProvider) GetIssueState(ctx context.Context, repo string, number 
 		Number   int    `json:"number"`
 		State    string `json:"state"`
 		Title    string `json:"title"`
+		Body     string `json:"body"`
 		Comments []struct {
 			Body string `json:"body"`
 		} `json:"comments"`
@@ -348,6 +345,7 @@ func (g *GitHubProvider) GetIssueState(ctx context.Context, repo string, number 
 		Number:          doc.Number,
 		State:           strings.ToUpper(doc.State),
 		Title:           doc.Title,
+		Body:            doc.Body,
 		CommentBodies:   bodies,
 		CloseReceiptIDs: receiptIDs,
 	}, nil
@@ -385,10 +383,12 @@ func (g *GitHubProvider) GetPRState(ctx context.Context, repo string, number int
 	}, nil
 }
 
-// CloseIssue executes the issue-close mutation directly via the GitHub Issues REST PATCH endpoint
-// and verifies a newly created close event in /issues/{number}/events attributable to the authenticated
-// actor. Because PATCH state=closed returns 200 OK "closed" even if another actor closed the issue
-// first (idempotent no-op), a PATCH response alone never sets CloseReceiptID or CloseConfirmed.
+// CloseIssue executes the issue-close mutation directly via the GitHub Issues REST PATCH endpoint.
+// Because GitHub REST PATCH offers no request-bound close receipt and a shared GitHub account cannot
+// distinguish this run's PATCH from another human/agent closing as the same login between the event
+// snapshot and PATCH, CloseReceiptID is populated ONLY when g.DedicatedWriter is true (a dedicated
+// non-shared writer identity). Under a shared identity (the default), CloseReceiptID remains empty
+// so the driver records closed_attribution_unknown without retrying.
 func (g *GitHubProvider) CloseIssue(ctx context.Context, repo string, number int, reason, comment string) (CloseResult, error) {
 	if !g.AllowMutations {
 		return CloseResult{CommentOutcome: CommentOutcomeNone}, errors.New("triage: GitHub mutations are disabled (read-only mode)")
@@ -405,11 +405,17 @@ func (g *GitHubProvider) CloseIssue(ctx context.Context, repo string, number int
 		return CloseResult{CommentOutcome: CommentOutcomeNone}, fmt.Errorf("triage: unsupported close reason %q", reason)
 	}
 
-	viewer, verr := g.viewerLogin(ctx)
-	beforeEvents, berr := g.fetchCloseEvents(ctx, repo, number)
-	beforeIDs := make(map[string]bool, len(beforeEvents))
-	for _, ev := range beforeEvents {
-		beforeIDs[ev.ID] = true
+	var viewer string
+	var verr, berr error
+	var beforeIDs map[string]bool
+	if g.DedicatedWriter {
+		viewer, verr = g.viewerLogin(ctx)
+		var beforeEvents []ghCloseEvent
+		beforeEvents, berr = g.fetchCloseEvents(ctx, repo, number)
+		beforeIDs = make(map[string]bool, len(beforeEvents))
+		for _, ev := range beforeEvents {
+			beforeIDs[ev.ID] = true
+		}
 	}
 
 	raw, err := g.execGH(ctx, "api", "--method", "PATCH",
@@ -423,7 +429,6 @@ func (g *GitHubProvider) CloseIssue(ctx context.Context, repo string, number int
 	var closedDoc struct {
 		Number   int    `json:"number"`
 		State    string `json:"state"`
-		ClosedAt string `json:"closed_at"`
 		ClosedBy struct {
 			Login string `json:"login"`
 		} `json:"closed_by"`
@@ -433,7 +438,7 @@ func (g *GitHubProvider) CloseIssue(ctx context.Context, repo string, number int
 	}
 
 	res := CloseResult{CommentOutcome: CommentOutcomeNone}
-	if verr == nil && viewer != "" && berr == nil {
+	if g.DedicatedWriter && verr == nil && viewer != "" && berr == nil {
 		if afterEvents, aerr := g.fetchCloseEvents(ctx, repo, number); aerr == nil {
 			var newEvents []ghCloseEvent
 			for _, ev := range afterEvents {
@@ -441,24 +446,14 @@ func (g *GitHubProvider) CloseIssue(ctx context.Context, repo string, number int
 					newEvents = append(newEvents, ev)
 				}
 			}
-			// Require exactly one new close event created across our PATCH, authored by our authenticated
-			// viewer via API (commit_id empty), with non-conflicting state_reason and closed_by/closed_at.
+			// No timestamp heuristics: credit only when a dedicated writer sees exactly one new API close event
+			// authored by that dedicated writer login with a non-conflicting state_reason.
 			if len(newEvents) == 1 {
 				ev := newEvents[0]
 				actorOK := strings.EqualFold(ev.ActorLogin, viewer) &&
 					(closedDoc.ClosedBy.Login == "" || strings.EqualFold(closedDoc.ClosedBy.Login, viewer))
 				reasonOK := ev.StateReason == "" || strings.EqualFold(ev.StateReason, stateReason)
-				timeOK := true
-				if closedDoc.ClosedAt != "" && !ev.CreatedAt.IsZero() {
-					if patchClosedAt, perr := time.Parse(time.RFC3339, closedDoc.ClosedAt); perr == nil {
-						diff := ev.CreatedAt.Sub(patchClosedAt)
-						if diff < 0 {
-							diff = -diff
-						}
-						timeOK = diff <= 5*time.Second
-					}
-				}
-				if actorOK && ev.CommitID == "" && reasonOK && timeOK {
+				if actorOK && ev.CommitID == "" && reasonOK {
 					res.CloseConfirmed = true
 					res.CloseReceiptID = ev.ID
 				}
