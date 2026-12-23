@@ -46,6 +46,7 @@ If any of those is missing, the route halts and asks **one** clarifying question
 
 ## Mutual exclusion
 
-This workflow never loads for `area=criminal`. The criminal workflow lives at
-`workflows/legal/india/criminal/` and explicitly refuses any consumer commission or
-e-Jagriti reference.
+This workflow never loads for `area=criminal`. The India criminal workflow is an optional
+project-overlay workflow (`india-criminal` in `references/route-resources.json`); it is not
+part of this package. When it is not installed, use the generic legal `../../GUIDE.md` and say
+so. The criminal workflow refuses any consumer commission or e-Jagriti reference.

@@ -1,7 +1,6 @@
 package research
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -34,7 +33,7 @@ func TestCitecheckBlocksUnknownDraftCitation(t *testing.T) {
 }
 
 func TestCitecheckAcceptsPlusEvidenceCitation(t *testing.T) {
-	result := citecheck("Supported [+e1]", []map[string]any{{"id": "e1"}})
+	result := citecheck("Supported [+e1]", []map[string]any{{"id": "e1", "body_plain": "Supported by the trial."}})
 	if result["ok"] != true {
 		t.Fatalf("plus evidence citation should resolve: %#v", result)
 	}
@@ -69,44 +68,42 @@ func TestCapabilityStepsRejectMissingInputs(t *testing.T) {
 	}
 }
 
-func TestRunRejectsMalformedSourceRecord(t *testing.T) {
+// A bad source record is reported in failures; it no longer aborts the run with a usage error.
+func TestRunReportsMalformedSourceRecordAsFailure(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "source.json")
 	if err := os.WriteFile(path, []byte(`{"source_id":"s1","provider":"host"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Run(Options{Query: "q", SourceRecords: []string{path}})
-	if err == nil || err.Code != 4 {
-		t.Fatalf("expected usage rejection, got %#v", err)
+	result, err := Run(Options{Query: "q", SourceRecords: []string{path}})
+	if err == nil || err.Code != 2 || result["status"] != "unproven" {
+		t.Fatalf("expected unproven result, got %v %#v", result, err)
+	}
+	if failures, _ := result["failures"].([]any); len(failures) != 1 {
+		t.Fatalf("expected one failure, got %v", result["failures"])
 	}
 }
 
-func TestRunRejectsEmptySourceFields(t *testing.T) {
+func TestRunReportsEmptySourceFieldsAsFailure(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "source.json")
 	if err := os.WriteFile(path, []byte(`{"source_id":"s1","provider":"host","text":"","uri":"https://example.test"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Run(Options{Query: "q", SourceRecords: []string{path}})
-	if err == nil || err.Code != 4 {
-		t.Fatalf("expected empty source rejection, got %#v", err)
+	result, err := Run(Options{Query: "q", SourceRecords: []string{path}})
+	if err == nil || err.Code != 2 || result["status"] != "unproven" {
+		t.Fatalf("expected unproven result, got %v %#v", result, err)
 	}
 }
 
-func TestRunRejectsDeniedRoute(t *testing.T) {
+func TestRunReturnsUnavailableForNotebookLMRoute(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "route.json")
-	route := map[string]any{
-		"provider": "notebooklm",
-		"subject":  map[string]any{"query": "q"},
-	}
-	b, _ := json.Marshal(route)
-	if err := os.WriteFile(path, b, 0600); err != nil {
-		t.Fatal(err)
-	}
-	_, err := Run(Options{Query: "q", RouteJSON: path})
-	if err == nil || err.Code != 4 {
-		t.Fatalf("expected denied route, got %#v", err)
+	route := defaultRoute(Options{Query: "q"})
+	route["provider"] = "notebooklm"
+	path := writeJSON(t, dir, "route.json", route)
+	result, err := Run(Options{Query: "q", RouteJSON: path})
+	if err == nil || err.Code != 2 || result["status"] != "unavailable" || result["verdict"] != "UNAVAILABLE" {
+		t.Fatalf("expected typed unavailable result, got %v %#v", result, err)
 	}
 }
 

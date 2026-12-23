@@ -5389,7 +5389,7 @@
       "id": "research",
       "version": "1.0.1",
       "path": "library/research/research",
-      "digest": "a18fbd967666bb311d7387cb4a95448489bddcfcdbf6448683f89d509bb2ecb7",
+      "digest": "306642b41266d1258b26b1e8ac0e094656a8ef032f812837ebf7cb86ce780cfc",
       "domain": "research",
       "tier": "domain",
       "description": "Research an external question into a cited, dated brief with stated uncertainty, when outside sources must be searched and opened.",
@@ -5410,8 +5410,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "2e0dd3dbdfb721e73ca3584d6712b7a470f5d02ac016edd98a8b8a50729ab64a",
-          "size": 3372
+          "sha256": "d385d947ed481dce946935bd8b673722dc7d819f694f937038931746e10062f7",
+          "size": 4868
         },
         {
           "path": "agents/openai.yaml",
@@ -5430,13 +5430,13 @@
         },
         {
           "path": "references/assurance/README.md",
-          "sha256": "7d68f6b0559619ce18f8c23d80fa6f6a787572ff6fa5c19f36044de5fdea4add",
-          "size": 665
+          "sha256": "1997d11b66554646fff2e48699612042c62a28537617ab36bdc1284cea3c93d1",
+          "size": 1223
         },
         {
           "path": "references/claim-ledger.md",
-          "sha256": "807d6f5bed2f1e3e61ec909f3c484675695769b1cae4508f4d5907a48b6b0fe5",
-          "size": 1588
+          "sha256": "bd86515cfe67549cffe5146233d798fbacc120fecd012f92ef03d5bf4189d3e2",
+          "size": 2419
         },
         {
           "path": "references/competitors-assets/content-architecture.md",
@@ -5460,8 +5460,8 @@
         },
         {
           "path": "references/domains/legal/india/consumer/GUIDE.md",
-          "sha256": "241679e3aaf693dc7699bfa63e9318965e92ac49a102d36669b07dd8b95e7a72",
-          "size": 2319
+          "sha256": "6351c79fe77260dd63f166b77dc3ea063598142503651cf048ef34b63b88156b",
+          "size": 2495
         },
         {
           "path": "references/domains/legal/india/consumer/cp-act-2019.md",
@@ -5470,8 +5470,8 @@
         },
         {
           "path": "references/domains/legal/india/consumer/drafting-standards.md",
-          "sha256": "c1452041ee33bd3c4d621f37649190d1f326cdeff534c56a2ddcb28ce3d06f45",
-          "size": 7529
+          "sha256": "eb34db4df4000301699e70785ce0781842dab57f7e4cd90cc81f48552ff2db4a",
+          "size": 7787
         },
         {
           "path": "references/domains/legal/india/consumer/ejagriti-filing.md",
@@ -5490,8 +5490,8 @@
         },
         {
           "path": "references/domains/medical/GUIDE.md",
-          "sha256": "d5917c0648186011bd66e7adfbaf0501143e9e8cfa83b0c2f97ab3bb4dc02d69",
-          "size": 1652
+          "sha256": "b35406d0b389d8618149befe9fffae3a58306c9eee4d58ba278dc0113810d5db",
+          "size": 1784
         },
         {
           "path": "references/domains/technical/GUIDE.md",
@@ -5525,8 +5525,8 @@
         },
         {
           "path": "references/methods/scholarly.md",
-          "sha256": "30352ffef50b1b717a99d8d83e7c11a4606ab73fa29330fda96081c1f7636559",
-          "size": 2054
+          "sha256": "1b6ccdd3c7af9e69c5ae1233f41c35530aa093fa9cc40f0e63a53f97ce0b1dfd",
+          "size": 2186
         },
         {
           "path": "references/methods/search-discipline.md",
@@ -5545,13 +5545,13 @@
         },
         {
           "path": "references/providers/notebooklm.md",
-          "sha256": "cd9ec3ff1a1574531a3bbc1dbe8932b4e3f1669c6e884e8bcd23e97d3100e981",
-          "size": 1840
+          "sha256": "24117dcef8495b7a3a12eddf1cfbc8b03ebcb3938ad0768ffcf465cc44aa1b08",
+          "size": 1747
         },
         {
           "path": "references/route-gates.md",
-          "sha256": "190a9f0edfebad1cbc49662a80357f34f2d948c28e5e1fdf6d5c062c6080360c",
-          "size": 2691
+          "sha256": "5e7f56a21ec06d5df35043ae463ce855a958f78eedf93bbdf83cfd2cb56e4016",
+          "size": 2901
         },
         {
           "path": "references/route-resources.json",
@@ -5565,13 +5565,13 @@
         },
         {
           "path": "references/router.md",
-          "sha256": "4316a4558a06aa416d0e18b9f79ec80f8a562f28e27cf6eefb929b4ce6bf78dc",
-          "size": 10281
+          "sha256": "6d91ce7cb3e4ca05f652bfb5637208ab9ea30537922a944f5e068a40c1cb67ba",
+          "size": 15836
         },
         {
           "path": "references/scale/README.md",
-          "sha256": "d761a9e3179fb1a4636067783dca3609f032b01f82e439991c38f3195388bf94",
-          "size": 739
+          "sha256": "ac746f4e5039e184c673c2f996df7453d5704a5da6ef0926b2ba4cf624682531",
+          "size": 842
         },
         {
           "path": "references/source-record.example.json",

@@ -9,6 +9,9 @@ import (
 	"time"
 )
 
+// renderClock is replaced by the tests.
+var renderClock = time.Now
+
 // renderLedger mirrors RightKit's ledger::render while keeping input rows
 // immutable. A rendered brief is only produced after the ledger passes checks.
 func renderLedger(evidence, claims []map[string]any, title string) (string, error) {
@@ -16,36 +19,18 @@ func renderLedger(evidence, claims []map[string]any, title string) (string, erro
 	if checked["overall_ok"] != true {
 		return "", errors.New("ledger contains blocking violations")
 	}
-	for _, claim := range claims {
-		ctype, _ := claim["claim_type"].(string)
-		if !validLedgerClaimTypes[ctype] {
-			return "", fmt.Errorf("unknown claim_type: %q", ctype)
-		}
-		text, _ := claim["text"].(string)
-		if strings.TrimSpace(text) == "" {
-			return "", errors.New("missing claim text")
-		}
-		confidence, _ := claim["confidence"].(string)
-		if confidence == "" {
-			confidence = "low"
-		} else if confidence != "low" && confidence != "medium" && confidence != "high" {
-			return "", errors.New("invalid confidence")
-		}
-		status, _ := claim["status"].(string)
-		if status == "" {
-			status = "supported"
-		}
-		if !validLedgerStatuses[status] {
-			return "", errors.New("invalid status")
-		}
-		asOf, _ := claim["as_of"].(string)
-		if asOf == "" {
-			asOf, _ = claim["as_of_date"].(string)
-		}
-		if _, err := time.Parse("2006-01-02", asOf); err != nil {
-			return "", errors.New("missing or invalid as_of date")
+	effective, support := map[string]string{}, map[string]string{}
+	if rows, isList := checked["verdicts"].([]any); isList {
+		for _, v := range rows {
+			if row, isMap := v.(map[string]any); isMap {
+				if id, _ := row["id"].(string); id != "" {
+					effective[id], _ = row["confidence_effective"].(string)
+					support[id], _ = row["support"].(string)
+				}
+			}
 		}
 	}
+	clusterOf, _, _ := ledgerClusters(evidence)
 	if title == "" {
 		title = "Research brief"
 	}
@@ -56,7 +41,7 @@ func renderLedger(evidence, claims []map[string]any, title string) (string, erro
 		}
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s\n\n_as of %s_\n\n## Findings\n\n", title, time.Now().UTC().Format("2006-01-02"))
+	fmt.Fprintf(&b, "# %s\n\n_rendered %s_\n\n## Findings\n\n", title, renderClock().UTC().Format("2006-01-02"))
 	for _, claim := range claims {
 		id, _ := claim["id"].(string)
 		if id == "" {
@@ -89,15 +74,18 @@ func renderLedger(evidence, claims []map[string]any, title string) (string, erro
 			}
 		}
 		text, _ := claim["text"].(string)
-		confidence, _ := claim["confidence"].(string)
+		confidence := effective[id]
 		if confidence == "" {
 			confidence = "low"
 		}
-		status, _ := claim["status"].(string)
-		if status == "" {
-			status = "supported"
+		asOf, _ := claim["as_of"].(string)
+		if asOf == "" {
+			asOf, _ = claim["as_of_date"].(string)
 		}
-		fmt.Fprintf(&b, "- %s %s %s [confidence: %s] [status: %s]\n", prefix, text, cites.String(), confidence, status)
+		fmt.Fprintf(&b, "- %s %s %s [as of: %s] [confidence: %s] [status: %s]\n", prefix, text, cites.String(), asOf, confidence, support[id])
+	}
+	if open, _ := checked["unreviewed_claims"].([]string); len(open) > 0 {
+		fmt.Fprintf(&b, "\n_Not reviewed against the cited passage: %s._\n", strings.Join(open, ", "))
 	}
 	b.WriteString("\n## Sources\n\n")
 	for _, row := range evidence {
@@ -111,10 +99,7 @@ func renderLedger(evidence, claims []map[string]any, title string) (string, erro
 		retrieved, _ := row["retrieved_at"].(string)
 		locator, _ := row["locator"].(string)
 		suggested, _ := row["suggested_by"].(string)
-		cluster, _ := row["independence_cluster"].(string)
-		if cluster == "" {
-			cluster = ""
-		}
+		cluster := clusterOf[id]
 		disclosure := ""
 		if truthyValue(row["body_is_not_from_source"]) {
 			sub, _ := row["body_substitution"].(string)
@@ -141,7 +126,7 @@ var validLedgerClaimTypes = map[string]bool{
 }
 
 var validLedgerStatuses = map[string]bool{
-	"supported": true, "contested": true, "unresolved": true, "superseded": true,
+	"supported": true, "unreviewed": true, "contested": true, "unresolved": true, "superseded": true,
 }
 
 func truthyValue(value any) bool {

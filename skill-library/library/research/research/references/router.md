@@ -15,101 +15,202 @@ are selected inside `domain-default` after the route is frozen; they are not pub
 Customer/JTBD wording is normalized into the `audience` method instead of adding a separate route
 method; outbound lead generation is outside this Research consolidation.
 
-## What actually ships: `legion research`
+Source fitness for one specific claim (never a universal credibility score) is in
+`references/methods/source-credibility.md`; load it whenever a source's authority for a claim is
+in doubt. Official-position sources are in `references/methods/authority.md`.
 
-The two-stage route/approve/grant flow and the medical/legal/scientific/technical/market
-domain classifier described below were built as a Python prototype
-(`src/lib/research-core/`) that is **not part of the installed plugin** — it never leaves
-the source checkout and `SKILL.md` calls it retired. The only thing that ships and runs is
-the native `legion research` command (`legion-research` crate). Its flags
-are: `--query`, `--provider`, `--max-hits`,
-`--source-record <record.json>` (host-opened evidence you supply), `--min-independent-providers`
-(counted by source domain; `--allow-self-declared-independence` admits URL-less records by label),
-`--domain`, and `--sensitivity` (defined in `engine/bins/legion/src/commands/research.rs`). A
-complete ResearchRoute v2 can be supplied with `--route-json <route.json>`; its `subject.query`
-must exactly match `--query`. Explicit `--domain` or `--sensitivity` values must agree with route
-JSON. Route JSON is validated before source records are admitted.
+## What ships: `legion research`
 
-**Domain and sensitivity flags:** `--domain` defaults to `general` and accepts `general`,
-`market`, `technical`, `scientific`, `medical`, `legal`. `--sensitivity` defaults to `public`
-and accepts `public`, `private`, `highly-sensitive`. The route is built with the values given
-and validated (`ResearchRoute::host_injected_with` in
-`engine/crates/legion-research/src/workflow.rs`); an undeclared value is refused. The CLI has
-no query classifier, so the caller chooses the domain.
+The host owns retrieval, semantic review and permissions. `legion research` owns typed intake and
+deterministic checks of what the host hands it. The sequence is fixed:
 
-**Medical and legal routes require complete typed context.** Route JSON can supply an anonymous
-medical subject with an issue, or a legal subject with ISO alpha-2 country, recognized area, and
-issue. Personal medical routes still require their existing gate/history conditions. The native
-command consumes host-opened source records and returns an evidence report; accepting a typed
-route does not create approvals or perform its declared external/stateful effects. Unsupported
-providers, corpus-management/artifact operations, and upload/artifact/patch/worker effects return
-`unavailable` with the requested route retained in output. NotebookLM answers remain leads, not
-evidence.
+1. **Scope first (host).** Decide domain and sensitivity and obtain any approval before reading
+   private files, uploading, or sending an external request. The command cannot authorize an
+   earlier call and records only what the host reports.
+2. **Open sources (host).** Open authoritative sources with the host's own tools and write one
+   source record per opened source.
+3. **Check (`legion research`).** Validate records, cluster them by origin, count independent
+   origins and report what was and was not checked.
 
-The sections below describe the prototype's query classifier and approval flow. The native CLI
-does not classify queries or create approval receipts; callers provide typed context directly.
+`legion research --query ...` is offline: it reads the files you name and opens no connection.
+The only command that may reach the network is `--step retraction` (below).
 
-## Stage 1 — route only (prototype design, not shipped)
+### Flags
 
-Resolve a typed route with `allowed_effects: []`. Stage 1:
+`--query` (required unless `--step`), `--domain` (`general` default, `market`, `technical`,
+`scientific`, `medical`, `legal`), `--sensitivity` (`public` default, `private`,
+`highly-sensitive`), `--provider` (`local-corpus` default, `browser`, `notebooklm`,
+`domain-default`), `--route-json <route.json>` (a complete ResearchRoute v2),
+`--source-record <record.json>` (repeat the flag, or pass a comma-separated list),
+`--max-hits N` (accept at most N records; the rest are reported as failures),
+`--min-independent-providers N` (independent origins required), and
+`--allow-self-declared-independence` (count URL-less local records, always labelled
+`selfDeclared`). The CLI does not classify the query; the caller chooses the domain.
 
-- performs no sensitive read, search, fetch, upload, write, or worker spawn;
-- never guesses a legal country, legal area, or missing issue;
-- defaults generic medical questions to `patient.kind=anonymous`;
-- records pending human gates and route-specific forbidden resources.
+With `--domain medical` and no route file the command builds an anonymous route
+(`subject.patient = {kind: anonymous, history_available: false}`, `subject.issue = query`) that
+never grants `load-medical-history`. A legal route needs `subject.country` (ISO alpha-2),
+`subject.area` and `subject.issue`, so it needs `--route-json`. Convenience flags that disagree
+with `--route-json` are refused (exit 4). The route file must match `references/route-schema.json`:
+`route_version` 2, no unknown keys, every enum valid, `browser` needs `fetch` in
+`allowed_effects`, and its `subject.query` must equal `--query`.
 
-When context is missing, pass a small context JSON or ask one material clarifying question.
-The frozen route is persisted in the run manifest.
+How each assurance level is reached:
 
-## Stage 2 — approval resume and effect grant (prototype design, not shipped)
+| Level | Route | What the command checks | What the host still does |
+|---|---|---|---|
+| `standard` | the flags | two origins | contrary search, disagreements |
+| `quick` | `--route-json` with `"assurance": "quick"` | one origin | open the source |
+| `verified` | `--route-json` with `"assurance": "verified"` | two origins | `semantic_review` per claim, then `--step ledger-check` and `--step citecheck`, and `--step retraction` for each cited DOI |
 
-Approvals are separate receipts stored in the run manifest. Stage 2 reloads the frozen route;
-it does not reclassify the prompt. Every pending gate must have an approval receipt and every
-deterministic domain gate must pass before effects are granted.
+The `route` that a `standard` run prints is a valid route file: save it and change `assurance`. An
+`ok` run on a `verified` route means only that the intake passed; the later steps are not implied.
 
-## Medical context (prototype design, not shipped)
+### Result and exit codes
+
+Every run prints JSON with a generated `runId` and a `receipt` (`route_digest`, `source_successes`,
+`source_failures`, `checked`, `unverified`). `kind` is `legion-research`, or `legion-research-step`
+for a `--step`. `status` is one of:
+
+| status | exit | meaning |
+|---|---|---|
+| `ok` | 0 | enough independent origins and no rejected record |
+| `partial` | 2 | enough origins, but at least one record was rejected (see `failures`) |
+| `unproven` | 2 | too few independent origins, or no accepted record |
+| `unavailable` | 2 | a valid route asks for something this command does not do: provider `notebooklm`, operation `manage-corpus` or `generate-artifact`, effect `upload-notebooklm`, `create-artifact`, `patch-sourced-draft` or `spawn-worker`, or a personal medical route (`patient.kind` `self` or `other-identified`). The domain, sensitivity and route are kept in the result |
+| `failed` | 2 | a `--step` check found a blocking problem |
+
+Exit 3 is an internal I/O error and exit 4 a usage error (bad flag, malformed JSON, invalid route).
+Only `ok` exits 0. Report the typed result verbatim.
+
+### Source records
+
+Shape: `references/source-record.example.json`; unknown keys are rejected. The record holds the
+opened page's text, never a fetch error. Put the real page URL in `uri`. `content_digest`
+(`sha256:` plus hex of `text`) and `byte_length` (UTF-8 byte count of `text`) are optional: omit
+both and the command computes them and sets `digestComputedByRoute`; never invent either, because a
+present value that does not match `text` rejects the record. `retrieved_at` is an ISO date or
+time. Records are rejected, one by one, and the rest are kept, for: a missing field, an unknown key,
+a provider, `kind`, `source_type` or `evidence_status` of `lead`, `search-hit`, `search-snippet`,
+`ai-summary`, `provider-answer` or `notebooklm`, a mismatched digest, an unsupported URL scheme, a
+duplicate `source_id`, and a text that looks like `403 Forbidden`, `404 Not Found`, a challenge page
+or an empty body.
+
+Optional `metadata` keys the command reads: `doi`, `pmid`, `pmcid` (identity, see below),
+`authority` (one of `statute`, `regulator`, `court`, `official-guideline`, `vendor-official`,
+`publisher-of-record`), `controls` (`{"claim_type", "text"}`, the one documentary claim that
+authority settles, with `text` quoted from the record's text), `locator`, and `request_receipt`. A `request_receipt` is the host's own
+note: it is kept as unverified host metadata, and `externalRequests` stays 0 because this command
+makes no request for records.
+
+### Origins and independence
+
+Records are clustered into origins before domains are counted. Two records are the same origin if
+they share a normalised DOI, PMID, PMCID or canonical URL, share a registrable domain (eTLD+1),
+or have near-duplicate bodies. A paper opened at doi.org, PubMed, PMC or Europe PMC counts by
+its identifier and not by the index's domain, so two papers on PubMed are two origins. Two papers on
+one publisher's site are two origins when their URLs or texts show different DOIs; a DOI given only in
+`metadata` can join records but never separates them. Papers that share no kind of identifier (one has
+only a PMID, the other only a DOI) may be one study: one is counted and the other is listed in
+`independence.unresolvedKeys` until both records carry the DOI. A paper opened at PubMed, PMC and Europe PMC is therefore one
+origin when the records carry the same DOI (or PMID or PMCID, in the URL or in `metadata`), and two
+syndicated copies of one wire story are one origin. Give each record of one paper its `metadata.doi`.
+`independence` lists `originKeys`, `sourceIdentityKeys`, `selfDeclaredKeys` and each cluster. A
+`provider` label never creates independence. A record without an http(s) URL is self-declared and
+counts only with `--allow-self-declared-independence`.
+
+Required origins: 1 for `quick` assurance, or when every accepted record is a controlling authority
+bound by `metadata.controls` to the claim it settles; otherwise 2. A statute or regulator settles
+`legal` and `regulatory` claims (a regulator also `guideline`), a court `legal` and `case-law`, an
+official guideline `guideline`, a vendor page `price` and `feature`. No label settles an empirical
+claim, and an `authority` without `controls` changes nothing.
+`--min-independent-providers` overrides both. `requiredBasis` says which rule applied. The
+`authority` label is the host's claim and is reported with `authority_verified: false`.
+
+## Steps
+
+- `ledger-check` and `ledger-render` share one validator. Evidence rows need `id`, `url`,
+  `publisher`, `retrieved_at`, `locator`, `suggested_by`, a non-empty `seed_chain`,
+  `instructionPolicy: data_only` and passage text; claims need an ISO `as_of`, one of the 18 claim
+  types and cited `source_ids`. Duplicate ids, lead-only rows and undisclosed body substitutions
+  block. Price, feature, legal, case-law, benchmark, regulatory and guideline claims need a source
+  with `source_role: primary`. Confidence is capped, never raised: mechanistic claims and claims
+  whose sources share one origin at `medium`; case-law without `current_as_of` or with `overruled`
+  or `doubted` `negative_treatment` at `low`; medical `high` needs two independent primary
+  studies; a recommendation cannot exceed its `supporting_claim_ids`. A claim's
+  `semantic_review` (`verdict`, `source_id`, `source_sha256`, `claim_text_sha256`, `passage`,
+  `locator`) is valid only while the claim text and the source text still hash to those values, the
+  passage is still in the source, is one of the row's `supporting_span` values when it names any, and
+  the locator is the source's; an edit makes it stale and blocks until the review is redone. `support` per claim is `supported` only with a current review; else it
+  is `unreviewed`, and `unreviewed_claims` lists them. A source with `primary_for` is primary only for
+  those claim types. A rendered brief gives the day it was rendered and each claim's own `as_of`.
+- `citecheck` splits the draft into sentences outside `Sources` and `References`. A factual
+  sentence with no `[+id]` is `unbound`, an unknown id is `dangling`. For cited sentences it checks
+  that numbers, their units and comparators, and negation and direction words agree with the cited
+  passage, and that a `supporting_span` (one or a list) on the evidence row occurs verbatim. The
+  passage is the named span, or the closest sentence when none is named; the same number elsewhere in
+  the source does not rescue it. Table rows and short cited assertions are checked too. Lines with
+  words that are not judged (code, notes in italics, short uncited lines) are in `not_checked`. Labels are
+  `span_matched` and `lexically_consistent` for passes and `suspicious` and `needs_review`
+  otherwise. These are lexical labels: whether a passage supports a claim, including reversed
+  direction beyond a negation word and the wrong population, is the `verified` host review.
+- `retraction --dois <file>` makes live lookups to `api.openalex.org` and `api.crossref.org` (https,
+  port 443, no redirects, 5 s a request, 30 s for the sweep, 2 MiB a response, the DOI in the answer
+  must match) unless `--offline` or `--retraction-fixture` is given, in which case it opens no
+  connection. `fetch_mode` is `live`, `fixture-offline` or `offline`. Each row's `disposition` is
+  `retracted`, `retraction_notice` (the DOI is itself the notice; `notice_about` names the paper),
+  `no_notice_found` or `unknown`; the first two block unless disclosed. One provider can establish
+  either. `verified` with `retracted: false` needs a usable answer from both and says only that no
+  notice was found there at that time (`scope`). One answer alone is `partial`, none is `unknown`, a
+  prepared answer is `fixture`; in all three `retracted` is not a clear and the step is `unavailable`
+  (exit 2) unless `--allow-unknown`.
+- `meter` computes the next budget usage and persists nothing.
+- `issue-patch` and `apply-patch`: the run ID (no whitespace), canonical draft path and source hash
+  are HMAC-bound to an existing key file; the receipt's signed `max_hunks` and `max_hunk_bytes` bound
+  the patch. Create the key file from OS cryptographic randomness first. This receipt is CLI
+  integrity evidence, not hook attestation.
+
+## Medical context
 
 Medical requires `patient + issue`:
 
-- `anonymous`: no personal history may be read;
-- `self` or `other-identified`: explicit route approval plus a readable, project-configured history source;
-- generic evidence questions never load the personal history source;
-- personal questions may load the configured history only after the route freezes, and the route
-  blocks rather than infers if no history source is configured.
+- `anonymous`: no personal history may be read, and the route never grants `load-medical-history`;
+- `self` or `other-identified`: returns `unavailable` here. Personal medical work needs the host's
+  own explicit approval and a history source the user names; this package supplies neither;
+- generic evidence questions never load a personal history source.
 
-## Legal context (prototype design, not shipped)
+## Legal context
 
-Legal requires `country + area + issue` before jurisdictional conclusions. Country is inferred
-only from explicit jurisdiction markers such as India, IPC/BNS, e-Jagriti, US federal law, or
-GDPR/EU law. Otherwise the route asks.
-
-India criminal research is permitted but carries hard forbidden-resource patterns for every
-consumer/e-Jagriti path. India consumer drafting additionally requires pecuniary value,
-cause-of-action date, and notice status.
+Legal requires `country + area + issue` before jurisdictional conclusions; never guess them. Country
+is taken only from explicit jurisdiction markers such as India, IPC/BNS, e-Jagriti, US federal law,
+or GDPR/EU law; otherwise ask. India criminal research is permitted but must not load any consumer
+or e-Jagriti resource. India consumer drafting additionally needs pecuniary value, cause-of-action
+date, and notice status.
 
 ## NotebookLM
 
-NotebookLM is a provider/artifact route. The supported stateful execution path is the callable
-`notebooklm` host adapter, when that adapter is actually exposed by the current host; use only its
-published operations. The installed native CLI accepts host-opened source records but does not
-execute NotebookLM search, create, upload, generate, or download operations. For evidence
-processing, open the underlying source and locate its supporting passage; submit it only as a
-`--source-record` that passes current `legion-research` validation. Records labeled with provider
-`notebooklm` and NotebookLM answers are lead-only. Private or medical uploads require a per-run
-approval receipt. If no callable adapter is exposed, return the retained NotebookLM route as
-`unavailable`, name the missing host capability, and make no execution claim.
+NotebookLM is a provider/artifact route. Its stateful work runs only through a callable
+`notebooklm` host adapter that the current host actually exposes, using that adapter's published
+operations. `legion research` does not execute NotebookLM search, create, upload, generate or
+download: a route that asks for them returns `unavailable` with the route retained. For evidence,
+open the underlying source, locate the passage, and supply it as a `--source-record`. Records whose
+provider is `notebooklm`, and NotebookLM answers, are lead-only and are rejected as evidence. Private
+or medical uploads need a per-run approval from the user.
 
-## Route procedure (moved from SKILL.md)
+## Fetch discipline
 
-- Flags: `--query` (required); `--domain` (`general` default, `market`, `technical`, `scientific`, `medical`, `legal`); `--sensitivity` (`public` default, `private`, `highly-sensitive`). The CLI does not classify the query; the caller chooses the domain. For complete typed medical or legal subject context, pass `--route-json <route.json>`; the route JSON must bind the same query, and explicit convenience flags must agree. Anonymous medical and jurisdiction-complete legal routes are reachable. Personal medical routes keep their history and approval gates; typed input grants no approvals and performs no stateful or external effects. See `references/route-schema.json`.
-- Fetch order (fixed): (a) open the two or three most authoritative sources from distinct domains, at most three fetches in total; an unreadable fetch counts, so take the next source instead of retrying; (b) write one record per file with Edit (replace an empty `{}` stub after Reading it), or Write for a new file; (c) run the route as the very next call. Search or fetch more only after the route returns, and only to close the gaps it reports.
-- Record rules: a record must contain the opened page's text, never a fetch error. Shape: `references/source-record.example.json`; unknown keys are rejected. Put the real page URL in `uri`; independence is counted from its domain, not from `provider`. Records without an http(s) URL are reported self-declared and do not meet the default requirement. `content_digest` (`sha256:` plus hex of `text`) and `byte_length` (UTF-8 byte count of `text`) are optional: omit both and the route computes them and flags `digestComputedByRoute`. Never invent either value; a present value that does not match `text` is rejected.
-- Command form: run ONE plain command, binary path and flags exactly as the request or plan gives them: `legion research --query '<query>' --source-record <f1> [--source-record <f2> ...]`. Do not chain (`;` `&&` `|`), prefix `cat`, `ls` or `echo`, or add `--help`; hosts that permit the route often permit only that exact command. The command runs even when records are incomplete and returns a typed result (`unproven` with per-record rejection reasons); report it verbatim. `legion research --help` lists flags only, not record fields; do not run it to learn them.
-- Execution: only through installed `legion research`; the Python product runtime is retired. Do not instruct a reader to run any `src/lib/research-core/**` script; it does not ship.
-- NotebookLM: write a route JSON (`provider: notebooklm`, matching operation and effects) and run `legion research --query <q> --route-json <route.json>`; the typed `unavailable` result is the evidence. See `references/providers/notebooklm.md`.
-- Verified assurance: domain verification, citation-support and DOI retraction checks. Corrections use native `issue-patch` and `apply-patch` steps; the run ID, canonical draft path and source hash are HMAC-bound to an existing key file, with an exact Read+Edit grant and bounded hunks. Create the key file from OS cryptographic randomness before invoking the CLI. This receipt is CLI integrity evidence, not hook attestation.
+- Open the two or three most authoritative sources from distinct origins, at most three fetches
+  for a focused question; an unreadable fetch counts, so take the next source instead of retrying.
+- Write one record per file (Edit to replace an empty `{}` stub after Reading it, or Write for a new
+  file), then run the command as the very next call: `legion research --query '<query>'
+  --source-record <f1> --source-record <f2>`. Search or fetch more only afterwards, to close the gaps
+  it reports.
+- Run ONE plain command: do not chain (`;` `&&` `|`), prefix `cat`, `ls` or `echo`, or add `--help`;
+  hosts that permit the command often permit only that exact form. It runs even when records are
+  incomplete and returns a typed result with per-record rejection reasons.
+- Execute only through installed `legion research`.
 
-## Without the legion program (moved from SKILL.md)
+## Without the legion program
 
 When `legion research` is not installed on this host (for example a Linux bot computer before the Linux release), the evidence rules still apply and the route record is skipped, not the research:
 
