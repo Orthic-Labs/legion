@@ -34,11 +34,10 @@ The host rules block is the only text in a generated agent that is not in the ro
 - Plugin hooks must be trusted in `/hooks`, and a changed hook definition needs trust again. Legion writes no `~/.codex/hooks.json`; the hooks come from the plugin.
 
 ## Google Antigravity (agy)
-- Manifest `.antigravity-plugin/plugin.json`. Hooks are in the root `hooks.json` under the key `legion`. Subagents run inline.
-- Plugin hooks run with the plugin directory as cwd, so the commands are relative with a fallback to the default install location. Legion writes nothing into `~/.gemini/config/hooks.json`: `legion update` replaces the plugin copy under `~/.gemini/config/plugins/legion` (`agy plugin uninstall`, then `install`), and the fallback path in each command names the launcher of that copy.
-- No prompt hook: `PreInvocation` detects a new user input and does the turn snapshot and routing.
+- Manifest `.antigravity-plugin/plugin.json`. Hooks are in the root `hooks.json` under the key `legion`. Subagents are projected into `agents/*.md` (`model: pro|flash`, `enableWriteTools`) during plugin assembly alongside Claude and Codex agents.
+- Plugin hooks run with the plugin directory as cwd, so the commands are relative with a fallback to the default install location. On Windows, plugin assembly rewrites `hooks.json` commands to `cmd /d /c core\hooks\legion-hook.cmd agy <event>`. Legion writes nothing into `~/.gemini/config/hooks.json`: `legion update` replaces the plugin copy under `~/.gemini/config/plugins/legion` (`agy plugin uninstall`, then `install`), and the fallback path in each command names the launcher of that copy.
+- No prompt hook: `PreInvocation` uses `invocationNum == 0` (falling back to prompt transition) to detect a new user turn and run the turn snapshot and routing. `PreToolUse` honors `artifactDirectoryPath` alongside the project and scratch roots.
 - Not available: output squeeze, the compaction handoff, the subagent contract and the final-message check (Stop has no message).
-- Only the `sh` form of the hook command exists; there is no `cmd` form.
 
 ## Meta Muse Code
 - Manifest `.muse-plugin/plugin.json`: `capabilities.skills` lists every skill by id and path, `capabilities.hooks` lists one entry per event, each `sh core/hooks/muse/<event>.sh`, a two-line shim that runs `core/hooks/legion-hook muse <event>` (the per-event Python shims `core/hooks/muse/<event>.py` were retired on 18 December 2026). Muse forbids two hooks sharing a script (`duplicate-hook-source`), so each event keeps its own shim; it takes no matchers, so the Go hook filters by tool.

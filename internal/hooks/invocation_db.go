@@ -111,6 +111,9 @@ func (d *InvocationDB) newPrompt(ctx context.Context, session string, env Envelo
 	if env.Prompt == nil || *env.Prompt == "" {
 		return false, nil
 	}
+	if env.InvocationNum != nil {
+		return *env.InvocationNum == 0, nil
+	}
 	var prompt string
 	err := d.db.QueryRowContext(ctx, "SELECT prompt FROM turns WHERE session = ? ORDER BY turn DESC LIMIT 1", session).Scan(&prompt)
 	if errors.Is(err, sql.ErrNoRows) {
