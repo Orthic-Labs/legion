@@ -2,6 +2,13 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.21] — 2026-12-23
+
+- Hooks (L6): Legion no longer blocks edits to ordinary paths outside the project root; workspace and filesystem permissions belong to the harness. Legion's own state, `.git` internals, frozen paths, test weakening, and worker scope remain protected even through external symlinks.
+- Antigravity hooks & plugin: added `invocationNum` turn detection, `artifactDirectoryPath` envelope parsing, `"antigravity"` model tiers, and shared `pluginbundle` assembly emitting all 8 Antigravity `agents/*.md`, normalized `.antigravity-plugin/plugin.json`, flattened `.muse-plugin/plugin.json` skill paths, and enriched `plugin.json`.
+- Audit: merged PR #262 (frozen lens guides, Tauri flow packing, dependency source provenance, root-cause summaries) plus resume invocation verification and withheld dropped-effect accounting.
+- Triage: added durable SQLite swarm backlog triage loop (`legion triage`) with compact on-demand index, `attempt_id` fencing, dependency graph validation, single-writer read-before-write/readback, and 60-issue fault-injected qualification.
+
 ## [1.0.20] — 2026-12-23
 
 - Research: `--domain`, `--sensitivity` and a repeated `--source-record` work, and a run whose sources were opened by
