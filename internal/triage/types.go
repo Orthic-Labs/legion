@@ -27,12 +27,13 @@ const (
 	EffectCloseAdmin     = "close_admin"
 	EffectMergePR        = "merge_pr"
 
-	VerifyPending          = "pending"
-	VerifyChangedByRun     = "verified_changed_by_run"
-	VerifyAlreadySatisfied = "already_satisfied"
-	VerifyKeepOpen         = "keep_open"
-	VerifyBlocked          = "blocked"
-	VerifyUnknown          = "unknown"
+	VerifyPending                  = "pending"
+	VerifyChangedByRun             = "verified_changed_by_run"
+	VerifyAlreadySatisfied         = "already_satisfied"
+	VerifyClosedAttributionUnknown = "closed_attribution_unknown"
+	VerifyKeepOpen                 = "keep_open"
+	VerifyBlocked                  = "blocked"
+	VerifyUnknown                  = "unknown"
 )
 
 type IssueSummary struct {
@@ -197,11 +198,12 @@ type QualitySummary struct {
 }
 
 type EffectsSummary struct {
-	MutationsIssued      int `json:"mutationsIssued"`
-	DuplicateMutations   int `json:"duplicateMutations"`
-	VerifiedChangedByRun int `json:"verifiedChangedByRun"`
-	AlreadySatisfied     int `json:"alreadySatisfied"`
-	Unknown              int `json:"unknown"`
+	MutationsIssued          int `json:"mutationsIssued"`
+	DuplicateMutations       int `json:"duplicateMutations"`
+	VerifiedChangedByRun     int `json:"verifiedChangedByRun"`
+	AlreadySatisfied         int `json:"alreadySatisfied"`
+	ClosedAttributionUnknown int `json:"closedAttributionUnknown"`
+	Unknown                  int `json:"unknown"`
 }
 
 type ReconcileReport struct {
@@ -221,14 +223,33 @@ type ReconcileReport struct {
 	Telemetry         Telemetry       `json:"telemetry"`
 }
 
+type ApprovedTarget struct {
+	Repo           string `json:"repo"`
+	IssueNumber    int    `json:"issueNumber"`
+	Disposition    string `json:"disposition"`
+	RequiredEffect string `json:"requiredEffect"`
+	ProposedTarget string `json:"proposedTarget,omitempty"`
+	EvidenceURL    string `json:"evidenceUrl,omitempty"`
+}
+
+type ApprovedPlan struct {
+	RunID      string           `json:"runId"`
+	Repo       string           `json:"repo"`
+	PlanDigest string           `json:"planDigest"`
+	Targets    []ApprovedTarget `json:"targets"`
+}
+
 type ApplyOptions struct {
 	AuthorizeCloseImplemented bool
 	AuthorizeCloseDuplicates  bool
 	AuthorizeAdminCloseCoded  bool
 	AuthorizeMergePRs         bool
 	MaxMutations              int
+	ApprovedPlan              *ApprovedPlan
 	CoordinatorID             string
 	CoordinatorTTL            time.Duration
+	AfterIntentBeforeEffect   func(repo string, issueNumber int) error
 	AfterEffectBeforeReceipt  func(repo string, issueNumber int) error
+	BeforeOutcomeCommit       func(repo string, issueNumber int) error
 	NowMs                     func() int64
 }

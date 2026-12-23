@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -54,9 +56,10 @@ func TestRunApplyCLIDryRunCapAndConfirmIdempotency(t *testing.T) {
 	}
 	st.Close()
 
-	// 1. Default dry-run without --confirm must perform 0 mutations, not count already-CLOSED #12 against cap, and not mutate manifest.db.
+	// 1. Default dry-run without --confirm must perform 0 mutations, write exact approved plan, not count already-CLOSED #12 against cap, and not mutate manifest.db.
+	planPath := filepath.Join(runDir, "approved-plan.json")
 	var stdout, stderr bytes.Buffer
-	code := runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "5"}, fp, &stdout, &stderr)
+	code := runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "5", "--write-plan", planPath}, fp, &stdout, &stderr)
 	if code != 0 {
 		t.Fatalf("dry-run exit=%d stderr=%s", code, stderr.String())
 	}
@@ -64,22 +67,52 @@ func TestRunApplyCLIDryRunCapAndConfirmIdempotency(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &dry); err != nil {
 		t.Fatalf("unmarshal dry-run: %v (%s)", err, stdout.String())
 	}
-	if dry.Mode != "dry_run" || dry.PlannedCount != 2 || len(dry.AlreadySatisfied) != 1 || dry.CapExceeded || fp.totalMutations != 0 {
+	if dry.Mode != "dry_run" || dry.PlannedCount != 2 || len(dry.AlreadySatisfied) != 1 || dry.PlanDigest == "" || dry.CapExceeded || fp.totalMutations != 0 {
 		t.Fatalf("unexpected dry-run=%+v totalMutations=%d", dry, fp.totalMutations)
 	}
 
-	// 2. --confirm with --max-closes below planned open count (1 < 2) must refuse with 0 mutations.
+	// 2a. --confirm WITHOUT --approved-plan must refuse with 0 mutations.
 	stdout.Reset()
 	stderr.Reset()
-	code = runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "1", "--confirm"}, fp, &stdout, &stderr)
+	code = runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "5", "--confirm"}, fp, &stdout, &stderr)
+	if code != 2 || fp.totalMutations != 0 {
+		t.Fatalf("expected missing approved-plan refusal exit=2 and 0 mutations, got code=%d mutations=%d stderr=%s", code, fp.totalMutations, stderr.String())
+	}
+
+	// 2b. --confirm with tampered approved-plan (wrong ID) must refuse with 0 mutations.
+	tamperedPath := filepath.Join(runDir, "tampered-plan.json")
+	rawPlan, err := os.ReadFile(planPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tampered ApprovedPlan
+	if err := json.Unmarshal(rawPlan, &tampered); err != nil {
+		t.Fatal(err)
+	}
+	tampered.Targets[0].IssueNumber = 999
+	tamperedBytes, _ := json.MarshalIndent(tampered, "", "  ")
+	if err := os.WriteFile(tamperedPath, tamperedBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "5", "--approved-plan", tamperedPath, "--confirm"}, fp, &stdout, &stderr)
+	if code != 2 || fp.totalMutations != 0 {
+		t.Fatalf("expected tampered approved-plan refusal exit=2 and 0 mutations, got code=%d mutations=%d stderr=%s", code, fp.totalMutations, stderr.String())
+	}
+
+	// 2c. --confirm with --max-closes below planned open count (1 < 2) must refuse with 0 mutations.
+	stdout.Reset()
+	stderr.Reset()
+	code = runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "1", "--approved-plan", planPath, "--confirm"}, fp, &stdout, &stderr)
 	if code != 2 || fp.totalMutations != 0 {
 		t.Fatalf("expected cap refusal exit=2 and 0 mutations, got code=%d mutations=%d stderr=%s", code, fp.totalMutations, stderr.String())
 	}
 
-	// 3. --confirm within cap (max-closes=2) closes #10 and #11, marks #12 already_satisfied with 0 mutations, leaves #13 open.
+	// 3. --confirm with exact approved plan within cap (max-closes=2) closes #10 and #11, marks #12 already_satisfied with 0 mutations, leaves #13 open.
 	stdout.Reset()
 	stderr.Reset()
-	code = runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "2", "--confirm"}, fp, &stdout, &stderr)
+	code = runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "2", "--approved-plan", planPath, "--confirm"}, fp, &stdout, &stderr)
 	if code != 0 {
 		t.Fatalf("confirm apply exit=%d stderr=%s", code, stderr.String())
 	}
@@ -94,7 +127,7 @@ func TestRunApplyCLIDryRunCapAndConfirmIdempotency(t *testing.T) {
 	// 4. Second --confirm run must be idempotent with 0 extra mutations.
 	stdout.Reset()
 	stderr.Reset()
-	code = runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "5", "--confirm"}, fp, &stdout, &stderr)
+	code = runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "5", "--approved-plan", planPath, "--confirm"}, fp, &stdout, &stderr)
 	if code != 0 || fp.totalMutations != 2 {
 		t.Fatalf("expected idempotent 0 extra mutations, got code=%d totalMutations=%d stderr=%s", code, fp.totalMutations, stderr.String())
 	}
@@ -189,8 +222,8 @@ func TestDryRunDoesNotMutateStoreAndRestartDistinguishesExternalClose(t *testing
 	for _, it := range itemsAfter {
 		afterMap[it.IssueNumber] = it
 	}
-	if afterMap[3].VerifiedResult != VerifyAlreadySatisfied {
-		t.Fatalf("#3 closed externally without run marker should be already_satisfied, got %+v", afterMap[3])
+	if afterMap[3].VerifiedResult != VerifyClosedAttributionUnknown {
+		t.Fatalf("#3 closed externally after intent without run marker should be closed_attribution_unknown, got %+v", afterMap[3])
 	}
 	if afterMap[4].State != StateBlocked || afterMap[4].VerifiedResult != VerifyBlocked || fp.states[4] != "OPEN" {
 		t.Fatalf("#4 should be quarantined when coded_qualification_pending canonical #5 is closed: row=%+v live=%s", afterMap[4], fp.states[4])

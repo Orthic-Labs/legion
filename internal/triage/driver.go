@@ -42,10 +42,15 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 	if coordID == "" {
 		coordID = fmt.Sprintf("coord-%d", cfg.now())
 	}
-	if err := store.AcquireCoordinator(ctx, coordID, cfg.CoordinatorTTL, cfg.now()); err != nil {
+	coordTTL := cfg.CoordinatorTTL
+	if coordTTL <= 0 {
+		coordTTL = 5 * time.Minute
+	}
+	epoch, err := store.AcquireCoordinator(ctx, coordID, coordTTL, cfg.now())
+	if err != nil {
 		return ReconcileReport{}, err
 	}
-	defer func() { _ = store.ReleaseCoordinator(context.Background(), coordID) }()
+	defer func() { _ = store.ReleaseCoordinator(context.Background(), coordID, epoch) }()
 	if _, err := store.FreezeIntake(ctx, provider, FreezeOptions{
 		RunID:         cfg.RunID,
 		Repo:          cfg.Repo,
@@ -77,6 +82,9 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 	var workerSeq atomic.Int64
 	for {
 		if err := ctx.Err(); err != nil {
+			return ReconcileReport{}, err
+		}
+		if err := store.RenewCoordinator(ctx, coordID, epoch, coordTTL, cfg.now()); err != nil {
 			return ReconcileReport{}, err
 		}
 		var batches []WorkerBatch
@@ -133,6 +141,9 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 		for _, res := range results {
 			if errors.Is(res.err, context.Canceled) || errors.Is(res.err, context.DeadlineExceeded) {
 				return ReconcileReport{}, res.err
+			}
+			if err := store.RenewCoordinator(ctx, coordID, epoch, coordTTL, cfg.now()); err != nil {
+				return ReconcileReport{}, err
 			}
 			if _, err := store.SubmitBatch(ctx, res.batch.Items, res.receipts, cfg.now()); err != nil {
 				return ReconcileReport{}, err
@@ -208,10 +219,15 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 	if coordID == "" {
 		coordID = fmt.Sprintf("apply-%d", nowFn())
 	}
-	if err := store.AcquireCoordinator(ctx, coordID, opts.CoordinatorTTL, nowFn()); err != nil {
+	coordTTL := opts.CoordinatorTTL
+	if coordTTL <= 0 {
+		coordTTL = 5 * time.Minute
+	}
+	epoch, err := store.AcquireCoordinator(ctx, coordID, coordTTL, nowFn())
+	if err != nil {
 		return ReconcileReport{}, err
 	}
-	defer func() { _ = store.ReleaseCoordinator(context.Background(), coordID) }()
+	defer func() { _ = store.ReleaseCoordinator(context.Background(), coordID, epoch) }()
 	plan, err := store.ValidateGraph(ctx, provider, nowFn())
 	if err != nil {
 		return ReconcileReport{}, err
@@ -226,20 +242,36 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 		byKey[nodeKey{it.Repo, it.IssueNumber}] = it
 	}
 	runID := store.runID(ctx)
+	var approvedByKey map[nodeKey]ApprovedTarget
+	if opts.ApprovedPlan != nil {
+		if opts.ApprovedPlan.RunID != "" && opts.ApprovedPlan.RunID != runID {
+			return ReconcileReport{}, fmt.Errorf("triage apply: approved plan runId %q does not match store runId %q", opts.ApprovedPlan.RunID, runID)
+		}
+		if expected := ComputePlanDigest(opts.ApprovedPlan.RunID, opts.ApprovedPlan.Repo, opts.ApprovedPlan.Targets); expected != opts.ApprovedPlan.PlanDigest {
+			return ReconcileReport{}, fmt.Errorf("triage apply: approved plan digest mismatch (want %s got %s)", expected, opts.ApprovedPlan.PlanDigest)
+		}
+		approvedByKey = map[nodeKey]ApprovedTarget{}
+		for _, t := range opts.ApprovedPlan.Targets {
+			approvedByKey[nodeKey{t.Repo, t.IssueNumber}] = t
+		}
+	}
 
 	haltedTargets := map[nodeKey]string{}
 	mutationsThisCall := 0
 
 	for _, row := range plan.OrderedApply {
-		if row.VerifiedResult == VerifyChangedByRun || row.VerifiedResult == VerifyAlreadySatisfied || row.VerifiedResult == VerifyBlocked || row.VerifiedResult == VerifyUnknown {
+		if err := store.RenewCoordinator(ctx, coordID, epoch, coordTTL, nowFn()); err != nil {
+			return ReconcileReport{}, err
+		}
+		if row.VerifiedResult == VerifyChangedByRun || row.VerifiedResult == VerifyAlreadySatisfied || row.VerifiedResult == VerifyClosedAttributionUnknown || row.VerifiedResult == VerifyBlocked || row.VerifiedResult == VerifyUnknown {
 			continue
 		}
 		if row.Disposition == DispKeepOpen {
-			_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyKeepOpen, "", nowFn())
+			_ = store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "", VerifyKeepOpen, "", nowFn())
 			continue
 		}
 		if row.Disposition == DispCodedQualificationPending && !opts.AuthorizeAdminCloseCoded {
-			_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyKeepOpen, "", nowFn())
+			_ = store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "", VerifyKeepOpen, "", nowFn())
 			continue
 		}
 
@@ -274,36 +306,54 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			if !authorized {
 				continue
 			}
-			runMarker := closeRunMarker(runID, row.IssueNumber)
 			if priorIntent, hasIntent, ierr := store.getApplyIntent(ctx, row.Repo, row.IssueNumber); ierr == nil && hasIntent && priorIntent.Status == "in_flight" {
 				liveAfter, readErr := provider.GetIssueState(ctx, row.Repo, row.IssueNumber)
 				if readErr == nil && liveAfter.State == "CLOSED" {
-					verdict := VerifyAlreadySatisfied
-					if priorIntent.BeforeState != "CLOSED" && hasRunMarker(liveAfter.CommentBodies, runMarker) {
+					verdict := VerifyClosedAttributionUnknown
+					if priorIntent.BeforeState == "CLOSED" {
+						verdict = VerifyAlreadySatisfied
+					} else if priorIntent.RunMarker != "" && hasRunMarker(liveAfter.CommentBodies, priorIntent.RunMarker) {
 						verdict = VerifyChangedByRun
 					}
-					_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "resolved", nowFn())
-					_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, verdict, "", nowFn())
+					if err := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "resolved", verdict, "", nowFn()); err != nil {
+						return ReconcileReport{}, err
+					}
 					continue
 				}
 				reason := "interrupted apply intent unresolved on restart readback; refusing blind retry"
 				haltedTargets[nodeKey{row.Repo, row.IssueNumber}] = reason
-				_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "unknown", nowFn())
-				_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyUnknown, reason, nowFn())
+				if err := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "unknown", VerifyUnknown, reason, nowFn()); err != nil {
+					return ReconcileReport{}, err
+				}
 				continue
 			}
 			liveBefore, err := provider.GetIssueState(ctx, row.Repo, row.IssueNumber)
 			if err != nil {
 				reason := fmt.Sprintf("pre-apply live read failed: %v", err)
 				haltedTargets[nodeKey{row.Repo, row.IssueNumber}] = reason
-				_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyUnknown, reason, nowFn())
+				if rerr := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "", VerifyUnknown, reason, nowFn()); rerr != nil {
+					return ReconcileReport{}, rerr
+				}
 				continue
 			}
 			if liveBefore.State == "CLOSED" {
-				_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyAlreadySatisfied, "", nowFn())
+				if rerr := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "", VerifyAlreadySatisfied, "", nowFn()); rerr != nil {
+					return ReconcileReport{}, rerr
+				}
 				continue
 			}
 
+			if approvedByKey != nil {
+				at, ok := approvedByKey[nodeKey{row.Repo, row.IssueNumber}]
+				if !ok {
+					continue
+				}
+				if at.Disposition != row.Disposition || at.RequiredEffect != row.RequiredEffect || at.ProposedTarget != row.ProposedTarget || at.EvidenceURL != row.EvidenceURL {
+					return ReconcileReport{}, fmt.Errorf("triage apply: %s#%d diverged from approved plan", row.Repo, row.IssueNumber)
+				}
+			}
+
+			runMarker := closeRunMarker(runID, row.IssueNumber, epoch)
 			closeReason := "completed"
 			comment := "Verified implemented: " + row.EvidenceURL + "\n\n" + runMarker
 			if row.Disposition == DispSupersededBy {
@@ -316,17 +366,29 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			if opts.MaxMutations > 0 && mutationsThisCall >= opts.MaxMutations {
 				return ReconcileReport{}, fmt.Errorf("triage apply: max mutations cap (%d) reached before %s#%d", opts.MaxMutations, row.Repo, row.IssueNumber)
 			}
-			if err := store.recordApplyIntent(ctx, applyIntent{
+			if err := store.AdmitApplyIntent(ctx, coordID, epoch, coordTTL, applyIntent{
 				Repo:        row.Repo,
 				IssueNumber: row.IssueNumber,
 				Action:      row.RequiredEffect,
 				TargetRef:   row.ProposedTarget,
 				BeforeState: liveBefore.State,
+				RunMarker:   runMarker,
 			}, nowFn()); err != nil {
+				if errors.Is(err, ErrIntentAlreadyExists) {
+					continue
+				}
 				return ReconcileReport{}, err
 			}
 			mutationsThisCall++
-			_ = store.incMutationsIssued(ctx)
+			if opts.AfterIntentBeforeEffect != nil {
+				if hookErr := opts.AfterIntentBeforeEffect(row.Repo, row.IssueNumber); hookErr != nil {
+					return ReconcileReport{}, hookErr
+				}
+			}
+			// Re-verify active ownership immediately before emitting provider write when hook/delay elapsed.
+			if err := store.RenewCoordinator(ctx, coordID, epoch, coordTTL, nowFn()); err != nil {
+				return ReconcileReport{}, err
+			}
 			writeErr := provider.CloseIssue(ctx, row.Repo, row.IssueNumber, closeReason, comment)
 			if opts.AfterEffectBeforeReceipt != nil {
 				if crashErr := opts.AfterEffectBeforeReceipt(row.Repo, row.IssueNumber); crashErr != nil {
@@ -334,31 +396,29 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 				}
 			}
 			liveAfter, readErr := provider.GetIssueState(ctx, row.Repo, row.IssueNumber)
-			if writeErr != nil {
-				if readErr == nil && liveAfter.State == "CLOSED" {
-					verdict := VerifyAlreadySatisfied
-					if hasRunMarker(liveAfter.CommentBodies, runMarker) {
-						verdict = VerifyChangedByRun
-					}
-					_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "resolved", nowFn())
-					_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, verdict, "", nowFn())
-					continue
+			if opts.BeforeOutcomeCommit != nil {
+				if crashErr := opts.BeforeOutcomeCommit(row.Repo, row.IssueNumber); crashErr != nil {
+					return ReconcileReport{}, crashErr
 				}
-				reason := fmt.Sprintf("close ack failed (%v) and live readback unresolved", writeErr)
-				haltedTargets[nodeKey{row.Repo, row.IssueNumber}] = reason
-				_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "unknown", nowFn())
-				_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyUnknown, reason, nowFn())
+			}
+			if readErr == nil && liveAfter.State == "CLOSED" {
+				verdict := VerifyClosedAttributionUnknown
+				if hasRunMarker(liveAfter.CommentBodies, runMarker) {
+					verdict = VerifyChangedByRun
+				}
+				if err := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "resolved", verdict, "", nowFn()); err != nil {
+					return ReconcileReport{}, err
+				}
 				continue
 			}
-			if readErr != nil || liveAfter.State != "CLOSED" {
-				reason := "close returned ok but live readback could not confirm CLOSED"
-				haltedTargets[nodeKey{row.Repo, row.IssueNumber}] = reason
-				_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "unknown", nowFn())
-				_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyUnknown, reason, nowFn())
-				continue
+			reason := "close returned ok but live readback could not confirm CLOSED"
+			if writeErr != nil {
+				reason = fmt.Sprintf("close ack failed (%v) and live readback unresolved", writeErr)
 			}
-			_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "resolved", nowFn())
-			_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyChangedByRun, "", nowFn())
+			haltedTargets[nodeKey{row.Repo, row.IssueNumber}] = reason
+			if err := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "unknown", VerifyUnknown, reason, nowFn()); err != nil {
+				return ReconcileReport{}, err
+			}
 
 		case DispPRReadyForAuthorizedMerge:
 			if !opts.AuthorizeMergePRs {
@@ -371,11 +431,15 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			}
 			prBefore, err := provider.GetPRState(ctx, prRepo, prNum)
 			if err != nil {
-				_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyUnknown, err.Error(), nowFn())
+				if rerr := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "", VerifyUnknown, err.Error(), nowFn()); rerr != nil {
+					return ReconcileReport{}, rerr
+				}
 				continue
 			}
 			if prBefore.Merged {
-				_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyAlreadySatisfied, "", nowFn())
+				if rerr := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "", VerifyAlreadySatisfied, "", nowFn()); rerr != nil {
+					return ReconcileReport{}, rerr
+				}
 				continue
 			}
 			if prBefore.HeadSHA != row.PRHeadSHA || !prBefore.ChecksGreen {
@@ -385,41 +449,47 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			if opts.MaxMutations > 0 && mutationsThisCall >= opts.MaxMutations {
 				return ReconcileReport{}, fmt.Errorf("triage apply: max mutations cap (%d) reached before PR %s#%d", opts.MaxMutations, prRepo, prNum)
 			}
+			if err := store.AdmitApplyIntent(ctx, coordID, epoch, coordTTL, applyIntent{
+				Repo:        row.Repo,
+				IssueNumber: row.IssueNumber,
+				Action:      row.RequiredEffect,
+				TargetRef:   row.ProposedTarget,
+				BeforeState: prBefore.State,
+				RunMarker:   row.PRHeadSHA,
+			}, nowFn()); err != nil {
+				if errors.Is(err, ErrIntentAlreadyExists) {
+					continue
+				}
+				return ReconcileReport{}, err
+			}
 			mutationsThisCall++
-			_ = store.incMutationsIssued(ctx)
 			merr := provider.MergePR(ctx, prRepo, prNum, row.PRHeadSHA)
 			prAfter, rerr := provider.GetPRState(ctx, prRepo, prNum)
 			if merr != nil {
 				if rerr == nil && prAfter.Merged {
-					_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyAlreadySatisfied, "", nowFn())
+					if cerr := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "resolved", VerifyClosedAttributionUnknown, "", nowFn()); cerr != nil {
+						return ReconcileReport{}, cerr
+					}
 					continue
 				}
-				_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyUnknown, "merge ack failed and readback unresolved", nowFn())
+				if cerr := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "unknown", VerifyUnknown, "merge ack failed and readback unresolved", nowFn()); cerr != nil {
+					return ReconcileReport{}, cerr
+				}
 				continue
 			}
 			if rerr != nil || !prAfter.Merged {
-				_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyUnknown, "merge readback did not confirm merged", nowFn())
+				if cerr := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "unknown", VerifyUnknown, "merge readback did not confirm merged", nowFn()); cerr != nil {
+					return ReconcileReport{}, cerr
+				}
 				continue
 			}
-			_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyChangedByRun, "", nowFn())
+			if cerr := store.ReconcileApplyOutcome(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, "resolved", VerifyChangedByRun, "", nowFn()); cerr != nil {
+				return ReconcileReport{}, cerr
+			}
 		}
 	}
 
 	return store.Reconcile(ctx, nowFn())
-}
-
-func (s *Store) setVerifiedResult(ctx context.Context, repo string, num int, verified, blocker string, nowMs int64) error {
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE items SET verified_result = ?, blocker = CASE WHEN ? != '' THEN ? ELSE blocker END, updated_at = ?
-		 WHERE repo = ? AND issue_number = ?`,
-		verified, blocker, blocker, nowMs, repo, num,
-	)
-	return err
-}
-
-func (s *Store) incMutationsIssued(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE run_meta SET mutations_issued = mutations_issued + 1 WHERE id = 1`)
-	return err
 }
 
 func (s *Store) runID(ctx context.Context) string {
@@ -428,11 +498,11 @@ func (s *Store) runID(ctx context.Context) string {
 	return id
 }
 
-func closeRunMarker(runID string, issueNumber int) string {
+func closeRunMarker(runID string, issueNumber int, epoch int64) string {
 	if strings.TrimSpace(runID) == "" {
 		runID = "triage"
 	}
-	return fmt.Sprintf("[legion-triage:%s#%d]", runID, issueNumber)
+	return fmt.Sprintf("[legion-triage:%s#%d:e%d]", runID, issueNumber, epoch)
 }
 
 func hasRunMarker(comments []string, marker string) bool {

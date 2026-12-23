@@ -1,0 +1,438 @@
+package triage
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func ComputePlanDigest(runID, repo string, targets []ApprovedTarget) string {
+	sorted := append([]ApprovedTarget(nil), targets...)
+	sort.Slice(sorted, func(i, j int) bool {
+		if sorted[i].Repo != sorted[j].Repo {
+			return sorted[i].Repo < sorted[j].Repo
+		}
+		return sorted[i].IssueNumber < sorted[j].IssueNumber
+	})
+	payload := struct {
+		RunID   string           `json:"runId"`
+		Repo    string           `json:"repo"`
+		Targets []ApprovedTarget `json:"targets"`
+	}{RunID: runID, Repo: repo, Targets: sorted}
+	raw, _ := json.Marshal(payload)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+func ValidateApprovedPlan(plan ApprovedPlan, runID, repo string, planned []ApprovedTarget) error {
+	if strings.TrimSpace(plan.PlanDigest) == "" {
+		return errors.New("triage apply: approved plan is missing planDigest")
+	}
+	if plan.RunID != "" && runID != "" && plan.RunID != runID {
+		return fmt.Errorf("triage apply: approved plan runId %q does not match run %q", plan.RunID, runID)
+	}
+	if plan.Repo != "" && repo != "" && plan.Repo != repo {
+		return fmt.Errorf("triage apply: approved plan repo %q does not match run repo %q", plan.Repo, repo)
+	}
+	if got := ComputePlanDigest(plan.RunID, plan.Repo, plan.Targets); got != plan.PlanDigest {
+		return fmt.Errorf("triage apply: approved plan digest mismatch (computed=%s declared=%s)", got, plan.PlanDigest)
+	}
+	wantDigest := ComputePlanDigest(plan.RunID, plan.Repo, planned)
+	if wantDigest != plan.PlanDigest {
+		return fmt.Errorf("triage apply: live planned close targets diverged from approved plan (planned=%d approved=%d)", len(planned), len(plan.Targets))
+	}
+	return nil
+}
+
+// FileFakeState backs FileFakeProvider across independent OS processes for qualification.
+type FileFakeState struct {
+	Repo     string              `json:"repo"`
+	Issues   []IssueSummary      `json:"issues"`
+	States   map[int]string      `json:"states"`
+	Comments map[int][]string    `json:"comments,omitempty"`
+	PRs      map[int]LivePRState `json:"prs,omitempty"`
+	StepMs   int                 `json:"stepMs,omitempty"`
+}
+
+type FileFakeProvider struct {
+	Path string
+}
+
+func WriteFileFakeState(path string, st FileFakeState) error {
+	raw, err := json.MarshalIndent(st, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+func (f *FileFakeProvider) load() (FileFakeState, error) {
+	raw, err := os.ReadFile(f.Path)
+	if err != nil {
+		return FileFakeState{}, err
+	}
+	var st FileFakeState
+	if err := json.Unmarshal(raw, &st); err != nil {
+		return FileFakeState{}, err
+	}
+	if st.States == nil {
+		st.States = map[int]string{}
+	}
+	if st.Comments == nil {
+		st.Comments = map[int][]string{}
+	}
+	return st, nil
+}
+
+func (f *FileFakeProvider) ListIssuesPage(_ context.Context, _, _, cursor string) (Page, error) {
+	st, err := f.load()
+	if err != nil {
+		return Page{}, err
+	}
+	start := 0
+	if cursor != "" {
+		n, err := strconv.Atoi(cursor)
+		if err != nil {
+			return Page{}, err
+		}
+		start = n
+	}
+	const pageSize = 20
+	end := start + pageSize
+	if end > len(st.Issues) {
+		end = len(st.Issues)
+	}
+	hasMore := end < len(st.Issues)
+	next := ""
+	if hasMore {
+		next = strconv.Itoa(end)
+	}
+	return Page{Items: append([]IssueSummary(nil), st.Issues[start:end]...), NextCursor: next, HasNextPage: hasMore}, nil
+}
+
+func (f *FileFakeProvider) GetIssueState(_ context.Context, repo string, number int) (LiveIssueState, error) {
+	st, err := f.load()
+	if err != nil {
+		return LiveIssueState{}, err
+	}
+	s, ok := st.States[number]
+	if !ok {
+		return LiveIssueState{}, fmt.Errorf("unknown issue %d", number)
+	}
+	return LiveIssueState{Repo: repo, Number: number, State: s, CommentBodies: append([]string(nil), st.Comments[number]...)}, nil
+}
+
+func (f *FileFakeProvider) GetPRState(_ context.Context, _ string, number int) (LivePRState, error) {
+	st, err := f.load()
+	if err != nil {
+		return LivePRState{}, err
+	}
+	pr, ok := st.PRs[number]
+	if !ok {
+		return LivePRState{}, fmt.Errorf("unknown PR %d", number)
+	}
+	return pr, nil
+}
+
+func (f *FileFakeProvider) CloseIssue(_ context.Context, _ string, number int, _, comment string) error {
+	st, err := f.load()
+	if err != nil {
+		return err
+	}
+	st.States[number] = "CLOSED"
+	if comment != "" {
+		st.Comments[number] = append(st.Comments[number], comment)
+	}
+	return WriteFileFakeState(f.Path, st)
+}
+
+func (f *FileFakeProvider) MergePR(_ context.Context, _ string, number int, _ string) error {
+	st, err := f.load()
+	if err != nil {
+		return err
+	}
+	pr := st.PRs[number]
+	pr.Merged = true
+	pr.State = "MERGED"
+	st.PRs[number] = pr
+	return WriteFileFakeState(f.Path, st)
+}
+
+type SupervisorEvent struct {
+	Event       string `json:"event"`
+	Attempt     int    `json:"attempt"`
+	ChildPID    int    `json:"childPid,omitempty"`
+	RunID       string `json:"runId,omitempty"`
+	ExitError   string `json:"exitError,omitempty"`
+	TimestampMs int64  `json:"timestampMs"`
+}
+
+type ProcessSupervisorConfig struct {
+	RunDir       string
+	Repo         string
+	Filter       string
+	RunID        string
+	BinaryPath   string
+	BinaryArgs   []string // prefix args before "coordinate", default ["triage"]
+	FakeProvider string
+	WorkerCmd    string
+	BatchSize    int
+	Concurrency  int
+	LeaseTTL     time.Duration
+	CoordTTL     time.Duration
+	StepDelay    time.Duration
+	MaxRestarts  int
+}
+
+func appendSupervisorEvent(runDir string, ev SupervisorEvent) {
+	raw, err := json.Marshal(ev)
+	if err != nil {
+		return
+	}
+	f, err := os.OpenFile(filepath.Join(runDir, "supervisor.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	_, _ = f.Write(append(raw, '\n'))
+}
+
+// RunProcessSupervisor launches `legion triage coordinate` as a real child OS process,
+// monitors it via cmd.Wait(), and automatically relaunches a new OS process on abrupt crash/SIGKILL
+// until manifest.db reconciles Complete == true.
+func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (ReconcileReport, error) {
+	if strings.TrimSpace(cfg.RunDir) == "" {
+		return ReconcileReport{}, errors.New("triage supervise: --run is required")
+	}
+	if err := os.MkdirAll(cfg.RunDir, 0o755); err != nil {
+		return ReconcileReport{}, err
+	}
+	bin := cfg.BinaryPath
+	if bin == "" {
+		exe, err := os.Executable()
+		if err != nil {
+			return ReconcileReport{}, err
+		}
+		bin = exe
+	}
+	prefix := cfg.BinaryArgs
+	if len(prefix) == 0 {
+		prefix = []string{"triage"}
+	}
+	maxRestarts := cfg.MaxRestarts
+	if maxRestarts <= 0 {
+		maxRestarts = 8
+	}
+	_ = os.WriteFile(filepath.Join(cfg.RunDir, "supervisor.pid"), []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644)
+
+	for attempt := 0; attempt <= maxRestarts; attempt++ {
+		if attempt > 0 {
+			st, err := OpenStore(cfg.RunDir)
+			if err != nil {
+				return ReconcileReport{}, err
+			}
+			_ = st.RecordDriverRestart(ctx)
+			// Previous child PID has already exited (cmd.Wait returned), so reclaim its orphaned coordinator & worker leases.
+			_ = st.ForceExpireDeadCoordinator(ctx)
+			_, _ = st.db.ExecContext(ctx, `UPDATE items SET lease_expires_at = 1 WHERE state = 'leased'`)
+			_, _ = st.ReclaimExpiredLeases(ctx, time.Now().UnixMilli()+10)
+			rep, rerr := st.Reconcile(ctx, 0)
+			st.Close()
+			if rerr == nil && rep.Complete {
+				appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
+					Event: "complete", Attempt: attempt, RunID: rep.Meta.RunID, TimestampMs: time.Now().UnixMilli(),
+				})
+				return rep, nil
+			}
+		}
+
+		args := append([]string(nil), prefix...)
+		args = append(args, "coordinate", "--run", cfg.RunDir)
+		if cfg.Repo != "" {
+			args = append(args, "--repo", cfg.Repo)
+		}
+		if cfg.Filter != "" {
+			args = append(args, "--filter", cfg.Filter)
+		}
+		if cfg.RunID != "" {
+			args = append(args, "--run-id", cfg.RunID)
+		}
+		if cfg.FakeProvider != "" {
+			args = append(args, "--fake-provider", cfg.FakeProvider)
+		}
+		if cfg.WorkerCmd != "" {
+			args = append(args, "--worker-cmd", cfg.WorkerCmd)
+		}
+		if cfg.BatchSize > 0 {
+			args = append(args, "--batch", strconv.Itoa(cfg.BatchSize))
+		}
+		if cfg.Concurrency > 0 {
+			args = append(args, "--concurrency", strconv.Itoa(cfg.Concurrency))
+		}
+		if cfg.LeaseTTL > 0 {
+			args = append(args, "--lease-ttl", cfg.LeaseTTL.String())
+		}
+		if cfg.CoordTTL > 0 {
+			args = append(args, "--coord-ttl", cfg.CoordTTL.String())
+		}
+		if cfg.StepDelay > 0 {
+			args = append(args, "--step-delay", cfg.StepDelay.String())
+		}
+
+		cmd := exec.CommandContext(ctx, bin, args...)
+		cmd.Env = os.Environ()
+		if err := cmd.Start(); err != nil {
+			return ReconcileReport{}, fmt.Errorf("triage supervise: spawn coordinator: %w", err)
+		}
+		childPID := cmd.Process.Pid
+		_ = os.WriteFile(filepath.Join(cfg.RunDir, "coordinator.pid"), []byte(strconv.Itoa(childPID)+"\n"), 0o644)
+		appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
+			Event: "spawn", Attempt: attempt, ChildPID: childPID, RunID: cfg.RunID, TimestampMs: time.Now().UnixMilli(),
+		})
+
+		waitErr := cmd.Wait()
+		exitMsg := ""
+		if waitErr != nil {
+			exitMsg = waitErr.Error()
+		}
+		appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
+			Event: "exit", Attempt: attempt, ChildPID: childPID, RunID: cfg.RunID, ExitError: exitMsg, TimestampMs: time.Now().UnixMilli(),
+		})
+
+		st, err := OpenStore(cfg.RunDir)
+		if err != nil {
+			return ReconcileReport{}, err
+		}
+		rep, rerr := st.Reconcile(ctx, 0)
+		st.Close()
+		if rerr == nil && rep.Complete {
+			appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
+				Event: "complete", Attempt: attempt, ChildPID: childPID, RunID: rep.Meta.RunID, TimestampMs: time.Now().UnixMilli(),
+			})
+			return rep, nil
+		}
+		if ctx.Err() != nil {
+			return ReconcileReport{}, ctx.Err()
+		}
+	}
+	return ReconcileReport{}, fmt.Errorf("triage supervise: exhausted %d restarts without completion", maxRestarts)
+}
+
+type CoordinatorProcessConfig struct {
+	RunDir       string
+	Repo         string
+	Filter       string
+	RunID        string
+	FakeProvider string
+	WorkerCmd    string
+	BatchSize    int
+	Concurrency  int
+	LeaseTTL     time.Duration
+	CoordTTL     time.Duration
+	StepDelay    time.Duration
+}
+
+func RunCoordinatorProcess(ctx context.Context, cfg CoordinatorProcessConfig) (ReconcileReport, error) {
+	st, err := OpenStore(cfg.RunDir)
+	if err != nil {
+		return ReconcileReport{}, err
+	}
+	defer st.Close()
+
+	var prov Provider = &GitHubProvider{AllowMutations: false}
+	if cfg.FakeProvider != "" {
+		prov = &FileFakeProvider{Path: cfg.FakeProvider}
+	}
+
+	var worker WorkerRunner
+	if strings.TrimSpace(cfg.WorkerCmd) != "" {
+		worker = externalWorkerRunner(cfg.RunDir, cfg.WorkerCmd)
+	} else if cfg.FakeProvider != "" {
+		worker = func(wctx context.Context, batch WorkerBatch) ([]Receipt, error) {
+			if cfg.StepDelay > 0 {
+				select {
+				case <-wctx.Done():
+					return nil, wctx.Err()
+				case <-time.After(cfg.StepDelay):
+				}
+			}
+			recs := make([]Receipt, 0, len(batch.Items))
+			for _, it := range batch.Items {
+				recs = append(recs, Receipt{
+					Repo:        it.Repo,
+					IssueNumber: it.IssueNumber,
+					AttemptID:   it.AttemptID,
+					Disposition: DispKeepOpen,
+					EvidenceURL: it.URL,
+					Notes:       fmt.Sprintf("processed by pid=%d", os.Getpid()),
+				})
+			}
+			return recs, nil
+		}
+	} else {
+		return ReconcileReport{}, errors.New("triage coordinate: --worker-cmd or --fake-provider is required")
+	}
+
+	return RunDriverOnce(ctx, st, prov, worker, DriverConfig{
+		RunID:          cfg.RunID,
+		Repo:           cfg.Repo,
+		Filter:         cfg.Filter,
+		CoordinatorID:  fmt.Sprintf("pid-%d-%d", os.Getpid(), time.Now().UnixNano()),
+		CoordinatorTTL: cfg.CoordTTL,
+		BatchSize:      cfg.BatchSize,
+		Concurrency:    cfg.Concurrency,
+		LeaseTTL:       cfg.LeaseTTL,
+	})
+}
+
+func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
+	return func(ctx context.Context, batch WorkerBatch) ([]Receipt, error) {
+		tmpDir := filepath.Join(runDir, "batches")
+		if err := os.MkdirAll(tmpDir, 0o755); err != nil {
+			return nil, err
+		}
+		tag := fmt.Sprintf("%s-%d", batch.WorkerID, time.Now().UnixNano())
+		inPath := filepath.Join(tmpDir, tag+".in.json")
+		outPath := filepath.Join(tmpDir, tag+".out.json")
+		raw, err := json.MarshalIndent(batch, "", "  ")
+		if err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(inPath, raw, 0o644); err != nil {
+			return nil, err
+		}
+		cmd := exec.CommandContext(ctx, "sh", "-c", workerCmd)
+		cmd.Env = append(os.Environ(),
+			"LEGION_TRIAGE_BATCH_FILE="+inPath,
+			"LEGION_TRIAGE_RECEIPTS_FILE="+outPath,
+			"LEGION_TRIAGE_RUN_DIR="+runDir,
+		)
+		out, err := cmd.Output()
+		if err != nil {
+			return nil, err
+		}
+		recBytes, rerr := os.ReadFile(outPath)
+		if rerr != nil {
+			recBytes = out
+		}
+		var recs []Receipt
+		if err := json.Unmarshal(recBytes, &recs); err != nil {
+			return nil, err
+		}
+		return recs, nil
+	}
+}

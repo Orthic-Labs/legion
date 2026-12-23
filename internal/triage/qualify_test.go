@@ -328,13 +328,14 @@ func TestSixtyIssueFaultInjectedQualificationSuite(t *testing.T) {
 	}
 	defer store.Close()
 
-	if err := store.AcquireCoordinator(ctx, "coord-owner-a", 5*time.Minute, nowFn()); err != nil {
+	coordEpoch, err := store.AcquireCoordinator(ctx, "coord-owner-a", 5*time.Minute, nowFn())
+	if err != nil {
 		t.Fatalf("first coordinator acquire failed: %v", err)
 	}
-	if err := store.AcquireCoordinator(ctx, "coord-owner-b", 5*time.Minute, nowFn()); !errors.Is(err, ErrCoordinatorActive) {
+	if _, err := store.AcquireCoordinator(ctx, "coord-owner-b", 5*time.Minute, nowFn()); !errors.Is(err, ErrCoordinatorActive) {
 		t.Fatalf("second simultaneous coordinator was not refused with ErrCoordinatorActive: %v", err)
 	}
-	if err := store.ReleaseCoordinator(ctx, "coord-owner-a"); err != nil {
+	if err := store.ReleaseCoordinator(ctx, "coord-owner-a", coordEpoch); err != nil {
 		t.Fatalf("release coordinator failed: %v", err)
 	}
 
@@ -428,8 +429,8 @@ func TestSixtyIssueFaultInjectedQualificationSuite(t *testing.T) {
 	if provider.closeMutationsByID[41] != 1 || byNum[41].VerifiedResult != VerifyChangedByRun {
 		t.Fatalf("#41 crash-after-effect recovery wrong: mutations=%d row=%+v", provider.closeMutationsByID[41], byNum[41])
 	}
-	if provider.closeMutationsByID[42] != 1 || byNum[42].VerifiedResult != VerifyAlreadySatisfied {
-		t.Fatalf("#42 dropped-ack handling wrong: mutations=%d row=%+v", provider.closeMutationsByID[42], byNum[42])
+	if provider.closeMutationsByID[42] != 1 || byNum[42].VerifiedResult != VerifyClosedAttributionUnknown {
+		t.Fatalf("#42 dropped-ack without marker should be closed_attribution_unknown: mutations=%d row=%+v", provider.closeMutationsByID[42], byNum[42])
 	}
 	if provider.closeMutationsByID[43] != 1 || byNum[43].VerifiedResult != VerifyUnknown {
 		t.Fatalf("#43 unresolved-readback handling wrong: mutations=%d row=%+v", provider.closeMutationsByID[43], byNum[43])

@@ -126,6 +126,7 @@ CREATE TABLE IF NOT EXISTS edges (
 CREATE TABLE IF NOT EXISTS coordinator_lease (
 	id INTEGER PRIMARY KEY CHECK (id = 1),
 	owner_id TEXT NOT NULL DEFAULT '',
+	epoch INTEGER NOT NULL DEFAULT 0,
 	expires_at_ms INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS apply_intents (
@@ -134,6 +135,9 @@ CREATE TABLE IF NOT EXISTS apply_intents (
 	action TEXT NOT NULL,
 	target_ref TEXT NOT NULL DEFAULT '',
 	before_state TEXT NOT NULL DEFAULT '',
+	owner_id TEXT NOT NULL DEFAULT '',
+	owner_epoch INTEGER NOT NULL DEFAULT 0,
+	run_marker TEXT NOT NULL DEFAULT '',
 	status TEXT NOT NULL DEFAULT 'in_flight',
 	created_at_ms INTEGER NOT NULL,
 	updated_at_ms INTEGER NOT NULL,
@@ -151,7 +155,18 @@ CREATE TABLE IF NOT EXISTS quality_reviews (
 	PRIMARY KEY (repo, issue_number, reviewer)
 );`
 	_, err := s.db.Exec(ddl)
-	return err
+	if err != nil {
+		return err
+	}
+	for _, alter := range []string{
+		`ALTER TABLE coordinator_lease ADD COLUMN epoch INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE apply_intents ADD COLUMN owner_id TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE apply_intents ADD COLUMN owner_epoch INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE apply_intents ADD COLUMN run_marker TEXT NOT NULL DEFAULT ''`,
+	} {
+		_, _ = s.db.Exec(alter)
+	}
+	return nil
 }
 
 func (s *Store) HasFrozenIntake(ctx context.Context) (bool, RunMeta, error) {
@@ -883,11 +898,12 @@ func (s *Store) Reconcile(ctx context.Context, nowMs int64) (ReconcileReport, er
 		cov.BlockedRate = float64(blockedN) / float64(meta.ExpectedTotal)
 	}
 	effects := EffectsSummary{
-		MutationsIssued:      tel.MutationsIssued,
-		DuplicateMutations:   tel.DuplicateMutations,
-		VerifiedChangedByRun: mutCounts[VerifyChangedByRun],
-		AlreadySatisfied:     mutCounts[VerifyAlreadySatisfied],
-		Unknown:              mutCounts[VerifyUnknown],
+		MutationsIssued:          tel.MutationsIssued,
+		DuplicateMutations:       tel.DuplicateMutations,
+		VerifiedChangedByRun:     mutCounts[VerifyChangedByRun],
+		AlreadySatisfied:         mutCounts[VerifyAlreadySatisfied],
+		ClosedAttributionUnknown: mutCounts[VerifyClosedAttributionUnknown],
+		Unknown:                  mutCounts[VerifyUnknown],
 	}
 
 	return ReconcileReport{
@@ -908,11 +924,66 @@ func (s *Store) Reconcile(ctx context.Context, nowMs int64) (ReconcileReport, er
 	}, nil
 }
 
-var ErrCoordinatorActive = errors.New("triage: another coordinator holds the active lease")
+var (
+	ErrCoordinatorActive   = errors.New("triage: another coordinator holds the active lease")
+	ErrCoordinatorLost     = errors.New("triage: coordinator lease expired or superseded by another owner")
+	ErrIntentAlreadyExists = errors.New("triage: apply intent already exists for issue")
+)
 
-func (s *Store) AcquireCoordinator(ctx context.Context, ownerID string, ttl time.Duration, nowMs int64) error {
+func (s *Store) AcquireCoordinator(ctx context.Context, ownerID string, ttl time.Duration, nowMs int64) (int64, error) {
 	if strings.TrimSpace(ownerID) == "" {
-		return errors.New("triage: coordinator owner id is required")
+		return 0, errors.New("triage: coordinator owner id is required")
+	}
+	if ttl <= 0 {
+		ttl = 5 * time.Minute
+	}
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	expiresAt := nowMs + ttl.Milliseconds()
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return 0, err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+		}
+	}()
+	var curOwner string
+	var curEpoch, curExp int64
+	err = conn.QueryRowContext(ctx, `SELECT owner_id, epoch, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curEpoch, &curExp)
+	var nextEpoch int64
+	if errors.Is(err, sql.ErrNoRows) {
+		nextEpoch = 1
+		if _, err := conn.ExecContext(ctx, `INSERT INTO coordinator_lease (id, owner_id, epoch, expires_at_ms) VALUES (1, ?, ?, ?)`, ownerID, nextEpoch, expiresAt); err != nil {
+			return 0, err
+		}
+	} else if err != nil {
+		return 0, err
+	} else if curOwner != "" && curOwner != ownerID && curExp > nowMs {
+		return 0, fmt.Errorf("%w (owner=%s)", ErrCoordinatorActive, curOwner)
+	} else {
+		nextEpoch = curEpoch + 1
+		if _, err := conn.ExecContext(ctx, `UPDATE coordinator_lease SET owner_id = ?, epoch = ?, expires_at_ms = ? WHERE id = 1`, ownerID, nextEpoch, expiresAt); err != nil {
+			return 0, err
+		}
+	}
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return 0, err
+	}
+	committed = true
+	return nextEpoch, nil
+}
+
+func (s *Store) RenewCoordinator(ctx context.Context, ownerID string, epoch int64, ttl time.Duration, nowMs int64) error {
+	if strings.TrimSpace(ownerID) == "" || epoch <= 0 {
+		return ErrCoordinatorLost
 	}
 	if ttl <= 0 {
 		ttl = 5 * time.Minute
@@ -936,20 +1007,13 @@ func (s *Store) AcquireCoordinator(ctx context.Context, ownerID string, ttl time
 		}
 	}()
 	var curOwner string
-	var curExp int64
-	err = conn.QueryRowContext(ctx, `SELECT owner_id, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curExp)
-	if errors.Is(err, sql.ErrNoRows) {
-		if _, err := conn.ExecContext(ctx, `INSERT INTO coordinator_lease (id, owner_id, expires_at_ms) VALUES (1, ?, ?)`, ownerID, expiresAt); err != nil {
-			return err
-		}
-	} else if err != nil {
+	var curEpoch, curExp int64
+	err = conn.QueryRowContext(ctx, `SELECT owner_id, epoch, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curEpoch, &curExp)
+	if err != nil || curOwner != ownerID || curEpoch != epoch || curExp <= nowMs {
+		return fmt.Errorf("%w (owner=%s epoch=%d activeOwner=%s activeEpoch=%d)", ErrCoordinatorLost, ownerID, epoch, curOwner, curEpoch)
+	}
+	if _, err := conn.ExecContext(ctx, `UPDATE coordinator_lease SET expires_at_ms = ? WHERE id = 1 AND owner_id = ? AND epoch = ?`, expiresAt, ownerID, epoch); err != nil {
 		return err
-	} else if curOwner != "" && curOwner != ownerID && curExp > nowMs {
-		return fmt.Errorf("%w (owner=%s)", ErrCoordinatorActive, curOwner)
-	} else {
-		if _, err := conn.ExecContext(ctx, `UPDATE coordinator_lease SET owner_id = ?, expires_at_ms = ? WHERE id = 1`, ownerID, expiresAt); err != nil {
-			return err
-		}
 	}
 	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
 		return err
@@ -958,8 +1022,13 @@ func (s *Store) AcquireCoordinator(ctx context.Context, ownerID string, ttl time
 	return nil
 }
 
-func (s *Store) ReleaseCoordinator(ctx context.Context, ownerID string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE coordinator_lease SET owner_id = '', expires_at_ms = 0 WHERE id = 1 AND owner_id = ?`, ownerID)
+func (s *Store) ReleaseCoordinator(ctx context.Context, ownerID string, epoch int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE coordinator_lease SET owner_id = '', expires_at_ms = 0 WHERE id = 1 AND owner_id = ? AND epoch = ?`, ownerID, epoch)
+	return err
+}
+
+func (s *Store) ForceExpireDeadCoordinator(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE coordinator_lease SET owner_id = '', expires_at_ms = 0 WHERE id = 1`)
 	return err
 }
 
@@ -969,15 +1038,19 @@ type applyIntent struct {
 	Action      string
 	TargetRef   string
 	BeforeState string
+	OwnerID     string
+	OwnerEpoch  int64
+	RunMarker   string
 	Status      string
 }
 
 func (s *Store) getApplyIntent(ctx context.Context, repo string, num int) (applyIntent, bool, error) {
 	var in applyIntent
 	err := s.db.QueryRowContext(ctx,
-		`SELECT repo, issue_number, action, target_ref, before_state, status FROM apply_intents WHERE repo = ? AND issue_number = ?`,
+		`SELECT repo, issue_number, action, target_ref, before_state, owner_id, owner_epoch, run_marker, status
+		 FROM apply_intents WHERE repo = ? AND issue_number = ?`,
 		repo, num,
-	).Scan(&in.Repo, &in.IssueNumber, &in.Action, &in.TargetRef, &in.BeforeState, &in.Status)
+	).Scan(&in.Repo, &in.IssueNumber, &in.Action, &in.TargetRef, &in.BeforeState, &in.OwnerID, &in.OwnerEpoch, &in.RunMarker, &in.Status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return applyIntent{}, false, nil
 	}
@@ -987,20 +1060,130 @@ func (s *Store) getApplyIntent(ctx context.Context, repo string, num int) (apply
 	return in, true, nil
 }
 
-func (s *Store) recordApplyIntent(ctx context.Context, in applyIntent, nowMs int64) error {
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO apply_intents (repo, issue_number, action, target_ref, before_state, status, created_at_ms, updated_at_ms)
-		 VALUES (?, ?, ?, ?, ?, 'in_flight', ?, ?)
-		 ON CONFLICT(repo, issue_number) DO UPDATE SET status = 'in_flight', before_state = excluded.before_state, updated_at_ms = excluded.updated_at_ms`,
-		in.Repo, in.IssueNumber, in.Action, in.TargetRef, in.BeforeState, nowMs, nowMs,
-	)
-	return err
+// AdmitApplyIntent atomically verifies coordinator lease ownership + non-expiry,
+// rejects duplicate dispatch when an intent already exists, records the in_flight intent,
+// renews the coordinator lease, and increments mutations_issued in one BEGIN IMMEDIATE transaction.
+func (s *Store) AdmitApplyIntent(ctx context.Context, ownerID string, epoch int64, ttl time.Duration, in applyIntent, nowMs int64) error {
+	if ttl <= 0 {
+		ttl = 5 * time.Minute
+	}
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+		}
+	}()
+	var curOwner string
+	var curEpoch, curExp int64
+	err = conn.QueryRowContext(ctx, `SELECT owner_id, epoch, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curEpoch, &curExp)
+	if err != nil || curOwner != ownerID || curEpoch != epoch || curExp <= nowMs {
+		return fmt.Errorf("%w (owner=%s epoch=%d activeOwner=%s activeEpoch=%d)", ErrCoordinatorLost, ownerID, epoch, curOwner, curEpoch)
+	}
+	var existingStatus string
+	err = conn.QueryRowContext(ctx, `SELECT status FROM apply_intents WHERE repo = ? AND issue_number = ?`, in.Repo, in.IssueNumber).Scan(&existingStatus)
+	if err == nil {
+		return fmt.Errorf("%w (%s#%d status=%s)", ErrIntentAlreadyExists, in.Repo, in.IssueNumber, existingStatus)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx,
+		`UPDATE coordinator_lease SET expires_at_ms = ? WHERE id = 1 AND owner_id = ? AND epoch = ?`,
+		nowMs+ttl.Milliseconds(), ownerID, epoch,
+	); err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx,
+		`INSERT INTO apply_intents (repo, issue_number, action, target_ref, before_state, owner_id, owner_epoch, run_marker, status, created_at_ms, updated_at_ms)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'in_flight', ?, ?)`,
+		in.Repo, in.IssueNumber, in.Action, in.TargetRef, in.BeforeState, ownerID, epoch, in.RunMarker, nowMs, nowMs,
+	); err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, `UPDATE run_meta SET mutations_issued = mutations_issued + 1 WHERE id = 1`); err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return err
+	}
+	committed = true
+	return nil
 }
 
-func (s *Store) setApplyIntentStatus(ctx context.Context, repo string, num int, status string, nowMs int64) error {
+// ReconcileApplyOutcome commits apply_intents status and item verified_result/blocker
+// in a single atomic BEGIN IMMEDIATE transaction, fenced by current coordinator ownership.
+func (s *Store) ReconcileApplyOutcome(ctx context.Context, ownerID string, epoch int64, ttl time.Duration, repo string, num int, intentStatus, verifiedResult, blocker string, nowMs int64) error {
+	if ttl <= 0 {
+		ttl = 5 * time.Minute
+	}
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+		}
+	}()
+	var curOwner string
+	var curEpoch, curExp int64
+	err = conn.QueryRowContext(ctx, `SELECT owner_id, epoch, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curEpoch, &curExp)
+	if err != nil || curOwner != ownerID || curEpoch != epoch || curExp <= nowMs {
+		return fmt.Errorf("%w (owner=%s epoch=%d activeOwner=%s activeEpoch=%d)", ErrCoordinatorLost, ownerID, epoch, curOwner, curEpoch)
+	}
+	if _, err := conn.ExecContext(ctx,
+		`UPDATE coordinator_lease SET expires_at_ms = ? WHERE id = 1 AND owner_id = ? AND epoch = ?`,
+		nowMs+ttl.Milliseconds(), ownerID, epoch,
+	); err != nil {
+		return err
+	}
+	if intentStatus != "" {
+		if _, err := conn.ExecContext(ctx,
+			`UPDATE apply_intents SET status = ?, updated_at_ms = ? WHERE repo = ? AND issue_number = ?`,
+			intentStatus, nowMs, repo, num,
+		); err != nil {
+			return err
+		}
+	}
+	if _, err := conn.ExecContext(ctx,
+		`UPDATE items SET verified_result = ?, blocker = CASE WHEN ? != '' THEN ? ELSE blocker END, updated_at = ?
+		 WHERE repo = ? AND issue_number = ?`,
+		verifiedResult, blocker, blocker, nowMs, repo, num,
+	); err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return err
+	}
+	committed = true
+	return nil
+}
+
+func (s *Store) recordApplyIntent(ctx context.Context, in applyIntent, nowMs int64) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE apply_intents SET status = ?, updated_at_ms = ? WHERE repo = ? AND issue_number = ?`,
-		status, nowMs, repo, num,
+		`INSERT INTO apply_intents (repo, issue_number, action, target_ref, before_state, owner_id, owner_epoch, run_marker, status, created_at_ms, updated_at_ms)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'in_flight', ?, ?)
+		 ON CONFLICT(repo, issue_number) DO UPDATE SET status = 'in_flight', before_state = excluded.before_state, owner_id = excluded.owner_id, owner_epoch = excluded.owner_epoch, run_marker = excluded.run_marker, updated_at_ms = excluded.updated_at_ms`,
+		in.Repo, in.IssueNumber, in.Action, in.TargetRef, in.BeforeState, in.OwnerID, in.OwnerEpoch, in.RunMarker, nowMs, nowMs,
 	)
 	return err
 }
