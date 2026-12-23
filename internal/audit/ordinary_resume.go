@@ -34,6 +34,9 @@ func ResumeReviews(run, previous string) (int, error) {
 	if !slices.Equal(old.Standards, next.Standards) || !slices.Equal(old.Context, next.Context) {
 		return 0, nil
 	}
+	if old.GuidanceVersion != next.GuidanceVersion {
+		return 0, errors.New("the previous run was frozen before lens guidance was packaged, so its reviews were made without the guides and cannot be reused")
+	}
 	records, err := ReadReviewRecords(previous)
 	if err != nil {
 		return 0, err
@@ -64,6 +67,12 @@ func ResumeReviews(run, previous string) (int, error) {
 		units[u.ID] = u
 	}
 	index := map[string]ReviewUnit{}
+	oldGuides := map[string]string{}
+	for _, l := range old.Lenses {
+		for _, id := range l.Units {
+			oldGuides[l.ID+"\x00"+unitDigest("", oldUnits[id].Files, digests)] = old.invocationRef(l.ID, id).GuideDigest
+		}
+	}
 	for _, l := range next.Lenses {
 		before, ok := priorLenses[l.ID]
 		if !ok || before.Contract != l.Contract || !slices.Equal(before.Questions, l.Questions) {
@@ -71,7 +80,11 @@ func ResumeReviews(run, previous string) (int, error) {
 		}
 		for _, id := range l.Units {
 			u := units[id]
-			index[l.ID+"\x00"+unitDigest("", u.Files, digests)] = u
+			key := l.ID + "\x00" + unitDigest("", u.Files, digests)
+			if oldGuides[key] != next.invocationRef(l.ID, id).GuideDigest {
+				continue
+			}
+			index[key] = u
 		}
 	}
 	count := 0
@@ -106,11 +119,18 @@ func ResumeReviews(run, previous string) (int, error) {
 		if err != nil {
 			return count, err
 		}
+		cited, err := next.recordCounterparts(run, root, byPath, rec.Lens, u.ID)
+		if err != nil {
+			return count, err
+		}
+		for name, raw := range cited {
+			src[name] = raw
+		}
 		if err := validateRecordedFindings(rec, src); err != nil {
 			return count, err
 		}
 		rec.ResumedFrom = filepath.Base(previous) + "/" + rec.Unit
-		rec.Unit, rec.PacketDigest = u.ID, u.Digest
+		rec.Unit, rec.PacketDigest, rec.InvocationDigest = u.ID, u.Digest, next.invocationRef(rec.Lens, u.ID).Digest
 		b, err := json.MarshalIndent(rec, "", "  ")
 		if err != nil {
 			return count, err
@@ -123,11 +143,13 @@ func ResumeReviews(run, previous string) (int, error) {
 	return count, nil
 }
 
+// validateRecordedFindings re-checks stored findings against src, which holds
+// the unit's files and the counterparts its invocation froze.
 func validateRecordedFindings(rec ReviewRecord, src map[string][]byte) error {
 	seen := map[string]bool{}
 	for _, f := range rec.Findings {
 		a := ReasoningAnchor{Path: f.Path, Line: f.Line, Text: f.Quote}
-		if f.ID == "" || seen[f.ID] || !severityWords[f.Severity] || strings.TrimSpace(f.Title) == "" || strings.TrimSpace(f.Claim) == "" || !slices.Contains(rec.Files, f.Path) ||
+		if f.ID == "" || seen[f.ID] || !severityWords[f.Severity] || strings.TrimSpace(f.Title) == "" || strings.TrimSpace(f.Claim) == "" ||
 			(rec.Lens == "reasoning.correctness" && strings.TrimSpace(f.Reproduction) == "") {
 			return fmt.Errorf("invalid recorded finding in %s/%s", rec.Lens, rec.Unit)
 		}

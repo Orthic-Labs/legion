@@ -13,7 +13,13 @@ evals/audit-bench/
   fixtures/
     <name>.bundle                git bundle of the fixture repository
     <name>.cases.json            planted and clean cases for that bundle
+  apps/
+    tauri-mail/                  one small synthetic app with planted defects that cross files, a clean
+                                 counterpart for each and a pinned dependency (see its README)
 ```
+
+`apps/tauri-mail` is a synthetic fixture. It is not a measured recall gain: no old-versus-new
+comparison has been run on it.
 
 Seed corpus: `rust-ledger`, `ts-orders`, `py-inventory`, `audit-behavior`, `heldout-controls` (see
 `build-fixtures.sh` for sources).

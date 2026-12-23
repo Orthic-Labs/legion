@@ -1,6 +1,6 @@
 # Audit lens routing
 
-Read [the host protocol](lens-subagents.md) before assigning reviews. The frozen `review.json` lists eligible files, questions, standards & units per lens. Follow its assignments exactly. Use full source & appropriate context for one lens at a time. Keep withheld inputs in the denominator. A model cannot certify a deterministic scan.
+Read [the host protocol](lens-subagents.md) before assigning reviews. The frozen `review.json` lists eligible files, questions, standards & units per lens, and `invocations/` freezes the guides each lens receives for each unit. Follow its assignments exactly. Use full source & appropriate context for one lens at a time. Keep withheld inputs in the denominator. A model cannot certify a deterministic scan.
 
 ## Core review
 
@@ -22,8 +22,9 @@ Route requirements, acceptance criteria, public contracts & applicable architect
 
 ## Glob-routed rubric packs
 
-Beyond the lens cues in [lens-cues.md](lens-cues.md), give each lens the short rubric pack whose glob
-matches the files in its scope. A pack adds questions within the frozen scope. Skip packs that match no assigned files.
+`legion audit units` selects, for each lens and unit, the guides below that match the unit's files and
+freezes a bounded excerpt of each in the invocation (at most five; any others are listed as omitted).
+A guide adds questions within the frozen scope. Guides that match no assigned file are not sent.
 
 | Glob | Pack | Primary lenses |
 |---|---|---|
@@ -34,6 +35,14 @@ matches the files in its scope. A pack adds questions within the frozen scope. S
 | `**/*.{ts,tsx,mts,cts}` | [rubrics/typescript.md](rubrics/typescript.md) | `correctness`, `security`, `resilience`, `performance` |
 | `**/*.{tsx,jsx}` with `react` in the package manifest | [rubrics/react.md](rubrics/react.md) | `correctness`, `security`, `performance`, `a11y` |
 | any source file in a package that depends on `@builder.io/qwik` or `@qwik.dev/core` | [rubrics/qwik.md](rubrics/qwik.md) | `correctness`, `security`, `performance` |
+
+## Engineering seam cards
+
+[Pattern cards](pattern-cards.md) holds one card for each seam an engineering audit has missed: release feature
+disabled, frontend and backend binding, draft lifecycle and false Undo, list limits and counts, search scope,
+background work, remote content and cache privacy, OS integrations and downloads, OAuth scope, untrusted input,
+and network or IPC fanout. A lens receives the cards it owns with their trigger, trace and clean control. A card
+match is a candidate; a clean control is a reason to report no finding. A card never certifies a clean claim.
 
 ## Challenge
 

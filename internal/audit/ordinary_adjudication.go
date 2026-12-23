@@ -128,8 +128,14 @@ func applyObservationReview(run string, r *OrdinaryRun) error {
 			if m.Lens != "reasoning.security" {
 				continue
 			}
+			digest := digests[g.Path]
+			if strings.HasPrefix(g.Path, depVirtualPrefix) && r.Plan != nil {
+				if digest, err = r.Plan.groupDependency(run, g.FindingGroup, g.Path); err != nil {
+					return err
+				}
+			}
 			key := "review/" + g.Cause
-			o := Observation{ID: g.Digest, SourceID: g.ID, Provider: m.Lens, Path: g.Path, Line: int(m.Line), Rule: key, Severity: m.Severity, Claim: m.Claim, SourceDigest: digests[g.Path]}
+			o := Observation{ID: g.Digest, SourceID: g.ID, Provider: m.Lens, Path: g.Path, Line: int(m.Line), Rule: key, Severity: m.Severity, Claim: m.Claim, SourceDigest: digest}
 			byRule[key] = append(byRule[key], o)
 			resolved[o.ID] = ObservationDecision{Subject: g.ID, InputDigest: g.Digest, Reviewer: m.Lens, Verdict: g.Challenge, Reason: g.Reason}
 			variants[key] = true
@@ -178,7 +184,7 @@ func applyObservationReview(run string, r *OrdinaryRun) error {
 	if err != nil {
 		return err
 	}
-	src, err := decisionSources(root, r.Files, accepted)
+	src, err := decisionSources(root, r, accepted)
 	if err != nil {
 		return err
 	}

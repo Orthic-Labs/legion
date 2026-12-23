@@ -29,6 +29,9 @@ With no scope flags, plan all applicable lenses over all judged files. Do not st
 | Continue an interrupted audit | Keep the same run if nothing changed. For changed files use a new run & `--resume <old-run>`. |
 | Bounded reviewer context | `--unit-files N --unit-bytes N` defaults to 12 files & 65,536 bytes. Limits are 256 files & 2,097,152 bytes. One larger file stays whole. |
 | Withhold a private file | Repeat `--isolate-file <relative-path>`. The file stays in scope. An unavailable reader leaves a gap. |
+| Deliver the guides | `--skill-dir <audit skill folder>` names the skill whose guides are excerpted into `invocations/`. The folder must hold a `SKILL.md` of version 1.1.0 or later and every guide the plan selects, or the command exits 2. Without the option the audit tries `LEGION_PLUGIN_ROOT` and `CLAUDE_PLUGIN_ROOT`; finding none, it records that no guides were delivered and the report says so. |
+| Summarize causes | `legion audit causes <run> --result <file>` takes `{schemaVersion:1, kind:"legion-audit-causes", causes:[{id,title,effect,owner,consumers,groups:[{id,digest}],impact,evidence,fixOwner,witness}], strengths:[{claim,path,line,text}]}`. `evidence` is `traced`, `reviewer-inferred` or `runtime-witness`. Each cited group must be confirmed at that digest, and one group belongs to one cause. A strength quotes whole source lines. The check proves that the lines exist, not that the claim holds, so the report calls it a strength a reviewer reported. It is stored once, repeated by `report`, and rechecked by `verify`. It never changes a group, its digest or its challenge. |
+| Read dependency source | `--dependency-root <folder>` names a folder of unpacked Cargo registry sources (`<name>-<version>`). The audit reads a package only when `Cargo.toml` declares it (a `package =` alias is followed), one `Cargo.lock` entry pins it, the folder declares that name and version, and either its `.cargo-checksum.json` `package` checksum equals `Cargo.lock` and its files match that record (provenance `local-checksum-record`: local consistency, not origin, since the record lies beside the files) or the named folder is the one cargo unpacked crates.io into, `index.crates.io-<hash>` (provenance `unverified-cache-name`: the name and version only). Neither is shown to be the package `Cargo.lock` locks, because the downloaded archive is not read; the source is inspected and citable, but never call it the exact locked or shipped source. It never follows a link out of the folder, and it runs and fetches nothing. A function defined more than once stays unresolved. A package without inspectable source is a limitation in the invocation and the report, never a finding; when a handler calls it, the correctness, security, data-safety and resilience lenses of every unit that holds that handler, as a judged file or as a counterpart, stay a GAP. Dependency files are counted apart from the app's files. |
 
 Measure with representative inputs. Count instructions, applicable standards & response space before raising limits. Split large workloads across fresh contexts. If a unit cannot fit, start a new run with smaller limits. Do not truncate the source & mark it read.
 
@@ -55,7 +58,7 @@ Return the verdict, `reviewed N of M files`, any SAMPLED label & the whole-repos
 
 Resolve contradictory lens claims at one location with a check or reproduction. Report an unresolved conflict once as `disputed` per [challenge instructions](lens-subagents.md). Original claims stay in review records.
 
-A file counts as reviewed when one applicable lens has read it. Check the accepted assignment count as well. Review obligations include missing challenges, uncertain dispositions, rejected quotes & omitted changes. The report counts them separately from required check gaps. It shows one example per outcome for large observation sets. Every decision remains available in `decisions/`.
+A file counts in `reviewed N of M files` when at least one applicable lens has read it. `report.md` lists each lens apart: accepted of assigned units, files read of files assigned and the in-scope files assigned to no unit of that lens. No line claims that every lens read every file. Review obligations include missing challenges, uncertain dispositions, rejected quotes & omitted changes. The report counts them separately from required check gaps. It shows one example per outcome for large observation sets. Every decision remains available in `decisions/`.
 
 | Result | Meaning |
 |---|---|
@@ -67,7 +70,7 @@ A file counts as reviewed when one applicable lens has read it. Check the accept
 | PASS, exit 0 | The reviewed scope cleared the required checks & no blocker stands. A sample cannot establish a repository PASS. |
 | Inconsistent, exit 5 | Check drift, changed files, rejected bindings & the exact evidence paths. Recover from a new freeze. |
 
-Consistency is separate from the verdict. Verification can return 1 for a consistent BLOCK or 2 for a consistent UNKNOWN. Read `status`, `drift` & `problems`. A read-by-file total counts unique files. It does not establish that every lens read each required file.
+Consistency is separate from the verdict. Verification can return 1 for a consistent BLOCK or 2 for a consistent UNKNOWN. Read `status`, `drift` & `problems`. A read-by-file total counts unique files. It does not establish that every lens read each required file. A plan frozen by legion 1.0.19 or earlier stays readable, but has no guides and cannot be resumed into a newer run.
 
 ## Repairs & comparisons
 

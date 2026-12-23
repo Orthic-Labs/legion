@@ -129,6 +129,9 @@ func checkReviewAssignment(run string, plan ReviewPlan, files FrozenFiles) error
 	for _, l := range plan.Lenses {
 		scope, ok := scopes.Lenses[l.ID]
 		questions, err := reviewQuestions(l.ID)
+		if plan.GuidanceVersion == 0 {
+			questions, err = baseReviewQuestions(l.ID)
+		}
 		if !ok || err != nil || !slices.Equal(questions, l.Questions) || l.Contract != scope.Contract {
 			return fmt.Errorf("review contract differs for %s", l.ID)
 		}
@@ -160,9 +163,12 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 	if err != nil {
 		return []string{err.Error()}
 	}
-	byPath := map[string]FrozenFile{}
-	for _, f := range files.Judged() {
-		byPath[f.Path] = f
+	byPath, readable := map[string]FrozenFile{}, map[string]FrozenFile{}
+	for _, f := range files.Files {
+		readable[f.Path] = f
+		if f.Judged {
+			byPath[f.Path] = f
+		}
 	}
 	var problems []string
 	if plan != nil {
@@ -173,6 +179,21 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 		for _, u := range plan.Units {
 			if err := plan.checkPacket(run, u, digests); err != nil {
 				problems = append(problems, err.Error())
+			}
+		}
+		units := map[string]ReviewUnit{}
+		for _, u := range plan.Units {
+			units[u.ID] = u
+		}
+		for _, l := range plan.Lenses {
+			for _, id := range l.Units {
+				inv, err := plan.checkInvocation(run, l, units[id])
+				if err == nil {
+					_, err = plan.counterpartSources(root, byPath, inv)
+				}
+				if err != nil {
+					problems = append(problems, err.Error())
+				}
 			}
 		}
 	}
@@ -188,6 +209,16 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 		if err != nil {
 			problems = append(problems, err.Error())
 			continue
+		}
+		if plan != nil {
+			cited, err := plan.recordCounterparts(run, root, byPath, rec.Lens, rec.Unit)
+			if err != nil {
+				problems = append(problems, err.Error())
+				continue
+			}
+			for name, raw := range cited {
+				src[name] = raw
+			}
 		}
 		if err := validateRecordedFindings(rec, src); err != nil {
 			problems = append(problems, err.Error())
@@ -212,7 +243,11 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 				problems = append(problems, "missing disproof "+g.ID)
 				continue
 			}
-			src, err := ReadJudgedSources(root, []FrozenFile{byPath[c.Disproof.Path]})
+			if plan == nil {
+				problems = append(problems, "disproof without a review plan "+g.ID)
+				continue
+			}
+			src, err := plan.disproofSources(run, root, readable, g, c.Disproof.Path)
 			if err != nil || validateReasoningAnchor(*c.Disproof, src) != nil {
 				problems = append(problems, "invalid disproof "+g.ID)
 			}
@@ -221,6 +256,7 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 	for id := range challenges {
 		problems = append(problems, "unmatched challenge "+id)
 	}
+	problems = append(problems, verifyCauseSummaries(run, root, files)...)
 	sort.Strings(problems)
 	return problems
 }

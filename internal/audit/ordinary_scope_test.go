@@ -4,6 +4,7 @@ import (
 	"context"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -33,8 +34,20 @@ func TestOrdinarySelectionNeverSealsAPlan(t *testing.T) {
 func TestOrdinaryReviewQuestionsUseEveryTopic(t *testing.T) {
 	for lens, n := range map[string]int{"reasoning.security": 23, "reasoning.architecture": 9} {
 		qs, err := reviewQuestions(lens)
-		if err != nil || len(qs) != 1+n {
+		plan := lensPlans[strings.TrimPrefix(lens, "reasoning.")]
+		if err != nil || len(qs) != 1+n+1+len(plan.Cues) {
 			t.Fatalf("%s has %d questions: %v", lens, len(qs), err)
+		}
+	}
+	for id, plan := range lensPlans {
+		qs, err := reviewQuestions("reasoning." + id)
+		if err != nil || !slices.Contains(qs, plan.Question) {
+			t.Fatalf("%s lacks its lens plan question: %v", id, err)
+		}
+		for _, cue := range plan.Cues {
+			if strings.Contains(cue, "negative-space") || strings.Contains(cue, "test_skew") || strings.Contains(cue, "unsafe_sites") {
+				t.Fatalf("%s carries the retired cue %q", id, cue)
+			}
 		}
 	}
 	qs, _ := reviewQuestions("reasoning.security")
@@ -52,7 +65,9 @@ func TestSecurityNotesMatchFrozenQuestionsOrAreAbsent(t *testing.T) {
 	notes := map[string]string{}
 	for _, question := range qs[1:] {
 		key, _, _ := strings.Cut(question, " — ")
-		notes[key] = "No applicable platform in this unit."
+		if strings.HasPrefix(key, "security.") {
+			notes[key] = "No applicable platform in this unit."
+		}
 	}
 	if err := validateTopicNotes(lens, notes); err != nil {
 		t.Fatal(err)
