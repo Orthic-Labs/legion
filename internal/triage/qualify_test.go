@@ -84,7 +84,17 @@ func (f *fakeProvider) ListIssuesPage(_ context.Context, repo, _ string, cursor 
 	if hasMore {
 		next = strconv.Itoa(end)
 	}
-	return Page{Items: append([]IssueSummary(nil), f.issues[start:end]...), NextCursor: next, HasNextPage: hasMore}, nil
+	items := make([]IssueSummary, 0, end-start)
+	for _, iss := range f.issues[start:end] {
+		if iss.Body == "" && f.bodies != nil {
+			iss.Body = f.bodies[iss.Number]
+		}
+		if iss.IssueContentDigest == "" && !iss.IsPullRequest {
+			iss.IssueContentDigest = ComputeIssueContentDigest(iss.Title, iss.Body)
+		}
+		items = append(items, iss)
+	}
+	return Page{Items: items, NextCursor: next, HasNextPage: hasMore}, nil
 }
 
 func (f *fakeProvider) GetIssueState(_ context.Context, repo string, number int) (LiveIssueState, error) {

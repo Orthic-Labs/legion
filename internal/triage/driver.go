@@ -269,6 +269,13 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			if strings.TrimSpace(t.IssueContentDigest) == "" {
 				return ReconcileReport{}, fmt.Errorf("triage apply: approved plan target %s#%d is missing issueContentDigest", t.Repo, t.IssueNumber)
 			}
+			it, exists := byKey[nodeKey{t.Repo, t.IssueNumber}]
+			if !exists || it.State != StateAccepted {
+				return ReconcileReport{}, fmt.Errorf("triage apply: approved target %s#%d is not in accepted state (state=%q); fresh review required", t.Repo, t.IssueNumber, it.State)
+			}
+			if strings.TrimSpace(it.ReviewedContentDigest) == "" || t.IssueContentDigest != it.ReviewedContentDigest {
+				return ReconcileReport{}, fmt.Errorf("triage apply: approved target %s#%d digest does not match worker-reviewed revision; fresh review required", t.Repo, t.IssueNumber)
+			}
 			approvedByKey[nodeKey{t.Repo, t.IssueNumber}] = t
 		}
 	}
@@ -306,12 +313,35 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 					}
 					continue
 				}
-				// Verify canonical target still survives on live GitHub before closing duplicate.
+				// Verify canonical target still survives on live GitHub and has not changed text since review before closing duplicate.
 				canon, inManifest := byKey[tk]
+				if inManifest && canon.State != StateAccepted {
+					continue
+				}
 				mustSurviveOpen := !inManifest || canon.Disposition != DispImplemented
-				if mustSurviveOpen {
+				if inManifest || mustSurviveOpen {
 					liveCanon, err := provider.GetIssueState(ctx, tk.repo, tk.num)
-					if err != nil || liveCanon.State != "OPEN" {
+					if err != nil {
+						reason := fmt.Sprintf("canonical issue %s failed live read before duplicate close: %v", tk.String(), err)
+						haltedTargets[tk] = reason
+						if qerr := store.QuarantineItemFenced(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, reason, nowFn()); qerr != nil {
+							return ReconcileReport{}, qerr
+						}
+						continue
+					}
+					if inManifest {
+						canonDigest := ComputeIssueContentDigest(liveCanon.Title, liveCanon.Body)
+						if strings.TrimSpace(canon.ReviewedContentDigest) == "" || canonDigest != canon.ReviewedContentDigest {
+							_ = store.SendBackForReviewFenced(ctx, coordID, epoch, coordTTL, tk.repo, tk.num, liveCanon.Title, liveCanon.Body, canonDigest, "canonical issue changed since worker review; sent back for review", nowFn())
+							canon.State = StateReady
+							byKey[tk] = canon
+							if approvedByKey != nil {
+								return ReconcileReport{}, fmt.Errorf("triage apply: canonical issue %s#%d changed since worker review; fresh review required", tk.repo, tk.num)
+							}
+							continue
+						}
+					}
+					if mustSurviveOpen && liveCanon.State != "OPEN" {
 						reason := fmt.Sprintf("canonical issue %s failed live survival check before duplicate close", tk.String())
 						haltedTargets[tk] = reason
 						if qerr := store.QuarantineItemFenced(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, reason, nowFn()); qerr != nil {
@@ -372,6 +402,21 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 				continue
 			}
 
+			liveBeforeDigest := ComputeIssueContentDigest(liveBefore.Title, liveBefore.Body)
+			reviewedDigest := strings.TrimSpace(row.ReviewedContentDigest)
+			if reviewedDigest == "" || liveBeforeDigest != reviewedDigest {
+				_ = store.SendBackForReviewFenced(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, liveBefore.Title, liveBefore.Body, liveBeforeDigest, "issue title/body changed since worker review; sent back for review", nowFn())
+				k := nodeKey{row.Repo, row.IssueNumber}
+				if cur, ok := byKey[k]; ok {
+					cur.State = StateReady
+					byKey[k] = cur
+				}
+				if approvedByKey != nil {
+					return ReconcileReport{}, fmt.Errorf("triage apply: issue %s#%d title/body changed since review; fresh review required", row.Repo, row.IssueNumber)
+				}
+				continue
+			}
+
 			var approvedTarget ApprovedTarget
 			if approvedByKey != nil {
 				at, ok := approvedByKey[nodeKey{row.Repo, row.IssueNumber}]
@@ -381,7 +426,8 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 				if at.Disposition != row.Disposition || at.RequiredEffect != row.RequiredEffect || at.ProposedTarget != row.ProposedTarget || at.EvidenceURL != row.EvidenceURL {
 					return ReconcileReport{}, fmt.Errorf("triage apply: %s#%d diverged from approved plan", row.Repo, row.IssueNumber)
 				}
-				if ComputeIssueContentDigest(liveBefore.Title, liveBefore.Body) != at.IssueContentDigest {
+				if liveBeforeDigest != at.IssueContentDigest {
+					_ = store.SendBackForReviewFenced(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, liveBefore.Title, liveBefore.Body, liveBeforeDigest, "issue title/body changed since approval; sent back for review", nowFn())
 					return ReconcileReport{}, fmt.Errorf("triage apply: issue %s#%d title/body changed since approval; fresh review required", row.Repo, row.IssueNumber)
 				}
 				approvedTarget = at
@@ -441,8 +487,10 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 					_ = store.AbortUnfiredApplyIntent(ctx, coordID, epoch, row.Repo, row.IssueNumber, nowFn())
 					return ReconcileReport{}, fmt.Errorf("triage apply: pre-PATCH live read failed for %s#%d: %w", row.Repo, row.IssueNumber, perr)
 				}
-				if ComputeIssueContentDigest(livePrePatch.Title, livePrePatch.Body) != approvedTarget.IssueContentDigest {
+				livePrePatchDigest := ComputeIssueContentDigest(livePrePatch.Title, livePrePatch.Body)
+				if livePrePatchDigest != approvedTarget.IssueContentDigest {
 					_ = store.AbortUnfiredApplyIntent(ctx, coordID, epoch, row.Repo, row.IssueNumber, nowFn())
+					_ = store.SendBackForReviewFenced(ctx, coordID, epoch, coordTTL, row.Repo, row.IssueNumber, livePrePatch.Title, livePrePatch.Body, livePrePatchDigest, "issue title/body changed before PATCH; sent back for review", nowFn())
 					return ReconcileReport{}, fmt.Errorf("triage apply: issue %s#%d title/body changed before PATCH; fresh review required", row.Repo, row.IssueNumber)
 				}
 				if livePrePatch.State == "CLOSED" {

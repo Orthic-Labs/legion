@@ -79,6 +79,7 @@ func (g *GitHubProvider) ListIssuesPage(ctx context.Context, repo, filter, curso
       nodes {
         number
         title
+        body
         state
         url
         labels(first: 20) { nodes { name } }
@@ -134,6 +135,7 @@ func (g *GitHubProvider) ListIssuesPage(ctx context.Context, repo, filter, curso
 type ghIssueNode struct {
 	Number int    `json:"number"`
 	Title  string `json:"title"`
+	Body   string `json:"body"`
 	State  string `json:"state"`
 	URL    string `json:"url"`
 	Labels struct {
@@ -175,13 +177,15 @@ func nodeToSummary(repo string, n ghIssueNode) IssueSummary {
 	}
 	sort.Ints(prs)
 	return IssueSummary{
-		Repo:      repo,
-		Number:    n.Number,
-		Title:     n.Title,
-		State:     n.State,
-		Labels:    labels,
-		LinkedPRs: prs,
-		URL:       n.URL,
+		Repo:               repo,
+		Number:             n.Number,
+		Title:              n.Title,
+		Body:               n.Body,
+		IssueContentDigest: ComputeIssueContentDigest(n.Title, n.Body),
+		State:              n.State,
+		Labels:             labels,
+		LinkedPRs:          prs,
+		URL:                n.URL,
 	}
 }
 
@@ -194,7 +198,7 @@ func (g *GitHubProvider) fetchFixedBatch(ctx context.Context, repo string, numbe
 	for i, num := range numbers {
 		fmt.Fprintf(&fields, `
     i%d: issue(number: %d) {
-      number title state url
+      number title body state url
       labels(first: 20) { nodes { name } }
       timelineItems(first: 15, itemTypes: [CROSS_REFERENCED_EVENT, CONNECTED_EVENT]) {
         nodes {

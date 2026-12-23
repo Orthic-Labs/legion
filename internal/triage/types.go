@@ -42,14 +42,16 @@ const (
 )
 
 type IssueSummary struct {
-	Repo          string   `json:"repo"`
-	Number        int      `json:"number"`
-	Title         string   `json:"title"`
-	State         string   `json:"state,omitempty"`
-	Labels        []string `json:"labels,omitempty"`
-	LinkedPRs     []int    `json:"linkedPrs,omitempty"`
-	URL           string   `json:"url,omitempty"`
-	IsPullRequest bool     `json:"isPullRequest,omitempty"`
+	Repo               string   `json:"repo"`
+	Number             int      `json:"number"`
+	Title              string   `json:"title"`
+	Body               string   `json:"body,omitempty"`
+	IssueContentDigest string   `json:"issueContentDigest,omitempty"`
+	State              string   `json:"state,omitempty"`
+	Labels             []string `json:"labels,omitempty"`
+	LinkedPRs          []int    `json:"linkedPrs,omitempty"`
+	URL                string   `json:"url,omitempty"`
+	IsPullRequest      bool     `json:"isPullRequest,omitempty"`
 }
 
 type Page struct {
@@ -100,27 +102,30 @@ type ProposedEdge struct {
 }
 
 type Receipt struct {
-	Repo           string         `json:"repo"`
-	IssueNumber    int            `json:"issueNumber"`
-	AttemptID      int64          `json:"attemptId"`
-	Disposition    string         `json:"disposition"`
-	EvidenceURL    string         `json:"evidenceUrl,omitempty"`
-	ProposedTarget string         `json:"proposedTarget,omitempty"`
-	PRHeadSHA      string         `json:"prHeadSha,omitempty"`
-	PRChecksGreen  bool           `json:"prChecksGreen,omitempty"`
-	Notes          string         `json:"notes,omitempty"`
-	Blocker        string         `json:"blocker,omitempty"`
-	Edges          []ProposedEdge `json:"edges,omitempty"`
+	Repo               string         `json:"repo"`
+	IssueNumber        int            `json:"issueNumber"`
+	AttemptID          int64          `json:"attemptId"`
+	IssueContentDigest string         `json:"issueContentDigest,omitempty"`
+	Disposition        string         `json:"disposition"`
+	EvidenceURL        string         `json:"evidenceUrl,omitempty"`
+	ProposedTarget     string         `json:"proposedTarget,omitempty"`
+	PRHeadSHA          string         `json:"prHeadSha,omitempty"`
+	PRChecksGreen      bool           `json:"prChecksGreen,omitempty"`
+	Notes              string         `json:"notes,omitempty"`
+	Blocker            string         `json:"blocker,omitempty"`
+	Edges              []ProposedEdge `json:"edges,omitempty"`
 }
 
 type AssignedItem struct {
-	Repo        string   `json:"repo"`
-	IssueNumber int      `json:"issueNumber"`
-	AttemptID   int64    `json:"attemptId"`
-	Title       string   `json:"title"`
-	Labels      []string `json:"labels,omitempty"`
-	LinkedPRs   []int    `json:"linkedPrs,omitempty"`
-	URL         string   `json:"url,omitempty"`
+	Repo               string   `json:"repo"`
+	IssueNumber        int      `json:"issueNumber"`
+	AttemptID          int64    `json:"attemptId"`
+	Title              string   `json:"title"`
+	Body               string   `json:"body,omitempty"`
+	IssueContentDigest string   `json:"issueContentDigest,omitempty"`
+	Labels             []string `json:"labels,omitempty"`
+	LinkedPRs          []int    `json:"linkedPrs,omitempty"`
+	URL                string   `json:"url,omitempty"`
 }
 
 type WorkerBatch struct {
@@ -142,27 +147,30 @@ type RunMeta struct {
 }
 
 type ItemRow struct {
-	Repo           string   `json:"repo"`
-	IssueNumber    int      `json:"issueNumber"`
-	Title          string   `json:"title"`
-	Labels         []string `json:"labels,omitempty"`
-	LinkedPRs      []int    `json:"linkedPrs,omitempty"`
-	URL            string   `json:"url,omitempty"`
-	State          string   `json:"state"`
-	AttemptID      int64    `json:"attemptId"`
-	Attempts       int      `json:"attempts"`
-	MaxAttempts    int      `json:"maxAttempts"`
-	LeaseExpiresAt int64    `json:"leaseExpiresAt"`
-	Disposition    string   `json:"disposition,omitempty"`
-	EvidenceURL    string   `json:"evidenceUrl,omitempty"`
-	ProposedTarget string   `json:"proposedTarget,omitempty"`
-	PRHeadSHA      string   `json:"prHeadSha,omitempty"`
-	PRChecksGreen  bool     `json:"prChecksGreen,omitempty"`
-	RequiredEffect string   `json:"requiredEffect"`
-	VerifiedResult string   `json:"verifiedResult"`
-	Notes          string   `json:"notes,omitempty"`
-	Blocker        string   `json:"blocker,omitempty"`
-	UpdatedAt      int64    `json:"updatedAt"`
+	Repo                  string   `json:"repo"`
+	IssueNumber           int      `json:"issueNumber"`
+	Title                 string   `json:"title"`
+	Body                  string   `json:"body,omitempty"`
+	IssueContentDigest    string   `json:"issueContentDigest,omitempty"`
+	ReviewedContentDigest string   `json:"reviewedContentDigest,omitempty"`
+	Labels                []string `json:"labels,omitempty"`
+	LinkedPRs             []int    `json:"linkedPrs,omitempty"`
+	URL                   string   `json:"url,omitempty"`
+	State                 string   `json:"state"`
+	AttemptID             int64    `json:"attemptId"`
+	Attempts              int      `json:"attempts"`
+	MaxAttempts           int      `json:"maxAttempts"`
+	LeaseExpiresAt        int64    `json:"leaseExpiresAt"`
+	Disposition           string   `json:"disposition,omitempty"`
+	EvidenceURL           string   `json:"evidenceUrl,omitempty"`
+	ProposedTarget        string   `json:"proposedTarget,omitempty"`
+	PRHeadSHA             string   `json:"prHeadSha,omitempty"`
+	PRChecksGreen         bool     `json:"prChecksGreen,omitempty"`
+	RequiredEffect        string   `json:"requiredEffect"`
+	VerifiedResult        string   `json:"verifiedResult"`
+	Notes                 string   `json:"notes,omitempty"`
+	Blocker               string   `json:"blocker,omitempty"`
+	UpdatedAt             int64    `json:"updatedAt"`
 }
 
 type Telemetry struct {
@@ -245,6 +253,15 @@ type ApprovedTarget struct {
 	ProposedTarget     string `json:"proposedTarget,omitempty"`
 	EvidenceURL        string `json:"evidenceUrl,omitempty"`
 	IssueContentDigest string `json:"issueContentDigest"`
+}
+
+type RequeuedTarget struct {
+	Repo                  string `json:"repo"`
+	IssueNumber           int    `json:"issueNumber"`
+	PreviousDisposition   string `json:"previousDisposition"`
+	ReviewedContentDigest string `json:"reviewedContentDigest,omitempty"`
+	CurrentContentDigest  string `json:"currentContentDigest"`
+	Reason                string `json:"reason"`
 }
 
 type ApprovedPlan struct {
