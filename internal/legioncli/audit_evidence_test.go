@@ -214,3 +214,22 @@ func TestWithheldDependencyLeavesTheEffectLensesAGap(t *testing.T) {
 		t.Fatalf("a lens that judges no effect was held back: %+v", row)
 	}
 }
+
+func TestResumeRefusesTamperedPreviousInvocation(t *testing.T) {
+	root, depRoot := tauriApp(t, "shared-store", false)
+	lens := "reasoning.correctness"
+	args := []string{"--lens", lens, "--unit-files", "1", "--skill-dir", auditSkillDir(t), "--dependency-root", depRoot}
+	run := newRun(t, root, noShellCheck(t)...)
+	plan := planUnits(t, run, args...)
+	reviewEverything(t, run, plan, nil)
+	main := recordUnit(t, plan, lens, "src-tauri/src/main.rs")
+	invPath := filepath.Join(run, "invocations", lens, main["id"].(string)+".json")
+	if err := os.WriteFile(invPath, []byte(`{"tampered":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	next := newRun(t, root, noShellCheck(t)...)
+	code, _, diag := auditJSON(t, append([]string{"units", next, "--resume", run}, args...)...)
+	if code == 0 || !strings.Contains(diag, "invocation") {
+		t.Fatalf("resume accepted a tampered previous invocation: code=%d diag=%s", code, diag)
+	}
+}

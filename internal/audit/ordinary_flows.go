@@ -577,6 +577,8 @@ func (s flowScan) context(unitFiles []string, lensFiles ...string) (records []Fl
 				owed = append(owed, fmt.Sprintf("%s is beyond the limit of %d counterparts", key, maxCounterparts))
 			case site.Role == "handler" && !slices.Contains(lensFiles, site.Path):
 				withheld = append(withheld, fmt.Sprintf("handler %s is beyond the limit of %d counterparts", key, maxCounterparts))
+			case site.Role == "effect" && !slices.Contains(lensFiles, site.Path):
+				withheld = append(withheld, fmt.Sprintf("effect %s is beyond the limit of %d counterparts", key, maxCounterparts))
 			}
 		}
 		if handled {

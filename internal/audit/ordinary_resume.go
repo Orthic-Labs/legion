@@ -73,7 +73,9 @@ func ResumeReviews(run, previous string) (int, error) {
 			oldGuides[l.ID+"\x00"+unitDigest("", oldUnits[id].Files, digests)] = old.invocationRef(l.ID, id).GuideDigest
 		}
 	}
+	nextLenses := map[string]ReviewLens{}
 	for _, l := range next.Lenses {
+		nextLenses[l.ID] = l
 		before, ok := priorLenses[l.ID]
 		if !ok || before.Contract != l.Contract || !slices.Equal(before.Questions, l.Questions) {
 			continue
@@ -102,7 +104,13 @@ func ResumeReviews(run, previous string) (int, error) {
 		if err := old.checkPacket(previous, oldUnits[rec.Unit], digests); err != nil {
 			return count, err
 		}
+		if _, err := old.checkInvocation(previous, priorLenses[rec.Lens], oldUnits[rec.Unit]); err != nil {
+			return count, err
+		}
 		if err := next.checkPacket(run, u, digests); err != nil {
+			return count, err
+		}
+		if _, err := next.checkInvocation(run, nextLenses[rec.Lens], u); err != nil {
 			return count, err
 		}
 		dir := filepath.Join(run, "reviews", rec.Lens)
