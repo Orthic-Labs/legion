@@ -122,6 +122,33 @@ CREATE TABLE IF NOT EXISTS edges (
 	evidence_url TEXT NOT NULL DEFAULT '',
 	attempt_id INTEGER NOT NULL,
 	PRIMARY KEY (from_repo, from_issue, kind, target_repo, target_number)
+);
+CREATE TABLE IF NOT EXISTS coordinator_lease (
+	id INTEGER PRIMARY KEY CHECK (id = 1),
+	owner_id TEXT NOT NULL DEFAULT '',
+	expires_at_ms INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS apply_intents (
+	repo TEXT NOT NULL,
+	issue_number INTEGER NOT NULL,
+	action TEXT NOT NULL,
+	target_ref TEXT NOT NULL DEFAULT '',
+	before_state TEXT NOT NULL DEFAULT '',
+	status TEXT NOT NULL DEFAULT 'in_flight',
+	created_at_ms INTEGER NOT NULL,
+	updated_at_ms INTEGER NOT NULL,
+	PRIMARY KEY (repo, issue_number)
+);
+CREATE TABLE IF NOT EXISTS quality_reviews (
+	repo TEXT NOT NULL,
+	issue_number INTEGER NOT NULL,
+	reviewer TEXT NOT NULL,
+	category TEXT NOT NULL DEFAULT '',
+	agreed INTEGER NOT NULL,
+	wrong_closure INTEGER NOT NULL DEFAULT 0,
+	notes TEXT NOT NULL DEFAULT '',
+	reviewed_at_ms INTEGER NOT NULL,
+	PRIMARY KEY (repo, issue_number, reviewer)
 );`
 	_, err := s.db.Exec(ddl)
 	return err
@@ -838,8 +865,36 @@ func (s *Store) Reconcile(ctx context.Context, nowMs int64) (ReconcileReport, er
 		tel.DispositionsPerHour[k] = float64(v) / hours
 	}
 
+	quality, err := s.qualitySummary(ctx)
+	if err != nil {
+		return ReconcileReport{}, err
+	}
+	accounted := acceptedN + blockedN
+	unaccounted := readyN + leasedN
+	cov := CoverageSummary{
+		ExpectedTotal: meta.ExpectedTotal,
+		Accounted:     accounted,
+		Decided:       acceptedN,
+		Blocked:       blockedN,
+		Unaccounted:   unaccounted,
+	}
+	if meta.ExpectedTotal > 0 {
+		cov.DecidedRate = float64(acceptedN) / float64(meta.ExpectedTotal)
+		cov.BlockedRate = float64(blockedN) / float64(meta.ExpectedTotal)
+	}
+	effects := EffectsSummary{
+		MutationsIssued:      tel.MutationsIssued,
+		DuplicateMutations:   tel.DuplicateMutations,
+		VerifiedChangedByRun: mutCounts[VerifyChangedByRun],
+		AlreadySatisfied:     mutCounts[VerifyAlreadySatisfied],
+		Unknown:              mutCounts[VerifyUnknown],
+	}
+
 	return ReconcileReport{
 		Meta:              meta,
+		Coverage:          cov,
+		Quality:           quality,
+		Effects:           effects,
 		DispositionCounts: dispCounts,
 		DispositionTotal:  dispTotal,
 		MutationCounts:    mutCounts,
@@ -851,4 +906,171 @@ func (s *Store) Reconcile(ctx context.Context, nowMs int64) (ReconcileReport, er
 		Complete:          readyN == 0 && leasedN == 0 && dispTotal == meta.ExpectedTotal && mutTotal == meta.ExpectedTotal,
 		Telemetry:         tel,
 	}, nil
+}
+
+var ErrCoordinatorActive = errors.New("triage: another coordinator holds the active lease")
+
+func (s *Store) AcquireCoordinator(ctx context.Context, ownerID string, ttl time.Duration, nowMs int64) error {
+	if strings.TrimSpace(ownerID) == "" {
+		return errors.New("triage: coordinator owner id is required")
+	}
+	if ttl <= 0 {
+		ttl = 5 * time.Minute
+	}
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	expiresAt := nowMs + ttl.Milliseconds()
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+		}
+	}()
+	var curOwner string
+	var curExp int64
+	err = conn.QueryRowContext(ctx, `SELECT owner_id, expires_at_ms FROM coordinator_lease WHERE id = 1`).Scan(&curOwner, &curExp)
+	if errors.Is(err, sql.ErrNoRows) {
+		if _, err := conn.ExecContext(ctx, `INSERT INTO coordinator_lease (id, owner_id, expires_at_ms) VALUES (1, ?, ?)`, ownerID, expiresAt); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	} else if curOwner != "" && curOwner != ownerID && curExp > nowMs {
+		return fmt.Errorf("%w (owner=%s)", ErrCoordinatorActive, curOwner)
+	} else {
+		if _, err := conn.ExecContext(ctx, `UPDATE coordinator_lease SET owner_id = ?, expires_at_ms = ? WHERE id = 1`, ownerID, expiresAt); err != nil {
+			return err
+		}
+	}
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return err
+	}
+	committed = true
+	return nil
+}
+
+func (s *Store) ReleaseCoordinator(ctx context.Context, ownerID string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE coordinator_lease SET owner_id = '', expires_at_ms = 0 WHERE id = 1 AND owner_id = ?`, ownerID)
+	return err
+}
+
+type applyIntent struct {
+	Repo        string
+	IssueNumber int
+	Action      string
+	TargetRef   string
+	BeforeState string
+	Status      string
+}
+
+func (s *Store) getApplyIntent(ctx context.Context, repo string, num int) (applyIntent, bool, error) {
+	var in applyIntent
+	err := s.db.QueryRowContext(ctx,
+		`SELECT repo, issue_number, action, target_ref, before_state, status FROM apply_intents WHERE repo = ? AND issue_number = ?`,
+		repo, num,
+	).Scan(&in.Repo, &in.IssueNumber, &in.Action, &in.TargetRef, &in.BeforeState, &in.Status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return applyIntent{}, false, nil
+	}
+	if err != nil {
+		return applyIntent{}, false, err
+	}
+	return in, true, nil
+}
+
+func (s *Store) recordApplyIntent(ctx context.Context, in applyIntent, nowMs int64) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO apply_intents (repo, issue_number, action, target_ref, before_state, status, created_at_ms, updated_at_ms)
+		 VALUES (?, ?, ?, ?, ?, 'in_flight', ?, ?)
+		 ON CONFLICT(repo, issue_number) DO UPDATE SET status = 'in_flight', before_state = excluded.before_state, updated_at_ms = excluded.updated_at_ms`,
+		in.Repo, in.IssueNumber, in.Action, in.TargetRef, in.BeforeState, nowMs, nowMs,
+	)
+	return err
+}
+
+func (s *Store) setApplyIntentStatus(ctx context.Context, repo string, num int, status string, nowMs int64) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE apply_intents SET status = ?, updated_at_ms = ? WHERE repo = ? AND issue_number = ?`,
+		status, nowMs, repo, num,
+	)
+	return err
+}
+
+func (s *Store) RecordQualityReviews(ctx context.Context, reviews []QualityReview, nowMs int64) (QualitySummary, error) {
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return QualitySummary{}, err
+	}
+	defer tx.Rollback()
+	for _, r := range reviews {
+		if strings.TrimSpace(r.Repo) == "" || r.IssueNumber <= 0 || strings.TrimSpace(r.Reviewer) == "" {
+			return QualitySummary{}, fmt.Errorf("triage: invalid quality review row %+v", r)
+		}
+		agreed, wrong := 0, 0
+		if r.Agreed {
+			agreed = 1
+		}
+		if r.WrongClosure {
+			wrong = 1
+		}
+		ts := r.ReviewedAtMs
+		if ts <= 0 {
+			ts = nowMs
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO quality_reviews (repo, issue_number, reviewer, category, agreed, wrong_closure, notes, reviewed_at_ms)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			 ON CONFLICT(repo, issue_number, reviewer) DO UPDATE SET category = excluded.category, agreed = excluded.agreed, wrong_closure = excluded.wrong_closure, notes = excluded.notes, reviewed_at_ms = excluded.reviewed_at_ms`,
+			r.Repo, r.IssueNumber, r.Reviewer, r.Category, agreed, wrong, r.Notes, ts,
+		); err != nil {
+			return QualitySummary{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return QualitySummary{}, err
+	}
+	return s.qualitySummary(ctx)
+}
+
+func (s *Store) qualitySummary(ctx context.Context) (QualitySummary, error) {
+	var q QualitySummary
+	rows, err := s.db.QueryContext(ctx, `SELECT agreed, wrong_closure FROM quality_reviews`)
+	if err != nil {
+		return q, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var agreed, wrong int
+		if err := rows.Scan(&agreed, &wrong); err != nil {
+			return q, err
+		}
+		q.Sampled++
+		if agreed != 0 {
+			q.Agreed++
+		} else {
+			q.Disagreed++
+		}
+		if wrong != 0 {
+			q.WrongClosureCandidates++
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return q, err
+	}
+	if q.Sampled > 0 {
+		q.AgreementRate = float64(q.Agreed) / float64(q.Sampled)
+	}
+	return q, nil
 }

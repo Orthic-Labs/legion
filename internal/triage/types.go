@@ -1,6 +1,9 @@
 package triage
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 const (
 	StateReady    = "ready"
@@ -163,18 +166,58 @@ type Telemetry struct {
 	DuplicateMutations    int                `json:"duplicateMutations"`
 }
 
+type QualityReview struct {
+	Repo         string `json:"repo"`
+	IssueNumber  int    `json:"issueNumber"`
+	Reviewer     string `json:"reviewer"`
+	Category     string `json:"category"`
+	Agreed       bool   `json:"agreed"`
+	WrongClosure bool   `json:"wrongClosure,omitempty"`
+	Notes        string `json:"notes,omitempty"`
+	ReviewedAtMs int64  `json:"reviewedAtMs,omitempty"`
+}
+
+type CoverageSummary struct {
+	ExpectedTotal int     `json:"expectedTotal"`
+	Accounted     int     `json:"accounted"`
+	Decided       int     `json:"decided"`
+	Blocked       int     `json:"blocked"`
+	Unaccounted   int     `json:"unaccounted"`
+	DecidedRate   float64 `json:"decidedRate"`
+	BlockedRate   float64 `json:"blockedRate"`
+}
+
+type QualitySummary struct {
+	Sampled                int     `json:"sampled"`
+	Agreed                 int     `json:"agreed"`
+	Disagreed              int     `json:"disagreed"`
+	AgreementRate          float64 `json:"agreementRate"`
+	WrongClosureCandidates int     `json:"wrongClosureCandidates"`
+}
+
+type EffectsSummary struct {
+	MutationsIssued      int `json:"mutationsIssued"`
+	DuplicateMutations   int `json:"duplicateMutations"`
+	VerifiedChangedByRun int `json:"verifiedChangedByRun"`
+	AlreadySatisfied     int `json:"alreadySatisfied"`
+	Unknown              int `json:"unknown"`
+}
+
 type ReconcileReport struct {
-	Meta              RunMeta        `json:"meta"`
-	DispositionCounts map[string]int `json:"dispositionCounts"`
-	DispositionTotal  int            `json:"dispositionTotal"`
-	MutationCounts    map[string]int `json:"mutationCounts"`
-	MutationTotal     int            `json:"mutationTotal"`
-	ReadyCount        int            `json:"readyCount"`
-	LeasedCount       int            `json:"leasedCount"`
-	AcceptedCount     int            `json:"acceptedCount"`
-	BlockedCount      int            `json:"blockedCount"`
-	Complete          bool           `json:"complete"`
-	Telemetry         Telemetry      `json:"telemetry"`
+	Meta              RunMeta         `json:"meta"`
+	Coverage          CoverageSummary `json:"coverage"`
+	Quality           QualitySummary  `json:"quality"`
+	Effects           EffectsSummary  `json:"effects"`
+	DispositionCounts map[string]int  `json:"dispositionCounts"`
+	DispositionTotal  int             `json:"dispositionTotal"`
+	MutationCounts    map[string]int  `json:"mutationCounts"`
+	MutationTotal     int             `json:"mutationTotal"`
+	ReadyCount        int             `json:"readyCount"`
+	LeasedCount       int             `json:"leasedCount"`
+	AcceptedCount     int             `json:"acceptedCount"`
+	BlockedCount      int             `json:"blockedCount"`
+	Complete          bool            `json:"complete"`
+	Telemetry         Telemetry       `json:"telemetry"`
 }
 
 type ApplyOptions struct {
@@ -182,5 +225,8 @@ type ApplyOptions struct {
 	AuthorizeCloseDuplicates  bool
 	AuthorizeAdminCloseCoded  bool
 	AuthorizeMergePRs         bool
+	CoordinatorID             string
+	CoordinatorTTL            time.Duration
+	AfterEffectBeforeReceipt  func(repo string, issueNumber int) error
 	NowMs                     func() int64
 }

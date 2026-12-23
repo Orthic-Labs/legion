@@ -10,15 +10,17 @@ import (
 )
 
 type DriverConfig struct {
-	RunID         string
-	Repo          string
-	Filter        string
-	PolicyVersion string
-	BatchSize     int
-	Concurrency   int
-	LeaseTTL      time.Duration
-	MaxAttempts   int
-	NowMs         func() int64
+	RunID          string
+	Repo           string
+	Filter         string
+	PolicyVersion  string
+	CoordinatorID  string
+	CoordinatorTTL time.Duration
+	BatchSize      int
+	Concurrency    int
+	LeaseTTL       time.Duration
+	MaxAttempts    int
+	NowMs          func() int64
 }
 
 func (c DriverConfig) now() int64 {
@@ -35,6 +37,14 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 	if worker == nil {
 		return ReconcileReport{}, errors.New("triage: worker runner is required")
 	}
+	coordID := cfg.CoordinatorID
+	if coordID == "" {
+		coordID = fmt.Sprintf("coord-%d", cfg.now())
+	}
+	if err := store.AcquireCoordinator(ctx, coordID, cfg.CoordinatorTTL, cfg.now()); err != nil {
+		return ReconcileReport{}, err
+	}
+	defer func() { _ = store.ReleaseCoordinator(context.Background(), coordID) }()
 	if _, err := store.FreezeIntake(ctx, provider, FreezeOptions{
 		RunID:         cfg.RunID,
 		Repo:          cfg.Repo,
@@ -193,6 +203,14 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 	if nowFn == nil {
 		nowFn = func() int64 { return time.Now().UnixMilli() }
 	}
+	coordID := opts.CoordinatorID
+	if coordID == "" {
+		coordID = fmt.Sprintf("apply-%d", nowFn())
+	}
+	if err := store.AcquireCoordinator(ctx, coordID, opts.CoordinatorTTL, nowFn()); err != nil {
+		return ReconcileReport{}, err
+	}
+	defer func() { _ = store.ReleaseCoordinator(context.Background(), coordID) }()
 	plan, err := store.ValidateGraph(ctx, provider, nowFn())
 	if err != nil {
 		return ReconcileReport{}, err
@@ -251,6 +269,23 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 			if !authorized {
 				continue
 			}
+			if priorIntent, hasIntent, ierr := store.getApplyIntent(ctx, row.Repo, row.IssueNumber); ierr == nil && hasIntent && priorIntent.Status == "in_flight" {
+				liveAfter, readErr := provider.GetIssueState(ctx, row.Repo, row.IssueNumber)
+				if readErr == nil && liveAfter.State == "CLOSED" {
+					verdict := VerifyChangedByRun
+					if priorIntent.BeforeState == "CLOSED" {
+						verdict = VerifyAlreadySatisfied
+					}
+					_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "resolved", nowFn())
+					_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, verdict, "", nowFn())
+					continue
+				}
+				reason := "interrupted apply intent unresolved on restart readback; refusing blind retry"
+				haltedTargets[nodeKey{row.Repo, row.IssueNumber}] = reason
+				_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "unknown", nowFn())
+				_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyUnknown, reason, nowFn())
+				continue
+			}
 			liveBefore, err := provider.GetIssueState(ctx, row.Repo, row.IssueNumber)
 			if err != nil {
 				reason := fmt.Sprintf("pre-apply live read failed: %v", err)
@@ -272,26 +307,43 @@ func ApplyAuthorized(ctx context.Context, store *Store, provider Provider, opts 
 				comment = "Administrative close (coded, qualification pending): " + row.EvidenceURL
 			}
 
+			if err := store.recordApplyIntent(ctx, applyIntent{
+				Repo:        row.Repo,
+				IssueNumber: row.IssueNumber,
+				Action:      row.RequiredEffect,
+				TargetRef:   row.ProposedTarget,
+				BeforeState: liveBefore.State,
+			}, nowFn()); err != nil {
+				return ReconcileReport{}, err
+			}
 			_ = store.incMutationsIssued(ctx)
 			writeErr := provider.CloseIssue(ctx, row.Repo, row.IssueNumber, closeReason, comment)
+			if opts.AfterEffectBeforeReceipt != nil {
+				if crashErr := opts.AfterEffectBeforeReceipt(row.Repo, row.IssueNumber); crashErr != nil {
+					return ReconcileReport{}, crashErr
+				}
+			}
 			liveAfter, readErr := provider.GetIssueState(ctx, row.Repo, row.IssueNumber)
 			if writeErr != nil {
-				// Dropped ack recovery: read live state first; never issue a blind second write.
 				if readErr == nil && liveAfter.State == "CLOSED" {
+					_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "resolved", nowFn())
 					_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyAlreadySatisfied, "", nowFn())
 					continue
 				}
 				reason := fmt.Sprintf("close ack failed (%v) and live readback unresolved", writeErr)
 				haltedTargets[nodeKey{row.Repo, row.IssueNumber}] = reason
+				_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "unknown", nowFn())
 				_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyUnknown, reason, nowFn())
 				continue
 			}
 			if readErr != nil || liveAfter.State != "CLOSED" {
 				reason := "close returned ok but live readback could not confirm CLOSED"
 				haltedTargets[nodeKey{row.Repo, row.IssueNumber}] = reason
+				_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "unknown", nowFn())
 				_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyUnknown, reason, nowFn())
 				continue
 			}
+			_ = store.setApplyIntentStatus(ctx, row.Repo, row.IssueNumber, "resolved", nowFn())
 			_ = store.setVerifiedResult(ctx, row.Repo, row.IssueNumber, VerifyChangedByRun, "", nowFn())
 
 		case DispPRReadyForAuthorizedMerge:
