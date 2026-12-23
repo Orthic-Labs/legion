@@ -256,11 +256,12 @@ func TestAttributionSeparationAndAtomicReconciliation(t *testing.T) {
 	fp := newFake60Provider()
 	fp.issues = []IssueSummary{
 		{Repo: fp.repo, Number: 20, Title: "Pre-existing closed", State: "OPEN"},
-		{Repo: fp.repo, Number: 21, Title: "Clean ours", State: "OPEN"},
+		{Repo: fp.repo, Number: 21, Title: "Clean ours (close-only default)", State: "OPEN"},
 		{Repo: fp.repo, Number: 22, Title: "External close after intent", State: "OPEN"},
-		{Repo: fp.repo, Number: 23, Title: "Lost ack WITH marker", State: "OPEN"},
-		{Repo: fp.repo, Number: 24, Title: "Lost ack WITHOUT marker", State: "OPEN"},
-		{Repo: fp.repo, Number: 25, Title: "Crash right before outcome commit", State: "OPEN"},
+		{Repo: fp.repo, Number: 23, Title: "Comment succeeded, close failed, externally closed", State: "OPEN"},
+		{Repo: fp.repo, Number: 24, Title: "Lost close ack without close receipt", State: "OPEN"},
+		{Repo: fp.repo, Number: 25, Title: "Crash before outcome commit without close receipt", State: "OPEN"},
+		{Repo: fp.repo, Number: 26, Title: "Ambiguous ack WITH authoritative close receipt ID", State: "OPEN"},
 	}
 	fp.states = map[int]string{
 		20: "CLOSED", // pre-existing closed before any intent
@@ -269,6 +270,7 @@ func TestAttributionSeparationAndAtomicReconciliation(t *testing.T) {
 		23: "OPEN",
 		24: "OPEN",
 		25: "OPEN",
+		26: "OPEN",
 	}
 	fp.dropCloseAck = map[int]bool{24: true}
 
@@ -298,18 +300,20 @@ func TestAttributionSeparationAndAtomicReconciliation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Wrap provider so #23 simulates lost HTTP ack AFTER our comment+close committed on server (marker IS present),
-	// while #22 simulates external close after intent (no marker) and CloseIssue failing.
-	wrapped := &attrTestProvider{fakeProvider: fp}
+	wrapped := &attrTestProvider{
+		fakeProvider:   fp,
+		closeReceiptID: map[int][]string{},
+	}
 
 	errCrashBeforeCommit := errors.New("simulated crash right before atomic outcome commit")
 	crashed25 := false
 	_, err = ApplyAuthorized(ctx, st, wrapped, ApplyOptions{
 		AuthorizeCloseImplemented: true,
+		AuthorizePostComments:     true, // exercises explicit comment + close separation on #23 while #21 proves close+comment
 		CoordinatorID:             "attr-coord-1",
 		AfterIntentBeforeEffect: func(_ string, num int) error {
 			if num == 22 {
-				// External actor closes #22 without our marker right after intent is admitted.
+				// External actor closes #22 without our close right after intent is admitted.
 				fp.mu.Lock()
 				fp.states[22] = "CLOSED"
 				fp.comments[22] = append(fp.comments[22], "Closed manually by human")
@@ -335,9 +339,11 @@ func TestAttributionSeparationAndAtomicReconciliation(t *testing.T) {
 		t.Fatalf("#25 intent should still be in_flight before atomic commit, got has=%v %+v", has25, in25)
 	}
 
-	// Restart coordinator: must reconcile #25 atomically from trustworthy run marker without re-mutating any issue.
+	// Restart coordinator: #25 has no persisted close receipt before crash -> closed_attribution_unknown (0 retries!).
+	// #26 runs fresh and returns ambiguous error WITH matching authoritative CloseReceiptID -> verified_changed_by_run.
 	rep, err := ApplyAuthorized(ctx, st, wrapped, ApplyOptions{
 		AuthorizeCloseImplemented: true,
+		AuthorizePostComments:     true,
 		CoordinatorID:             "attr-coord-2",
 	})
 	if err != nil {
@@ -357,38 +363,211 @@ func TestAttributionSeparationAndAtomicReconciliation(t *testing.T) {
 	if byNum[22].VerifiedResult != VerifyClosedAttributionUnknown {
 		t.Fatalf("#22 external close after intent should be closed_attribution_unknown: %+v", byNum[22])
 	}
-	if byNum[23].VerifiedResult != VerifyChangedByRun || fp.closeMutationsByID[23] != 1 {
-		t.Fatalf("#23 lost ack WITH trustworthy marker should be verified_changed_by_run: row=%+v mut=%d", byNum[23], fp.closeMutationsByID[23])
+	// CRITICAL REGRESSION (#23): comment with our marker WAS posted, close failed, independent actor closed #23.
+	// Must NOT earn VerifyChangedByRun!
+	if byNum[23].VerifiedResult != VerifyClosedAttributionUnknown || fp.closeMutationsByID[23] != 0 {
+		t.Fatalf("#23 comment-succeeded/close-failed/externally-closed must NOT earn run credit: row=%+v closeMut=%d", byNum[23], fp.closeMutationsByID[23])
+	}
+	in23, has23, _ := st.getApplyIntent(ctx, fp.repo, 23)
+	if !has23 || in23.CommentStatus != CommentOutcomePosted || in23.CloseConfirmed {
+		t.Fatalf("#23 intent should record comment_status=posted and close_confirmed=false: %+v", in23)
 	}
 	if byNum[24].VerifiedResult != VerifyClosedAttributionUnknown || fp.closeMutationsByID[24] != 1 {
-		t.Fatalf("#24 lost ack WITHOUT marker should be closed_attribution_unknown: row=%+v mut=%d", byNum[24], fp.closeMutationsByID[24])
+		t.Fatalf("#24 lost ack without close receipt should be closed_attribution_unknown: row=%+v mut=%d", byNum[24], fp.closeMutationsByID[24])
 	}
-	if byNum[25].VerifiedResult != VerifyChangedByRun || fp.closeMutationsByID[25] != 1 {
-		t.Fatalf("#25 crash before outcome commit should reconcile as verified_changed_by_run with 1 mutation: row=%+v mut=%d", byNum[25], fp.closeMutationsByID[25])
+	if byNum[25].VerifiedResult != VerifyClosedAttributionUnknown || fp.closeMutationsByID[25] != 1 {
+		t.Fatalf("#25 crash before outcome commit without persisted close receipt should be closed_attribution_unknown with 0 retries: row=%+v mut=%d", byNum[25], fp.closeMutationsByID[25])
 	}
-	if rep.Effects.AlreadySatisfied != 1 || rep.Effects.VerifiedChangedByRun != 3 || rep.Effects.ClosedAttributionUnknown != 2 || rep.Effects.Unknown != 0 {
+	if byNum[26].VerifiedResult != VerifyChangedByRun || fp.closeMutationsByID[26] != 1 {
+		t.Fatalf("#26 ambiguous ack WITH matching authoritative CloseReceiptID should be verified_changed_by_run: row=%+v mut=%d", byNum[26], fp.closeMutationsByID[26])
+	}
+	if rep.Effects.AlreadySatisfied != 1 || rep.Effects.VerifiedChangedByRun != 2 || rep.Effects.ClosedAttributionUnknown != 4 || rep.Effects.Unknown != 0 {
 		t.Fatalf("unexpected separate attribution counters: %+v", rep.Effects)
+	}
+}
+
+func TestProviderContractCommentSuccessFailedCloseIndependentClose(t *testing.T) {
+	ctx := context.Background()
+	runDir := t.TempDir()
+	fp := newFake60Provider()
+	fp.issues = []IssueSummary{
+		{Repo: fp.repo, Number: 101, Title: "Comment succeeds, close fails, someone else closes inline", State: "OPEN"},
+		{Repo: fp.repo, Number: 102, Title: "Comment succeeds, crash before close finishes, someone else closes before restart", State: "OPEN"},
+		{Repo: fp.repo, Number: 103, Title: "Default close-only mode emits zero comments", State: "OPEN"},
+	}
+	fp.states = map[int]string{101: "OPEN", 102: "OPEN", 103: "OPEN"}
+
+	st, err := OpenStore(runDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if _, err := st.FreezeIntake(ctx, fp, FreezeOptions{RunID: "gh-comment-close-regression", Repo: fp.repo}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := st.LeaseBatch(ctx, "w1", 10, time.Minute, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recs []Receipt
+	for _, it := range b.Items {
+		recs = append(recs, Receipt{
+			Repo:        it.Repo,
+			IssueNumber: it.IssueNumber,
+			AttemptID:   it.AttemptID,
+			Disposition: DispImplemented,
+			EvidenceURL: "https://example.invalid/commit/123",
+		})
+	}
+	if _, err := st.SubmitBatch(ctx, b.Items, recs, 1100); err != nil {
+		t.Fatal(err)
+	}
+
+	prov := &attrTestProvider{fakeProvider: fp, closeReceiptID: map[int][]string{}}
+
+	// Pass 1: AuthorizePostComments=true for #101 and #102; crash on #102 right after comment posted before close took effect.
+	errCrash102 := errors.New("crash after comment before close")
+	crashed := false
+	_, err = ApplyAuthorized(ctx, st, prov, ApplyOptions{
+		AuthorizeCloseImplemented: true,
+		AuthorizePostComments:     true,
+		CoordinatorID:             "reg-coord-1",
+		AfterEffectBeforeReceipt: func(_ string, num int) error {
+			if num == 102 && !crashed {
+				crashed = true
+				// Another actor independently closes #102 while Legion's marker comment is already on #102!
+				fp.mu.Lock()
+				fp.states[102] = "CLOSED"
+				fp.mu.Unlock()
+				return errCrash102
+			}
+			return nil
+		},
+	})
+	if !errors.Is(err, errCrash102) {
+		t.Fatalf("expected simulated crash on #102, got %v", err)
+	}
+
+	// Pass 2 (restart, default AuthorizePostComments=false):
+	// - #101 was already reconciled as closed_attribution_unknown (0 retries)
+	// - #102 reconciles from in_flight as closed_attribution_unknown despite having our marker comment (0 retries!)
+	// - #103 closes cleanly in default close-only mode with ZERO comments posted!
+	rep, err := ApplyAuthorized(ctx, st, prov, ApplyOptions{
+		AuthorizeCloseImplemented: true,
+		AuthorizePostComments:     false,
+		CoordinatorID:             "reg-coord-2",
+	})
+	if err != nil {
+		t.Fatalf("restart ApplyAuthorized: %v", err)
+	}
+	// Pass 3: verify no retries occur on a subsequent invocation.
+	rep, err = ApplyAuthorized(ctx, st, prov, ApplyOptions{
+		AuthorizeCloseImplemented: true,
+		CoordinatorID:             "reg-coord-3",
+	})
+	if err != nil {
+		t.Fatalf("idempotent ApplyAuthorized: %v", err)
+	}
+
+	items, _ := st.ListItems(ctx)
+	byNum := map[int]ItemRow{}
+	for _, it := range items {
+		byNum[it.IssueNumber] = it
+	}
+	if byNum[101].VerifiedResult != VerifyClosedAttributionUnknown {
+		t.Fatalf("#101 must be closed_attribution_unknown, got %+v", byNum[101])
+	}
+	if len(fp.comments[101]) != 1 {
+		t.Fatalf("#101 should have exactly 1 posted comment and 0 retries, got %d", len(fp.comments[101]))
+	}
+	if byNum[102].VerifiedResult != VerifyClosedAttributionUnknown {
+		t.Fatalf("#102 must be closed_attribution_unknown on restart despite comment marker, got %+v", byNum[102])
+	}
+	if byNum[103].VerifiedResult != VerifyChangedByRun || len(fp.comments[103]) != 0 {
+		t.Fatalf("#103 default close-only must close with 0 comments, got row=%+v comments=%v", byNum[103], fp.comments[103])
+	}
+	if rep.Effects.VerifiedChangedByRun != 1 || rep.Effects.ClosedAttributionUnknown != 2 || rep.Effects.DuplicateMutations != 0 {
+		t.Fatalf("unexpected effects summary: %+v", rep.Effects)
+	}
+
+	// Also verify external-effect cap counts comments when AuthorizePostComments=true:
+	// 1 close + 1 comment = 2 external effects > MaxMutations=1 -> must refuse before admitting intent!
+	capDir := t.TempDir()
+	capSt, err := OpenStore(capDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer capSt.Close()
+	fpCap := newFake60Provider()
+	fpCap.issues = []IssueSummary{{Repo: fpCap.repo, Number: 201, Title: "Cap test", State: "OPEN"}}
+	fpCap.states = map[int]string{201: "OPEN"}
+	_, _ = capSt.FreezeIntake(ctx, fpCap, FreezeOptions{RunID: "cap-effects", Repo: fpCap.repo})
+	cb, _ := capSt.LeaseBatch(ctx, "w1", 5, time.Minute, 1000)
+	_, _ = capSt.SubmitBatch(ctx, cb.Items, []Receipt{{
+		Repo: fpCap.repo, IssueNumber: 201, AttemptID: cb.Items[0].AttemptID,
+		Disposition: DispImplemented, EvidenceURL: "https://example.invalid/1",
+	}}, 1100)
+	if _, capErr := ApplyAuthorized(ctx, capSt, fpCap, ApplyOptions{
+		AuthorizeCloseImplemented: true,
+		AuthorizePostComments:     true,
+		MaxMutations:              1,
+	}); capErr == nil || fpCap.totalMutations != 0 {
+		t.Fatalf("expected MaxMutations=1 to refuse close+comment (2 external effects) with 0 mutations, err=%v mut=%d", capErr, fpCap.totalMutations)
 	}
 }
 
 type attrTestProvider struct {
 	*fakeProvider
+	closeReceiptID map[int][]string
 }
 
-func (a *attrTestProvider) CloseIssue(ctx context.Context, repo string, number int, reason, comment string) error {
-	if number == 22 {
-		// External actor already closed #22; simulate close RPC failing without writing our marker.
-		return errors.New("422 issue already closed by another actor")
+func (a *attrTestProvider) GetIssueState(ctx context.Context, repo string, number int) (LiveIssueState, error) {
+	st, err := a.fakeProvider.GetIssueState(ctx, repo, number)
+	if err != nil {
+		return st, err
 	}
-	if number == 23 {
-		// Server committed BOTH close AND our marker comment, then dropped HTTP ack.
+	a.mu.Lock()
+	st.CloseReceiptIDs = append([]string(nil), a.closeReceiptID[number]...)
+	a.mu.Unlock()
+	return st, nil
+}
+
+func (a *attrTestProvider) CloseIssue(ctx context.Context, repo string, number int, reason, comment string) (CloseResult, error) {
+	if number == 22 {
+		// External actor already closed #22; close RPC fails.
+		return CloseResult{CloseConfirmed: false, CommentOutcome: CommentOutcomeNone}, errors.New("422 issue already closed by another actor")
+	}
+	if number == 23 || number == 101 {
+		// Models gh issue close --comment failure mode:
+		// 1) Comment creation succeeds (marker comment is posted to the issue),
+		// 2) Close mutation fails,
+		// 3) Someone else independently closes the issue before readback!
 		a.mu.Lock()
-		a.states[23] = "CLOSED"
-		a.comments[23] = append(a.comments[23], comment)
-		a.closeMutationsByID[23]++
+		if comment != "" {
+			a.comments[number] = append(a.comments[number], comment)
+		}
+		a.states[number] = "CLOSED" // closed independently by another actor, NOT by our failed close mutation
+		a.mu.Unlock()
+		return CloseResult{CloseConfirmed: false, CommentOutcome: CommentOutcomePosted}, errors.New("graphql closeIssue mutation failed after commentCreate succeeded")
+	}
+	if number == 102 {
+		// Comment posted, close mutation failed while issue remained OPEN (then external actor closes during crash window).
+		a.mu.Lock()
+		if comment != "" {
+			a.comments[number] = append(a.comments[number], comment)
+		}
+		a.mu.Unlock()
+		return CloseResult{CloseConfirmed: false, CommentOutcome: CommentOutcomePosted}, errors.New("closeIssue timed out after commentCreate")
+	}
+	if number == 26 {
+		// Server committed close and issued authoritative close event receipt ID, though transport returned ambiguous error.
+		a.mu.Lock()
+		a.states[26] = "CLOSED"
+		a.closeReceiptID[26] = []string{"CE_authoritative_26"}
+		a.closeMutationsByID[26]++
 		a.totalMutations++
 		a.mu.Unlock()
-		return errors.New("simulated HTTP ack drop after comment+close commit")
+		return CloseResult{CloseConfirmed: false, CloseReceiptID: "CE_authoritative_26", CommentOutcome: CommentOutcomeNone}, errors.New("transport reset after close event receipt header")
 	}
 	return a.fakeProvider.CloseIssue(ctx, repo, number, reason, comment)
 }

@@ -21,7 +21,7 @@ Subcommands:
   validate   --run DIR [--live]
   supervise  --run DIR --repo OWNER/NAME [--worker-cmd CMD | --fake-provider FILE] [--batch N] [--concurrency N] [--max-restarts N]
   coordinate --run DIR --repo OWNER/NAME [--worker-cmd CMD | --fake-provider FILE] [--batch N] [--concurrency N]
-  apply      --run DIR [--close-implemented] [--close-duplicates] [--max-closes N] [--write-plan FILE] [--approved-plan FILE --confirm]
+  apply      --run DIR [--close-implemented] [--close-duplicates] [--post-comments] [--max-closes N] [--write-plan FILE] [--approved-plan FILE --confirm]
   quality    --run DIR --reviews FILE
   reconcile  --run DIR
 `
@@ -278,6 +278,7 @@ type applyDryRunReport struct {
 	Mode             string            `json:"mode"`
 	RunID            string            `json:"runId"`
 	Repo             string            `json:"repo"`
+	PostComments     bool              `json:"postComments,omitempty"`
 	PlanDigest       string            `json:"planDigest"`
 	PlanFile         string            `json:"planFile,omitempty"`
 	MaxCloses        int               `json:"maxCloses"`
@@ -376,7 +377,8 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 	runDir := fs.String("run", "", "run directory")
 	closeImpl := fs.Bool("close-implemented", false, "authorize closing verified implemented issues")
 	closeDups := fs.Bool("close-duplicates", false, "authorize closing verified duplicate/superseded issues")
-	maxCloses := fs.Int("max-closes", 5, "maximum close mutations allowed in this invocation (refuses if exceeded)")
+	postComments := fs.Bool("post-comments", false, "also post closing comments after close succeeds (default is close-only with no extra comments; counts toward effect cap)")
+	maxCloses := fs.Int("max-closes", 5, "maximum external write effects allowed in this invocation (refuses if exceeded)")
 	writePlan := fs.String("write-plan", "", "dry-run only: write exact ApprovedPlan JSON bound by SHA-256 digest")
 	approvedPlanPath := fs.String("approved-plan", "", "required with --confirm: exact ApprovedPlan JSON file previously reviewed")
 	confirm := fs.Bool("confirm", false, "execute live close mutations (default is read-only dry-run)")
@@ -438,15 +440,20 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 			planned = append(planned, action)
 		}
 	}
-	digest := ComputePlanDigest(meta.RunID, meta.Repo, planned)
-	capExceeded := len(planned) > *maxCloses
+	digest := ComputePlanDigest(meta.RunID, meta.Repo, *postComments, planned)
+	effectsPerClose := 1
+	if *postComments {
+		effectsPerClose = 2
+	}
+	capExceeded := len(planned)*effectsPerClose > *maxCloses
 	if !*confirm {
 		if *writePlan != "" {
 			ap := ApprovedPlan{
-				RunID:      meta.RunID,
-				Repo:       meta.Repo,
-				PlanDigest: digest,
-				Targets:    planned,
+				RunID:        meta.RunID,
+				Repo:         meta.Repo,
+				PostComments: *postComments,
+				PlanDigest:   digest,
+				Targets:      planned,
 			}
 			raw, err := json.MarshalIndent(ap, "", "  ")
 			if err != nil {
@@ -462,6 +469,7 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 			Mode:             "dry_run",
 			RunID:            meta.RunID,
 			Repo:             meta.Repo,
+			PostComments:     *postComments,
 			PlanDigest:       digest,
 			PlanFile:         *writePlan,
 			MaxCloses:        *maxCloses,
@@ -475,7 +483,7 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 		})
 	}
 	if capExceeded {
-		fmt.Fprintf(errOut, "legion triage apply: refusing live apply because %d planned closes exceed --max-closes=%d\n", len(planned), *maxCloses)
+		fmt.Fprintf(errOut, "legion triage apply: refusing live apply because %d planned external effects (%d closes) exceed --max-closes=%d\n", len(planned)*effectsPerClose, len(planned), *maxCloses)
 		return 2
 	}
 	if strings.TrimSpace(*approvedPlanPath) == "" {
@@ -496,7 +504,11 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 	if len(planned) > 0 {
 		plannedToCheck = planned
 	}
-	if err := ValidateApprovedPlan(approved, meta.RunID, meta.Repo, plannedToCheck); err != nil {
+	if approved.PostComments != *postComments {
+		fmt.Fprintf(errOut, "legion triage apply: approved plan postComments=%v does not match --post-comments=%v\n", approved.PostComments, *postComments)
+		return 2
+	}
+	if err := ValidateApprovedPlan(approved, meta.RunID, meta.Repo, *postComments, plannedToCheck); err != nil {
 		fmt.Fprintln(errOut, err)
 		return 2
 	}
@@ -509,6 +521,7 @@ func runApplyCLI(ctx context.Context, args []string, providerOverride Provider, 
 		AuthorizeCloseImplemented: *closeImpl,
 		AuthorizeCloseDuplicates:  *closeDups,
 		AuthorizeAdminCloseCoded:  false,
+		AuthorizePostComments:     *postComments,
 		AuthorizeMergePRs:         false,
 		MaxMutations:              *maxCloses,
 		ApprovedPlan:              &approved,

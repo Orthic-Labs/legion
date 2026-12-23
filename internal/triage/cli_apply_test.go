@@ -101,7 +101,15 @@ func TestRunApplyCLIDryRunCapAndConfirmIdempotency(t *testing.T) {
 		t.Fatalf("expected tampered approved-plan refusal exit=2 and 0 mutations, got code=%d mutations=%d stderr=%s", code, fp.totalMutations, stderr.String())
 	}
 
-	// 2c. --confirm with --max-closes below planned open count (1 < 2) must refuse with 0 mutations.
+	// 2c. --confirm with --post-comments when approved-plan is close-only (postComments=false) must refuse with 0 mutations.
+	stdout.Reset()
+	stderr.Reset()
+	code = runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--post-comments", "--max-closes", "5", "--approved-plan", planPath, "--confirm"}, fp, &stdout, &stderr)
+	if code != 2 || fp.totalMutations != 0 {
+		t.Fatalf("expected unapproved --post-comments refusal exit=2 and 0 mutations, got code=%d mutations=%d stderr=%s", code, fp.totalMutations, stderr.String())
+	}
+
+	// 2d. --confirm with --max-closes below planned open count (1 < 2) must refuse with 0 mutations.
 	stdout.Reset()
 	stderr.Reset()
 	code = runApplyCLI(ctx, []string{"--run", runDir, "--close-implemented", "--max-closes", "1", "--approved-plan", planPath, "--confirm"}, fp, &stdout, &stderr)

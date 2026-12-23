@@ -262,30 +262,65 @@ func (g *GitHubProvider) GetPRState(ctx context.Context, repo string, number int
 	if doc.Merged {
 		state = "MERGED"
 	}
+	// Required status-check verification is not implemented yet; keep ChecksGreen fail-closed (false)
+	// while PR merges remain disabled in the close-only triage flow.
 	return LivePRState{
 		Repo:        repo,
 		Number:      doc.Number,
 		State:       state,
 		Merged:      doc.Merged,
 		HeadSHA:     doc.Head.SHA,
-		ChecksGreen: true,
+		ChecksGreen: false,
 	}, nil
 }
 
-func (g *GitHubProvider) CloseIssue(ctx context.Context, repo string, number int, reason, comment string) error {
+// CloseIssue executes the issue-close mutation directly via the GitHub Issues REST PATCH endpoint
+// so a comment is never created before the close mutation (avoiding gh issue close --comment's
+// non-atomic comment-first ordering). When comment is empty (the close-only default), no comment
+// request is sent. When comment is non-empty, it is posted only after close is confirmed, with
+// separate CloseConfirmed and CommentOutcome fields.
+func (g *GitHubProvider) CloseIssue(ctx context.Context, repo string, number int, reason, comment string) (CloseResult, error) {
 	if !g.AllowMutations {
-		return errors.New("triage: GitHub mutations are disabled (read-only mode)")
+		return CloseResult{CommentOutcome: CommentOutcomeNone}, errors.New("triage: GitHub mutations are disabled (read-only mode)")
 	}
-	ghReason := strings.TrimSpace(reason)
-	if ghReason == "not_planned" {
-		ghReason = "not planned"
+	var stateReason string
+	switch strings.TrimSpace(reason) {
+	case "", "completed":
+		stateReason = "completed"
+	case "not_planned", "not planned":
+		stateReason = "not_planned"
+	case "duplicate":
+		stateReason = "duplicate"
+	default:
+		return CloseResult{CommentOutcome: CommentOutcomeNone}, fmt.Errorf("triage: unsupported close reason %q", reason)
 	}
-	args := []string{"issue", "close", strconv.Itoa(number), "--repo", repo, "--reason", ghReason}
+	raw, err := runGH(ctx, "api", "--method", "PATCH",
+		fmt.Sprintf("repos/%s/issues/%d", repo, number),
+		"-f", "state=closed",
+		"-f", "state_reason="+stateReason,
+	)
+	if err != nil {
+		return CloseResult{CloseConfirmed: false, CommentOutcome: CommentOutcomeNone}, err
+	}
+	var closedDoc struct {
+		Number int    `json:"number"`
+		State  string `json:"state"`
+	}
+	if uerr := json.Unmarshal(raw, &closedDoc); uerr != nil || !strings.EqualFold(closedDoc.State, "closed") {
+		return CloseResult{CloseConfirmed: false, CommentOutcome: CommentOutcomeNone}, fmt.Errorf("triage: close response did not confirm closed state (err=%v state=%q)", uerr, closedDoc.State)
+	}
+	res := CloseResult{
+		CloseConfirmed: true,
+		CommentOutcome: CommentOutcomeNone,
+	}
 	if strings.TrimSpace(comment) != "" {
-		args = append(args, "--comment", comment)
+		if _, cerr := runGH(ctx, "issue", "comment", strconv.Itoa(number), "--repo", repo, "--body", comment); cerr != nil {
+			res.CommentOutcome = CommentOutcomeFailed
+			return res, fmt.Errorf("issue closed but comment failed: %w", cerr)
+		}
+		res.CommentOutcome = CommentOutcomePosted
 	}
-	_, err := runGH(ctx, args...)
-	return err
+	return res, nil
 }
 
 func (g *GitHubProvider) MergePR(ctx context.Context, repo string, number int, expectedHeadSHA string) error {

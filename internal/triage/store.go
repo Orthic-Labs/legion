@@ -138,6 +138,9 @@ CREATE TABLE IF NOT EXISTS apply_intents (
 	owner_id TEXT NOT NULL DEFAULT '',
 	owner_epoch INTEGER NOT NULL DEFAULT 0,
 	run_marker TEXT NOT NULL DEFAULT '',
+	comment_status TEXT NOT NULL DEFAULT 'none',
+	close_confirmed INTEGER NOT NULL DEFAULT 0,
+	close_receipt_id TEXT NOT NULL DEFAULT '',
 	status TEXT NOT NULL DEFAULT 'in_flight',
 	created_at_ms INTEGER NOT NULL,
 	updated_at_ms INTEGER NOT NULL,
@@ -163,6 +166,9 @@ CREATE TABLE IF NOT EXISTS quality_reviews (
 		`ALTER TABLE apply_intents ADD COLUMN owner_id TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE apply_intents ADD COLUMN owner_epoch INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE apply_intents ADD COLUMN run_marker TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE apply_intents ADD COLUMN comment_status TEXT NOT NULL DEFAULT 'none'`,
+		`ALTER TABLE apply_intents ADD COLUMN close_confirmed INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE apply_intents ADD COLUMN close_receipt_id TEXT NOT NULL DEFAULT ''`,
 	} {
 		_, _ = s.db.Exec(alter)
 	}
@@ -897,8 +903,11 @@ func (s *Store) Reconcile(ctx context.Context, nowMs int64) (ReconcileReport, er
 		cov.DecidedRate = float64(acceptedN) / float64(meta.ExpectedTotal)
 		cov.BlockedRate = float64(blockedN) / float64(meta.ExpectedTotal)
 	}
+	var commentsPosted int
+	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM apply_intents WHERE comment_status = 'posted'`).Scan(&commentsPosted)
 	effects := EffectsSummary{
 		MutationsIssued:          tel.MutationsIssued,
+		CommentsPosted:           commentsPosted,
 		DuplicateMutations:       tel.DuplicateMutations,
 		VerifiedChangedByRun:     mutCounts[VerifyChangedByRun],
 		AlreadySatisfied:         mutCounts[VerifyAlreadySatisfied],
@@ -1084,42 +1093,54 @@ func (s *Store) QuarantineItemFenced(ctx context.Context, ownerID string, epoch 
 }
 
 type applyIntent struct {
-	Repo        string
-	IssueNumber int
-	Action      string
-	TargetRef   string
-	BeforeState string
-	OwnerID     string
-	OwnerEpoch  int64
-	RunMarker   string
-	Status      string
+	Repo           string
+	IssueNumber    int
+	Action         string
+	TargetRef      string
+	BeforeState    string
+	OwnerID        string
+	OwnerEpoch     int64
+	RunMarker      string
+	CommentStatus  string
+	CloseConfirmed bool
+	CloseReceiptID string
+	Status         string
 }
 
 func (s *Store) getApplyIntent(ctx context.Context, repo string, num int) (applyIntent, bool, error) {
 	var in applyIntent
+	var closeConf int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT repo, issue_number, action, target_ref, before_state, owner_id, owner_epoch, run_marker, status
+		`SELECT repo, issue_number, action, target_ref, before_state, owner_id, owner_epoch, run_marker, comment_status, close_confirmed, close_receipt_id, status
 		 FROM apply_intents WHERE repo = ? AND issue_number = ?`,
 		repo, num,
-	).Scan(&in.Repo, &in.IssueNumber, &in.Action, &in.TargetRef, &in.BeforeState, &in.OwnerID, &in.OwnerEpoch, &in.RunMarker, &in.Status)
+	).Scan(&in.Repo, &in.IssueNumber, &in.Action, &in.TargetRef, &in.BeforeState, &in.OwnerID, &in.OwnerEpoch, &in.RunMarker, &in.CommentStatus, &closeConf, &in.CloseReceiptID, &in.Status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return applyIntent{}, false, nil
 	}
 	if err != nil {
 		return applyIntent{}, false, err
 	}
+	in.CloseConfirmed = closeConf != 0
 	return in, true, nil
 }
 
 // AdmitApplyIntent atomically verifies coordinator lease ownership + non-expiry,
 // rejects duplicate dispatch when an intent already exists, records the in_flight intent,
-// renews the coordinator lease, and increments mutations_issued in one BEGIN IMMEDIATE transaction.
-func (s *Store) AdmitApplyIntent(ctx context.Context, ownerID string, epoch int64, ttl time.Duration, in applyIntent, nowMs int64) error {
+// renews the coordinator lease, and increments mutations_issued by effectUnits in one BEGIN IMMEDIATE transaction.
+func (s *Store) AdmitApplyIntent(ctx context.Context, ownerID string, epoch int64, ttl time.Duration, in applyIntent, effectUnits int, nowMs int64) error {
 	if ttl <= 0 {
 		ttl = 5 * time.Minute
 	}
+	if effectUnits <= 0 {
+		effectUnits = 1
+	}
 	if nowMs <= 0 {
 		nowMs = time.Now().UnixMilli()
+	}
+	commentStatus := in.CommentStatus
+	if commentStatus == "" {
+		commentStatus = CommentOutcomeNone
 	}
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
@@ -1156,13 +1177,13 @@ func (s *Store) AdmitApplyIntent(ctx context.Context, ownerID string, epoch int6
 		return err
 	}
 	if _, err := conn.ExecContext(ctx,
-		`INSERT INTO apply_intents (repo, issue_number, action, target_ref, before_state, owner_id, owner_epoch, run_marker, status, created_at_ms, updated_at_ms)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'in_flight', ?, ?)`,
-		in.Repo, in.IssueNumber, in.Action, in.TargetRef, in.BeforeState, ownerID, epoch, in.RunMarker, nowMs, nowMs,
+		`INSERT INTO apply_intents (repo, issue_number, action, target_ref, before_state, owner_id, owner_epoch, run_marker, comment_status, close_confirmed, close_receipt_id, status, created_at_ms, updated_at_ms)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'in_flight', ?, ?)`,
+		in.Repo, in.IssueNumber, in.Action, in.TargetRef, in.BeforeState, ownerID, epoch, in.RunMarker, commentStatus, in.CloseReceiptID, nowMs, nowMs,
 	); err != nil {
 		return err
 	}
-	if _, err := conn.ExecContext(ctx, `UPDATE run_meta SET mutations_issued = mutations_issued + 1 WHERE id = 1`); err != nil {
+	if _, err := conn.ExecContext(ctx, `UPDATE run_meta SET mutations_issued = mutations_issued + ? WHERE id = 1`, effectUnits); err != nil {
 		return err
 	}
 	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
@@ -1172,9 +1193,9 @@ func (s *Store) AdmitApplyIntent(ctx context.Context, ownerID string, epoch int6
 	return nil
 }
 
-// ReconcileApplyOutcome commits apply_intents status and item verified_result/blocker
-// in a single atomic BEGIN IMMEDIATE transaction, fenced by current coordinator ownership.
-func (s *Store) ReconcileApplyOutcome(ctx context.Context, ownerID string, epoch int64, ttl time.Duration, repo string, num int, intentStatus, verifiedResult, blocker string, nowMs int64) error {
+// ReconcileApplyOutcome commits apply_intents (status, comment_status, close_confirmed, close_receipt_id)
+// and item verified_result/blocker in a single atomic BEGIN IMMEDIATE transaction, fenced by current coordinator ownership.
+func (s *Store) ReconcileApplyOutcome(ctx context.Context, ownerID string, epoch int64, ttl time.Duration, repo string, num int, intentStatus string, closeRes CloseResult, verifiedResult, blocker string, nowMs int64) error {
 	if ttl <= 0 {
 		ttl = 5 * time.Minute
 	}
@@ -1208,11 +1229,30 @@ func (s *Store) ReconcileApplyOutcome(ctx context.Context, ownerID string, epoch
 		return err
 	}
 	if intentStatus != "" {
+		closeConf := 0
+		if closeRes.CloseConfirmed {
+			closeConf = 1
+		}
+		commentOut := closeRes.CommentOutcome
+		if commentOut == "" {
+			commentOut = CommentOutcomeNone
+		}
 		if _, err := conn.ExecContext(ctx,
-			`UPDATE apply_intents SET status = ?, updated_at_ms = ? WHERE repo = ? AND issue_number = ?`,
-			intentStatus, nowMs, repo, num,
+			`UPDATE apply_intents
+			 SET status = ?,
+			     comment_status = CASE WHEN ? != 'none' THEN ? ELSE comment_status END,
+			     close_confirmed = CASE WHEN ? != 0 THEN 1 ELSE close_confirmed END,
+			     close_receipt_id = CASE WHEN ? != '' THEN ? ELSE close_receipt_id END,
+			     updated_at_ms = ?
+			 WHERE repo = ? AND issue_number = ?`,
+			intentStatus, commentOut, commentOut, closeConf, closeRes.CloseReceiptID, closeRes.CloseReceiptID, nowMs, repo, num,
 		); err != nil {
 			return err
+		}
+		if commentOut != CommentOutcomeNone {
+			if _, err := conn.ExecContext(ctx, `UPDATE run_meta SET mutations_issued = mutations_issued + 1 WHERE id = 1`); err != nil {
+				return err
+			}
 		}
 	}
 	if _, err := conn.ExecContext(ctx,

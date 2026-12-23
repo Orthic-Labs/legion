@@ -34,6 +34,11 @@ const (
 	VerifyKeepOpen                 = "keep_open"
 	VerifyBlocked                  = "blocked"
 	VerifyUnknown                  = "unknown"
+
+	CommentOutcomeNone      = "none"
+	CommentOutcomePosted    = "posted"
+	CommentOutcomeFailed    = "failed"
+	CommentOutcomeAmbiguous = "ambiguous"
 )
 
 type IssueSummary struct {
@@ -54,11 +59,18 @@ type Page struct {
 }
 
 type LiveIssueState struct {
-	Repo          string   `json:"repo"`
-	Number        int      `json:"number"`
-	State         string   `json:"state"` // "OPEN" or "CLOSED"
-	Title         string   `json:"title,omitempty"`
-	CommentBodies []string `json:"commentBodies,omitempty"`
+	Repo            string   `json:"repo"`
+	Number          int      `json:"number"`
+	State           string   `json:"state"` // "OPEN" or "CLOSED"
+	Title           string   `json:"title,omitempty"`
+	CommentBodies   []string `json:"commentBodies,omitempty"`
+	CloseReceiptIDs []string `json:"closeReceiptIds,omitempty"`
+}
+
+type CloseResult struct {
+	CloseConfirmed bool   `json:"closeConfirmed"`
+	CloseReceiptID string `json:"closeReceiptId,omitempty"`
+	CommentOutcome string `json:"commentOutcome"`
 }
 
 type LivePRState struct {
@@ -74,7 +86,7 @@ type Provider interface {
 	ListIssuesPage(ctx context.Context, repo, filter, cursor string) (Page, error)
 	GetIssueState(ctx context.Context, repo string, number int) (LiveIssueState, error)
 	GetPRState(ctx context.Context, repo string, number int) (LivePRState, error)
-	CloseIssue(ctx context.Context, repo string, number int, reason, comment string) error
+	CloseIssue(ctx context.Context, repo string, number int, reason, comment string) (CloseResult, error)
 	MergePR(ctx context.Context, repo string, number int, expectedHeadSHA string) error
 }
 
@@ -199,6 +211,7 @@ type QualitySummary struct {
 
 type EffectsSummary struct {
 	MutationsIssued          int `json:"mutationsIssued"`
+	CommentsPosted           int `json:"commentsPosted"`
 	DuplicateMutations       int `json:"duplicateMutations"`
 	VerifiedChangedByRun     int `json:"verifiedChangedByRun"`
 	AlreadySatisfied         int `json:"alreadySatisfied"`
@@ -233,16 +246,18 @@ type ApprovedTarget struct {
 }
 
 type ApprovedPlan struct {
-	RunID      string           `json:"runId"`
-	Repo       string           `json:"repo"`
-	PlanDigest string           `json:"planDigest"`
-	Targets    []ApprovedTarget `json:"targets"`
+	RunID        string           `json:"runId"`
+	Repo         string           `json:"repo"`
+	PostComments bool             `json:"postComments,omitempty"`
+	PlanDigest   string           `json:"planDigest"`
+	Targets      []ApprovedTarget `json:"targets"`
 }
 
 type ApplyOptions struct {
 	AuthorizeCloseImplemented bool
 	AuthorizeCloseDuplicates  bool
 	AuthorizeAdminCloseCoded  bool
+	AuthorizePostComments     bool
 	AuthorizeMergePRs         bool
 	MaxMutations              int
 	ApprovedPlan              *ApprovedPlan

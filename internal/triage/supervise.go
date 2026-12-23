@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-func ComputePlanDigest(runID, repo string, targets []ApprovedTarget) string {
+func ComputePlanDigest(runID, repo string, postComments bool, targets []ApprovedTarget) string {
 	sorted := append([]ApprovedTarget(nil), targets...)
 	sort.Slice(sorted, func(i, j int) bool {
 		if sorted[i].Repo != sorted[j].Repo {
@@ -25,16 +25,17 @@ func ComputePlanDigest(runID, repo string, targets []ApprovedTarget) string {
 		return sorted[i].IssueNumber < sorted[j].IssueNumber
 	})
 	payload := struct {
-		RunID   string           `json:"runId"`
-		Repo    string           `json:"repo"`
-		Targets []ApprovedTarget `json:"targets"`
-	}{RunID: runID, Repo: repo, Targets: sorted}
+		RunID        string           `json:"runId"`
+		Repo         string           `json:"repo"`
+		PostComments bool             `json:"postComments,omitempty"`
+		Targets      []ApprovedTarget `json:"targets"`
+	}{RunID: runID, Repo: repo, PostComments: postComments, Targets: sorted}
 	raw, _ := json.Marshal(payload)
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
 
-func ValidateApprovedPlan(plan ApprovedPlan, runID, repo string, planned []ApprovedTarget) error {
+func ValidateApprovedPlan(plan ApprovedPlan, runID, repo string, postComments bool, planned []ApprovedTarget) error {
 	if strings.TrimSpace(plan.PlanDigest) == "" {
 		return errors.New("triage apply: approved plan is missing planDigest")
 	}
@@ -47,11 +48,14 @@ func ValidateApprovedPlan(plan ApprovedPlan, runID, repo string, planned []Appro
 	if plan.Repo != repo {
 		return fmt.Errorf("triage apply: approved plan repo %q does not match run repo %q", plan.Repo, repo)
 	}
-	if got := ComputePlanDigest(plan.RunID, plan.Repo, plan.Targets); got != plan.PlanDigest {
+	if plan.PostComments != postComments {
+		return fmt.Errorf("triage apply: approved plan postComments=%v does not match requested postComments=%v", plan.PostComments, postComments)
+	}
+	if got := ComputePlanDigest(plan.RunID, plan.Repo, plan.PostComments, plan.Targets); got != plan.PlanDigest {
 		return fmt.Errorf("triage apply: approved plan digest mismatch (computed=%s declared=%s)", got, plan.PlanDigest)
 	}
 	if planned != nil {
-		wantDigest := ComputePlanDigest(plan.RunID, plan.Repo, planned)
+		wantDigest := ComputePlanDigest(plan.RunID, plan.Repo, postComments, planned)
 		if wantDigest != plan.PlanDigest {
 			return fmt.Errorf("triage apply: live planned close targets diverged from approved plan (planned=%d approved=%d)", len(planned), len(plan.Targets))
 		}
@@ -153,16 +157,21 @@ func (f *FileFakeProvider) GetPRState(_ context.Context, _ string, number int) (
 	return pr, nil
 }
 
-func (f *FileFakeProvider) CloseIssue(_ context.Context, _ string, number int, _, comment string) error {
+func (f *FileFakeProvider) CloseIssue(_ context.Context, _ string, number int, _, comment string) (CloseResult, error) {
 	st, err := f.load()
 	if err != nil {
-		return err
+		return CloseResult{CommentOutcome: CommentOutcomeNone}, err
 	}
 	st.States[number] = "CLOSED"
+	commentOut := CommentOutcomeNone
 	if comment != "" {
 		st.Comments[number] = append(st.Comments[number], comment)
+		commentOut = CommentOutcomePosted
 	}
-	return WriteFileFakeState(f.Path, st)
+	if err := WriteFileFakeState(f.Path, st); err != nil {
+		return CloseResult{CommentOutcome: CommentOutcomeNone}, err
+	}
+	return CloseResult{CloseConfirmed: true, CommentOutcome: commentOut}, nil
 }
 
 func (f *FileFakeProvider) MergePR(_ context.Context, _ string, number int, _ string) error {

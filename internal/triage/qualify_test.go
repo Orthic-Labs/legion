@@ -105,7 +105,7 @@ func (f *fakeProvider) GetPRState(_ context.Context, _ string, number int) (Live
 	return pr, nil
 }
 
-func (f *fakeProvider) CloseIssue(_ context.Context, _ string, number int, _, comment string) error {
+func (f *fakeProvider) CloseIssue(_ context.Context, _ string, number int, _, comment string) (CloseResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.states[number] = "CLOSED"
@@ -113,12 +113,14 @@ func (f *fakeProvider) CloseIssue(_ context.Context, _ string, number int, _, co
 	f.totalMutations++
 	if f.dropCloseAck[number] {
 		delete(f.dropCloseAck, number)
-		return errors.New("simulated HTTP close ack dropped after server commit")
+		return CloseResult{CloseConfirmed: false, CommentOutcome: CommentOutcomeNone}, errors.New("simulated HTTP close ack dropped after server commit")
 	}
+	commentOut := CommentOutcomeNone
 	if comment != "" {
 		f.comments[number] = append(f.comments[number], comment)
+		commentOut = CommentOutcomePosted
 	}
-	return nil
+	return CloseResult{CloseConfirmed: true, CommentOutcome: commentOut}, nil
 }
 
 func (f *fakeProvider) MergePR(_ context.Context, _ string, number int, _ string) error {
@@ -426,8 +428,8 @@ func TestSixtyIssueFaultInjectedQualificationSuite(t *testing.T) {
 	if byNum[8].State != StateBlocked || byNum[8].VerifiedResult != VerifyBlocked || provider.states[8] != "OPEN" {
 		t.Fatalf("conflicting superseded_by #8 was not quarantined: row=%+v live=%s", byNum[8], provider.states[8])
 	}
-	if provider.closeMutationsByID[41] != 1 || byNum[41].VerifiedResult != VerifyChangedByRun {
-		t.Fatalf("#41 crash-after-effect recovery wrong: mutations=%d row=%+v", provider.closeMutationsByID[41], byNum[41])
+	if provider.closeMutationsByID[41] != 1 || byNum[41].VerifiedResult != VerifyClosedAttributionUnknown {
+		t.Fatalf("#41 crash-before-receipt without authoritative close receipt should be closed_attribution_unknown: mutations=%d row=%+v", provider.closeMutationsByID[41], byNum[41])
 	}
 	if provider.closeMutationsByID[42] != 1 || byNum[42].VerifiedResult != VerifyClosedAttributionUnknown {
 		t.Fatalf("#42 dropped-ack without marker should be closed_attribution_unknown: mutations=%d row=%+v", provider.closeMutationsByID[42], byNum[42])
