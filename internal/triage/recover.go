@@ -57,6 +57,25 @@ func (s *Store) RecoverSavedReceipts(ctx context.Context, nowMs int64) error {
 	return nil
 }
 
+// RecoverDeadLeases accepts saved receipts and frees the remaining leases of a coordinator that is gone.
+// It holds coordinator ownership while it changes rows, so it returns ErrCoordinatorActive and touches
+// nothing while another coordinator is live.
+func (s *Store) RecoverDeadLeases(ctx context.Context, ownerID string, nowMs int64) error {
+	epoch, err := s.AcquireCoordinator(ctx, ownerID, time.Minute, nowMs)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = s.ReleaseCoordinator(context.Background(), ownerID, epoch) }()
+	if err := s.RecoverSavedReceipts(ctx, nowMs); err != nil {
+		return err
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE items SET lease_expires_at = 1 WHERE state = 'leased'`); err != nil {
+		return err
+	}
+	_, err = s.ReclaimExpiredLeases(ctx, nowMs)
+	return err
+}
+
 // QuotaPause returns the persisted pause: when model calls may resume and the last pause length.
 func (s *Store) QuotaPause(ctx context.Context) (time.Time, time.Duration, error) {
 	var resumeMs, pauseMs int64

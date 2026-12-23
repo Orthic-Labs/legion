@@ -256,11 +256,8 @@ func RunSupervised(ctx context.Context, runDir string, provider Provider, makeDr
 			return rep, nil
 		}
 		// Reclaim any in-flight leased rows owned by the crashed driver instance before relaunching.
-		if _, err := store.db.ExecContext(context.Background(),
-			`UPDATE items SET lease_expires_at = 1 WHERE state = 'leased'`,
-		); err == nil {
-			_, _ = store.ReclaimExpiredLeases(context.Background(), cfg.now()+10)
-		}
+		// A live foreign coordinator is refused here and keeps its rows.
+		_ = store.RecoverDeadLeases(context.Background(), fmt.Sprintf("recover-%d", attempt), cfg.now())
 		checkRep, checkErr := store.Reconcile(context.Background(), cfg.now())
 		store.Close()
 		if checkErr == nil && checkRep.Complete {

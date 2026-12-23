@@ -329,28 +329,17 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 
 	var prevCoordID string
 	for attempt := 0; attempt <= maxRestarts; attempt++ {
-		if attempt > 0 {
-			st, err := OpenStore(cfg.RunDir)
-			if err != nil {
-				return ReconcileReport{}, err
-			}
-			_ = st.RecordDriverRestart(ctx)
-			// Only release the coordinator lease if our own dead child owned it (never clobber a foreign active coordinator).
-			_ = st.ForceExpireDeadCoordinator(ctx, prevCoordID)
-			if err := st.RecoverSavedReceipts(ctx, time.Now().UnixMilli()); err != nil {
-				st.Close()
-				return ReconcileReport{}, err
-			}
-			_, _ = st.db.ExecContext(ctx, `UPDATE items SET lease_expires_at = 1 WHERE state = 'leased'`)
-			_, _ = st.ReclaimExpiredLeases(ctx, time.Now().UnixMilli()+10)
-			rep, rerr := st.Reconcile(ctx, 0)
-			st.Close()
-			if rerr == nil && rep.Complete {
-				appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
-					Event: "complete", Attempt: attempt, RunID: rep.Meta.RunID, AcceptedCount: rep.AcceptedCount, TimestampMs: time.Now().UnixMilli(),
-				})
-				return rep, nil
-			}
+		// Cleanup needs coordinator ownership: a coordinator that outlived its supervisor keeps
+		// its leases and receipts, and this supervisor waits for it.
+		rep, waited, err := recoverWhenOwned(ctx, cfg.RunDir, attempt, prevCoordID)
+		if err != nil {
+			return ReconcileReport{}, err
+		}
+		if (attempt > 0 || waited) && rep.Complete {
+			appendSupervisorEvent(cfg.RunDir, SupervisorEvent{
+				Event: "complete", Attempt: attempt, RunID: rep.Meta.RunID, AcceptedCount: rep.AcceptedCount, TimestampMs: time.Now().UnixMilli(),
+			})
+			return rep, nil
 		}
 
 		coordID := fmt.Sprintf("sup-%d-a%d-%d", os.Getpid(), attempt, time.Now().UnixNano())
@@ -428,6 +417,44 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 		}
 	}
 	return ReconcileReport{}, fmt.Errorf("triage supervise: exhausted %d restarts without completion", maxRestarts)
+}
+
+func recoverWhenOwned(ctx context.Context, runDir string, attempt int, deadCoordID string) (ReconcileReport, bool, error) {
+	st, err := OpenStore(runDir)
+	if err != nil {
+		return ReconcileReport{}, false, err
+	}
+	defer st.Close()
+	if attempt > 0 {
+		_ = st.RecordDriverRestart(ctx)
+		// Only release the coordinator lease if our own dead child owned it (never clobber a foreign active coordinator).
+		_ = st.ForceExpireDeadCoordinator(ctx, deadCoordID)
+	}
+	ownerID := fmt.Sprintf("recover-%d-%d", os.Getpid(), time.Now().UnixNano())
+	waited := false
+	for {
+		err := st.RecoverDeadLeases(ctx, ownerID, time.Now().UnixMilli())
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, ErrCoordinatorActive) {
+			return ReconcileReport{}, waited, err
+		}
+		if !waited {
+			waited = true
+			appendSupervisorEvent(runDir, SupervisorEvent{Event: "waiting_for_coordinator", Attempt: attempt, ExitError: err.Error(), TimestampMs: time.Now().UnixMilli()})
+		}
+		select {
+		case <-ctx.Done():
+			return ReconcileReport{}, waited, ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	rep, err := st.Reconcile(ctx, 0)
+	if err != nil {
+		rep = ReconcileReport{} // an unreadable or unfrozen run is not complete; the coordinator reports why
+	}
+	return rep, waited, nil
 }
 
 type CoordinatorProcessConfig struct {
