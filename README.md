@@ -10,15 +10,15 @@ Legion 1.0.1 is one product, one repository and one plugin. Its roles are domain
 Its skills are grouped by domain in a skill library. Hooks enforce rules when the event happens, and git hooks and your
 build broker enforce them again at the real boundaries. Nothing stays running.
 
-**Status:** 1.0.1 is not landed. It lands as a tag on `main` after integration and qualification. The 1.0.1 architecture
-is in [docs/legion-1.0/ARCHITECTURE.md](docs/legion-1.0/ARCHITECTURE.md). Parts of it are proposals until Adrian rules
+**Status:** Released; the latest is [v1.0.20](https://github.com/Orthic-Labs/legion/releases/tag/v1.0.20). The 1.0.1 architecture
+is in [docs/legion-1.0/ARCHITECTURE.md](docs/legion-1.0/ARCHITECTURE.md). Parts of it are proposals until the owner rules
 (each carries "assumed, pack recommendation; ruling pending").
 
 ## Install
 
 The install is one command with no checkout and no Go
 (`curl -fsSL https://github.com/Orthic-Labs/legion/releases/latest/download/install.sh | sh`, or `install.ps1` on
-Windows). A version tag's run signs and publishes each release; for a pre-release, put its tag in place of `latest`
+Windows). A release run for a version tag, started by a maintainer with `release_tag`, signs and publishes each release; for a pre-release, put its tag in place of `latest`
 (`…/releases/download/<tag>/install.sh`). Legion installs only from a published release: the installer downloads it, and
 `legion update` downloads each later one. Nothing installs from a checkout, a build output or a local file. The details
 are in [packaging/README.md](packaging/README.md).
@@ -32,7 +32,6 @@ step fails it restores the previous release.
 | Claude Code | Registers a local marketplace at the installed `current/plugin`. Claude Code reads the plugin in place, so a new release reaches the next session. `claude plugin details legion@orthic-labs` reports the always-on cost |
 | Codex | Adds the marketplace and the plugin with Codex's own commands (`legion setup install --client codex`); `legion update` keeps it current. Trust the hooks once in `/hooks`. On Windows the hooks start `legion-hook.cmd`, not `sh`. Not verified on this branch |
 | Antigravity, Muse | Their own plugin install. Not verified on this branch |
-| CodeRight | Native, speaks the hook protocol directly when its entry point lands |
 
 `legion update --rollback` returns to the previous release. `legion setup status` shows each harness's
 registration, `legion setup repair --confirm` removes and reinstalls one, and `legion doctor` reports health.
@@ -73,14 +72,13 @@ Roles attach by events and router rules, not because a skill mentions them.
 
 ## Skill library
 
-During the [Go port](docs/architecture/GO-MIGRATION.md), edit the 45 shared skills under `skill-library/library/` in Legion's development checkout. Its three development tools live in `skill-library/tools/`. Keep the ten command entries in `skills/`. The former Pulse source is frozen. After full Go parity, move every skill, command, implementation, test, hook & packaging tool to Membrane together. Legion keeps role definitions, authority & doctrine.
+Edit the 45 shared skills under `skill-library/library/` and the ten command entries in `skills/`.
 
 Keep development separate from the installed release. `adapters/plugin/library.lock.json` pins the released version & manifest digest. Never use the plugin's generated `library/` projection as source.
 
 An installed release carries the library inside it: the assembler writes the 45 library skills beside the ten commands
 into `plugin/skills`, checks each against the Agent Skills frontmatter rules and stops on a name collision. There is
-nothing to install separately. Whether the public plugin ships the 45 library skills is the owner's ruling; nothing is
-published.
+nothing to install separately.
 
 ## How work flows
 
@@ -139,4 +137,4 @@ Source-available under the Orthic Labs Source Use License v1.0. See [LICENSE](LI
 
 ---
 
-<picture><source media="(prefers-color-scheme: dark)" srcset=".github/orthic-labs-mark.svg"><img src=".github/orthic-labs-mark-light.svg" alt="Orthic Labs" width="22" style="max-width:100%;height:auto"></picture> **[Orthic Labs](https://orthiclabs.com)** · [github.com/Orthic-Labs](https://github.com/Orthic-Labs) · More: [SellRight](https://github.com/Orthic-Labs/sellright) · [Ember](https://github.com/Orthic-Labs/ember) · [SwiftRight](https://github.com/Orthic-Labs/swiftright) · [Pulse](https://github.com/Orthic-Labs/pulse) · [RightKit](https://github.com/Orthic-Labs/rightkit) · [RustRight](https://github.com/Orthic-Labs/rustright)
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/orthic-labs-mark.svg"><img src=".github/orthic-labs-mark-light.svg" alt="Orthic Labs" width="22" style="max-width:100%;height:auto"></picture> **[Orthic Labs](https://orthiclabs.com)** · [github.com/Orthic-Labs](https://github.com/Orthic-Labs) · More: [SellRight](https://github.com/Orthic-Labs/sellright) · [Ember](https://github.com/Orthic-Labs/ember) · [SwiftRight](https://github.com/Orthic-Labs/swiftright) · [RightKit](https://github.com/Orthic-Labs/rightkit) · [RustRight](https://github.com/bogusyogi/rustright)
