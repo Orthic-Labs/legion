@@ -343,6 +343,52 @@
       },
       "class": "pending-plan",
       "reason": "1.0.1 handoff records where its source bundle was read on the maintainer host"
+    },
+    {
+      "path": "docs/architecture/review-vs-audit.md",
+      "patterns": [
+        "developer-workspace",
+        "developer-home"
+      ],
+      "occurrences": {
+        "developer-workspace": 2,
+        "developer-home": 2
+      },
+      "class": "historical-evidence",
+      "reason": "dated audit of 22 December 2026; it records the checkout and paths it inspected"
+    },
+    {
+      "path": "docs/audits/2026-12-22-architect-debug-skill-audit.md",
+      "patterns": [
+        "developer-workspace"
+      ],
+      "occurrences": {
+        "developer-workspace": 16
+      },
+      "class": "historical-evidence",
+      "reason": "dated audit of 22 December 2026; it records the checkout and paths it inspected"
+    },
+    {
+      "path": "docs/audits/2026-12-22-designer-skill-audit.md",
+      "patterns": [
+        "developer-workspace"
+      ],
+      "occurrences": {
+        "developer-workspace": 4
+      },
+      "class": "historical-evidence",
+      "reason": "dated audit of 22 December 2026; it records the checkout and paths it inspected"
+    },
+    {
+      "path": "docs/audits/2026-12-22-writing-skill-audit.md",
+      "patterns": [
+        "developer-workspace"
+      ],
+      "occurrences": {
+        "developer-workspace": 3
+      },
+      "class": "historical-evidence",
+      "reason": "dated audit of 22 December 2026; it records the checkout and paths it inspected"
     }
   ]
 }

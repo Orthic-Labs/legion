@@ -860,7 +860,7 @@ origin  git@github.com:bogusyogi/claude.git (push)
 ee9ad355f5 2026-06-28 skills: remove soft human-approval gates from architect, audit, seo
 aaaf5fc1fb 2026-06-30 feat(skills): wire architect, seo, product-marketing-context to the OKF emit
 4d433ae85a 2026-07-01 docs(context-engineering): third truthfulness pass (8 precision fixes)
-62b1486264 2026-08-09 feat(legion): retire the engineering skill stack; nemesis -> legion
+62b1486264 2026-08-09 feat(legion): retire the engineering skill stack; [former name] -> legion
 2c57b356cf 2026-08-31 feat(skills): restore workspace capability packs
 e98c9f4e81 2026-10-08 build-control-clients: brokerEndpoint falls back to <managed root>/broker.sock on Unix
 
