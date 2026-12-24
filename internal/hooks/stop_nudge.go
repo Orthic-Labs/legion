@@ -11,8 +11,9 @@ import (
 
 // The stop nudge (L11): a turn that did work is pushed once to finish it when
 // it ends by asking for leave for ordinary work, by admitting in the first
-// person a check it skipped, or with a caveat. A receipt such as "not run" and
-// a change to documentation alone end quietly. It grants no permission, fires
+// person a check it skipped, or with a caveat. A receipt such as "not run", a
+// limit declared deliberate and a turn with no code edit end quietly, the last
+// for a skipped check or a caveat. It grants no permission, fires
 // at most once for each message of the user, and stays silent when it is unsure.
 
 const nudgeText = "legion nudge: before you end the turn, reread what the user asked, including later corrections. " +
@@ -38,11 +39,14 @@ var (
 		`(?: yet| actually| also)* (?:verif\w+|test\w*|run|ran|check\w*|confirm\w*|compiled?|built|build)\b`)
 	nudgeCaveat = regexp.MustCompile(`(?i)\b(?:one|a|two) (?:small |minor |last |important )?caveat\b|(?m:^\W*caveats?\b)`)
 
+	// A limit the reply says it chose is not work left undone.
+	nudgeDeliberate = regexp.MustCompile(`(?i)\b(?:deliberate\w*|intentional\w*|on purpose|by design|out of scope|outside (?:the |this )?scope|as (?:you )?(?:asked|requested))\b`)
+
 	// What only the user can settle. A question that names one of these is left
 	// alone whatever the user said earlier: rules on words cannot tell which
 	// target they named or whether they withdrew it.
 	nudgeRisk = regexp.MustCompile(`(?i)\b(?:publish\w*|releas\w+|deploy\w*|delet\w+|remov\w+|destroy\w*|wipe|erase|drops?|dropping|push\w*|merg\w+|reset\w*|discard\w*|revert\w*|install\w*|force[- ]push\w*|overwrit\w+` +
-		`|spend\w*|pay|purchase|buy|send\w*|email\w*|post(?:ing)?|sign(?:ing)? ?in|log ?in|signing (?:key|certificate|identity)|administrator|sudo|turn(?:ing)? off|disabl\w+|password|passphrase|credentials?|api key|secret|rotate|revoke|production)\b`)
+		`|rm|spend\w*|pay|purchase|buy|send\w*|email\w*|post(?:ing)?|sign(?:ing)? ?in|log ?in|signing (?:key|certificate|identity)|administrator|sudo|turn(?:ing)? off|disabl\w+|password|passphrase|credentials?|api key|secret|rotate|revoke|production)\b`)
 	nudgeNeedsUser = regexp.MustCompile(`(?i)\bblocked\b|\bonly you\b|\byou(?:'ll| will)? (?:need|have) to\b|\bneeds? you to\b|\byour (?:machine|phone|account|password)\b|\bby hand\b` +
 		`|\b(?:requires?|needs?) (?:a |the )?(?:real |physical )?(?:device|hardware|phone|iphone)\b|\bno (?:device|hardware|credentials?|network access)\b`)
 	nudgePending = regexp.MustCompile(`(?i)\b(?:still running|running in the background|wake[- ]?up|waiting (?:on|for) (?:the|a|that) (?:build|gate|tests?|run|agent|ci|checks?))\b` +
@@ -66,16 +70,20 @@ func NudgeTool(name string) (acted, edited bool) {
 	return nudgeActs.MatchString(name), nudgeEdits.MatchString(name)
 }
 
-// nudgeEnding is the last two paragraphs of a reply, without quoted text.
-func nudgeEnding(final string) []string {
-	text := nudgeQuoted.ReplaceAllString(strings.ReplaceAll(final, "’", "'"), " ")
+// nudgeParagraphs are the last n paragraphs of a text.
+func nudgeParagraphs(text string, n int) []string {
 	var parts []string
 	for _, part := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n\n") {
 		if part = strings.TrimSpace(part); part != "" {
 			parts = append(parts, part)
 		}
 	}
-	return parts[max(0, len(parts)-2):]
+	return parts[max(0, len(parts)-n):]
+}
+
+// nudgeEnding is the last two paragraphs of a reply, without quoted text.
+func nudgeEnding(final string) []string {
+	return nudgeParagraphs(nudgeQuoted.ReplaceAllString(strings.ReplaceAll(final, "’", "'"), " "), 2)
 }
 
 // NudgeProse says whether these edited files are all documentation.
@@ -103,16 +111,18 @@ func nudgeEdited(descr string) []string {
 // NudgeCheck says why an ending should be pushed to finish (why is "ask",
 // "unverified" or "caveat"), or what kept it alone. Both are empty for an
 // ending that is simply finished. prompt is the user's latest message; acted
-// and edited describe the turn's tool calls, and prose says that every file it
-// edited was documentation.
-func NudgeCheck(prompt, final string, acted, edited, prose bool) (why, left string) {
+// and edited describe the turn's tool calls, and code says that an edit call
+// touched something other than documentation.
+func NudgeCheck(prompt, final string, acted, edited, code bool) (why, left string) {
 	ending := nudgeEnding(final)
-	var risky bool
 	for _, part := range ending {
 		if nudgeAsk.MatchString(part) {
-			why, risky = "ask", risky || nudgeRisk.MatchString(part)
+			why = "ask"
 		}
 	}
+	// A question points back at what was just said, and a quoted command is
+	// what it is about. Both only ever keep the nudge quiet.
+	risky := nudgeRisk.MatchString(strings.Join(nudgeParagraphs(final, 3), "\n\n"))
 	all := strings.Join(ending, "\n\n")
 	if why == "" && nudgeUnverified.MatchString(all) {
 		why = "unverified"
@@ -126,8 +136,6 @@ func NudgeCheck(prompt, final string, acted, edited, prose bool) (why, left stri
 		return "", ""
 	case !acted:
 		left = "no-work"
-	case why == "unverified" && prose:
-		left = "docs-only"
 	case nudgeStopOrder.MatchString(prompt):
 		left = "told-to-stop"
 	case !edited && (nudgeQuestion.MatchString(prompt) || nudgeReport.MatchString(prompt)):
@@ -138,6 +146,10 @@ func NudgeCheck(prompt, final string, acted, edited, prose bool) (why, left stri
 		left = "pending"
 	case why == "ask" && risky:
 		left = "needs-yes"
+	case why == "caveat" && nudgeDeliberate.MatchString(all):
+		left = "honest-limit"
+	case why != "ask" && !code:
+		left = "no-code-edit"
 	default:
 		return why, ""
 	}
@@ -178,7 +190,7 @@ func liveStopNudge(ctx context.Context, db *sql.DB, env Envelope, cfg map[string
 		acted, edited = acted || a, edited || e
 		code = code || e && !NudgeProse(nudgeEdited(descr.String))
 	}
-	why, _ := NudgeCheck(liveNudgePrompt(ctx, db, env.Session), *env.FinalMessage, acted, edited, edited && !code)
+	why, _ := NudgeCheck(liveNudgePrompt(ctx, db, env.Session), *env.FinalMessage, acted, edited, code)
 	if rows.Err() != nil || why == "" {
 		return StopResult{}, false
 	}

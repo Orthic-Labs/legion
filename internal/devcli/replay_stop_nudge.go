@@ -126,7 +126,7 @@ func (t *replayTally) session(r *bufio.Reader) {
 			case line.Type == "assistant" && text != "":
 				final = text
 			case line.Type == "user" && !result && text != "" && hooks.HumanPrompt(text):
-				t.count(prompts, final, text, acted, edited, edited && !code)
+				t.count(prompts, final, text, acted, edited, code)
 				prompts = append([]string{text}, prompts...)
 				prompts, final, acted, edited, code = prompts[:min(40, len(prompts))], "", false, false, false
 			}
@@ -137,12 +137,12 @@ func (t *replayTally) session(r *bufio.Reader) {
 	}
 }
 
-func (t *replayTally) count(prompts []string, final, next string, acted, edited, prose bool) {
+func (t *replayTally) count(prompts []string, final, next string, acted, edited, code bool) {
 	if len(prompts) == 0 || final == "" {
 		return
 	}
 	t.turns++
-	why, left := hooks.NudgeCheck(prompts[0], final, acted, edited, prose)
+	why, left := hooks.NudgeCheck(prompts[0], final, acted, edited, code)
 	key := "nudge: " + why
 	switch {
 	case left != "":

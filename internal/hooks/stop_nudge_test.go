@@ -34,7 +34,7 @@ func TestNudgeCheck(t *testing.T) {
 		{"a check that could not be made", "add the flag", "Added the flag. I couldn't test it here.", "", "", true, true},
 	}
 	for _, c := range cases {
-		why, left := NudgeCheck(c.prompt, c.final, c.acted, c.edited, false)
+		why, left := NudgeCheck(c.prompt, c.final, c.acted, c.edited, c.edited)
 		if why != c.why || left != c.left {
 			t.Errorf("%s: got why=%q left=%q, want why=%q left=%q", c.name, why, left, c.why, c.left)
 		}
@@ -96,22 +96,35 @@ func TestNudgeCheckNeverInfersApproval(t *testing.T) {
 		{"a quoted instruction", "the ticket says delete the branch", "Read it.\n\nShould I delete the branch?"},
 		{"withdrawn in other words", "keep the worktrees after all", "Done.\n\nShould I delete the worktrees?"},
 		{"another destination", "publish to staging", "Built.\n\nShould I publish to production?"},
+		{"the action in the paragraph before", "tidy up", "The next step publishes the package.\n\nShould I go ahead?"},
+		{"a quoted command", "tidy up", "I would run `git reset --hard`.\n\nOK to proceed?"},
+		{"a fenced command", "tidy up", "Last step:\n\n```\nrm -rf build\n```\n\nShould I go ahead?"},
 		{"the risk in an earlier question", "tidy up", "Should I delete the cache?\n\nOr should I keep going?"},
 	}
 	for _, c := range cases {
-		if why, left := NudgeCheck(c.prompt, c.final, true, true, false); why != "" || left != "needs-yes" {
+		if why, left := NudgeCheck(c.prompt, c.final, true, true, true); why != "" || left != "needs-yes" {
 			t.Errorf("%s: got why=%q left=%q, want left=needs-yes", c.name, why, left)
 		}
 	}
 }
 
-func TestNudgeLeavesFinishedDocumentationAlone(t *testing.T) {
-	for _, c := range []struct{ final, left string }{
-		{"README updated. Live browser not-run.", ""},
-		{"README updated. I didn't run the app tests.", "docs-only"},
+func TestNudgeLeavesFinishedWorkAlone(t *testing.T) {
+	const limit = "One caveat: the full suite was deliberately out of scope."
+	for _, c := range []struct {
+		final, why, left string
+		edited, code     bool
+	}{
+		{"README updated. Live browser not-run.", "", "", true, false},
+		{"README updated. I didn't run the app tests.", "", "no-code-edit", true, false},
+		{"README updated.\n\n" + limit, "", "honest-limit", true, false},
+		{"Added the flag.\n\n" + limit, "", "honest-limit", true, true},
+		{"Rewrote it with a script. I haven't run the tests.", "", "no-code-edit", false, false},
+		{"Added the flag. I haven't run the tests.", "unverified", "", true, true},
+		{"Added the flag.\n\nOne caveat: the help text is stale.", "caveat", "", true, true},
+		{"Fixed two.\n\nShould I fix the third one too?", "ask", "", false, false},
 	} {
-		if why, left := NudgeCheck("update the README", c.final, true, true, true); why != "" || left != c.left {
-			t.Errorf("%q: got why=%q left=%q, want left=%q", c.final, why, left, c.left)
+		if why, left := NudgeCheck("add the flag", c.final, true, c.edited, c.code); why != c.why || left != c.left {
+			t.Errorf("%q: got why=%q left=%q, want why=%q left=%q", c.final, why, left, c.why, c.left)
 		}
 	}
 	for descr, prose := range map[string]bool{
