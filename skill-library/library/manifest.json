@@ -1293,7 +1293,7 @@
       "id": "debug",
       "version": "1.1.0",
       "path": "library/engineering/debug",
-      "digest": "561395a03ba3f866a0ad761683d7d0a880145ac742bed78edbf631e128512672",
+      "digest": "713de6ac7aaa7eb3b6046f403c7a71fa259d8a51a5f0dcc615bce45ef5556120",
       "domain": "engineering",
       "tier": "always",
       "description": "Use when a build, test, CI job, or runtime behavior fails, regresses, flakes, crashes, hangs, or slows down. Not for preflight checks, completion verification, or unsettled system design.",
@@ -1325,13 +1325,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "c9184b87feba916386b5ee9b62bd4020b086710c08a3c5b8e9835f468881b159",
-          "size": 5748
+          "sha256": "08ad4c4890646a4d4a41d3d5df812c620037b79caaa89d7d648dc0a619f9072b",
+          "size": 5864
         },
         {
           "path": "evals/evals.json",
-          "sha256": "4e74bee519e7c0eb008087ba2e0cf1df59b2d84c5d803a9ab036ac5703d443e2",
-          "size": 6481
+          "sha256": "2ab8996099563367db7014640e0b7a2e31cbc05df9b1a006ea1d44a8ac4d02c7",
+          "size": 6501
         },
         {
           "path": "references/method.md",

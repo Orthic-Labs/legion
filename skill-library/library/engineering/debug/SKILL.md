@@ -51,7 +51,7 @@ Pick the **single cheapest probe that cleanly discriminates between plausible ca
 
 - **2 failed fixes sharing a premise:** stop editing, write down the shared assumption, and test it directly with one non-edit probe.
 - **3 failed fixes or loop-guard halt:** **stop patching (attempt #4 is forbidden)**—re-verify the failing boundary from raw evidence or report bounded unresolved findings.
-- **Demonstrated cross-boundary coupling or untestable seam:** hand off to **`legion:architect`** with 5 exact lines:
+- **Demonstrated cross-boundary coupling or untestable seam** (one boundary value parsed or owned in two or more places counts, even after a local fix works): end the report with a hand off to **`legion:architect`** in 5 exact lines:
   1. `Symptom & Repro Oracle:` `<exact failure + red command>`
   2. `First Failing Boundary:` `<path:line + invariant violated>`
   3. `Evidence Ruling Alternatives In/Out:` `<observations + disproved local hypotheses>`

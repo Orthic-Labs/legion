@@ -170,7 +170,7 @@
       "assertions": [
         {
           "type": "required_text",
-          "value": "hand off to **`legion:architect`** with 5 exact lines"
+          "value": "end the report with a hand off to **`legion:architect`** in 5 exact lines"
         }
       ]
     }
