@@ -17,7 +17,9 @@ func TestQualifyToolAvailable(t *testing.T) {
 	} else {
 		exe, args = "/bin/sh", []string{"-c", "printf 'tool 1.2.3\\n'"}
 	}
-	got := QualifyTool(context.Background(), "tool", exe, args, 5*time.Second)
+	// This reads the version, not the speed; TestQualifyToolTimeout holds the
+	// limit. Starting cmd.exe has taken over 5 s on a busy Windows machine.
+	got := QualifyTool(context.Background(), "tool", exe, args, 30*time.Second)
 	if got.Status != ToolAvailable || got.Version == nil || !strings.Contains(*got.Version, "tool 1.2.3") {
 		t.Fatalf("unexpected qualification: %+v", got)
 	}
