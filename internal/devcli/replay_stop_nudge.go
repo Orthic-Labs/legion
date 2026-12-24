@@ -89,7 +89,8 @@ func replayStopNudge(dir string, out, errOut io.Writer) int {
 }
 
 func (t *replayTally) session(r *bufio.Reader) {
-	var prompt, final string
+	var final string
+	var prompts []string // newest first
 	var acted, edited bool
 	for {
 		raw, readErr := r.ReadBytes('\n')
@@ -121,8 +122,9 @@ func (t *replayTally) session(r *bufio.Reader) {
 			case line.Type == "assistant" && text != "":
 				final = text
 			case line.Type == "user" && !result && text != "" && hooks.HumanPrompt(text):
-				t.count(prompt, final, text, acted, edited)
-				prompt, final, acted, edited = text, "", false, false
+				t.count(prompts, final, text, acted, edited)
+				prompts = append([]string{text}, prompts...)
+				prompts, final, acted, edited = prompts[:min(40, len(prompts))], "", false, false
 			}
 		}
 		if readErr != nil {
@@ -131,12 +133,12 @@ func (t *replayTally) session(r *bufio.Reader) {
 	}
 }
 
-func (t *replayTally) count(prompt, final, next string, acted, edited bool) {
-	if prompt == "" || final == "" {
+func (t *replayTally) count(prompts []string, final, next string, acted, edited bool) {
+	if len(prompts) == 0 || final == "" {
 		return
 	}
 	t.turns++
-	why, left := hooks.NudgeCheck(prompt, final, acted, edited)
+	why, left := hooks.NudgeCheck(prompts, final, acted, edited)
 	key := "nudge: " + why
 	switch {
 	case left != "":

@@ -27,9 +27,11 @@ func TestNudgeCheck(t *testing.T) {
 		{"needs the user", "release it", "Built, not verified: you need to sign in first.", "", "needs-user", true, true},
 		{"pending", "run the gate", "The gate is still running, so this is not verified yet.", "", "pending", true, false},
 		{"quoted text", "add the matcher", "The matcher reads `Should I?` and \"want me to\".", "", "", true, true},
+		{"report with an honest limit", "Audit the checkout flow", "Three findings.\n\nApple Pay wasn't tested.", "", "question", true, false},
+		{"needs a device", "add the wallet button", "Added it. It is untested: it needs a real device.", "", "needs-user", true, true},
 	}
 	for _, c := range cases {
-		why, left := NudgeCheck(c.prompt, c.final, c.acted, c.edited)
+		why, left := NudgeCheck([]string{c.prompt}, c.final, c.acted, c.edited)
 		if why != c.why || left != c.left {
 			t.Errorf("%s: got why=%q left=%q, want why=%q left=%q", c.name, why, left, c.why, c.left)
 		}
@@ -78,5 +80,33 @@ func TestStopNudgeOncePerMessageAndIntegrityStillReopens(t *testing.T) {
 	}
 	if got := stop(env, finding); got.Decision != "allow" {
 		t.Fatalf("reopened twice for a finding: %+v", got)
+	}
+}
+
+// An action the user's own words already ask for is not a new decision.
+func TestNudgeCheckReadsWhatTheUserApproved(t *testing.T) {
+	const worktrees = "Merged.\n\nShould I delete the merged worktrees?"
+	cases := []struct {
+		name    string
+		prompts []string // newest first
+		final   string
+		why     string
+	}{
+		{"asked for in the latest message", []string{"Merge into main, then delete the merged worktrees."}, worktrees, "ask"},
+		{"asked for turns ago", []string{"carry on", "merge it and remove the worktrees"}, worktrees, "ask"},
+		{"withdrawn later", []string{"don't delete anything yet", "delete the worktrees"}, worktrees, ""},
+		{"asked to be asked", []string{"merge, and ask me before deleting"}, worktrees, ""},
+		{"never asked for", []string{"merge the branch"}, worktrees, ""},
+		{"only wondered about", []string{"carry on", "should we delete old worktrees?"}, worktrees, ""},
+		{"a filename in the question", []string{"delete old.log when you are done"}, "Done.\n\nShould I delete old.log?", "ask"},
+		{"a filename in a wondering", []string{"carry on", "should we delete old.log?"}, "Done.\n\nShould I delete old.log?", ""},
+		{"a version in the question", []string{"publish v1.0.22"}, "Built.\n\nShould I publish v1.0.22?", "ask"},
+		{"money is never read as approved", []string{"buy the domain"}, "Should I buy it?", ""},
+		{"credentials are never read as approved", []string{"rotate the api key"}, "Should I rotate the api key?", ""},
+	}
+	for _, c := range cases {
+		if why, left := NudgeCheck(c.prompts, c.final, true, true); why != c.why {
+			t.Errorf("%s: got why=%q left=%q, want why=%q", c.name, why, left, c.why)
+		}
 	}
 }
