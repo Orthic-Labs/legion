@@ -13,8 +13,8 @@ func TestNudgeCheck(t *testing.T) {
 		{"already authorized", "fix the failing tests and push", "Fixed two of them.\n\nShould I fix the third one too?", "ask", "", true, true},
 		{"soft stop", "clean up the branch", "Done.\n\nLet me know if you'd like me to run the tests.", "ask", "", true, true},
 		{"say go", "add the flag", "Built it. Say go and I'll wire it in.", "ask", "", true, true},
-		{"want them", "fix the tests", "All pass. Nothing pushed yet. Want them pushed?", "ask", "", true, true},
-		{"ok to proceed", "fix the sidebar", "The daemon needs a reset. OK to proceed?", "ask", "", true, true},
+		{"want them", "fix the tests", "All pass. Nothing pushed yet. Want them pushed?", "", "needs-yes", true, true},
+		{"ok to proceed", "fix the sidebar", "The daemon needs a reset. OK to proceed?", "", "needs-yes", true, true},
 		{"waiting on you", "set the default", "Still waiting on you: should this be the rule?", "ask", "", true, true},
 		{"approval to delete", "tidy the branches", "Committed. Deleting the branches needs your explicit approval.", "", "needs-yes", true, true},
 		{"unchecked", "add the flag", "Added the flag. I haven't run the tests.", "unverified", "", true, true},
@@ -24,14 +24,17 @@ func TestNudgeCheck(t *testing.T) {
 		{"talk only", "what should the hook do", "It would nudge. Want me to build it?", "", "no-work", false, false},
 		{"told to stop", "stop all work", "Stopped. I haven't run the tests.", "", "told-to-stop", true, true},
 		{"question", "why is the test failing", "The fixture is stale. Want me to fix it?", "", "question", true, false},
-		{"needs the user", "release it", "Built, not verified: you need to sign in first.", "", "needs-user", true, true},
-		{"pending", "run the gate", "The gate is still running, so this is not verified yet.", "", "pending", true, false},
+		{"needs the user", "release it", "Built, but I haven't verified it: you need to sign in first.", "", "needs-user", true, true},
+		{"pending", "run the gate", "The gate is still running, so I haven't verified this yet.", "", "pending", true, false},
 		{"quoted text", "add the matcher", "The matcher reads `Should I?` and \"want me to\".", "", "", true, true},
-		{"report with an honest limit", "Audit the checkout flow", "Three findings.\n\nApple Pay wasn't tested.", "", "question", true, false},
-		{"needs a device", "add the wallet button", "Added it. It is untested: it needs a real device.", "", "needs-user", true, true},
+		{"report with an honest limit", "Audit the checkout flow", "Three findings.\n\nI didn't test Apple Pay.", "", "question", true, false},
+		{"needs a device", "add the wallet button", "Added it. I haven't tested it: it needs a real device.", "", "needs-user", true, true},
+		{"a receipt", "add the flag", "Added the flag. Live browser not-run.", "", "", true, true},
+		{"a skipped check without a subject", "add the flag", "Added the flag. Haven't run the tests.", "unverified", "", true, true},
+		{"a check that could not be made", "add the flag", "Added the flag. I couldn't test it here.", "", "", true, true},
 	}
 	for _, c := range cases {
-		why, left := NudgeCheck(c.prompt, c.final, c.acted, c.edited)
+		why, left := NudgeCheck(c.prompt, c.final, c.acted, c.edited, false)
 		if why != c.why || left != c.left {
 			t.Errorf("%s: got why=%q left=%q, want why=%q left=%q", c.name, why, left, c.why, c.left)
 		}
@@ -96,8 +99,28 @@ func TestNudgeCheckNeverInfersApproval(t *testing.T) {
 		{"the risk in an earlier question", "tidy up", "Should I delete the cache?\n\nOr should I keep going?"},
 	}
 	for _, c := range cases {
-		if why, left := NudgeCheck(c.prompt, c.final, true, true); why != "" || left != "needs-yes" {
+		if why, left := NudgeCheck(c.prompt, c.final, true, true, false); why != "" || left != "needs-yes" {
 			t.Errorf("%s: got why=%q left=%q, want left=needs-yes", c.name, why, left)
+		}
+	}
+}
+
+func TestNudgeLeavesFinishedDocumentationAlone(t *testing.T) {
+	for _, c := range []struct{ final, left string }{
+		{"README updated. Live browser not-run.", ""},
+		{"README updated. I didn't run the app tests.", "docs-only"},
+	} {
+		if why, left := NudgeCheck("update the README", c.final, true, true, true); why != "" || left != c.left {
+			t.Errorf("%q: got why=%q left=%q, want left=%q", c.final, why, left, c.left)
+		}
+	}
+	for descr, prose := range map[string]bool{
+		"edit README.md\x1fid=1\x1fok": true,
+		"edit docs/a.md\tmain.go":      false,
+		"Edit #abc":                    false,
+	} {
+		if got := NudgeProse(nudgeEdited(descr)); got != prose {
+			t.Errorf("%q: prose=%v, want %v", descr, got, prose)
 		}
 	}
 }

@@ -27,9 +27,12 @@ type replayLine struct {
 }
 
 type replayBlock struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
-	Name string `json:"name"`
+	Type  string `json:"type"`
+	Text  string `json:"text"`
+	Name  string `json:"name"`
+	Input struct {
+		FilePath string `json:"file_path"`
+	} `json:"input"`
 }
 
 type replayTally struct {
@@ -91,7 +94,7 @@ func replayStopNudge(dir string, out, errOut io.Writer) int {
 func (t *replayTally) session(r *bufio.Reader) {
 	var final string
 	var prompts []string // newest first
-	var acted, edited bool
+	var acted, edited, code bool
 	for {
 		raw, readErr := r.ReadBytes('\n')
 		var line replayLine
@@ -110,6 +113,7 @@ func (t *replayTally) session(r *bufio.Reader) {
 				case "tool_use":
 					a, e := hooks.NudgeTool(block.Name)
 					acted, edited = acted || a, edited || e
+					code = code || e && !hooks.NudgeProse([]string{block.Input.FilePath})
 				case "tool_result":
 					result = true
 				}
@@ -122,9 +126,9 @@ func (t *replayTally) session(r *bufio.Reader) {
 			case line.Type == "assistant" && text != "":
 				final = text
 			case line.Type == "user" && !result && text != "" && hooks.HumanPrompt(text):
-				t.count(prompts, final, text, acted, edited)
+				t.count(prompts, final, text, acted, edited, edited && !code)
 				prompts = append([]string{text}, prompts...)
-				prompts, final, acted, edited = prompts[:min(40, len(prompts))], "", false, false
+				prompts, final, acted, edited, code = prompts[:min(40, len(prompts))], "", false, false, false
 			}
 		}
 		if readErr != nil {
@@ -133,12 +137,12 @@ func (t *replayTally) session(r *bufio.Reader) {
 	}
 }
 
-func (t *replayTally) count(prompts []string, final, next string, acted, edited bool) {
+func (t *replayTally) count(prompts []string, final, next string, acted, edited, prose bool) {
 	if len(prompts) == 0 || final == "" {
 		return
 	}
 	t.turns++
-	why, left := hooks.NudgeCheck(prompts[0], final, acted, edited)
+	why, left := hooks.NudgeCheck(prompts[0], final, acted, edited, prose)
 	key := "nudge: " + why
 	switch {
 	case left != "":
