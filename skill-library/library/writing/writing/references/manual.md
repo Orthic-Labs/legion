@@ -1,35 +1,11 @@
 # Writing
 
-PRIMARY_DELIVERABLE: Bounded prose or copy deliverable
-SPECIALIST_REFS_MAX: 1
-CHILD_AGENTS_MAX: 0 normally; 1 fresh-context Oracle for the document-coauthoring reader check
-EXTERNAL_REQUESTS_MAX: 0
-MAY_ADD_TASKS: NO
-MAY_CALL_SKILLS: brand (branded output), designer (layout handoff), social (distribution handoff), marketing (strategy handoff), seo (search intent, indexing, publish SEO), research (sourcing), ads (paid-media handoff), qa and audit-visual (rendered-page evidence), oracle and council (optional independent review)
-TERMINAL: Return one bounded text artifact; do not widen scope.
-
-Classify by the job the words must do, not by length. Load one primary guide; add a second only when
-the requested deliverable truly combines purposes.
-
-## Route
-
-| Writing job | Read next |
-|---|---|
-| Essay, newsletter, explainer, caption, thread, editorial/long-form prose | `specialists/editorial/GUIDE.md` |
-| Documentation, proposal, technical spec, decision doc, or RFC with collaborative section drafting | `references/document-coauthoring.md` |
-| Internal 3P update, company newsletter, employee FAQ, or other internal communication | `references/internal-comms.md` |
-| Research-heavy long-form article that is not a publish-gated SEO blog | `references/research-article.md` |
-| Video, carousel, podcast, or narrative script | `references/script.md` |
-| Content repurposing/atomization | `references/content-repurposer/reference.md` |
-| Blog post, SEO article, blog audit, upgrade, publish QA, internal links/schema | `specialists/blogs/GUIDE.md` and its `specialists/blogs/references/writing-research.md` when needed |
-| Landing/sales page, offer, CTA, ad copy, product copy, bio, DM, persuasive copy | `specialists/copywriting/GUIDE.md` |
-| Profile bio or link-in-bio work needing the dedicated profile workflow | `specialists/profile-copy/GUIDE.md` after the copywriting guide |
-| Newsletter campaign, lifecycle flow, sequence, cold outreach, transactional email | `specialists/email/GUIDE.md` |
-| Release notes or customer-facing changelog from git history | `specialists/changelog/GUIDE.md` |
+Budget and route table: [`../SKILL.md`](../SKILL.md) (`## Route`). This manual holds the quality gates for
+mixed campaigns and full rubrics. A project's brand rules file, when it has one, wins over these gates.
 
 ## Writing contract
 
-1. Load `/brand` first for brand-specific work.
+1. Load `/brand` when branded.
 2. Establish audience, purpose, desired action, source/proof constraints, and format before drafting.
 3. Never fabricate quotes, statistics, testimonials, founder stories, experience, or product proof.
 4. Use research and citations when factual depth matters; distinguish sourced fact from editorial

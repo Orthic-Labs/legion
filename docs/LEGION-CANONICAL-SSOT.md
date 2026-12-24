@@ -102,7 +102,7 @@ Primary rules:
 | Sage / Alchemist / Oracle role architecture | `docs/provenance/pre-1.0/architecture/{sage,alchemist,oracle}.md` | role-specific architecture summaries |
 | Sentry coordination architecture | `docs/provenance/pre-1.0/architecture/sentry.md` | role-specific architecture summary |
 | Council challenge standing | `roster/council/DOCTRINE.md` | `roster/council/`, entrypoint |
-| Architecture craft | `library/engineering/architect/SKILL.md` + its `references/` (0.3.23: `skills/architect/doctrine/architecture/**`) | old Sage Architect bundle |
+| Architecture craft | `library/engineering/architect/SKILL.md` + its `references/` (0.3.23: `skills/architect/doctrine/architecture/**`, archived in `docs/provenance/pre-1.0/architect-doctrine-archived/`) | old Sage Architect bundle |
 | Diagnosis craft | `library/engineering/debug/SKILL.md` (0.3.23: `skills/debugger/SKILL.md`, now the alias stub) | old Sage Diagnose bundle |
 | Audit method | `library/engineering/audit/**` (0.3.23: `skills/audit/**`) | Oracle may consume evidence |
 | Audit Fix workflow | `skills/audit-fix/**` | no authority owner implied |

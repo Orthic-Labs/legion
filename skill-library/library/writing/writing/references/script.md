@@ -1,5 +1,9 @@
 # Killer Scripter
 
+## Contents
+
+The Voice — Non-Negotiable · The Hook — Everything Starts Here · Format 1 — Shorts & Reels Script (30–90 seconds) · Format 2 — YouTube Long-Form Script (5–15 min) · Format 3 — Carousel Slide Copy · Writing Process (Every Single Time) · What to Never Write · Final Tone Check · Optional independent review
+
 Scope: YouTube, Shorts, Reels, and Instagram/LinkedIn carousel scripts. Produces scripts that feel like one friend talking to another.
 
 The goal every single time: make them feel something. Make them stay. Make them share it because it said what they couldn't say themselves.

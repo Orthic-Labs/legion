@@ -91,3 +91,7 @@ Take the default three-platform mix from the brand card loaded via `/brand`. Do 
 ## Optional independent review
 
 When the stakes justify independent review of this artifact, request it through `/oracle` (or `/council` for a contested decision); ordinary work uses the inline checks and needs no external review.
+
+## Voice and experience
+
+When the source is written in the third person, do not invent a founder story or first-person anecdote for a platform: write `[YOUR EXPERIENCE: ...]` where a lived moment belongs. Length targets per platform are calibrated defaults, not rigid quotas.

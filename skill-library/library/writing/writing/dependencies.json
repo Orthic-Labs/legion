@@ -12,59 +12,7 @@
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "specialists/editorial/GUIDE.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "specialists/blogs/GUIDE.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "specialists/copywriting/GUIDE.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "specialists/profile-copy/GUIDE.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "specialists/email/GUIDE.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "specialists/changelog/GUIDE.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "references/research-article.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "references/script.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "references/content-repurposer/reference.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
       "path": "references/manual.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "references/repurpose-content/reference.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "specialists/email/references/sequence/reference.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "specialists/copywriting/references/craft-research.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
-      "path": "specialists/blogs/references/writing-research.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
@@ -76,11 +24,31 @@
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "specialists/blogs/references/cannibalisation-pass.md"
+      "path": "references/research-article.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "specialists/blogs/references/content-decay-pass.md"
+      "path": "references/script.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/repurpose-content/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/content-repurposer/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/editorial/GUIDE.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/blogs/GUIDE.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/blogs/references/writing-research.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
@@ -88,7 +56,15 @@
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "specialists/copywriting/references/ad-assets/platform-specs.md"
+      "path": "specialists/blogs/references/content-decay-pass.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/blogs/references/cannibalisation-pass.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/copywriting/GUIDE.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
@@ -97,6 +73,22 @@
     {
       "class": "PACKAGE_INTERNAL",
       "path": "specialists/copywriting/references/hook.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/copywriting/references/craft-research.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/copywriting/references/ad-assets/platform-specs.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/profile-copy/GUIDE.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/email/GUIDE.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
@@ -119,8 +111,24 @@
       "path": "specialists/email/references/cold-outbound/subject-lines.md"
     },
     {
-      "class": "HOST_CAPABILITY",
-      "capability": "media-production"
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/email/references/sequence/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/email/references/sequence/references/copy-guidelines.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/email/references/sequence/references/email-types.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/email/references/sequence/references/sequence-templates.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/changelog/GUIDE.md"
     }
   ]
 }

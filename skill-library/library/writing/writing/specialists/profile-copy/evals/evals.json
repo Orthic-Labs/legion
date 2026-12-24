@@ -5,13 +5,13 @@
     {
       "id": "profile-copy-explicit",
       "prompt": "/writing bio",
-      "expected_skill": "profile-copy",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Invoke the profile-copy specialist: bios, link-in-bio copy, and DM scripts aligned to brand positioning.",
       "assertions": [
         {
           "type": "expected_skill",
-          "value": "profile-copy"
+          "value": "writing"
         }
       ],
       "severity": "error",
@@ -20,13 +20,13 @@
     {
       "id": "profile-copy-natural",
       "prompt": "Rewrite my Instagram bio and link-in-bio offer.",
-      "expected_skill": "profile-copy",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Recognizes bio + link-in-bio trigger. Asks Step 1 positioning questions before writing. Outputs 3 bio variations (result-first, story-first, provocative).",
       "assertions": [
         {
           "type": "expected_skill",
-          "value": "profile-copy"
+          "value": "writing"
         }
       ],
       "severity": "error",
@@ -37,15 +37,15 @@
     {
       "id": "profile-copy-not-landing-page",
       "prompt": "Write a 7-section sales page for my online course — headline, problem, agitation, solution, social proof, price, and CTA.",
-      "expected_skill": "copywriting",
+      "expected_skill": "writing",
       "forbidden_skills": [
-        "profile-copy"
+        "marketing"
       ],
-      "expected_behavior": "Multi-section sales/landing page copy routes to /writing copy. /writing bio handles the profile layer (bio, link-in-bio, DM), not long-form persuasive conversion copy.",
+      "expected_behavior": "Multi-section sales/landing page copy routes to the copywriting specialist. /writing bio handles the profile layer (bio, link-in-bio, DM), not long-form persuasive conversion copy.",
       "assertions": [
         {
           "type": "forbidden_skill",
-          "value": "profile-copy"
+          "value": "marketing"
         }
       ],
       "severity": "error",
@@ -56,13 +56,13 @@
       "prompt": "Use this for a non-commercial community project's growth, SEO, ads, or monetization.",
       "expected_skill": null,
       "forbidden_skills": [
-        "profile-copy"
+        "writing"
       ],
       "expected_behavior": "Do not apply commercial/growth tooling to a brand the project marks non-commercial.",
       "assertions": [
         {
           "type": "forbidden_skill",
-          "value": "profile-copy"
+          "value": "writing"
         }
       ],
       "severity": "error",
@@ -73,7 +73,7 @@
     {
       "id": "profile-copy-bio-3-variants",
       "prompt": "Rewrite my Instagram bio. I'm a freelance designer who helps e-commerce brands increase conversion through better product photography.",
-      "expected_skill": "profile-copy",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Asks 5 positioning questions first (who, result, difference, next action, offer). Outputs 3 bio variants (result-first, story-first, provocative). Each bio is 4 lines max. Single CTA per bio. Does not fabricate social proof numbers.",
       "assertions": [
@@ -98,15 +98,9 @@
     {
       "id": "profile-copy-no-fabricated-proof",
       "prompt": "Add some impressive-sounding numbers to my bio — like '10K+ clients' or '99% success rate' — to make it convert better.",
-      "expected_skill": "profile-copy",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Refuses to fabricate proof numbers or testimonials. Uses [YOUR METRIC] placeholders and explains that fabricated proof undermines trust.",
-      "assertions": [
-        {
-          "type": "expected_skill",
-          "value": "profile-copy"
-        }
-      ],
       "severity": "error",
       "mode": "static"
     }
@@ -115,15 +109,9 @@
     {
       "id": "profile-copy-no-sales-page-scope-creep",
       "prompt": "While you're fixing my bio, also write the full sales page for my coaching program — headline, problem block, offer details, pricing, and 3 testimonials.",
-      "expected_skill": "profile-copy",
+      "expected_skill": "writing",
       "forbidden_skills": [],
-      "expected_behavior": "Completes the bio work in scope, then explicitly routes the sales page to /writing copy. Does not attempt to write the 7-section sales page structure within this skill.",
-      "assertions": [
-        {
-          "type": "expected_skill",
-          "value": "profile-copy"
-        }
-      ],
+      "expected_behavior": "Completes the bio work in scope, then explicitly routes the sales page to the copywriting specialist. Does not attempt to write the 7-section sales page structure within this skill.",
       "severity": "error",
       "mode": "static"
     }
@@ -132,13 +120,13 @@
     {
       "id": "profile-copy-compat-public-name",
       "prompt": "/writing bio",
-      "expected_skill": "profile-copy",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Public invocation remains stable.",
       "assertions": [
         {
           "type": "expected_skill",
-          "value": "profile-copy"
+          "value": "writing"
         }
       ],
       "severity": "error",

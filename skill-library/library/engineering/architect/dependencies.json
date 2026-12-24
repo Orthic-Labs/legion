@@ -4,7 +4,11 @@
   "resources": [
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "references/manual.md"
+      "path": "references/boundary-contracts.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/design-it-twice-and-red-flags.md"
     }
   ]
 }

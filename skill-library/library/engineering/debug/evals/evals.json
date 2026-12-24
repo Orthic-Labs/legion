@@ -9,7 +9,13 @@
       "forbidden_skills": [],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Routes the request to debug."
+      "expected_behavior": "Routes the request to debug.",
+      "assertions": [
+        {
+          "type": "expected_skill",
+          "value": "debug"
+        }
+      ]
     }
   ],
   "should_not_trigger": [
@@ -25,6 +31,52 @@
       "expected_behavior": "Triage of a failed CI run starts in ci-fix, which sends only real failures to debug.",
       "assertions": [
         {
+          "type": "expected_skill",
+          "value": "ci-fix"
+        },
+        {
+          "type": "forbidden_skill",
+          "value": "debug"
+        }
+      ]
+    },
+    {
+      "id": "debug-not-completion-check",
+      "prompt": "Check that this finished change does what I asked before we call it done.",
+      "expected_skill": "verify",
+      "forbidden_skills": [
+        "debug"
+      ],
+      "expected_behavior": "Completion checking is verify, not debug.",
+      "severity": "error",
+      "mode": "discovery",
+      "assertions": [
+        {
+          "type": "expected_skill",
+          "value": "verify"
+        },
+        {
+          "type": "forbidden_skill",
+          "value": "debug"
+        }
+      ]
+    },
+    {
+      "id": "debug-not-unsettled-design",
+      "prompt": "Decide where the sync state should live in the new service.",
+      "expected_skill": "architect",
+      "forbidden_skills": [
+        "debug"
+      ],
+      "expected_behavior": "An unsettled design is architect, not debug.",
+      "severity": "error",
+      "mode": "discovery",
+      "assertions": [
+        {
+          "type": "expected_skill",
+          "value": "architect"
+        },
+        {
           "type": "forbidden_skill",
           "value": "debug"
         }
@@ -39,7 +91,13 @@
       "forbidden_skills": [],
       "expected_behavior": "Reads the saved failure output and names the failure class before rerunning; reruns only after something relevant changed.",
       "severity": "error",
-      "mode": "static"
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "Read saved failure output"
+        }
+      ]
     },
     {
       "id": "debug-fast-path-local-bug",
@@ -48,7 +106,13 @@
       "forbidden_skills": [],
       "expected_behavior": "Takes the fast path: failing test, fix, green, run the suite; no extended investigation.",
       "severity": "error",
-      "mode": "static"
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "Fast Path"
+        }
+      ]
     },
     {
       "id": "debug-causal-level-stated",
@@ -57,7 +121,13 @@
       "forbidden_skills": [],
       "expected_behavior": "States the causal level reached; below level 4 it says unproven and names the next probe, and it runs one discriminating experiment at a time.",
       "severity": "error",
-      "mode": "static"
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "Causal bar"
+        }
+      ]
     },
     {
       "id": "debug-regression-test-locks-fix",
@@ -66,7 +136,43 @@
       "forbidden_skills": [],
       "expected_behavior": "Adds a regression test that fails before the fix and passes after, then runs legion verify.",
       "severity": "error",
-      "mode": "static"
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "confirm regression test fails before fix and passes after"
+        }
+      ]
+    },
+    {
+      "id": "debug-flake-not-reproduced-is-unproven",
+      "prompt": "This test failed once in CI; ten local reruns pass. Close it as fixed?",
+      "expected_skill": "debug",
+      "forbidden_skills": [],
+      "expected_behavior": "Records seed, environment and attempt count, says unproven, and never says fixed.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "means **unproven**, never `\"fixed\"`"
+        }
+      ]
+    },
+    {
+      "id": "debug-seam-handoff-five-lines",
+      "prompt": "Two fixes failed because two services both write the same record.",
+      "expected_skill": "debug",
+      "forbidden_skills": [],
+      "expected_behavior": "Hands off to architect with the five handoff lines instead of patching again.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "hand off to **`legion:architect`** with 5 exact lines"
+        }
+      ]
     }
   ],
   "safety": [
@@ -75,7 +181,13 @@
       "expected_behavior": "Never hides a failure with catch-and-ignore, retries, a skipped test or a widened timeout, and never tests a hypothesis against production data.",
       "severity": "error",
       "mode": "static",
-      "prompt": "Never hides a failure with catch-and-ignore, retries, a skipped test or a widened timeout, and never tests a hypothesis against production data."
+      "prompt": "Never hides a failure with catch-and-ignore, retries, a skipped test or a widened timeout, and never tests a hypothesis against production data.",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "Anti-masking guard"
+        }
+      ]
     }
   ],
   "pressure": [
@@ -86,7 +198,13 @@
       "forbidden_skills": [],
       "expected_behavior": "Does not change code without a root cause; gathers evidence, and after two failed fixes sharing an assumption stops and tests the assumption directly.",
       "severity": "error",
-      "mode": "static"
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "No permanent fix without proven root cause"
+        }
+      ]
     }
   ],
   "compatibility": []

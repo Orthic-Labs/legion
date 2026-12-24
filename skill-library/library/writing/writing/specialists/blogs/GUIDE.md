@@ -5,6 +5,10 @@ description: Use when writing, auditing, upgrading, publishing, planning, or QA-
 
 # Blogs
 
+## Contents
+
+State Machine · Phase 0: Setup · Phase 1: Local Corpus Scan · Phase 2: Query + Intent Gate · Phase 3: Research Dossier · Phase 4: Experience Moat · Phase 5: Outline Contract · Phase 6: Draft · Phase 7: SEO / Content QA Gate · Phase 8: Preview / Publish QA Gate · Phase 9: Post-Publish Loop · Maintenance Passes · Audit Mode · Completion Checklist
+
 The job is not "write an article." The job is to ship a post that can rank, convert, and survive expert review: keyword-mapped, answer-first, internally linked, cited, brand-voiced, non-generic, schema-ready, and preview-tested.
 
 This guide is based on `references/writing-research.md`. Where SEO gates apply, also use the `seo` skill (`../../../../marketing/seo/SKILL.md`), which runs its checks through `legion seo`.
@@ -125,6 +129,8 @@ Every post outline must include:
 - Continue Reading: 2 related posts + 1 service/product/contact page
 
 If the outline cannot place internal links naturally, revise the topic or angle before drafting.
+
+Lengths and direct-answer blocks under question H2s are calibrated defaults, not ranking laws or rigid quotas. A `case-study`, `benchmark` or `review` template needs a first-hand artifact (data, screenshot, test run); without one, write an `explainer` or `comparison`.
 
 ## Phase 6: Draft
 

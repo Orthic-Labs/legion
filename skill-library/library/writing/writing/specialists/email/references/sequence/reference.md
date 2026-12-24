@@ -91,7 +91,7 @@ Consider:
 - Clear > Clever
 - Specific > Vague
 - Benefit or curiosity-driven
-- 40-60 characters ideal
+- Length by channel: see the subject line rules in [the email guide](../../GUIDE.md)
 - Test emoji (they're polarizing)
 
 **Patterns that work:**
@@ -290,6 +290,6 @@ What to measure and benchmarks
 ## Related Skills
 
 - **marketing**: lead magnets that feed nurture sequences, cancel flows and save offers, in-app onboarding CRO, email capture popups, A/B testing of email elements, and lifecycle-stage definitions.
-- **writing copy branch** (`specialists/copywriting/GUIDE.md`): landing pages that emails link to.
+- **writing copy branch** (`../../../copywriting/GUIDE.md`): landing pages that emails link to.
 - Sending platform setup is outside this skill; the user's email platform owns it.
 

@@ -41,8 +41,9 @@ When the request is ambiguous, ask which output type before loading any referenc
 |---|---|
 | `marketing.md` | Brand lead, conversion designer, copy strategist, visual director, production/spec checker |
 
-Output standard: spec recap, three materially distinct candidate compositions when the choice is
-non-trivial or options are requested, a separate scored critique, generated asset file(s),
+Output standard: mode and tier, spec recap, comparison to the tier (T1: cheap static studies; T2/T3:
+three or more distinct compositions, compared as static studies without turning the task into HTML), a
+separate critique that compares them on the brief, generated asset file(s),
 dimensions/format, filenames, and posting-readiness status. A prompt is a production input, not a
 generated asset: if no image/design generation capability is available, return the prompt as a
 clearly labeled partial and do not call it finished or posting-ready. A prompt-only result is

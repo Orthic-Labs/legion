@@ -2,9 +2,9 @@
 name: writing-email
 description: >
   Email branch for lifecycle flows, newsletters, cold outreach, transactional, post-purchase, win-back.
-  Use when user says "/writing email", "newsletter",
-  "drip", "sequence", "abandoned cart", "welcome series", "post-purchase", "win-back", "broadcast". Always
-  /brand first.
+  Use when user says "write an email", "newsletter",
+  "drip", "sequence", "abandoned cart", "welcome series", "post-purchase", "win-back", "broadcast". Load
+  /brand when branded.
 ---
 
 # Email
@@ -31,7 +31,7 @@ Roles:
 Output standard: type/stage, subject variants, body, timing, success metric, and any risk note.
 
 ## Always start with
-1. `/brand <brand-code>` — voice lock
+1. Load `/brand` when branded — voice lock
 2. **Identify type:** lifecycle (automated) / broadcast (one-off) / cold (outbound) / transactional
 3. **Identify stage:** awareness / consideration / first purchase / repeat / lapsed
 
@@ -59,8 +59,12 @@ runtime.
 **Some brands may be excluded from lifecycle/acquisition email by design — check the project's
 brand rules file for exclusions.**
 
+## Calibrated defaults
+
+A 2-3 step cold sequence of about 35-50 words a message, and keeping Gmail spam complaints under 0.1% (never 0.3% or more), are good starting points, not causal laws or word quotas. The reader and the offer set the real length.
+
 ## Subject line rules
-- < 40 chars
+- By channel. Cold outbound: ~2-4 words, <=35 chars. Transactional: <=40 chars. Lifecycle and newsletter: ~35-50 chars, <=60
 - No all-caps, no emoji unless brand voice allows
 - Curiosity > clarity for newsletters; clarity > curiosity for transactional
 - Test 3 variants for broadcasts
@@ -100,7 +104,7 @@ This skill owns the cold-outbound surface. For deep reference (frameworks, bench
 - Trigger (news/hire/funding) → Insight → Ask
 - Story (similar company) → Bridge → Ask
 
-**Subject lines:** 2-4 words, lowercase, no punctuation tricks, no pitch in the subject. Should look internal ("reply rates," "wholesale question," "quick thought").
+**Subject lines:** 2-4 words (<=35 chars), lowercase, no punctuation tricks, no pitch in the subject. Should look internal ("reply rates," "wholesale question," "quick thought").
 
 **3-touch sequence:**
 - Initial: personalized observation → problem → proof → ask

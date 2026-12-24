@@ -11,7 +11,7 @@ Check that every factual claim in a post is backed by a source you opened and a 
 ## Steps
 
 1. Extract every load-bearing claim: statistics, percentages, prices, dates, quotes, named studies, product or platform behaviour, policy and legal statements, rankings, "first/best/latest" comparisons, and how a study measured something. Record the exact sentence, claim type, any number, any named source, any link, and its location.
-2. For a claim with a source, open that source in this run. Allow only http and https, refuse local and private addresses, and note the final URL after redirects.
+2. For a claim with a source, open that source in this run through `research` or `seo` (this skill makes no external requests of its own). Allow only http and https, refuse local and private addresses, and note the final URL after redirects.
 3. Find the passage. Record the final URL, the date opened, and the matching passage (quote at most about 25 words). The exact figure or statement must appear in the text you received. If the tool returned only a summary, or the data sits in an image, chart, or script, the claim stays unverified.
 4. Compare context, not just the number: geography, population, timeframe, definition, and methodology must match the post's wording. A 2023 figure used as current is a stale-source flag.
 5. Prefer the primary source. If the cited page is a recap, trace it to the study, dataset, regulator, or official docs and check there. Several pages repeating one upstream figure count as one source.

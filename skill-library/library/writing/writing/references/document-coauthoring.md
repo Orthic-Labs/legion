@@ -5,13 +5,19 @@ description: Guide collaborative writing of documentation, proposals, technical 
 
 # Document Co-authoring
 
-Use for substantial structured documents. Gather the document type, audience, intended impact, template, constraints, and available source material; let the user share context in any order, then ask only questions that resolve important gaps. Keep assumptions visible and do not invent stakeholder views, technical facts, or evidence.
+Use for substantial structured documents. Three stages; skip what the brief already settles.
 
-Agree on a useful section structure, starting with the section that has the most uncertainty. For each section, clarify its purpose, identify missing points, draft it, and refine from the user's feedback before moving on. Use focused alternatives when they help resolve a real choice; do not generate brainstorming lists for their own sake. Leave summaries until supporting sections are stable. Re-read the complete document for flow, gaps, contradictions, repetition, and unsupported claims.
+## Stage 1: context and gaps
 
-## Fresh-reader comprehension check
+Accept an information dump in any order: document type, audience, intended effect, template, constraints, sources. Then ask only the questions that are still unanswered. There is no question quota: a complete brief gets none. Keep assumptions visible and never invent stakeholder views, technical facts or evidence.
 
-When the document is meant for readers who lack the authors' context, test it using only the document and realistic reader questions. If a native fresh-context reader is available, dispatch one read-only Oracle with no inherited conversation history or other source material. This branch permits one reader; it does not create a new user chat. Otherwise, provide a compact test prompt the user can run in a fresh conversation:
+## Stage 2: iterative sections
+
+Agree on a structure and start with the section that has the most unknowns. For each, state its purpose, name what is missing, offer alternatives where there is a real choice, draft, and revise surgically from the user's feedback. Cut redundant prose. Write summaries after the sections they summarize are stable. Re-read the whole document for gaps, contradictions, repetition and unsupported claims.
+
+## Stage 3: fresh-reader check
+
+When readers lack the authors' context, test 5 to 10 real reader questions against only the written document. On a consequential document, use one fresh read-only reader (`oracle`) with no conversation history or other sources; this creates no new user chat. Otherwise give the user this prompt to run in a fresh conversation:
 
 > Read only the document below. Answer these reader questions using its content. For each answer, quote or point to the supporting section; mark anything the document does not answer. Then list ambiguous terms, assumed background, contradictions, and decisions a reader cannot recover. Do not fill gaps from outside knowledge.
 

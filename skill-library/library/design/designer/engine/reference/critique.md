@@ -7,6 +7,8 @@ Resolve one stable target, run a design assessment plus independent deterministi
 
 ### Hard Invariants
 
+- Bind every finding to visible evidence (surface, state, region) and to the brief. A rationale the capture contradicts, or one with no locator, fails. Detector output is a lead, never the verdict.
+
 - Assessment A (design review) is required. Run deterministic scans only when an explicitly resolved target is a supported markup/text source, scannable directory, or HTTP(S) URL; gather rendered evidence when a visual verdict is requested and pixels can be captured.
 - Assessment A must finish before detector findings enter the parent synthesis context. Detector output is deterministic, but it still anchors judgment.
 - Run Assessment A, then Assessment B, one after the other inline (no sub-agents): finish and record A first, then B, then synthesize.

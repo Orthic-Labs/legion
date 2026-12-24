@@ -5,9 +5,13 @@ description: Use when writing, auditing, or improving conversion copy, landing-p
 
 # Copywriting
 
-This guide owns persuasive/conversion copy. Use `/writing blog` for blog posts. Use `brand-identity` first if brand voice/promise is missing. Use `ads` for media-plan/campaign structure after copy passes offer/proof gates.
+This guide owns persuasive/conversion copy. Use `../blogs/GUIDE.md` for blog posts. Use `../../../../design/brand-identity/SKILL.md` first if brand voice/promise is missing. Use `../../../../marketing/ads/SKILL.md` for media-plan/campaign structure after copy passes offer/proof gates.
 
 If the task asks to judge or improve copy in a rendered landing page, app screen, checkout, or live URL context, pair this with `audit-visual` and the shared `qa` skill for hidden screenshots and interaction evidence. Do not make visual hierarchy, above-fold, or CTA placement claims from copy text alone.
+
+## Every edit
+
+Anchor each change to a reader, a proof or an action. Check **claim leakage**: no condition dropped, no implication stated as fact, no unverified metric without `[need: ...]`. Label buttons and CTAs by the concrete outcome, and keep a caveat beside the action it limits. The passes below are tools to pick from, not a sequence every piece must run.
 
 ## Ad creative + scroll-stopping hooks (owned surfaces)
 
@@ -162,7 +166,7 @@ Trigger: existing copy is provided for review rather than new copy being request
 6. **Objection handling** — Price / trust / effort objections. Are they addressed? Where? Objection copy buried below the fold is the same as missing.
 7. **Social proof placement** — Must sit adjacent to the claim it supports. Testimonials at page-bottom are inert. Score as misplaced if they are not next to the claim.
 8. **Microcopy friction** — Error messages, form labels, empty states, CTA button text. Passive CTAs ("Submit," "Click Here," "Learn More") are a fail. CTA must name the outcome ("Get my free audit," "Start saving").
-9. **Slop eradication** — Fail on any of: leverage, synergy, seamless, elevate, delve, innovative, revolutionary, disruptive, game-changing, unlock, "In today's fast-paced world," cliché openers ("Are you tired of…"), passive CTAs.
+9. **Slop eradication** — Treat clusters of these as a failure, keeping exact technical and quoted words: leverage, synergy, seamless, elevate, delve, innovative, revolutionary, disruptive, game-changing, unlock, "In today's fast-paced world," cliché openers ("Are you tired of…"), passive CTAs.
 10. **Redundant section furniture** — Compare every kicker/eyebrow, deck, and subhead against its adjacent heading. If one restates the other, it fails: keep the stronger line, delete the echo. Repeated kicker-then-h2 scaffolding on every section is the AI-template tell even when each line is individually fine.
 
 ### Audit output (required sections)

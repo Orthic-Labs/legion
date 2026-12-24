@@ -126,3 +126,11 @@ source were left out.
   (see the Apple development section above).
 - **SEO CLI, `bogusyogi/SEO` (external tool).** Behind the `seo` skill (`library/marketing/seo`). It is installed on demand
   by its own installer and is not vendored. Its license is not verified in this repository.
+
+## Skill method adaptations (24 December 2026)
+
+Method and concept adaptations rewritten in original Legion prose. No third-party runtime code is vendored.
+
+- `anthropics/skills` (`c82f95bc9d46711013adb11f692bcd915f559ce0`, Apache License 2.0, Copyright Anthropic, PBC): structural patterns for internal communications, three-stage document co-authoring with a fresh-reader check, and paired baseline and with-skill comparison rubrics.
+- `blader/humanizer` (`772ddef05eaca885ea74a24eb3ff56c96a200a3b`, v5.0.2, MIT) and `petergyang/no-ai-slop` (MIT): claim, quote and number fidelity rules and tell-cluster concepts in `skill-library/library/_shared/anti-slop.md`.
+- `coreyhaines31/marketingskills` (`52e78c716af775e50b80f72025413872aa0b09b5`), `AgriciDaniel/claude-blog` (`4f9c2cb8`), `Leonxlnx/taste-skill` (`bada7b70eb0c`), `mattpocock/skills` (`6634aff3416b`), `obra/superpowers` (`522986da`), `Nutlope/hallmark` (`04977e15`), `garrytan/gstack` (`7a96b7f`) and `addyosmani/agent-skills` (`6d9652ef`), all MIT; `pbakaus/impeccable` (`e5dff61e`, Apache License 2.0): workflow concepts (edit-mode triage, caller-first deep modules, tight red-loop debugging, untrusted-log boundaries, stamped fresh-reader checks) authored in Legion Markdown.

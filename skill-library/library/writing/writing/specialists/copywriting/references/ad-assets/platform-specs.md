@@ -2,6 +2,8 @@
 
 Complete character limits, format requirements, and best practices for each ad platform.
 
+Current limits live in [the ads platform specs](../../../../../../marketing/ads/references/platform-specs.md). Verify a limit more than 90 days old through `ads` or `research` before relying on it.
+
 ---
 
 ## Google Ads

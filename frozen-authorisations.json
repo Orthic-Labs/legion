@@ -1,5 +1,16 @@
 {
   "v": 1,
   "about": "Owner authorisations for changes to frozen paths (orthic V5 A09). Each entry: paths (globs on the frozen list), by (the owner), words (his words, verbatim), where (a link to them), until (the last UTC day it holds, YYYY-MM-DD). The guard honours an entry only while it is current; entries are never deleted, so the record stays.",
-  "authorisations": []
+  "authorisations": [
+    {
+      "paths": [
+        "docs/provenance/pre-1.0/architect-doctrine-archived/*",
+        "docs/provenance/pre-1.0/architect-doctrine-archived/**"
+      ],
+      "by": "Adrian",
+      "words": "/Volumes/E/Downloads/legion_skills_standalone_implementation_spec.md implement this",
+      "where": "https://claude.ai/code/session_0135RLBDa5qQJtAfVh6kpC8Q (24 December 2026); section 5.2.B.3 of that spec: move the obsolete architect doctrine to docs/provenance/pre-1.0/architect-doctrine-archived/",
+      "until": "2026-12-31"
+    }
+  ]
 }
