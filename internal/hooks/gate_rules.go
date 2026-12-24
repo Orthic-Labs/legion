@@ -37,9 +37,6 @@ type hgGateRule struct {
 
 var hgHooksPathCfg = hgRx(`(?i)^core\.hookspath\s*=`)
 
-// -n of git commit, alone or after flags that take no value: in -uno and
-// -mnote the n belongs to a value.
-var hgShortNoVerify = hgRx(`^-[aqvpsezio]*n`)
 var hgSedEdits = hgRx(`^(-[nErsuz]*[iI]|--in-place)`)
 
 var hgPolicyRx = hgRx("(?i)(^|[/\\s'\"=~])\\.legion[. ]*(/(state|config\\.json|tasks)\\b|/?$)|\\.git/legion\\b|(^|/)legion/(state|user)\\.db")
@@ -740,6 +737,68 @@ func hgGitConfigReads(args []string) bool {
 	return reads || len(plain) <= 1
 }
 
+// hgNoVerify is how one git subcommand spells --no-verify: the shortest prefix
+// git takes for it (git refuses a shorter one as ambiguous), the short option if
+// it has one, and the options whose value is the next word. attached lists the
+// short options that take a value only in the same word, so -u leaves the next
+// word an option of its own. Checked against git 2.54.
+type hgNoVerify struct {
+	prefix, short, attached string
+	valued                  map[string]bool
+}
+
+var hgNoVerifyOf = map[string]hgNoVerify{
+	"commit": {prefix: "--no-veri", short: "n", attached: "uS", valued: hgSet("-m", "-F", "-C", "-c", "-t", "-U", "--message", "--file", "--author", "--date",
+		"--reuse-message", "--reedit-message", "--template", "--trailer", "--fixup", "--squash", "--cleanup", "--unified", "--inter-hunk-context", "--pathspec-from-file")},
+	"push": {prefix: "--no-veri", valued: hgSet("-o", "--push-option", "--repo", "--receive-pack", "--exec", "--recurse-submodules")},
+	// merge also has --no-verify-signatures, so only the whole word is the option.
+	"merge":       {prefix: "--no-verify", attached: "S", valued: hgSet("-m", "-F", "-s", "-X", "--message", "--file", "--strategy", "--strategy-option", "--into-name", "--cleanup")},
+	"am":          {prefix: "--no-v", short: "n", attached: "S", valued: hgSet("-C", "-p", "--whitespace", "--directory", "--exclude", "--include", "--patch-format", "--quoted-cr", "--empty")},
+	"rebase":      {prefix: "--no-veri", attached: "Sr", valued: hgSet("-C", "-s", "-X", "-x", "--exec", "--onto", "--whitespace", "--strategy", "--strategy-option", "--empty", "--trailer")},
+	"cherry-pick": {prefix: "--no-verify", attached: "S", valued: hgSet("-m", "-X", "--mainline", "--strategy", "--strategy-option", "--cleanup", "--empty")},
+}
+
+// hgSkipsHooks reports whether the arguments of a git subcommand carry
+// --no-verify where git reads an option: not in a value, and not after --.
+func hgSkipsHooks(sub string, args []string) bool {
+	o, ok := hgNoVerifyOf[sub]
+	if !ok {
+		return false
+	}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--":
+			return false
+		case strings.HasPrefix(a, "--"):
+			if strings.HasPrefix("--no-verify", a) && strings.HasPrefix(a, o.prefix) {
+				return true
+			}
+			if o.valued[a] {
+				i++
+			}
+		case strings.HasPrefix(a, "-"):
+			// A cluster: letters up to the one that takes a value.
+			for j := 1; j < len(a); j++ {
+				letter := a[j : j+1]
+				if letter == o.short {
+					return true
+				}
+				if o.valued["-"+letter] {
+					if j == len(a)-1 {
+						i++
+					}
+					break
+				}
+				if strings.Contains(o.attached, letter) {
+					break
+				}
+			}
+		}
+	}
+	return false
+}
+
 // hgHookBypass is bash_gate._hook_bypass.
 func hgHookBypass(entries []ShellEntry, view hgExecText) string {
 	if view.husky {
@@ -762,28 +821,8 @@ func hgHookBypass(entries []ShellEntry, view hgExecText) string {
 				}
 			}
 		}
-		switch g.sub {
-		case "commit", "push", "merge", "am", "rebase", "cherry-pick":
-			if hgIn(g.args, "--no-verify") {
-				return "Skips the git hooks."
-			}
-			if g.sub == "commit" {
-				skip := false
-				for _, a := range g.args {
-					if skip {
-						skip = false
-						continue
-					}
-					switch a {
-					case "-m", "-F", "-C", "-c", "-t", "--message", "--file", "--author", "--date", "--reuse-message", "--reedit-message":
-						skip = true
-						continue
-					}
-					if hgShortNoVerify.MatchString(a) {
-						return "Skips the git hooks."
-					}
-				}
-			}
+		if hgSkipsHooks(g.sub, g.args) {
+			return "Skips the git hooks."
 		}
 	}
 	return ""
