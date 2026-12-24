@@ -391,7 +391,7 @@ func assembleAssets(repo, assets, schemaPath string) ([]byte, error) {
 	}
 	// The skill library keeps skills under <domain>/<name>; the catalog and the
 	// Pi projection address them as skills/<name>, so they are flattened.
-	if err := assembleFlattenLibrary(filepath.Join(repo, "skill-library", "library"), filepath.Join(assets, "skills")); err != nil {
+	if err := assembleLibrarySkills(repo, filepath.Join(assets, "skills"), assembleDefaultFilter()); err != nil {
 		return nil, err
 	}
 	// `legion designer` runs the designer scripts from here: the files in
@@ -454,10 +454,6 @@ var assembleDesignerFiles = []string{
 	"engine/scripts/lib/impeccable-paths.mjs",
 	"engine/scripts/lib/is-generated.mjs",
 	"engine/scripts/lib/target-args.mjs",
-}
-
-func assembleFlattenLibrary(library, skills string) error {
-	return assembleFlattenLibraryFiltered(library, skills, assembleDefaultFilter())
 }
 
 func assembleFlattenLibraryFiltered(library, skills string, filter assembleFilter) error {
@@ -749,8 +745,10 @@ func assembleFlatValue(value string) string {
 	return strings.Join(items, ", ")
 }
 
-func assemblePluginSkills(repo, plugin string, filter assembleFilter) error {
-	skills := filepath.Join(plugin, "skills")
+// assembleLibrarySkills flattens the skill library into a folder that already
+// holds the command skills, and points the library's relative references at
+// where their targets landed. Both packaged trees go through it.
+func assembleLibrarySkills(repo, skills string, filter assembleFilter) error {
 	library := filepath.Join(repo, "skill-library", "library")
 	commands := map[string]bool{}
 	if existing, err := os.ReadDir(skills); err == nil {
@@ -770,7 +768,12 @@ func assemblePluginSkills(repo, plugin string, filter assembleFilter) error {
 	if err := assembleFlattenLibraryFiltered(library, skills, filter); err != nil {
 		return err
 	}
-	if err := assembleRewriteFlattenedReferences(library, skills, sources, commands); err != nil {
+	return assembleRewriteFlattenedReferences(library, skills, sources, commands)
+}
+
+func assemblePluginSkills(repo, plugin string, filter assembleFilter) error {
+	skills := filepath.Join(plugin, "skills")
+	if err := assembleLibrarySkills(repo, skills, filter); err != nil {
 		return err
 	}
 	if err := assemblePluginRoster(repo, plugin); err != nil {

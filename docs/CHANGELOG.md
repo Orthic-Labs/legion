@@ -10,6 +10,7 @@ All notable changes to Legion are recorded here.
 - Audit: an accepted packet no longer closes a review obligation by itself; each needs its own bound evidence,
   and a reviewer can no longer mark one not applicable.
   Added workflow, test-shape, manifest and debt-marker leads.
+- Packaging: references between library skills now resolve in the runtime copy as well as in the plugin.
 - Review and commit: advisory notes no longer block a commit; dead flags and calls are removed.
 - Skills: writing, architect and debug rewritten to fit their budgets; designer states a mode and tier before the
   first edit. A value parsed in two places is now handed from debug to architect.
