@@ -260,6 +260,12 @@ func domainOf(low string, paths []string, raw string) (string, string) {
 			first["engineering"] = 0
 		}
 	}
+	if uiPhrase.MatchString(low) {
+		scores["design"] += 2
+		if _, ok := first["design"]; !ok {
+			first["design"] = 0
+		}
+	}
 	if codeish.MatchString(low) {
 		scores["engineering"] += 2
 		if _, ok := first["engineering"]; !ok {
@@ -507,12 +513,16 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 		role, rule = "council", "challenge wording"
 	case oracle.MatchString(low):
 		role, rule = "oracle", "independent check wording"
-	case intent == "design" && tokens >= 3:
+	case intent == "design" && tokens >= 3 && (forceDes.MatchString(low) || cross || broad || eng && critical || sageShape.MatchString(low)):
 		role, rule = "sage", "design intent"
 	case (eng && scout.MatchString(low)) || ((domain == "research" || domain == "other") && researchVerb.MatchString(low)) || (domain == "research" && scout.MatchString(low)):
 		role, rule = "scout", "read-only lookup"
 	case eng && critical && edit.MatchString(low) && !diag.MatchString(low):
 		role, rule = "alchemist-specialist", "critical path change"
+	case domain == "design" && uiPhrase.MatchString(low) && (makeVerb.MatchString(low) || edit.MatchString(low)):
+		role, rule = "alchemist", "bounded UI change"
+	case intent == "design" && tokens >= 3:
+		role, rule = "", "inline design"
 	case trivial.MatchString(low) && !failure && !broad && !diag.MatchString(low) && !(eng && delivery.MatchString(low)):
 		role, rule = "", "trivial change"
 	case eng && (diag.MatchString(low) || brk.MatchString(low) || failure):
@@ -564,7 +574,9 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 			risk = "L2"
 		}
 	default:
-		if (rule == "no role needed" || rule == "trivial change") && !(floorOther || critical) {
+		if rule == "inline design" {
+			risk = "L1"
+		} else if (rule == "no role needed" || rule == "trivial change") && !(floorOther || critical) {
 			risk = "L0"
 		} else if makeVerb.MatchString(low) && !lookupOnly.MatchString(low) {
 			risk = "L1"

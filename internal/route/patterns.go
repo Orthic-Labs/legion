@@ -110,10 +110,22 @@ var (
 	destroy = ci(`\b(permanently|(delete|close|terminate|deactivate) (my|the|our|this|that) (\w+ ){0,3}(account|profile)|delete (all|every|the (whole|entire))|permanently (delete|remove)|wipe|purge|erase|empty (the )?trash|shred|` +
 		`cancel (my|the|our) (\w+ ){0,2}(subscription|account|policy|contract|membership|plan|booking|order))\b`)
 	pluralSlice  = ci(`\b(all (\d{2,}|twenty|thirty|forty|fifty|a hundred|hundreds of)\b|(\d{2,}|twelve|twenty|thirty|a dozen|dozens of|hundreds of) (\w+ ){0,3}(variants|versions|pages|posts|emails|files|sections|chapters|drafts|options|ideas|headlines|slides|items|products|listings|entries|articles|descriptions|translations))\b`)
-	makeVerb     = ci(`\b(redesign|restyle|revamp|rework|write|draft|create|prepare|produce|compile|generate|build|put together|make|organi[sz]e|plan out|set up|design)\b`)
+	makeVerb     = ci(`\b(polish|redesign|restyle|revamp|rework|write|draft|create|prepare|produce|compile|generate|build|put together|make|organi[sz]e|plan out|set up|design)\b`)
 	lookupOnly   = ci(`\b(summari[sz]e|summary|translate|proofread|reformat|format|look up|convert (this|the) (to|into)|tl;?dr|what('?s| is) (the )?(time|date|weather)|define|definition of|spell|rephrase|shorten|rename (the )?files?|sort (the )?(files|list))\b`)
 	visualObject = ci(`\b(logo|poster|flyer|banner|icon|icons|landing page|website|web page|slide|slides|deck|layout|mock-?up|ui|interface|brand|illustration|card|brochure|packaging|palette|infographic|thumbnail|wireframe)\b`)
-	codeish      = ci(`\b(calculated|computed|implemented|defined|wired|parsed|serialized|instantiated|registered|invoked|called|imported|exported|overridden|initiali[sz]ed|dispatched)\b`)
+	// uiPhrase is a visual word and a place in the interface in one request. The
+	// place alone (screen, dashboard, settings) stays an engineering word.
+	uiPhrase = ci(`\b(polish|redesign|restyle|layout|style|styling|spacing|visuals?|theme|ux|ui)\b.*\b(screens?|dashboards?|settings|modals?|sidebar|navbar|onboarding)\b|` +
+		`\b(screens?|dashboards?|settings|modals?|sidebar|navbar|onboarding)\b.*\b(polish|redesign|restyle|layout|style|styling|spacing|visuals?|theme|ux|ui)\b`)
+	// sageShape is what makes a design Sage's: a contested choice, or a shape that
+	// several programs, a migration or an irreversible step hang on. A design on a
+	// critical path is Sage's too (tier0).
+	sageShape = ci(`\b(trade-?offs?|pros and cons|compare|evaluate|weigh up|think through|versus|vs|should (we|i|the|this|our|it|that|these)|which (approach|option|design|architecture)|` +
+		`what (approach|architecture|design)|options for|decide (whether|between|on)|worth (it|doing|the (effort|cost|trouble)|switching|migrating|adopting)|(best|better|good|right|ideal) (\w+ ){0,3}(strategy|approach|architecture|structure|pattern|way)|` +
+		`how (would|should|do|can|could) (you|we|i) (approach|structure|design|architect|model|organi[sz]e|plan|go about|roll ?out|migrate)|(two|three|four|five|\d+) (ways|options|alternatives)|` +
+		`migrat\w+|cutover|irreversible|one-way|without downtime|splitting the \w+|cross-cutting|third parties|` +
+		`(two|three|four|five|\d+|several|multiple|many|all|both|every) (\w+ ){0,3}(apps?|applications|services|clients|platforms|products|teams))\b`)
+	codeish = ci(`\b(calculated|computed|implemented|defined|wired|parsed|serialized|instantiated|registered|invoked|called|imported|exported|overridden|initiali[sz]ed|dispatched)\b`)
 	// codeToken is case-sensitive in Python (no re.I).
 	codeToken   = regexp.MustCompile("\x60[^\x60]+\x60|\\b[a-z]+_[a-z_0-9]+\\b|\\b[a-z]+[A-Z][A-Za-z0-9]+\\b|\\b\\w+\\(\\)")
 	failSignals = ci(`\b(build|builds|test|tests|ci|lint|linter|compile|compilation|typecheck|type check|pipeline|suite|job|workflow|check|checks|gate|install|installs)\b.{0,50}\b(fail|fails|failed|failing|failure|failures|broke|broken|red|errors?|errored|crash(es|ed)?)\b|` +

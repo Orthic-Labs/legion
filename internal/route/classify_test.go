@@ -25,9 +25,10 @@ type goldenRow struct {
 	} `json:"route"`
 }
 
-// TestClassifyMatchesPythonGolden compares every route with the output of
-// core/router/classify.py (tier 0, no facts) over the router fixture prompts.
-func TestClassifyMatchesPythonGolden(t *testing.T) {
+// TestClassifyMatchesGolden compares every route (tier 0, no facts) with the
+// recorded one. The rows came from the Python classifier; those of a routine
+// design were changed by hand when Sage stopped taking every design.
+func TestClassifyMatchesGolden(t *testing.T) {
 	rules, err := DefaultRules()
 	if err != nil {
 		t.Fatalf("DefaultRules: %v", err)
