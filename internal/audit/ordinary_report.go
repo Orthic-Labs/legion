@@ -34,6 +34,9 @@ type OrdinaryRun struct {
 	Causes        *CauseSummaries
 	Reviewed      int
 	AcceptedUnits int
+	// Packets counts dispatch, Obligations what the reviews showed. Neither stands for the other.
+	Packets       PacketCoverage
+	Obligations   *ObligationCoverage
 	Scope         int
 	Judged        int
 	Sampled       bool
@@ -58,9 +61,10 @@ type LensCoverage struct {
 	AssignedUnits int    `json:"assignedUnits"`
 	AcceptedUnits int    `json:"acceptedUnits"`
 	AssignedFiles int    `json:"assignedFiles"`
-	ReadFiles     int    `json:"readFiles"`
-	NotAssigned   int    `json:"notAssigned"`
-	RequiredGap   bool   `json:"requiredGap"`
+	// FilesInAccepted counts the files of the accepted packets. It says what a lens was given, not what it checked.
+	FilesInAccepted int  `json:"files_in_accepted_packets"`
+	NotAssigned     int  `json:"notAssigned"`
+	RequiredGap     bool `json:"requiredGap"`
 }
 
 // ComputeOrdinaryRun reads a run folder and derives its verdict. Nothing here trusts a stored verdict.
@@ -188,6 +192,8 @@ func ComputeOrdinaryRun(run string) (*OrdinaryRun, error) {
 			return nil, err
 		}
 	}
+	r.Packets = packetCoverage(r.Plan, len(records), len(reviewed))
+	r.Obligations = obligationCoverage(r.Plan, records, r.Groups)
 	r.Blockers, r.GapIDs = ordinaryBlockers(r)
 	r.Verdict, r.Whole = ordinaryVerdict(r)
 	return r, nil
@@ -218,7 +224,7 @@ func lensCoverage(r *OrdinaryRun, scopes LensScopes, covered map[string]map[stri
 	out := make([]LensCoverage, 0, len(ids))
 	for _, id := range ids {
 		l, ok := planned[id]
-		c := LensCoverage{Lens: id, Planned: ok, AssignedUnits: len(l.Units), AcceptedUnits: accepted[id], AssignedFiles: l.Files, ReadFiles: len(covered[id]), RequiredGap: gap[id]}
+		c := LensCoverage{Lens: id, Planned: ok, AssignedUnits: len(l.Units), AcceptedUnits: accepted[id], AssignedFiles: l.Files, FilesInAccepted: len(covered[id]), RequiredGap: gap[id]}
 		if scope, has := scopes.Lenses[id]; has && len(scope.Paths) > l.Files {
 			c.NotAssigned = len(scope.Paths) - l.Files
 		}
@@ -338,6 +344,9 @@ func ordinaryBlockers(r *OrdinaryRun) (blockers, gaps []string) {
 	if len(r.Rejected) > 0 {
 		gaps = append(gaps, "review.rejected")
 	}
+	if r.Obligations.open() {
+		gaps = append(gaps, obligationsGap)
+	}
 	if r.Plan != nil && len(r.Plan.OmittedChanges) > 0 {
 		gaps = append(gaps, "review.omitted-changes")
 	}
@@ -365,7 +374,7 @@ type OrdinaryVerdictRecord struct {
 	Verdict         string         `json:"verdict"`
 	WholeRepository string         `json:"wholeRepository"`
 	Sampled         bool           `json:"sampled"`
-	Reviewed        int            `json:"reviewed"`
+	FilesInAccepted int            `json:"files_in_accepted_packets"`
 	Of              int            `json:"of"`
 	Counts          map[string]int `json:"counts"`
 	Blockers        []string       `json:"blockers"`
@@ -373,14 +382,40 @@ type OrdinaryVerdictRecord struct {
 	FilesDigest     string         `json:"filesDigest"`
 	FactsDigest     string         `json:"factsDigest"`
 	LensCoverage    []LensCoverage `json:"lensCoverage,omitempty"`
+	// The four results of a run, each apart from the others.
+	PacketExecution    PacketCoverage      `json:"packetExecution"`
+	ObligationStatus   *ObligationCoverage `json:"obligationStatus,omitempty"`
+	DeterministicTools map[string]int      `json:"deterministicTools"`
+	ConfirmedFindings  []ConfirmedFinding  `json:"confirmedFindings"`
+}
+
+// ConfirmedFinding is one finding group the challenge confirmed.
+type ConfirmedFinding struct {
+	Group      string `json:"group"`
+	Behavior   string `json:"impactedBehavior"`
+	Location   string `json:"location"`
+	Severity   string `json:"severity"`
+	Confidence string `json:"confidence"`
+	Repair     string `json:"repairStatus"`
+}
+
+func (r *OrdinaryRun) confirmedFindings() []ConfirmedFinding {
+	out := []ConfirmedFinding{}
+	for _, g := range r.Groups {
+		if g.Challenge == ChallengeConfirmed {
+			out = append(out, ConfirmedFinding{Group: g.ID, Behavior: g.Members[0].Claim, Location: fmt.Sprintf("%s:%d", g.Path, g.Members[0].Line), Severity: g.Severity, Confidence: "confirmed by an independent challenge", Repair: "not verified"})
+		}
+	}
+	return out
 }
 
 // Record returns the verdict.json of the run.
 func (r *OrdinaryRun) Record() OrdinaryVerdictRecord {
 	return OrdinaryVerdictRecord{
-		SchemaVersion: 1, Kind: ordinaryVerdictKind, Verdict: r.Verdict, WholeRepository: r.Whole, Sampled: r.Sampled,
-		Reviewed: r.Reviewed, Of: r.Judged, Counts: CheckCounts(r.Rows), Blockers: nonNilStrings(r.Blockers), RequiredGaps: nonNilStrings(r.GapIDs),
+		SchemaVersion: 2, Kind: ordinaryVerdictKind, Verdict: r.Verdict, WholeRepository: r.Whole, Sampled: r.Sampled,
+		FilesInAccepted: r.Reviewed, Of: r.Judged, Counts: CheckCounts(r.Rows), Blockers: nonNilStrings(r.Blockers), RequiredGaps: nonNilStrings(r.GapIDs),
 		FilesDigest: r.Files.Digest, FactsDigest: r.FactsHash, LensCoverage: r.Lenses,
+		PacketExecution: r.Packets, ObligationStatus: r.Obligations, DeterministicTools: toolOutcomes(r.Rows), ConfirmedFindings: r.confirmedFindings(),
 	}
 }
 
@@ -421,7 +456,7 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	b.WriteString("# Audit report\n\n")
 	b.WriteString(VerdictLine(r.Verdict) + "\n\n")
 	fmt.Fprintf(&b, "Whole repository: %s\n\n", r.Whole)
-	fmt.Fprintf(&b, "Reviewed %d of %d files by at least one lens.", r.Reviewed, r.Judged)
+	fmt.Fprintf(&b, "%d of %d files in accepted packets of at least one lens.", r.Reviewed, r.Judged)
 	if r.Plan != nil {
 		b.WriteString(" The lens coverage below counts each lens apart.")
 	}
@@ -431,9 +466,9 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 			fmt.Fprintf(&b, "\n- Deleted or unreadable change: %s", reportCode(p))
 		}
 	} else if r.Sampled {
-		fmt.Fprintf(&b, " SAMPLED: a sample of %d files was asked for. A PASS covers only the files read; the rest of the repository is UNKNOWN.", len(r.Plan.Sample))
+		fmt.Fprintf(&b, " SAMPLED: a sample of %d files was asked for. A PASS covers only that sample; the rest of the repository is UNKNOWN.", len(r.Plan.Sample))
 	} else if r.Reviewed < r.Judged {
-		b.WriteString(" Not every file was read, so the whole is UNKNOWN unless a finding blocks it.")
+		b.WriteString(" Not every file was in an accepted packet, so the whole is UNKNOWN unless a finding blocks it.")
 	}
 	b.WriteString("\n\n")
 	if skipped := r.Files.SkipCounts(); len(skipped) > 0 {
@@ -458,8 +493,10 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		}
 	}
 	fmt.Fprintf(&b, "Checks: %d CHECKED, %d NA, %d GAP (%d GAP in required checks).\n\n", counts[CheckChecked], counts[CheckNA], counts[CheckGap], required)
+	renderDimensions(&b, r)
 	awaiting, uncertain := renderReviewProgress(&b, r)
 	renderLensCoverage(&b, r)
+	renderObligations(&b, r.Obligations)
 	renderCommandLedger(&b, r)
 	if r.SecurityUnits > 0 {
 		fmt.Fprintf(&b, "Security topic notes accompany %d of %d accepted security units. See %s.\n\n", r.TopicUnits, r.SecurityUnits, reportLink("review records", "reviews/reasoning.security/"))
@@ -476,10 +513,10 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 		if r.Scope == 0 {
 			b.WriteString("- No file could be read by a reviewer.\n")
 		} else if r.Reviewed < r.Scope {
-			fmt.Fprintf(&b, "- %d of %d files were not read by any reviewer.\n", r.Scope-r.Reviewed, r.Scope)
+			fmt.Fprintf(&b, "- %d of %d files are in no accepted packet.\n", r.Scope-r.Reviewed, r.Scope)
 		}
 	default:
-		b.WriteString("- Every required check is CHECKED or NA, no blocking finding stands & every file in scope was read by at least one lens.\n")
+		b.WriteString("- Every required check is CHECKED or NA, no blocking finding stands & every file in scope was in an accepted packet of at least one lens.\n")
 	}
 	renderDecisionSummary(&b, r)
 	b.WriteString("\n## Findings\n\n")
@@ -545,6 +582,9 @@ func RenderOrdinaryReport(r *OrdinaryRun, folder, run string) string {
 	}
 	if uncertain > 0 {
 		fmt.Fprintf(&b, "- %d uncertain after challenge. Gather the missing evidence identified in the findings. Start a fresh run with %s & reuse eligible answers with %s.\n", uncertain, reportCode("legion audit "+folder), reportCode("legion audit units <new-run> --resume "+run))
+	}
+	if r.Obligations.open() {
+		fmt.Fprintf(&b, "- %s (required): %d of %d applicable obligations have no accepted evidence; %d dynamic registrations are unresolved. Start a new run, then %s asks again for each open obligation that evidence can close. The others stay a GAP until the source resolves them.\n", reportCode(obligationsGap), r.Obligations.Gap, r.Obligations.Applicable, r.Obligations.Dynamic, reportCode("legion audit units <new-run> --resume "+run))
 	}
 	gaps := 0
 	for _, row := range r.Rows {

@@ -57,7 +57,7 @@ Then skip to Step 5.
 
 ### Step 3: Read Provider Config
 
-Load `legion-skill://ads/references/image-providers.md` to confirm:
+Load `image-providers.md` to confirm:
 - Active provider pricing (show user the cost estimate)
 - Rate limits for current tier
 - Batch API availability
@@ -65,12 +65,12 @@ Load `legion-skill://ads/references/image-providers.md` to confirm:
 ### Step 4: Read Platform Specs
 
 For each platform in the campaign brief, load the relevant spec reference:
-- `legion-skill://ads/references/meta-creative-specs.md`
-- `legion-skill://ads/references/google-creative-specs.md`
-- `legion-skill://ads/references/tiktok-creative-specs.md`
-- `legion-skill://ads/references/linkedin-creative-specs.md`
-- `legion-skill://ads/references/youtube-creative-specs.md`
-- `legion-skill://ads/references/microsoft-creative-specs.md`
+- `meta-creative-specs.md`
+- `google-creative-specs.md`
+- `tiktok-creative-specs.md`
+- `linkedin-creative-specs.md`
+- `youtube-creative-specs.md`
+- `microsoft-creative-specs.md`
 
 ### Step 5: Prepare banana Configuration
 
@@ -158,9 +158,9 @@ Use `/banana generate` directly with the specified prompt and aspect ratio.
 
 ## Reference Files
 
-- `legion-skill://ads/references/image-providers.md`: provider config, pricing, limits
-- `legion-skill://ads/references/platform-specs.md`: per-platform specs
-- `legion-skill://ads/references/brand-dna-template.md`: brand injection schema
+- `image-providers.md`: provider config, pricing, limits
+- `platform-specs.md`: per-platform specs
+- `brand-dna-template.md`: brand injection schema
 
 ## Optional independent review
 

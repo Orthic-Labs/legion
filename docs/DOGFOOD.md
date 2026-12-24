@@ -174,7 +174,7 @@ Known reference-resolution issues, reverified tonight against the installed proj
 | Does the packaged (`--plugin-root`) MCP form start? | `legion serve --stdio --plugin-root <projection>` | exit code + stderr — **still broken, see §6 #2** |
 | Repo health / inventory | `legion doctor` | succeeds inside or outside a git repo |
 | What does setup think is installed? | `legion --json setup status` | `clients[].installed`, `origin`, hashes |
-| Capability / host registry truth | `src/registry/capabilities.json`, `src/registry/skills/index.json`, `src/registry/host-projection.json` | capability list, domains, host requirements |
+| Capability / host registry truth | `src/registry/capabilities.json`, `skill-library/library/manifest.json`, `legion status --json` | capability list, domains, host requirements |
 | Doctrine / role truth | `roster/{legion,sage,alchemist,oracle}/DOCTRINE.md` | routing tree + role contracts |
 | Are Guard's plugin hooks registered at all? | `ls "$env:USERPROFILE\.claude\skills\legion\hooks\hooks.json"`; `claude plugin details legion@skills-dir` | the file must exist and the details view must report `Hooks (9)`. Today the file is absent and the count is 0 — §6 #7 |
 | Is `legion-hook` reachable for Guard? | `where legion-hook` | must resolve under `…\current\bin\`. Hooks invoke the bare name with no `${CLAUDE_PLUGIN_ROOT}` prefix, and `legion-hook` fails **open and silently** when unresolvable (`src/registry/capabilities.json`, `legion-hook.degradation`) — an unreachable binary means no Guard, with no user-visible signal |

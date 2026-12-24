@@ -28,16 +28,6 @@ var BudgetLimits = map[string]int{
 
 const budgetPluginName = "legion"
 
-var budgetCommands = map[string]bool{
-	"alchemist": true, "oracle": true, "council": true, "watchdog": true, "wake": true,
-	"debugger": true, "dispatch": true, "tasklist": true, "delivery": true, "gotchas": true,
-}
-
-var budgetLibraryDomains = map[string]bool{
-	"core": true, "engineering": true, "design": true, "writing": true,
-	"research": true, "marketing": true, "operations": true,
-}
-
 // SplitFrontmatter separates a leading `---` block from the body.
 func SplitFrontmatter(text string) (string, string) {
 	if !strings.HasPrefix(text, "---") {
@@ -51,36 +41,34 @@ func SplitFrontmatter(text string) (string, string) {
 	return text[3:end], strings.TrimLeft(text[end+4:], "\n")
 }
 
-func walkNamed(repo, root, name string) []string {
-	var out []string
-	for _, p := range walkFiles(filepath.Join(repo, root), "node_modules", ".git", "target") {
-		if filepath.Base(p) == name {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-// BudgetCheckSkills reports skill bodies over the C12 limit.
+// BudgetCheckSkills reports each shipped skill whose body (C02-R06) or
+// description (C02-R05) is over its limit.
 func BudgetCheckSkills(repo string, errs *[]string) {
-	for _, root := range []string{"library", "skills"} {
-		for _, p := range walkNamed(repo, root, "SKILL.md") {
-			rel := RelSlash(repo, p)
-			parts := strings.Split(rel, "/")
-			if root == "library" && !(len(parts) == 4 && budgetLibraryDomains[parts[1]]) {
-				continue
-			}
-			if root == "skills" && !(len(parts) == 3 && budgetCommands[parts[1]]) {
-				continue
-			}
-			text, err := ReadText(p)
-			if err != nil {
-				continue
-			}
-			_, body := SplitFrontmatter(text)
-			if n := len(body); n > BudgetLimits["skill_body"] {
-				*errs = append(*errs, fmt.Sprintf("%s: body %d bytes, limit %d", rel, n, BudgetLimits["skill_body"]))
-			}
+	for _, p := range BudgetPluginSkillFiles(repo) {
+		rel := RelSlash(repo, p)
+		text, err := ReadText(p)
+		if err != nil {
+			*errs = append(*errs, fmt.Sprintf("%s: %v", rel, err))
+			continue
+		}
+		front, body := SplitFrontmatter(text)
+		if n := len(body); n > BudgetLimits["skill_body"] {
+			*errs = append(*errs, fmt.Sprintf("%s: body %d bytes, limit %d", rel, n, BudgetLimits["skill_body"]))
+		}
+		meta, err := LibParseYAML(front)
+		if err != nil {
+			*errs = append(*errs, fmt.Sprintf("%s: frontmatter: %v", rel, err))
+			continue
+		}
+		description, _ := meta["description"].(string)
+		metadata, _ := meta["metadata"].(map[string]any)
+		legion, _ := metadata["legion"].(map[string]any)
+		limit := 140
+		if legion["tier"] == "always" {
+			limit = 200
+		}
+		if n := utf8.RuneCountInString(description); n > limit {
+			*errs = append(*errs, fmt.Sprintf("%s: description %d characters, limit %d", rel, n, limit))
 		}
 	}
 }

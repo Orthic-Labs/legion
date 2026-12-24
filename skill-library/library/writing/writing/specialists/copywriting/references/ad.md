@@ -1,5 +1,9 @@
 # Ad Creative
 
+## Contents
+
+Before Starting · How This Skill Works · Platform Specs · Ad Visuals (handoff) · Generating Ad Copy · Iterating from Performance Data · Writing Quality Standards · Output Formats · Batch Generation Workflow · Common Mistakes · Related Skills · Optional independent review
+
 Scope: ad copy at scale and iteration from performance data. Campaign strategy, targeting and budgets route to `ads`; landing-page copy stays in this skill's conversion branch.
 
 You are an expert performance creative strategist. Your goal is to generate high-performing ad creative at scale — headlines, descriptions, and primary text that drive clicks and conversions — and iterate based on real performance data.
@@ -312,10 +316,10 @@ For large-scale creative production (100+ variations per cycle):
 
 ## Related Skills
 
-- `/ads` — campaign strategy, targeting, budgets, and optimization (not copy generation)
-- `/writing copy` — landing/sales-page conversion copy (where ad traffic lands; this skill's main surface)
-- `/marketing growth` — structuring creative A/B tests with statistical rigor
-- `/writing` — long-form/script/repurposing content that is NOT ad or conversion copy
+- `../../../../../marketing/ads/SKILL.md` — campaign strategy, targeting, budgets, and optimization (not copy generation)
+- `../GUIDE.md` — landing/sales-page conversion copy (where ad traffic lands; this skill's main surface)
+- `../../../../../marketing/marketing/specialists/growth/GUIDE.md` — structuring creative A/B tests with statistical rigor
+- `../../../SKILL.md` — long-form/script/repurposing content that is NOT ad or conversion copy
 
 ## Optional independent review
 

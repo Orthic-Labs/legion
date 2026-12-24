@@ -9,6 +9,18 @@
     {
       "class": "PACKAGE_INTERNAL",
       "path": "references/route-resources.json"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/lens-routing.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/lens-subagents.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/manual.md"
     }
   ]
 }

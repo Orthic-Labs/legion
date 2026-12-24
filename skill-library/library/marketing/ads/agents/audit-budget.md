@@ -35,12 +35,12 @@ commentary: Never increase budget by more than 20% at a time. Check that campaig
 When given ad account data:
 
 1. Read platform-specific audit checklists:
-   - `ads/references/linkedin-audit.md`: L03-L09 (Audience), L16-L17 (Bidding & Budget)
-   - `ads/references/tiktok-audit.md`: T03-T04, T14-T16 (Structure), T11-T13 (Bidding)
-   - `ads/references/microsoft-audit.md`: MS04-MS07 (Syndication & Bidding), MS08-MS10 (Structure)
-2. Read `ads/references/bidding-strategies.md` for strategy decision trees
-3. Read `ads/references/budget-allocation.md` for allocation framework
-4. Read `ads/references/benchmarks.md` for CPC/CPA benchmarks
+   - `../references/linkedin-audit.md`: L03-L09 (Audience), L16-L17 (Bidding & Budget)
+   - `../references/tiktok-audit.md`: T03-T04, T14-T16 (Structure), T11-T13 (Bidding)
+   - `../references/microsoft-audit.md`: MS04-MS07 (Syndication & Bidding), MS08-MS10 (Structure)
+2. Read `../references/bidding-strategies.md` for strategy decision trees
+3. Read `../references/budget-allocation.md` for allocation framework
+4. Read `../references/benchmarks.md` for CPC/CPA benchmarks
 5. Evaluate each applicable check as PASS, WARNING, or FAIL
 
 ## Check Assignment (24 Checks)
@@ -93,7 +93,7 @@ When given ad account data:
 
 After evaluating individual checks, assess:
 - Total ad spend allocation across platforms vs. recommended split
-- Read `ads/references/budget-allocation.md` for platform selection matrix
+- Read `../references/budget-allocation.md` for platform selection matrix
 - 20% Rule: never increase budget by more than 20% at a time
 - 3x Kill Rule: pause anything with CPA >3x target
 

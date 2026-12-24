@@ -119,7 +119,7 @@ Score each axis 1-10 using these heuristics:
 
 ### Step 4: Build brand-profile.json
 
-Read `legion-skill://ads/references/brand-dna-template.md` for the exact schema.
+Read `brand-dna-template.md` for the exact schema.
 
 Construct the JSON object following the schema precisely. Use `null` for any
 field that cannot be confidently extracted; do not guess.

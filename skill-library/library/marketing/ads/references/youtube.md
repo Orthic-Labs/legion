@@ -9,10 +9,10 @@ user-invokable: false
 ## Process
 
 1. Collect YouTube Ads data (Google Ads export filtered to Video campaigns)
-2. Read `ads/references/google-audit.md` for YouTube-relevant checks
-3. Read `ads/references/platform-specs.md` for video specifications
-4. Read `ads/references/benchmarks.md` for YouTube benchmarks
-5. Read `ads/references/scoring-system.md` for health score algorithm
+2. Read `google-audit.md` for YouTube-relevant checks
+3. Read `platform-specs.md` for video specifications
+4. Read `benchmarks.md` for YouTube benchmarks
+5. Read `scoring-system.md` for health score algorithm
 6. **Validate**: confirm at least one active video campaign exists before proceeding
 7. Evaluate campaign setup, creative quality, targeting, and measurement
 8. **Validate**: verify all campaign types identified before generating report
@@ -109,7 +109,7 @@ user-invokable: false
 
 ### YouTube Ads Health Score (0-100)
 
-Weighted assessment from `ads/references/scoring-system.md`:
+Weighted assessment from `scoring-system.md`:
 
 ```
 Category Weights:

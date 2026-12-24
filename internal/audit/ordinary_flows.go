@@ -35,12 +35,19 @@ type flow struct {
 	Missing []string
 	// Unread says why a dependency function the handler calls has no source site.
 	Unread []string
+	// Blocked says why the source alone cannot show that the command runs, or what it reaches.
+	Blocked []string
 }
+
+// noCallerNote is a lead. A command without a literal caller can still be judged.
+const noCallerNote = "no literal frontend caller was found"
 
 type flowScan struct {
 	flows      map[string]*flow
 	unresolved map[string][]string
 	packages   map[string]*DependencyPackage
+	// dynamic are the places that register commands without naming them in source.
+	dynamic []flowSite
 }
 
 // FlowRecord lists the sites of one candidate flow that touches a unit and the
@@ -73,6 +80,10 @@ var (
 	invokeAny     = regexp.MustCompile(`\binvoke\s*(?:<[^();]*>)?\s*\(`)
 	rustCommand   = regexp.MustCompile(`#\[(?:tauri::)?command\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)`)
 	handlerList   = regexp.MustCompile(`\bgenerate_handler!\s*\[`)
+	handlerSetup  = regexp.MustCompile(`\.invoke_handler\s*\(`)
+	literalList   = regexp.MustCompile(`^\s*(?:tauri::)?generate_handler!`)
+	cfgAttribute  = regexp.MustCompile(`#\[cfg\b`)
+	rustUse       = regexp.MustCompile(`(?m)^\s*use\s+([a-z_][a-z0-9_]*)::([^;]*);`)
 	rustNoise     = regexp.MustCompile(`(?s)//[^\n]*|/\*.*?\*/|#\[[^\]]*\]`)
 	qualifiedCall = regexp.MustCompile(`\b((?:[a-z_][a-z0-9_]*::)+)([a-z_][a-z0-9_]*)\s*\(`)
 	// Crates every Tauri app uses; following them would only add noise.
@@ -157,10 +168,59 @@ func listBody(text string, start int) string {
 	return body
 }
 
+// conditionalEntries tells which entries of a handler list carry a cfg attribute.
+func conditionalEntries(text string, start int) map[int]bool {
+	raw := text[start:min(len(text), start+(64<<10))]
+	raw = rustComment.ReplaceAllString(raw, "")
+	out, entry := map[int]bool{}, 0
+	for i := 0; i < len(raw); i++ {
+		switch {
+		case raw[i] == ',':
+			entry++
+		case raw[i] == ']':
+			return out
+		case raw[i] == '#':
+			loc := rustAttribute.FindStringIndex(raw[i:])
+			if loc == nil {
+				continue
+			}
+			out[entry] = out[entry] || cfgAttribute.MatchString(raw[i:i+loc[1]])
+			i += loc[1] - 1
+		}
+	}
+	return out
+}
+
+var (
+	rustComment   = regexp.MustCompile(`(?s)//[^\n]*|/\*.*?\*/`)
+	rustAttribute = regexp.MustCompile(`^#\[[^\]]*\]`)
+)
+
 type handlerCalls struct {
 	flow    *flow
 	path    string
 	callees [][2]string
+	// known are the modules the file imports from a crate every app uses.
+	known []string
+}
+
+// commonImports lists the names a Rust file takes from the crates every app uses.
+func commonImports(text string) []string {
+	var out []string
+	for _, m := range rustUse.FindAllStringSubmatch(text, -1) {
+		if slices.Contains(commonCrates, m[1]) {
+			out = append(out, rustWord.FindAllString(m[2], -1)...)
+		}
+	}
+	return out
+}
+
+var rustWord = regexp.MustCompile(`[a-z_][a-z0-9_]*`)
+
+// conditional reports a cfg attribute on the statement that holds an offset.
+func conditional(text string, off int) bool {
+	start := strings.LastIndexAny(text[:off], ";{}") + 1
+	return cfgAttribute.MatchString(text[start:off])
 }
 
 // scanFlows finds literal invoke callers, #[tauri::command] handlers, their
@@ -231,21 +291,36 @@ func scanFlows(root string, files FrozenFiles, depRoot string) flowScan {
 			if fl == nil {
 				continue
 			}
-			hc := handlerCalls{flow: fl, path: f.Path}
+			hc := handlerCalls{flow: fl, path: f.Path, known: commonImports(text)}
+			if conditional(text, m[0]) || cfgAttribute.MatchString(text[m[0]:m[1]]) {
+				fl.Blocked = append(fl.Blocked, fmt.Sprintf("the handler at %s:%d is compiled only under a condition", f.Path, lineAt(text, m[0])))
+			}
 			for _, c := range qualifiedCall.FindAllStringSubmatch(fnBody(text, m[1]), -1) {
 				hc.callees = append(hc.callees, [2]string{strings.TrimSuffix(c[1], "::"), c[2]})
 			}
 			calls = append(calls, hc)
 		}
+		for _, m := range handlerSetup.FindAllStringIndex(text, -1) {
+			if !literalList.MatchString(text[m[1]:]) {
+				line := lineAt(text, m[0])
+				scan.dynamic = append(scan.dynamic, flowSite{Role: "registration", Path: f.Path, Line: line, Digest: f.Digest})
+				unresolved(line, "invoke_handler without a literal generate_handler![] list; the registered commands are not resolved")
+			}
+		}
 		for _, m := range handlerList.FindAllStringIndex(text, -1) {
 			line := lineAt(text, m[0])
-			for _, name := range strings.Split(listBody(text, m[1]), ",") {
+			whole, under := conditional(text, m[0]), conditionalEntries(text, m[1])
+			for i, name := range strings.Split(listBody(text, m[1]), ",") {
 				name = strings.TrimSpace(name)
+				entry := i
 				if i := strings.LastIndex(name, "::"); i >= 0 {
 					name = name[i+2:]
 				}
-				if name != "" {
-					add("registration", name, line)
+				if name == "" {
+					continue
+				}
+				if fl := add("registration", name, line); fl != nil && (whole || under[entry]) {
+					fl.Blocked = append(fl.Blocked, fmt.Sprintf("the registration at %s:%d holds only under a condition", f.Path, line))
 				}
 			}
 		}
@@ -282,11 +357,21 @@ func (s flowScan) followCall(root string, resolver *depResolver, modules map[app
 			return
 		}
 	}
-	if rooted || slices.Contains(commonCrates, first) {
+	if slices.Contains(commonCrates, first) || slices.Contains(hc.known, first) {
+		return
+	}
+	blocked := func() {
+		if why := "the definition of " + module + "::" + fn + ", which the handler calls, is not resolved"; !slices.Contains(hc.flow.Blocked, why) {
+			hc.flow.Blocked = append(hc.flow.Blocked, why)
+		}
+	}
+	if rooted {
+		blocked()
 		return
 	}
 	pkg := resolver.resolve(hc.path, first)
 	if pkg == nil {
+		blocked()
 		if sites, _ := localEffect(root, modules[appModule{noApp, last}], fn); len(sites) > 0 {
 			missing(module + "::" + fn + " may be the one in " + sites[0].Path + ", which lies outside every Tauri app; the link is not resolved")
 		}
@@ -370,7 +455,7 @@ func (fl *flow) settle() {
 		fl.Missing = append(fl.Missing, "the registered name has no #[tauri::command] function")
 	}
 	if counts["handler"] > 0 && counts["caller"] == 0 {
-		fl.Missing = append(fl.Missing, "no literal frontend caller was found")
+		fl.Missing = append(fl.Missing, noCallerNote)
 	}
 }
 

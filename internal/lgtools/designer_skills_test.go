@@ -5,14 +5,16 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 )
 
 // designerCallRE is a `legion designer <sub>` call written in a skill or
-// contract. A placeholder such as <name> does not match.
-var designerCallRE = regexp.MustCompile(`legion designer ([a-z][a-z0-9-]*)`)
+// contract, or a list of them (`legion designer a|b|c`). A placeholder such as
+// <name> does not match.
+var designerCallRE = regexp.MustCompile(`legion designer ([a-z][a-z0-9-]*(?:\|[a-z][a-z0-9-]*)*)`)
 
 // Every `legion designer <sub>` the skill library names must be a subcommand
 // the program dispatches, and its script must be in the designer tree that the
@@ -34,7 +36,9 @@ func TestEveryDesignerCallInTheSkillLibraryHasAScript(t *testing.T) {
 			return err
 		}
 		for _, m := range designerCallRE.FindAllStringSubmatch(string(raw), -1) {
-			calls[m[1]] = append(calls[m[1]], path)
+			for _, sub := range strings.Split(m[1], "|") {
+				calls[sub] = append(calls[sub], path)
+			}
 		}
 		return nil
 	})
@@ -61,5 +65,19 @@ func TestEveryDesignerCallInTheSkillLibraryHasAScript(t *testing.T) {
 		if info, err := os.Stat(filepath.Join(tree, filepath.FromSlash(script))); err != nil || info.IsDir() {
 			t.Errorf("legion designer %s: script %s is missing from %s", sub, script, tree)
 		}
+	}
+}
+
+// A real first verb must not carry an absent one past the scan.
+func TestDesignerCallScanReadsEveryPipeAlternative(t *testing.T) {
+	var subs []string
+	for _, m := range designerCallRE.FindAllStringSubmatch("run `legion designer detect|design-gate` first", -1) {
+		subs = append(subs, strings.Split(m[1], "|")...)
+	}
+	if !slices.Equal(subs, []string{"detect", "design-gate"}) {
+		t.Fatalf("scan read %v", subs)
+	}
+	if _, ok := designerEntries["design-gate"]; ok {
+		t.Fatal("design-gate is not a designer command")
 	}
 }

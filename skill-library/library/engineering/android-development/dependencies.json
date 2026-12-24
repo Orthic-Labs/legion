@@ -3,6 +3,26 @@
   "kind": "legion-skill-dependencies",
   "resources": [
     {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/compose-kotlin.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/platform-apis.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/rust-interop.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/third-party-notices.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/toolchain-testing-release.md"
+    },
+    {
       "class": "PROJECT_OVERLAY",
       "path": "<rightkit-checkout>",
       "optional": true,

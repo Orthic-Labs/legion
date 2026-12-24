@@ -102,7 +102,7 @@ Primary rules:
 | Sage / Alchemist / Oracle role architecture | `docs/provenance/pre-1.0/architecture/{sage,alchemist,oracle}.md` | role-specific architecture summaries |
 | Sentry coordination architecture | `docs/provenance/pre-1.0/architecture/sentry.md` | role-specific architecture summary |
 | Council challenge standing | `roster/council/DOCTRINE.md` | `roster/council/`, entrypoint |
-| Architecture craft | `library/engineering/architect/SKILL.md` + its `references/` (0.3.23: `skills/architect/doctrine/architecture/**`) | old Sage Architect bundle |
+| Architecture craft | `library/engineering/architect/SKILL.md` + its `references/` (0.3.23: `skills/architect/doctrine/architecture/**`, archived in `docs/provenance/pre-1.0/architect-doctrine-archived/`) | old Sage Architect bundle |
 | Diagnosis craft | `library/engineering/debug/SKILL.md` (0.3.23: `skills/debugger/SKILL.md`, now the alias stub) | old Sage Diagnose bundle |
 | Audit method | `library/engineering/audit/**` (0.3.23: `skills/audit/**`) | Oracle may consume evidence |
 | Audit Fix workflow | `skills/audit-fix/**` | no authority owner implied |
@@ -356,8 +356,8 @@ from automatic natural-language capability selection; explicit user intent resol
 Dispatch is a public workflow capability: natural-language delegation intent selects it
 semantically, while `/dispatch` remains a deterministic explicit invocation of the same capability.
 
-Domains never decide routing. Generated registries (`src/registry/skills/index.json`,
-`src/registry/routing/domains.json`, `src/registry/host-projection.json`, `skills/manifests/*.json`)
+Domains never decide routing. Generated registries (`skill-library/library/manifest.json` and the
+release's `registry/index.json`, which `internal/xtask/assemble_catalog.go` builds from the skills)
 are projections only: fix source, regenerate projection; never hand-edit projection semantics.
 
 ## 10. Context loading

@@ -28,7 +28,7 @@ gsap.timeline({
 });
 ```
 
-Full component: `designer/references/components/hero-scroll-scene.md`.
+Full component: `../../../references/components/hero-scroll-scene.md`.
 
 ---
 
@@ -77,7 +77,7 @@ gsap.to(track, {
 
 Words brighten/fill in lockstep with scroll through a manifesto block. One per page.
 
-Implementation: `designer/references/components/text-effects.md` §2 (Motion `useScroll` +
+Implementation: `../../../references/components/text-effects.md` §2 (Motion `useScroll` +
 per-word `useTransform`). Reduced motion: full-opacity static text.
 
 ---
@@ -89,7 +89,7 @@ Orchestrated page-load sequence: eyebrow → masked headline words → sub → C
 - Total ≤ 1.2s; value prop visible < 1s; stagger 0.05-0.09s; ease `[0.16, 1, 0.3, 1]`.
 - Runs once per session-entry page, not on every route change.
 
-Implementation: `designer/references/components/hero-load-choreography.md`.
+Implementation: `../../../references/components/hero-load-choreography.md`.
 
 ---
 
@@ -101,7 +101,7 @@ Inertial scroll for the whole surface. Showpiece-only; on product surfaces it's 
 - `lerp: 0.1-0.14`. Skip entirely under reduced motion. Wire `lenis.on('scroll', ScrollTrigger.update)`.
 - Never combine with CSS `scroll-behavior: smooth` or scroll-snap sections.
 
-Implementation: `designer/references/components/hero-scroll-scene.md` (SmoothScroll component).
+Implementation: `../../../references/components/hero-scroll-scene.md` (SmoothScroll component).
 
 ---
 
@@ -112,7 +112,7 @@ CTA/nav elements attract toward the cursor. Pointer-fine + no-preference only.
 - Pull factor 0.15 (luxury) - 0.35 (energy); spring `stiffness ~220, damping ~18`.
 - 2-4 elements per page max — magnetic everything is noise.
 
-Implementation: `designer/references/components/micro-interactions.md` §1.
+Implementation: `../../../references/components/micro-interactions.md` §1.
 
 ---
 
@@ -120,7 +120,7 @@ Implementation: `designer/references/components/micro-interactions.md` §1.
 
 Continuous proof/logo strip. Allowed in both registers.
 
-Implementation: `designer/references/components/marquee-logos.md` (CSS-only, hover-pause,
+Implementation: `../../../references/components/marquee-logos.md` (CSS-only, hover-pause,
 reduced-motion static wrap).
 
 ---

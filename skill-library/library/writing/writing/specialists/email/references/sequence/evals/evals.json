@@ -53,7 +53,9 @@
       "id": "email-sequence-not-product-onboarding",
       "prompt": "Redesign our in-app onboarding because users never finish setup.",
       "expected_skill": "marketing",
-      "forbidden_skills": ["writing"],
+      "forbidden_skills": [
+        "writing"
+      ],
       "expected_behavior": "Route the product conversion flow to Marketing CRO, not Writing.",
       "severity": "error",
       "mode": "discovery"

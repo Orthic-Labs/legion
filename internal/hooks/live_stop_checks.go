@@ -9,7 +9,8 @@ import (
 )
 
 // arbitrateLiveStop applies the stop re-entry and blocked-condition rules. A
-// turn is reopened at most once, and only for a recorded finding.
+// turn is reopened at most once for a recorded finding, and at most once by the
+// stop nudge (L11).
 func arbitrateLiveStop(ctx context.Context, db *sql.DB, env Envelope, results []StopResult) (HookResult, error) {
 	return arbitrateConfiguredStop(ctx, db, env, results)
 }
@@ -24,7 +25,9 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 	warning := stopVerificationWarning(results)
 	// No second reopen in one human turn.
 	reopened := liveTurnReopened(ctx, db, env.Session)
-	if env.StopReentry || reopened >= 1 {
+	// The stop that follows a nudge may still reopen for a finding.
+	reentry := env.StopReentry && !(reopened == 0 && liveTurnNudged(ctx, db, env.Session))
+	if reentry || reopened >= 1 {
 		if reopened >= 1 && db != nil {
 			var reasons []string
 			for _, result := range results {
@@ -48,10 +51,20 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 		}
 		items = append(items, result)
 	}
+	finding := false
+	kept := items[:0]
+	for _, item := range items {
+		if item.Kind == "nudge" && !liveRecordNudge(ctx, db, env, item.Why) {
+			continue
+		}
+		finding = finding || item.Kind != "nudge"
+		kept = append(kept, item)
+	}
+	items = kept
 	if len(items) == 0 {
 		return HookResult{Decision: "allow", UserMessage: warning}, nil
 	}
-	if db != nil && env.Session != "" {
+	if finding && db != nil && env.Session != "" {
 		var turn int64
 		if err := db.QueryRowContext(ctx, `SELECT turn FROM turns WHERE session = ? ORDER BY turn DESC LIMIT 1`, env.Session).Scan(&turn); err == nil {
 			_, _ = db.ExecContext(ctx, `UPDATE turns SET reopened = 1 WHERE session = ? AND turn = ?`, env.Session, turn)

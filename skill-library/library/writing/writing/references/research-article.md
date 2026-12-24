@@ -1,5 +1,9 @@
 # Content Research Writer
 
+## Contents
+
+When to Use This Skill · What This Skill Does · How to Use · Instructions · Examples · Writing Workflows · Pro Tips · Best Practices · Related Use Cases · Optional independent review
+
 This skill acts as your writing partner, helping you research, outline, draft, and refine content while maintaining your unique voice and style.
 
 ## When to Use This Skill
@@ -25,20 +29,7 @@ This skill acts as your writing partner, helping you research, outline, draft, a
 
 ## How to Use
 
-### Setup Your Writing Environment
-
-Create a dedicated folder for your article:
-```
-mkdir ~/writing/my-article-title
-cd ~/writing/my-article-title
-```
-
-Create your draft file:
-```
-touch article-draft.md
-```
-
-Open Claude Code from this directory and start writing.
+Keep the draft, research and sources wherever this project keeps its writing.
 
 ### Basic Workflow
 
@@ -136,8 +127,8 @@ When a user requests writing assistance:
    
    When the user needs sourced material on a topic:
 
-   - Hand the sourcing task to the `research` skill; do not search or invent sources here
-   - Keep only facts that come back with a source; mark anything unsourced as `[needs source]`
+   - Hand the sourcing task to the [`research` skill](../../../research/research/SKILL.md); do not search or invent sources here
+   - Keep only facts that come back with a source; mark anything unsourced as `[need: source for ...]`
    - Add citations in the requested format
 
    Example output (placeholders show the shape; every bracketed item must be filled from a real source):
@@ -334,7 +325,7 @@ When a user requests writing assistance:
    - [ ] Call to action present
    - [ ] Proofread for typos
    
-   Ready to publish! 🚀
+   Ready to publish!
    ```
 
 ## Examples
@@ -427,7 +418,7 @@ Suggested:
 
 ### Add Data
 The third mistake would benefit from evidence:
-> "[Add citation]: Studies show teams without regular user contact are 3x more likely to build unused features [needs source]"
+> "[Add citation]: Studies show teams without regular user contact are 3x more likely to build unused features [need: source for the figure]"
 
 ### Flow Improvement
 Consider reordering: Mistake 3 → Mistake 2 → Mistake 1
@@ -441,7 +432,7 @@ Ready for the next section!
 ### Blog Post Workflow
 1. Outline together
 2. Research key points
-6. Polish and edit
+3. Polish and edit
 
 ### Newsletter Workflow
 1. Discuss hook ideas
@@ -452,44 +443,23 @@ Ready for the next section!
 
 ### Technical Tutorial Workflow
 1. Outline steps
-3. Add explanations
-4. Test instructions
-5. Add troubleshooting section
-6. Final review for accuracy
+2. Add explanations
+3. Test instructions
+4. Add troubleshooting section
+5. Final review for accuracy
 
 ### Thought Leadership Workflow
 1. Brainstorm unique angle
 2. Research existing perspectives
 3. Develop your thesis
-5. Add supporting evidence
-6. Craft compelling conclusion
+4. Add supporting evidence
+5. Craft compelling conclusion
 
 ## Pro Tips
 
-1. **Work in VS Code**: Better than web Claude for long-form writing
-2. **One section at a time**: Get feedback incrementally
-3. **Save research separately**: Keep a research.md file
-4. **Version your drafts**: article-v1.md, article-v2.md, etc.
-5. **Read aloud**: Use feedback to identify clunky sentences
-6. **Set deadlines**: "I want to finish the draft today"
-7. **Take breaks**: Write, get feedback, pause, revise
-
-## File Organization
-
-Recommended structure for writing projects:
-
-```
-~/writing/article-name/
-├── outline.md          # Your outline
-├── research.md         # All research and citations
-├── draft-v1.md         # First draft
-├── draft-v2.md         # Revised draft
-├── final.md            # Publication-ready
-├── feedback.md         # Collected feedback
-└── sources/            # Reference materials
-    ├── study1.pdf
-    └── article2.md
-```
+1. **One section at a time**: get feedback incrementally
+2. **Save research separately** from the draft
+3. **Read aloud**: use feedback to find clunky sentences
 
 ## Best Practices
 

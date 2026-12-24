@@ -9,10 +9,10 @@ user-invokable: false
 ## Process
 
 1. Collect TikTok Ads data (Ads Manager export, Pixel/Events API status)
-2. Read `ads/references/tiktok-audit.md` for full 25-check audit
-3. Read `ads/references/benchmarks.md` for TikTok-specific benchmarks
-4. Read `ads/references/platform-specs.md` for creative specifications
-5. Read `ads/references/scoring-system.md` for weighted scoring algorithm
+2. Read `tiktok-audit.md` for full 25-check audit
+3. Read `benchmarks.md` for TikTok-specific benchmarks
+4. Read `platform-specs.md` for creative specifications
+5. Read `scoring-system.md` for weighted scoring algorithm
 6. Evaluate all applicable checks as PASS, WARNING, or FAIL
 7. Calculate TikTok Ads Health Score (0-100)
 8. Generate findings report with action plan

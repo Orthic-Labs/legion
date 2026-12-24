@@ -72,6 +72,7 @@ Every key, its type, its default and its meaning. A dotted name is a path into t
 | `loops.task_ttl_h` | number | `72` | Failure ledger lifetime |
 | `checks.enabled`, `checks.weakening`, `checks.freeze`, `checks.gates`, `checks.cleanup`, `checks.suppressions`, `checks.drift`, `checks.complexity` | boolean | `true` | Diff checks at stop (C04). Protected |
 | `checks.max_new_files`, `checks.max_items` | integer | `3`, `8` | Limits of the checks |
+| `stop_nudge.enabled` | boolean | `true` | The stop nudge (C04 24D-1) |
 | `stop_verify.enabled` | boolean | `true` | Protected |
 | `stop_verify.require_full` | boolean | `true` | Only a full evaluation counts. Protected |
 | `stop_verify.require_commands` | boolean | `true` | A changed tree with nothing configured to verify it is reported. Protected |

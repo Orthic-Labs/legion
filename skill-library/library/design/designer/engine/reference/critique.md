@@ -3,9 +3,11 @@
 
 Resolve one stable target, run a design assessment plus independent deterministic/rendered evidence, synthesize a design critique, The chat response is the primary deliverable.
 
-**Required reads:** this reference for qualitative critique; [`visual-qa-capture.md`](legion-skill://designer/references/visual-qa-capture.md) when rendered pixels are needed; [`animations.md`](legion-skill://designer/references/animations.md) when motion is in scope. For an animation design task, also load the motion specialist guide and applicable platform reference.
+**Required reads:** this reference for qualitative critique; [`visual-qa-capture.md`](../../references/visual-qa-capture.md) when rendered pixels are needed; [`animations.md`](../../references/animations.md) when motion is in scope. For an animation design task, also load the motion specialist guide and applicable platform reference.
 
 ### Hard Invariants
+
+- Bind every finding to visible evidence (surface, state, region) and to the brief. A rationale the capture contradicts, or one with no locator, fails. Detector output is a lead, never the verdict.
 
 - Assessment A (design review) is required. Run deterministic scans only when an explicitly resolved target is a supported markup/text source, scannable directory, or HTTP(S) URL; gather rendered evidence when a visual verdict is requested and pixels can be captured.
 - Assessment A must finish before detector findings enter the parent synthesis context. Detector output is deterministic, but it still anchors judgment.
@@ -31,17 +33,17 @@ Follow the capture reference for host-native browser/capture behavior and artifa
 
 ### Assessment A: Design Review
 
-Read relevant source and inspect captured pixels as specified by [`visual-qa-capture.md`](legion-skill://designer/references/visual-qa-capture.md); a source
+Read relevant source and inspect captured pixels as specified by [`visual-qa-capture.md`](../../references/visual-qa-capture.md); a source
 or text description alone cannot support a visual verdict. Think like a design director.
 
 Evaluate:
-- **AI slop**: Would someone believe "AI made this" immediately? Apply the canonical [`design-slop.md`](legion-skill://designer/references/design-slop.md) checks.
+- **AI slop**: Would someone believe "AI made this" immediately? Apply the canonical [`design-slop.md`](../../references/design-slop.md) checks.
 - **Holistic design**: hierarchy, IA, emotional fit, discoverability, composition, typography, color, accessibility, states, copy, and edge cases.
 - **Full review lens**: assess cognition and flow, visual structure, interaction/state behavior, and craft within the granted target, even when the request names only one visible symptom.
 - **Paired findings**: every UX finding names its visible/UI manifestation; every UI finding names its user/task consequence. Label a one-sided observation as partial when evidence cannot establish the other side.
 - **Controls and states**: inventory interactive control groups in scope. Track the core states—default, hover, active/pressed, focus, disabled, loading, error, and empty—plus selected, expanded, modal, or success when the control supports them. Record each as observed, missing, not observed, or not applicable with a reason. Do not infer complete coverage from a default screenshot; primary and high-frequency controls need evidence for each applicable state or remain unproven.
-- **Motion**: when present, load [`animations.md`](legion-skill://designer/references/animations.md); pair each motion finding with its user purpose or consequence, and apply the matching web, WebView, or native guidance.
-- **Craft**: use [`craft-tests.md`](legion-skill://designer/references/craft-tests.md) where relevant; report concrete failures and fixes, not a score for taste alone.
+- **Motion**: when present, load [`animations.md`](../../references/animations.md); pair each motion finding with its user purpose or consequence, and apply the matching web, WebView, or native guidance.
+- **Craft**: use [`craft-tests.md`](../../references/craft-tests.md) where relevant; report concrete failures and fixes, not a score for taste alone.
 - **Cognitive load**: consult the [Cognitive Load Assessment](#cognitive-load-assessment) section below; report checklist failures and decision points with >4 visible options.
 - **Emotional journey**: peak-end rule, emotional valleys, reassurance at high-stakes moments.
 - **Nielsen heuristics**: consult the [Heuristics Scoring Guide](#heuristics-scoring-guide) section below; score all 10 heuristics 0-4.
@@ -50,7 +52,7 @@ Return: AI slop verdict, heuristic scores, cognitive load, emotional journey, 2-
 
 ### Assessment B: Deterministic Scan + Rendered Evidence
 
-Run any supported deterministic scan and gather rendered evidence separately from Assessment A; do not let deterministic findings anchor Assessment A before it is recorded. Follow [`visual-qa-capture.md`](legion-skill://designer/references/visual-qa-capture.md) for pixels. Scan only an explicitly resolved matching target. A screenshot, native app, CSS-only file, or other unsupported target is not a detector target; report the scan as not applicable with its coverage limit. If a companion markup source is scanned, keep its source findings distinct from claims about rendered behavior. Missing tools, unavailable capabilities, skipped scans, and unreadable evidence need concrete reasons and do not fail the critique by themselves.
+Run any supported deterministic scan and gather rendered evidence separately from Assessment A; do not let deterministic findings anchor Assessment A before it is recorded. Follow [`visual-qa-capture.md`](../../references/visual-qa-capture.md) for pixels. Scan only an explicitly resolved matching target. A screenshot, native app, CSS-only file, or other unsupported target is not a detector target; report the scan as not applicable with its coverage limit. If a companion markup source is scanned, keep its source findings distinct from claims about rendered behavior. Missing tools, unavailable capabilities, skipped scans, and unreadable evidence need concrete reasons and do not fail the critique by themselves.
 
 CLI scans (always pass an explicit target):
 ```bash

@@ -249,8 +249,8 @@ func runAuditReport(args []string, out, errOut io.Writer, jsonOut bool) int {
 		return ordinaryIntegrity
 	}
 	if jsonOut {
-		return writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-report", "run": run, "verdict": r.Verdict, "wholeRepository": r.Whole, "reviewed": r.Reviewed, "of": r.Judged, "sampled": r.Sampled, "report": filepath.Join(run, "report.md")}, ordinaryExit(r.Verdict))
+		return writeJSONExit(out, map[string]any{"schemaVersion": 1, "kind": "legion-audit-report", "run": run, "verdict": r.Verdict, "wholeRepository": r.Whole, "files_in_accepted_packets": r.Reviewed, "of": r.Judged, "obligations": r.Obligations, "sampled": r.Sampled, "report": filepath.Join(run, "report.md")}, ordinaryExit(r.Verdict))
 	}
-	fmt.Fprintf(out, "verdict: %s\nreviewed %d of %d files by at least one lens\nreport: %s\n", r.Verdict, r.Reviewed, r.Judged, filepath.Join(run, "report.md"))
+	fmt.Fprintf(out, "verdict: %s\n%d of %d files in accepted packets\nreport: %s\n", r.Verdict, r.Reviewed, r.Judged, filepath.Join(run, "report.md"))
 	return ordinaryExit(r.Verdict)
 }

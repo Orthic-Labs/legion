@@ -13,7 +13,7 @@ Find several of your own pages competing for one query, pick the page that shoul
 1. Extract each post's primary keyword and secondary terms from its title, H1, H2s, and opening. Keep intent modifiers (best, pricing, vs, review, how to, year) because they separate intents.
 2. Cluster posts by exact match, same stem, one phrase contained in another, and shared intent. Label each post's intent (informational, commercial, comparison, troubleshooting, transactional) with a one-line reason.
 3. Confirm with data where you have it: for each cluster, list the queries where more than one URL gets impressions, with clicks, position per URL, and whether the ranking URL flips over time. No query data means the finding is a hypothesis; say so.
-4. Check the live SERP for the contested query. If Google shows one intent, pages for another intent do not compete there.
+4. Check the live SERP for the contested query through `seo` or `research`. If Google shows one intent, pages for another intent do not compete there.
 5. Score each cluster: critical (same query, both in the top 20, same intent), high (same cluster, one outranks the other), medium (partial overlap), low (similar wording, different intent).
 6. Choose the owner of the query: the page with the stronger ranking history, backlinks, depth, and fit to the intent, not simply the newest.
 7. Choose one action per cluster:

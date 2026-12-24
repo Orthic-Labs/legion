@@ -198,7 +198,7 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 		}
 	}
 	for _, rec := range reviews {
-		if len(rec.Findings) == 0 {
+		if len(rec.Findings) == 0 && len(rec.Obligations) == 0 {
 			continue
 		}
 		inputs := make([]FrozenFile, 0, len(rec.Files))
@@ -222,6 +222,26 @@ func verifyReviewEvidence(run, root string, files FrozenFiles, plan *ReviewPlan)
 		}
 		if err := validateRecordedFindings(rec, src); err != nil {
 			problems = append(problems, err.Error())
+		}
+		if len(rec.Obligations) == 0 || plan == nil {
+			continue
+		}
+		lens, unit, err := plan.assignment(rec.Lens, rec.Unit)
+		if err != nil {
+			problems = append(problems, err.Error())
+			continue
+		}
+		inv, err := plan.checkInvocation(run, lens, unit)
+		if err != nil {
+			continue // reported above
+		}
+		receipts, err := toolReceipts(run)
+		if err != nil {
+			problems = append(problems, err.Error())
+			continue
+		}
+		for _, r := range checkObligationAnswers(inv, rec.Obligations, src, receipts, acceptedIDs(rec.Findings)) {
+			problems = append(problems, fmt.Sprintf("obligation %s in %s/%s: %s", r.ID, rec.Lens, rec.Unit, r.Reason))
 		}
 	}
 	groups, err := reviewedGroups(run, files, reviews)

@@ -564,7 +564,7 @@ func TestJourneyServiceRepository(t *testing.T) {
 		t.Fatalf("an unrefuted high finding must BLOCK: code=%d doc=%v stderr=%s", code, doc, diag)
 	}
 	report, err := os.ReadFile(filepath.Join(run, "report.md"))
-	if err != nil || !strings.Contains(string(report), "**Verdict: BLOCK**") || !strings.Contains(string(report), "Reviewed ") {
+	if err != nil || !strings.Contains(string(report), "**Verdict: BLOCK**") || !strings.Contains(string(report), "files in accepted packets of at least one lens") {
 		t.Fatalf("report.md: %v\n%s", err, report)
 	}
 	if !strings.Contains(string(report), "## Lens coverage") || !strings.Contains(string(report), "## Commands & imported evidence") {
@@ -573,7 +573,7 @@ func TestJourneyServiceRepository(t *testing.T) {
 	for _, raw := range plan["lenses"].([]any) {
 		lens := raw.(map[string]any)
 		n, files := len(lens["units"].([]any)), int(lens["files"].(float64))
-		want := fmt.Sprintf("`%s`: %d of %d assigned units accepted, %d of %d assigned files read", lens["id"], n, n, files, files)
+		want := fmt.Sprintf("`%s`: %d of %d assigned units accepted, %d of %d assigned files in accepted packets", lens["id"], n, n, files, files)
 		if !strings.Contains(string(report), want) {
 			t.Fatalf("report.md lacks the exact per-lens denominators %q:\n%s", want, report)
 		}
@@ -711,8 +711,8 @@ func TestJourneyAppRepository(t *testing.T) {
 	if doc == nil || doc["sampled"] != true || doc["verdict"] == audit.VerdictPass || doc["wholeRepository"] == audit.VerdictPass || code == 0 {
 		t.Fatalf("a sampled review must give no PASS for the whole repository: code=%d doc=%v stderr=%s", code, doc, diag)
 	}
-	if doc["of"] != float64(judged) || doc["reviewed"].(float64) > 2 {
-		t.Fatalf("reviewed %v of %v, want at most 2 of %d", doc["reviewed"], doc["of"], judged)
+	if doc["of"] != float64(judged) || doc["files_in_accepted_packets"].(float64) > 2 {
+		t.Fatalf("reviewed %v of %v, want at most 2 of %d", doc["files_in_accepted_packets"], doc["of"], judged)
 	}
 	report, err := os.ReadFile(filepath.Join(run, "report.md"))
 	if err != nil || !strings.Contains(string(report), "SAMPLED") || !strings.Contains(string(report), fmt.Sprintf(" of %d files", judged)) {

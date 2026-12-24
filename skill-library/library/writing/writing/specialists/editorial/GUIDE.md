@@ -15,9 +15,9 @@ Before drafting, route sharper work to the more specific skill:
 
 | If the user asks for | Use instead |
 |---|---|
-| Blog post, article page, SEO post, post audit, blog publish QA | `blogs` |
-| Landing-page copy, sales copy, offer, bio, DM/email script, CTA, conversion copy | `copywriting` |
-| Brand identity, voice system, guidelines, naming direction | `brand-identity` |
+| Blog post, article page, SEO post, post audit, blog publish QA | `../blogs/GUIDE.md` |
+| Landing-page copy, sales copy, offer, bio, DM/email script, CTA, conversion copy | `../copywriting/GUIDE.md` |
+| Brand identity, voice system, guidelines, naming direction | `../../../../design/brand-identity/SKILL.md` |
 | Website/page design or app UI | `designer` |
 | Documentation, proposal, technical spec, decision doc, or RFC with section-by-section collaboration | `../../references/document-coauthoring.md` |
 | Internal 3P update, company newsletter, employee FAQ, or team/company communication | `../../references/internal-comms.md` |
@@ -26,8 +26,8 @@ Use this editorial guide only when the primary deliverable is prose rather than 
 
 ## Always start with
 
-1. `/brand <brand-code>` — voice lock
-2. **Identify form:** blog (1500-3000w) / caption (50-150w) / script (timed) / email / thread / About page / product copy
+1. Load `/brand` when branded — voice lock
+2. **Identify form:** caption (50-150w) / script (timed) / email / thread / About page / product copy
 3. **Identify the level** (5 Levels framework below) the audience needs
 
 ## Owned generation surfaces (scripts, long-form research articles, repurposing)
@@ -41,11 +41,11 @@ This skill owns **video/carousel/long-form scripts**, **long-form research artic
 | Focused 3-platform repurposing / "3 versions" / "repurpose" / atomize into 3 native variants | `../../references/repurpose-content/reference.md` |
 | Full content bank from one source / 10–15 platform-native outputs / "turn this into a content week" | `../../references/content-repurposer/reference.md` |
 
-For social-platform calendars/optimization, route to `social`. For conversion ad copy + hooks, route to `copywriting`. For blog SEO posts, route to `blogs`.
+For social-platform calendars/optimization, route to `social`. For conversion ad copy + hooks, route to `../copywriting/GUIDE.md`. For blog SEO posts, route to `../blogs/GUIDE.md`.
 
 ## Internal Writing Council
 
-Use this before drafting substantial writing. For routed work, inherit the more specific role pass from the matching specialist (for example `/writing email`); this section covers direct editorial output.
+Use this before drafting substantial writing. For routed work, inherit the more specific role pass from the matching specialist (for example `../email/GUIDE.md`); this section covers direct editorial output.
 
 Roles:
 - **Reader Advocate:** what the audience needs to understand, feel, or do.
@@ -93,7 +93,7 @@ Pick ONE level per piece. Mixing collapses depth.
 - Read aloud before approving — does it sound like a human said it?
 
 ### Email
-- Routes to the email specialist (`specialists/email/GUIDE.md`)
+- Routes to the email specialist (`../email/GUIDE.md`)
 - Subject < 40 chars, no all-caps, no emoji unless brand voice allows
 - One CTA per email
 - Plain text > HTML for nurture sequences
@@ -104,7 +104,7 @@ Pick ONE level per piece. Mixing collapses depth.
 - T1 = hook, T2 = stakes, T3-N = payoff in chunks, last = CTA
 
 ### About page / Bio
-- Route to the profile-copy specialist (`specialists/profile-copy/GUIDE.md`)
+- Route to the profile-copy specialist (`../profile-copy/GUIDE.md`)
 - Open with the reader's pain, not your story
 - Brand story in middle (only if it earns its place)
 - Close with what to do next
@@ -115,7 +115,7 @@ Take voice and cadence from the brand card loaded with `/brand`. This guide does
 
 ## Anti-patterns
 
-- ChatGPT cadence: "delve / leverage / seamlessly / robust / unlock / harness"
+- ChatGPT cadence: clusters of "delve / leverage / seamlessly / robust / unlock / harness" (the cluster is the tell; keep exact technical terms, quotes and the writer's own words)
 - Empty intros: "In today's world..." / "Have you ever wondered..."
 - Listicles without insight (just enumerated obvious)
 - Fabricated quotes, stats, customer stories

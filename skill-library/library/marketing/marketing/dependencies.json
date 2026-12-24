@@ -51,6 +51,170 @@
       "path": "references/manual.md"
     },
     {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/ad-campaign.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/content.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/free-tool.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/launch.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/seo-structure.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/seo.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/video.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/cro/references/form.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/cro/references/onboarding.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/cro/references/page.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/cro/references/paywall.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/cro/references/popup.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/cro/references/psychology.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/cro/references/retention.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/cro/references/signup.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/ab-test/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/analytics/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/aso/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/attribution/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/community/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/competitor-profiling/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/content-performance/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/directory-submissions/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/events/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/gtm-audit.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/influencer/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/lead-magnets/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/operator-content-os/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/partnerships/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/pricing/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/prospecting/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/public-relations/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/referral/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/reverse-engineer/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/revops/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/sales-enablement/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/sms/reference.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/growth/references/telemetry-audit.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/ideas/references/ad-concepts.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/ideas/references/domain.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/ideas/references/marketing.md"
+    },
+    {
       "class": "HOST_CAPABILITY",
       "capability": "dataforseo"
     },

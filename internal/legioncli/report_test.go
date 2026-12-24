@@ -70,3 +70,35 @@ func TestRunReportRejectsInvalidAndDuplicateFindings(t *testing.T) {
 		}
 	}
 }
+
+// A report kind or format that only repeats another one is not offered: the
+// command says what it supports and writes no file.
+func TestRunReportRefusesFormatsItDoesNotRender(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "report.json")
+	if err := os.WriteFile(path, []byte(`{"schema_version":1,"report_id":"r","status":"findings","findings":[],"gaps":[],"claims":{},"targets":[]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for i, args := range [][]string{
+		{"--format", "github-review"},
+		{"--report", "review", "--format", "github-review"},
+		{"--report", "ponytail", "--format", "markdown"},
+		{"--report", "ponytail"},
+	} {
+		target := filepath.Join(dir, fmt.Sprintf("refused-%d", i))
+		var out, diag bytes.Buffer
+		code := runReport(append(append([]string{path}, args...), "--out", target), &out, &diag, false)
+		if code != 2 || out.Len() != 0 || !strings.Contains(diag.String(), "--report audit") || !strings.Contains(diag.String(), "sarif") {
+			t.Errorf("%v: code=%d out=%q diag=%q", args, code, out.String(), diag.String())
+		}
+		if _, err := os.Lstat(target); !os.IsNotExist(err) {
+			t.Errorf("%v: wrote %s (%v)", args, target, err)
+		}
+	}
+	for format, want := range map[string]string{"md": "# Evidence Report", "json": `"report_id": "r"`, "sarif": `"version": "2.1.0"`, "html": "<h1>Evidence Report</h1>"} {
+		var out, diag bytes.Buffer
+		if code := runReport([]string{path, "--format", format}, &out, &diag, false); code != 0 || !strings.Contains(out.String(), want) {
+			t.Errorf("%s: code=%d diag=%q out=%q", format, code, diag.String(), out.String())
+		}
+	}
+}

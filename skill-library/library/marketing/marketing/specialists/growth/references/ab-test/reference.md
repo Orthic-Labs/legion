@@ -90,7 +90,7 @@ We'll know this is true when [metrics].
 - [Evan Miller's](https://www.evanmiller.org/ab-testing/sample-size.html)
 - [Optimizely's](https://www.optimizely.com/sample-size-calculator/)
 
-**For detailed sample size tables and duration calculations**: See [references/sample-size-guide.md](legion-skill://marketing/specialists/growth/references/ab-test/references/sample-size-guide.md)
+**For detailed sample size tables and duration calculations**: See [references/sample-size-guide.md](references/sample-size-guide.md)
 
 ---
 
@@ -224,7 +224,7 @@ Document every test with:
 - Results (sample, metrics, significance)
 - Decision and learnings
 
-**For templates**: See [references/test-templates.md](legion-skill://marketing/specialists/growth/references/ab-test/references/test-templates.md)
+**For templates**: See [references/test-templates.md](references/test-templates.md)
 
 ---
 

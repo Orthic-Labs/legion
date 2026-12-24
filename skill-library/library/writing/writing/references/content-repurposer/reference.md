@@ -46,7 +46,7 @@ Highlight 5–8 "gold pieces" before building any outputs.
 
 Use this menu. Match each gold piece to the right format:
 
-### 🎬 Instagram / TikTok / YouTube Shorts (Reels/Shorts)
+### Instagram / TikTok / YouTube Shorts (Reels/Shorts)
 | Format | Best used for |
 |---|---|
 | Hook-story-lesson Reel | Core story or turning point |
@@ -55,7 +55,7 @@ Use this menu. Match each gold piece to the right format:
 | Reaction/commentary | A data point or trend from the piece |
 | "The part nobody talks about" | The uncomfortable truth buried in the piece |
 
-### 🖼️ Instagram Carousel
+### Instagram Carousel
 | Format | Best used for |
 |---|---|
 | Step-by-step carousel | Frameworks or processes |
@@ -64,28 +64,28 @@ Use this menu. Match each gold piece to the right format:
 | Myth bust carousel | Contrasts and reframes |
 | Quote card series | Standalone lines from the original |
 
-### 📝 Instagram Caption (single post)
+### Instagram Caption (single post)
 | Format | Best used for |
 |---|---|
 | Personal story caption | Core narrative moments |
 | Bold take caption | The most opinionated line in the piece |
 | Relatable moment caption | Audience pain point observations |
 
-### 📧 Email
+### Email
 | Format | Best used for |
 |---|---|
 | Story email | Full narrative arc from the piece |
 | Tip email | 1–3 actionable insights |
 | Reflection email | Slower, more personal version of the content |
 
-### 🐦 Twitter/X Thread
+### Twitter/X Thread
 | Format | Best used for |
 |---|---|
 | "I learned X things about Y" thread | Frameworks and lists |
 | Story thread | Personal narrative with clear beats |
 | Controversial take thread | Bold, opinionated moments |
 
-### 💼 LinkedIn Post
+### LinkedIn Post
 | Format | Best used for |
 |---|---|
 | Professional story post | Career/business angle of the piece |

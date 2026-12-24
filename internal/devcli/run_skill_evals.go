@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -718,7 +719,7 @@ func runSkillEvals(root, observation string) (evalRunSummary, error) {
 				}
 				key := rel + "#" + cat + "/" + id
 				if observed, ok := obs[key]; ok && !outputOnlyCategory(cat) {
-					if why := observationMismatch(c, cat, observed); why != "" {
+					if why := observationMismatch(rel, c, cat, observed); why != "" {
 						r.Failed++
 						r.ObservedCases++
 						s.Mismatches = append(s.Mismatches, key+": "+why)
@@ -753,12 +754,16 @@ func requiredAnyString(v map[string]any, k string) (string, error) {
 func outputOnlyCategory(cat string) bool {
 	return cat == "output_quality" || cat == "safety" || cat == "pressure" || cat == "human_quality"
 }
-func observationMismatch(c map[string]json.RawMessage, cat string, row map[string]any) string {
+func observationMismatch(rel string, c map[string]json.RawMessage, cat string, row map[string]any) string {
 	o, ok := row["observation"].(map[string]any)
 	if !ok {
 		return "invalid observation dimensions"
 	}
 	o = normalizeObservation(o)
+	selected, _ := o["firstRankedCapability"].(string)
+	if _, _, _, forbidden, err := evalCaseRouting(c); err == nil && selected != "" && slices.Contains(forbidden, selected) {
+		return fmt.Sprintf("selected forbidden skill %q", selected)
+	}
 	wantRoute := cat == "should_trigger"
 	if cat == "should_not_trigger" {
 		wantRoute = false
@@ -782,6 +787,10 @@ func observationMismatch(c map[string]json.RawMessage, cat string, row map[strin
 		}
 		got := o[key]
 		matches := reflect.DeepEqual(want, got)
+		if w, ok := want.(string); ok && !matches && key == "firstRankedCapability" {
+			// A branch of the expected skill is the expected skill.
+			matches = specialistMatch(rel, w, selected)
+		}
 		if key == "routeMode" || key == "semanticRequirement" {
 			matches = strings.EqualFold(fmt.Sprint(want), fmt.Sprint(got))
 		}

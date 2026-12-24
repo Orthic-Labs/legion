@@ -72,6 +72,50 @@ func TestGateDeniesHookBypass(t *testing.T) {
 	}
 }
 
+// Git reads a unique prefix of --no-verify as the option itself, each subcommand
+// by its own table. A message, a path or another option's value is data.
+func TestGateReadsNoVerifyAsGitDoes(t *testing.T) {
+	proj := t.TempDir()
+	for _, command := range []string{
+		`git commit --no-verif -m "fix"`,
+		"git commit --no-veri -m x",
+		"git push --no-verif",
+		"git push origin main --no-verif",
+		"git rebase --no-verif main",
+		"git am -n fix.patch",
+		"git am --no-v fix.patch",
+		"git merge --no-verify topic",
+		"git commit -nm x",
+		"git commit -anm x",
+		// -u and -S take a value only when it is attached, so the next word counts.
+		"git commit -u --no-verify -m x",
+		"git commit -S -n -m x",
+	} {
+		hgExpectGate(t, proj, command, "deny", "hook_bypass")
+	}
+	for _, command := range []string{
+		`git commit -m "--no-verify removed"`,
+		`git commit -m "--no-verify note"`,
+		"git commit -m --no-verify",
+		"git commit -am --no-verify",
+		"git commit -man",
+		"git commit --message=--no-verify",
+		"git commit --trailer --no-verify -m x",
+		`git commit -m "x" -- --no-verif.txt`,
+		"git commit -m x -- --no-verify",
+		"git push -n",
+		"git push -o --no-verify",
+		"git merge -n topic",
+		"git merge --no-verify-signatures topic",
+		"git rebase -n main",
+		"git cherry-pick -n abc123",
+	} {
+		if got := hgGateRun(t, proj, command, nil); got.Decision == "deny" {
+			t.Errorf("%q skips no hook and must not be denied: %+v", command, got)
+		}
+	}
+}
+
 func TestGateDeniesLoosening(t *testing.T) {
 	proj := t.TempDir()
 	for _, command := range []string{

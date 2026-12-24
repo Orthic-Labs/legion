@@ -96,7 +96,7 @@ Scroll-linked, scroll-driven, scroll-locked. Use sparingly — most surfaces sho
 ## Canonical code
 
 Pinning, scrubbing, and horizontal-scroll full implementations live in `showpiece.md` +
-`designer/references/components/hero-scroll-scene.md` (they are showpiece-register patterns).
+`../../../references/components/hero-scroll-scene.md` (they are showpiece-register patterns).
 
 ```css
 /* scroll-progress — CSS-native, no JS (progress bar bound to page scroll) */

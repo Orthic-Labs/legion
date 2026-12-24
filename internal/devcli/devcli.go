@@ -48,6 +48,8 @@ func Run(args []string, out, errOut io.Writer) int {
 	args = filtered
 	root = filepath.Clean(root)
 	switch args[0] {
+	case "replay-stop-nudge":
+		return replayStopNudge(root, out, errOut)
 	case "check-canonical-names", "check-portability", "check-version-parity":
 		if len(args) != 1 {
 			usage(errOut)
@@ -86,7 +88,7 @@ func Run(args []string, out, errOut io.Writer) int {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: legion-dev <check-canonical-names|check-portability|check-version-parity|check-retirements|check-skill-evals|run-skill-evals|generate-skill-catalog|export-skills|check-export|check-dependency-closure> [repo-root] [flags]")
+	fmt.Fprintln(w, "Usage: legion-dev <check-canonical-names|check-portability|check-version-parity|check-retirements|check-skill-evals|run-skill-evals|generate-skill-catalog|export-skills|check-export|check-dependency-closure|replay-stop-nudge> [repo-root] [flags]")
 }
 
 func exportSkills(root string, args []string, out, errOut io.Writer) int {
@@ -350,9 +352,7 @@ func catalog(root string, args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, "legion-dev: generation is read-only in Go port; use --check")
 		return 2
 	}
-	// The development library is canonical during the Go port. The old
-	// src/registry/skills/index.json is a frozen legacy projection and must not
-	// be used as evidence that the library is current.
+	// The development library is canonical during the Go port.
 	report, err := skills.VerifyLibrary(filepath.Join(root, "skill-library"))
 	if err != nil {
 		fmt.Fprintln(errOut, "legion-dev: catalog drift:", err)
@@ -377,7 +377,6 @@ func catalog(root string, args []string, out, errOut io.Writer) int {
 		return 1
 	}
 	fmt.Fprintf(out, "skill catalog: canonical library verified (%d skills, %d files); local commands verified (%d)\n", report.Skills, report.Files, len(commandIDs))
-	fmt.Fprintln(out, "legacy src/registry/skills/index.json: excluded (stale generated projection; not canonical)")
 	return 0
 }
 
@@ -449,7 +448,13 @@ func dependencies(root string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, e)
 		return 1
 	}
+	tree, e := skills.ReadDocTree(base)
+	if e != nil {
+		fmt.Fprintln(errOut, e)
+		return 1
+	}
 	checked := 0
+	var problems []string
 	for _, d := range domains {
 		if !d.IsDir() {
 			continue
@@ -495,15 +500,27 @@ func dependencies(root string, out, errOut io.Writer) int {
 				fmt.Fprintf(errOut, "legion-dev: unsupported dependency declaration %s\n", p)
 				return 1
 			}
+			var resources []dependencyResource
 			if raw, ok := v["resources"]; ok {
-				var a []json.RawMessage
-				if json.Unmarshal(raw, &a) != nil || a == nil {
+				if json.Unmarshal(raw, &resources) != nil || resources == nil {
 					fmt.Fprintf(errOut, "legion-dev: resources must be an array %s\n", p)
 					return 1
 				}
 			}
+			found, err := dependencyProblems(base, tree, d.Name()+"/"+s.Name(), resources)
+			if err != nil {
+				fmt.Fprintln(errOut, err)
+				return 1
+			}
+			problems = append(problems, found...)
 			checked++
 		}
+	}
+	if len(problems) > 0 {
+		for _, p := range problems {
+			fmt.Fprintln(errOut, "legion-dev:", p)
+		}
+		return 1
 	}
 	fmt.Fprintf(out, "dependency closure: checked %d declarations\n", checked)
 	return 0

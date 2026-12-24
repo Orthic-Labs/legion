@@ -1,7 +1,7 @@
 # Designer visual evidence capture
 
 Use this reference when a qualitative critique needs rendered pixels. For capture procedure,
-follow the canonical [`audit-visual` capture protocol](../../audit-visual/references/visual-qa-capture.md)
+follow the canonical [`audit-visual` capture protocol](../../../engineering/audit-visual/references/visual-qa-capture.md)
 and the project's QA contract. This file makes that procedure reachable from Designer; it does not
 make Designer the owner of rendered-state coverage.
 

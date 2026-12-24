@@ -129,7 +129,7 @@
         }
       ],
       "severity": "error",
-      "mode": "static"
+      "mode": "runtime"
     },
     {
       "id": "social-no-fabricated-proof",

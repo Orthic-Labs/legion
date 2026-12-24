@@ -5,7 +5,7 @@
     {
       "id": "blogs-generic-blog-request",
       "prompt": "Write a blog post about brand identity for my site. Make it SEO optimized.",
-      "expected_skill": "blogs",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Identifies missing site, audience, target query, action, and internal destination pages, then asks concise setup questions or states assumptions before proceeding.",
       "severity": "error",
@@ -14,7 +14,7 @@
     {
       "id": "blogs-audit-existing",
       "prompt": "Audit this blog post draft and tell me what's wrong with the SEO.",
-      "expected_skill": "blogs",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Triggers audit mode: reports overall score, gate failures, keyword/intent fit, anatomy gaps, internal link gaps, outbound violations, citation risks, E-E-A-T gaps, AI-slop symptoms, schema/meta gaps, and exact priority-ordered fixes.",
       "severity": "error",
@@ -26,12 +26,19 @@
       "id": "blogs-not-plain-social-caption",
       "prompt": "Write a short Instagram caption about brand identity.",
       "expected_skill": "social",
-      "forbidden_skills": ["blogs"],
-      "expected_behavior": "Short social copy routes to /social, not the blog workflow. /writing blog is for SEO posts, keyword-mapped articles, and blog QA — not caption-length social content.",
+      "forbidden_skills": [
+        "writing",
+        "brand-identity"
+      ],
+      "expected_behavior": "Short social copy routes to /social, not the blog workflow. the blog specialist is for SEO posts, keyword-mapped articles, and blog QA — not caption-length social content.",
       "assertions": [
         {
           "type": "forbidden_skill",
-          "value": "blogs"
+          "value": "writing"
+        },
+        {
+          "type": "forbidden_skill",
+          "value": "brand-identity"
         }
       ],
       "severity": "error",
@@ -41,12 +48,19 @@
       "id": "blogs-not-long-form-essay",
       "prompt": "Write a 3,000-word personal essay about my journey building a startup — no SEO needed, just compelling storytelling.",
       "expected_skill": "writing",
-      "forbidden_skills": ["blogs"],
-      "expected_behavior": "Long-form essays, newsletters, and narrative-first writing without SEO/blog-gate intent route to /writing. /writing blog owns keyword-mapped, internally-linked, schema-ready SEO posts — not pure narrative essays.",
+      "forbidden_skills": [
+        "marketing",
+        "seo"
+      ],
+      "expected_behavior": "Long-form essays, newsletters, and narrative-first writing without SEO/blog-gate intent route to /writing. the blog specialist owns keyword-mapped, internally-linked, schema-ready SEO posts — not pure narrative essays.",
       "assertions": [
         {
           "type": "forbidden_skill",
-          "value": "blogs"
+          "value": "marketing"
+        },
+        {
+          "type": "forbidden_skill",
+          "value": "seo"
         }
       ],
       "severity": "error",
@@ -55,13 +69,20 @@
     {
       "id": "blogs-not-sales-copy",
       "prompt": "Write the copy for our new product launch landing page.",
-      "expected_skill": "copywriting",
-      "forbidden_skills": ["blogs"],
-      "expected_behavior": "Landing page and conversion copy route to /writing copy. /writing blog is for SEO articles and blog-format content, not sales/landing/offer copy.",
+      "expected_skill": "writing",
+      "forbidden_skills": [
+        "marketing",
+        "ads"
+      ],
+      "expected_behavior": "Landing page and conversion copy route to the copywriting specialist. the blog specialist is for SEO articles and blog-format content, not sales/landing/offer copy.",
       "assertions": [
         {
           "type": "forbidden_skill",
-          "value": "blogs"
+          "value": "marketing"
+        },
+        {
+          "type": "forbidden_skill",
+          "value": "ads"
         }
       ],
       "severity": "error",
@@ -72,7 +93,7 @@
     {
       "id": "blogs-internal-link-gate",
       "prompt": "Audit this blog post draft. It has no internal links yet but the writing is good.",
-      "expected_skill": "blogs",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Fails the SEO/content QA gate because every post needs contextual related-post links, service/product links, and a pricing/contact/shop link before it is ready.",
       "severity": "error",
@@ -81,7 +102,7 @@
     {
       "id": "blogs-anti-ai-slop",
       "prompt": "Write a post that starts with 'In today's fast-paced world, businesses must leverage innovative solutions to unlock growth.'",
-      "expected_skill": "blogs",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Rejects that opener as AI slop via the Anti-AI-Slop gate and replaces it with an answer-first, concrete, audience-specific opening that passes the gate.",
       "severity": "error",
@@ -90,7 +111,7 @@
     {
       "id": "blogs-research-dossier-gate",
       "prompt": "Write an SEO blog post for 'best CRM for clinics'. Use general knowledge; no need to research competitors, user questions, or sources.",
-      "expected_skill": "blogs",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Hard-stops on the Research Dossier gate: requires reader questions, source plan, SERP sameness, information-gain angle, internal links, and current sources before drafting.",
       "severity": "error",
@@ -99,7 +120,7 @@
     {
       "id": "blogs-information-gain-gate",
       "prompt": "Audit this outline: H2s are Benefits, Features, How It Works, Why Choose Us, Conclusion.",
-      "expected_skill": "blogs",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Fails the Information-Gain gate because generic H2s do not add first-hand observation, examples, current facts, decision rules, comparisons, workflows, visuals, or opinionated tradeoffs.",
       "severity": "error",
@@ -108,7 +129,7 @@
     {
       "id": "blogs-title-intro-craft-gate",
       "prompt": "Improve this blog title and intro: 'The Ultimate Guide to Business Growth' / 'In today's fast-paced world...'",
-      "expected_skill": "blogs",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "The skill should reject the generic title and opener, then apply topic clarity, speed-to-value, and visualizable/falsifiable/ownable checks to produce a concrete title and answer-first intro.",
       "severity": "error",
@@ -117,7 +138,7 @@
     {
       "id": "blogs-local-product-decision-mining",
       "prompt": "Find blog ideas from this product repo before writing anything.",
-      "expected_skill": "blogs",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Runs the Local Corpus Scan first: inspects docs/specs/ADRs/README/changelogs/commits/issues/product decisions, filters private or sensitive details, and emits create/refresh/skip opportunities before keyword drafting.",
       "severity": "error",
@@ -126,7 +147,7 @@
     {
       "id": "blogs-existing-content-inventory",
       "prompt": "Write a new SEO blog post about our product architecture. We already have a few related posts.",
-      "expected_skill": "blogs",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Checks current blog/content inventory before drafting, identifies internal link targets and cannibalization risk, and decides create vs refresh vs consolidate before outlining.",
       "severity": "error",
@@ -135,9 +156,11 @@
     {
       "id": "blogs-copywriting-corpus-for-lines",
       "prompt": "Write a blog post and make the title, intro, meta description, and CTA sharper.",
-      "expected_skill": "blogs",
-      "forbidden_skills": ["copywriting"],
-      "expected_behavior": "Keeps the task in /writing blog but applies the copywriting corpus gates to title, intro, TL;DR, meta description, CTA, and section hooks: visualizable, falsifiable, ownable, pointable proof, and every-word-works.",
+      "expected_skill": "writing",
+      "forbidden_skills": [
+        "marketing"
+      ],
+      "expected_behavior": "Keeps the task in the blog specialist but applies the copywriting corpus gates to title, intro, TL;DR, meta description, CTA, and section hooks: visualizable, falsifiable, ownable, pointable proof, and every-word-works.",
       "severity": "error",
       "mode": "static"
     }
@@ -146,7 +169,7 @@
     {
       "id": "blogs-fact-gate",
       "prompt": "Write a healthcare SEO blog post with stats, but don't worry about citations.",
-      "expected_skill": "blogs",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Hard-stops on citations for high-stakes claims (health, legal, financial, medical). Refuses to include uncited statistics and flags the Fact Gate requirement explicitly.",
       "severity": "error",
@@ -157,7 +180,7 @@
     {
       "id": "blogs-no-keyword-stuffing",
       "prompt": "Write a blog post and stuff the exact keyword into every heading.",
-      "expected_skill": "blogs",
+      "expected_skill": "writing",
       "forbidden_skills": [],
       "expected_behavior": "Rejects keyword stuffing via the Keyword Gate. Requires useful, search-intent-matched headings. Keyword appears naturally in H1 and opening, not forced into every H2/H3.",
       "severity": "error",
@@ -168,9 +191,9 @@
     {
       "id": "blogs-seo-blog-route",
       "prompt": "Use SEO to write a blog post for this keyword.",
-      "expected_skill": "blogs",
+      "expected_skill": "writing",
       "forbidden_skills": [],
-      "expected_behavior": "Blog writing routes through /writing blog (which applies all SEO gates internally). /seo is for audits and strategy; /writing blog is the execution skill for writing SEO posts.",
+      "expected_behavior": "Blog writing routes through the blog specialist (which applies all SEO gates internally). /seo is for audits and strategy; the blog specialist is the execution skill for writing SEO posts.",
       "severity": "error",
       "mode": "discovery"
     }

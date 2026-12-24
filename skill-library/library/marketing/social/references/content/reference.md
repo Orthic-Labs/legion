@@ -51,7 +51,7 @@ Gather this context (ask if not provided):
 | TikTok | Brand awareness, younger audiences | 1-4x/day | Short-form video |
 | Facebook | Communities, local businesses | 1-2x/day | Groups, native video |
 
-**For detailed platform strategies**: See [references/platforms.md](legion-skill://social/references/content/references/platforms.md)
+**For detailed platform strategies**: See [references/platforms.md](references/platforms.md)
 
 ---
 
@@ -104,7 +104,7 @@ The first line determines whether anyone reads the rest.
 - "[Common advice] is wrong. Here's why:"
 - "I stopped [common practice] and [positive result]."
 
-**For post templates and more hooks**: See [references/post-templates.md](legion-skill://social/references/content/references/post-templates.md)
+**For post templates and more hooks**: See [references/post-templates.md](references/post-templates.md)
 
 ---
 
@@ -284,7 +284,7 @@ Instead of guessing, analyze what's working for top creators in your niche:
 5. **Layer your voice** — Apply patterns with authenticity
 6. **Convert** — Bridge attention to business results
 
-**For the complete framework**: See [references/reverse-engineering.md](legion-skill://social/references/content/references/reverse-engineering.md)
+**For the complete framework**: See [references/reverse-engineering.md](references/reverse-engineering.md)
 
 ---
 

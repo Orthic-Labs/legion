@@ -3,6 +3,22 @@
   "kind": "legion-skill-dependencies",
   "resources": [
     {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/ios-workflows.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/third-party-notices.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/tool-setup.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/tools.md"
+    },
+    {
       "class": "PROJECT_OVERLAY",
       "path": "<project-overlay>/swiftright/docs/proven-controls.json",
       "optional": true,
@@ -26,7 +42,7 @@
     },
     {
       "class": "HOST_CAPABILITY",
-      "capability": "legion mobile-build"
+      "capability": "lg-mobile-build"
     }
   ]
 }

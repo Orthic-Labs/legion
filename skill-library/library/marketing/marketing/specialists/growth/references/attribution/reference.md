@@ -5,7 +5,7 @@ description: Decide which marketing efforts caused conversions and revenue: attr
 
 # Attribution
 
-Source pattern: coreyhaines31/marketingskills `attribution` (MIT), rewritten. This reference interprets and joins data. Event schemas, UTMs and GA4 setup belong to `analytics/reference.md`; ad-platform pixels and server-side conversions to the ads skill; pipeline stages to `revops/reference.md`; AI-search visibility to SEO.
+Source pattern: coreyhaines31/marketingskills `attribution` (MIT), rewritten. This reference interprets and joins data. Event schemas, UTMs and GA4 setup belong to `../analytics/reference.md`; ad-platform pixels and server-side conversions to the ads skill; pipeline stages to `../revops/reference.md`; AI-search visibility to SEO.
 
 ## Set expectations
 

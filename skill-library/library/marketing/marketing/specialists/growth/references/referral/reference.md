@@ -99,7 +99,7 @@ Trigger Moment → Share Action → Convert Referred → Reward → (Loop)
 
 **Tiered rewards**: Gamifies referral process, increases engagement
 
-**For examples and incentive sizing**: See [references/program-examples.md](legion-skill://marketing/specialists/growth/references/referral/references/program-examples.md)
+**For examples and incentive sizing**: See [references/program-examples.md](references/program-examples.md)
 
 ---
 
@@ -218,7 +218,7 @@ They get [their reward] too.
 
 ## Affiliate Programs
 
-**For detailed affiliate program design, commission structures, recruitment, and tools**: See [references/affiliate-programs.md](legion-skill://marketing/specialists/growth/references/referral/references/affiliate-programs.md)
+**For detailed affiliate program design, commission structures, recruitment, and tools**: See [references/affiliate-programs.md](references/affiliate-programs.md)
 
 ---
 

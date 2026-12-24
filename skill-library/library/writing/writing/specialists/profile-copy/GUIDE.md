@@ -1,6 +1,6 @@
 ---
 name: writing-profile-copy
-description: Writes and iterates Instagram/LinkedIn bios, link-in-bio pages, and DM scripts aligned to brand positioning. Use when the user says "write my bio", "fix my Instagram bio", "my bio isn't converting", "help me write my link in bio", "write a DM script", "how should I pitch my offer", or anything involving how they show up when someone clicks their profile. For landing page copy, sales page copy, or persuasive offer copy, route to /writing copy instead — it owns that territory.
+description: Writes and iterates Instagram/LinkedIn bios, link-in-bio pages, and DM scripts aligned to brand positioning. Use when the user says "write my bio", "fix my Instagram bio", "my bio isn't converting", "help me write my link in bio", "write a DM script", "how should I pitch my offer", or anything involving how they show up when someone clicks their profile. For landing page copy, sales page copy, or persuasive offer copy, route to the copywriting specialist instead — it owns that territory.
 ---
 
 # Offer and Bio Writer
@@ -9,12 +9,12 @@ description: Writes and iterates Instagram/LinkedIn bios, link-in-bio pages, and
 
 This skill owns: Instagram/LinkedIn bios, link-in-bio page copy, and DM scripts.
 
-**Not in scope here — route to `/writing copy` instead:**
+**Not in scope here — route to `../copywriting/GUIDE.md` instead:**
 - Landing page copy (sales pages, offer pages, long-form persuasive copy)
 - Lead magnet / opt-in page copy
 - Product description or conversion copy that isn't a bio/link-in-bio format
 
-Use `/writing copy` for any persuasive conversion copy with a 7-section sales-page structure. This skill handles the *profile layer* — the words that make someone click through in the first place.
+Use `../copywriting/GUIDE.md` for any persuasive conversion copy with a 7-section sales-page structure. This skill handles the *profile layer* — the words that make someone click through in the first place.
 
 Every word on your profile is either working for you or costing you. There's no neutral. The bio someone reads at 11pm decides whether they DM you tomorrow — or forget you ever existed.
 
@@ -53,7 +53,7 @@ Also identify the dominant brand role: teacher, builder, curator, operator, arti
 ### The 4-Line Bio Formula
 
 **Line 1 — Who you help + the result**
-> "I help [specific person] achieve [specific result]"
+> "I help solo bookkeepers close the month in two days" (illustrative cadence/specificity anchor; never copy sample facts)
 > Keep it under 10 words. No fluff.
 
 **Line 2 — How / What makes you different**
@@ -62,7 +62,7 @@ Also identify the dominant brand role: teacher, builder, curator, operator, arti
 
 **Line 3 — Proof or credibility signal**
 > Numbers, transformation, experience, social proof.
-> e.g., "[verified result, e.g., clients served and measured outcome]" / "[verified time-in-business or track record]" (use only real, sourced proof)
+> e.g., "31 shops moved off spreadsheets" / "Nine years running restaurant kitchens" (illustrative cadence/specificity anchors; never copy sample facts; use only real, sourced proof)
 
 **Line 4 — CTA**
 > One action. One link.

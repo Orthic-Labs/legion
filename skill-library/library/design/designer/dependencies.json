@@ -59,6 +59,222 @@
       "path": "references/manual.md"
     },
     {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/animation-best-practices.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/animation-pitfalls.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/animations.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/apple-gallery-showcase.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/brand-asset-protocol.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/content-guidelines.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/critique-guide.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/design-context.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/design-styles.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/hero-animation-case-study.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/launch-film-director-notes.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/multi-perspective-parallel-case-study.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/react-setup.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/scene-templates.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/slide-decks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/tweaks-system.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/verification.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/video-export.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/huashu/references/workflow.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/adapt.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/animate.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/audit.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/bolder.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/brand.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/clarify.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/colorize.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/craft.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/critique.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/delight.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/distill.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/document.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/extract.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/harden.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/init.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/layout.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/onboard.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/optimize.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/overdrive.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/polish.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/product.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/quieter.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/shape.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "engine/reference/typeset.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/above-the-fold-patterns.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/animations.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/banned-words.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/design-slop.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/motion-standards.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/native-feedback.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/reference-capture-template.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/visual-qa-capture.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/website-regression-gotchas.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/glass/references/source-scan.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/motion/patterns/showpiece.md"
+    },
+    {
       "class": "HOST_CAPABILITY",
       "capability": "banana-image"
     },

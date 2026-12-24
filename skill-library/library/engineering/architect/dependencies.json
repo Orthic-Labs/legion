@@ -1,5 +1,14 @@
 {
   "schemaVersion": 1,
   "kind": "legion-skill-dependencies",
-  "resources": []
+  "resources": [
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/boundary-contracts.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/design-it-twice-and-red-flags.md"
+    }
+  ]
 }

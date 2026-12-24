@@ -1,6 +1,6 @@
 interface:
   display_name: "Writing"
-  short_description: "Draft, rewrite, or edit any prose a reader will receive: emails, internal updates and announcements, newsletters, scripts, captions, posts, documentation, proposals, specs, FAQs, blog and SEO copy, bios, DMs, product copy, and changelogs. Load before drafting: it applies the skill's voice and anti-filler checks. Use whenever words are the deliverable, even short ones."
-  default_prompt: "Use $writing when this request matches: Draft, rewrite, or edit any prose a reader will receive: emails, internal updates and announcements, newsletters, scripts, captions, posts, documentation, proposals, specs, FAQs, blog and SEO copy, bios, DMs, product copy, and changelogs. Load before drafting: it applies the skill's voice and anti-filler checks. Use whenever words are the deliverable, even short ones."
+  short_description: "Use to draft, rewrite or edit prose a reader will receive: emails, posts, docs, proposals, copy, changelogs. Load before drafting."
+  default_prompt: "Use $writing when this request matches: Use to draft, rewrite or edit prose a reader will receive: emails, posts, docs, proposals, copy, changelogs. Load before drafting."
 policy:
   allow_implicit_invocation: true

@@ -3,6 +3,22 @@
   "kind": "legion-skill-dependencies",
   "resources": [
     {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/ablate.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/adopt.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/comments.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/docs.md"
+    },
+    {
       "class": "HOST_CAPABILITY",
       "capability": "rightkit-lint"
     }

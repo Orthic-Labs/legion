@@ -4,9 +4,9 @@ Use this reference when planning, writing, auditing, or upgrading blog posts tha
 
 Local sources:
 
-- `skills/writing/specialists/copywriting/references/craft-research.md`
-- `skills/writing/specialists/copywriting/references/hook.md`
-- `skills/seo/SKILL.md`
+- `../../copywriting/references/craft-research.md`
+- `../../copywriting/references/hook.md`
+- `../../../../../marketing/seo/SKILL.md`
 
 The craft methods used here (three-question gate, zoom-in, hook failure modes, But/Therefore sweep) are defined in full in the files above and in this guide. No external video or transcript is required.
 
@@ -14,7 +14,7 @@ The craft methods used here (three-question gate, zoom-in, hook failure modes, B
 
 `blogs` owns the post. `copywriting` owns the persuasion and line-quality corpus used inside the post.
 
-Use `skills/writing/specialists/copywriting/references/craft-research.md` for:
+Use `../../copywriting/references/craft-research.md` for:
 
 - blog titles and H1s
 - first sentence and TL;DR
@@ -23,9 +23,9 @@ Use `skills/writing/specialists/copywriting/references/craft-research.md` for:
 - section hooks and transitions
 - claim specificity, proof gaps, and line edits
 
-Use `skills/writing/specialists/copywriting/references/hook.md` only when the user asks for stronger hooks/openers, social-native promotion, or a scroll-stopping angle for the post.
+Use `../../copywriting/references/hook.md` only when the user asks for stronger hooks/openers, social-native promotion, or a scroll-stopping angle for the post.
 
-Do not load `copywriting/references/ad.md` or ad platform specs unless the blog task also asks for ad copy or platform-specific promotion. Blog SEO and article structure stay in `blogs`; sales pages stay in `copywriting`.
+Do not load `../../copywriting/references/ad.md` or ad platform specs unless the blog task also asks for ad copy or platform-specific promotion. Blog SEO and article structure stay in `blogs`; sales pages stay in `copywriting`.
 
 ## Research Dossier Gate
 

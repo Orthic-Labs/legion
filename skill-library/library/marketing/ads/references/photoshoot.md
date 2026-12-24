@@ -208,7 +208,7 @@ Before generating, show:
 
 ## Reference Files
 
-- `legion-skill://ads/references/image-providers.md`: API setup and pricing
-- `legion-skill://ads/references/brand-dna-template.md`: Brand injection schema
-- `legion-skill://ads/references/meta-creative-specs.md`: Safe zone for 9:16
-- `legion-skill://ads/references/tiktok-creative-specs.md`: Safe zone constraints
+- `image-providers.md`: API setup and pricing
+- `brand-dna-template.md`: Brand injection schema
+- `meta-creative-specs.md`: Safe zone for 9:16
+- `tiktok-creative-specs.md`: Safe zone constraints

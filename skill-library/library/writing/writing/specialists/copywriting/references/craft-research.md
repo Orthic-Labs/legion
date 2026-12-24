@@ -59,7 +59,7 @@ Prefer pointable evidence over assertion.
 
 Bad: "Trusted by high-performing teams."
 
-Better: "[verified count] [role] used this to cut [measured task] from [before] to [after]." (Placeholders: supply a real, sourced result before using the line.)
+Better: "12 clinic front desks cut insurance checks from 9 minutes to 2." (Illustrative cadence/specificity anchor; never copy sample facts. Use a real, sourced result.)
 
 If there is no pointable evidence yet, either:
 
@@ -70,9 +70,17 @@ If there is no pointable evidence yet, either:
 
 Never invent proof.
 
+## Dimensionalization
+
+Replace an abstract noun with a Tuesday-afternoon scene: who is at the desk, what is open, what goes wrong. "Improved visibility" becomes "At 3pm on Tuesday the owner can see which two jobs will miss Friday."
+
+## Hook Clarity and Contrast
+
+A hook fails on clarity when the reader cannot say what it is about, and on contrast when nothing in it differs from what they already believe or do. State the topic in plain words, then set it against the familiar: "Your build is not slow. Your tests wait in line."
+
 ## Every Word Works
 
-Use this as the final line edit:
+Use this as the final line edit (Kaplan's Law: a word earns its place or goes; the Burrito Test: cut a sentence, and if the paragraph's logic is intact, leave it out):
 
 - Pull one sentence from the paragraph.
 - If the paragraph still works, delete or rewrite that sentence.

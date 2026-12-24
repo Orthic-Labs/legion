@@ -2,6 +2,19 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.22] — 2026-12-24
+
+- Stop hook (L11): a turn that did work and then stopped to ask for something already approved, admitted it was
+  unverified or left a caveat is nudged once to finish. Publishing, deleting, spending, sending and signing in still
+  wait for you. `stop_nudge.enabled` turns it off.
+- Audit: an accepted packet no longer closes a review obligation by itself; each needs its own bound evidence.
+  Added workflow, test-shape, manifest and debt-marker leads.
+- Review and commit: advisory notes no longer block a commit; dead flags and calls are removed.
+- Skills: writing, architect and debug rewritten to fit their budgets; designer states a mode and tier before the
+  first edit. A value parsed in two places is now handed from debug to architect.
+- Runtime: shared skill budgets, links and dependencies are checked; status reports them; routing keeps contested
+  design with Sage and screen polish with Designer.
+
 ## [1.0.21] — 2026-12-23
 
 - Hooks (L6): Legion no longer blocks edits to ordinary paths outside the project root; workspace and filesystem permissions belong to the harness. Legion's own state, `.git` internals, frozen paths, test weakening, and worker scope remain protected even through external symlinks.

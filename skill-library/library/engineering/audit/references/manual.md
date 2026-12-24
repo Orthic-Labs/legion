@@ -79,3 +79,7 @@ Use `/audit-fix` only for authorized repairs. Confirm the same file & cause agai
 A manifest under `fixtures/`, `testdata/` or `__fixtures__/`, or a `corpora/` folder of tests, benchmarks or evaluations, is a sample, not a project: no dependency tool runs there. Other blocking tool findings in fixtures & test files are listed at medium, with the original rating in the message. Reviewers do not read samples, minified bundles or prose & data records under `archive/`, `provenance/` or a dated path; `report.md` counts them by reason & the scanners still read them. Secrets block wherever they are. Acknowledge a planted value in the repository's `.gitleaksignore`, only after checking that it is not a real key.
 
 Scanner fixtures, blind model reviews & real application runs answer different questions. Score exact locations, alternate locations, callers, missing inputs & negative controls separately. Never substitute a model answer for a scanner result or count an unavailable tool as clean.
+
+## The pre-PR profile is not a branch review
+
+`--profile pre-pr` is a legacy signed obligation profile that runs with `--out`. It does not review a branch diff. A request to review a branch or decide whether a PR is safe to merge belongs to `review`.

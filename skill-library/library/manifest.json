@@ -17,7 +17,7 @@
       "id": "ads",
       "version": "1.0.1",
       "path": "library/marketing/ads",
-      "digest": "a862eded1af1b03c8f5ef6ebce30782b67ff01f087fd1e616e54e66849109b71",
+      "digest": "a5a4d071d75e36ccdff91f874aed7ebfdcdb2e4bac5211272e04bd298d2eb3a8",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use for paid ads: a weak campaign, a budget or bid decision, a launch or test, tracking that disagrees, or an account audit.",
@@ -43,48 +43,48 @@
         },
         {
           "path": "agents/audit-budget.md",
-          "sha256": "50c3c839e3ac2c6ac1dbc3d6cfae4b3a75851afdfb092dd9c54971fcf1829f76",
-          "size": 5699
+          "sha256": "e1c3bd5f8f716ef72d4f4019ef111ef567087e7d967a6fba7abb3d8d47f83c37",
+          "size": 5692
         },
         {
           "path": "agents/audit-compliance.md",
-          "sha256": "a480ca517d89c4d44f4b1a575411684bac8851e74f51c49ddf4b8f884ee9c453",
-          "size": 5696
+          "sha256": "6d7727725a26ec137deab6a048bf79c28c9b6cfb53539941d8119418cb5e63be",
+          "size": 5690
         },
         {
           "path": "agents/audit-creative.md",
-          "sha256": "2654634d2c3fabcbf2e0e6a6014b6b3bef5683de66f536eecd9e3e123c864db6",
-          "size": 4895
+          "sha256": "117349d5ce2f245bbec741aeeb4814176cda648258ae841ffe28fda05c83d3fe",
+          "size": 4890
         },
         {
           "path": "agents/audit-google.md",
-          "sha256": "04740560c75133a3e4a49d0c4fd1096876ce643940d2564962104e723bdfd1e6",
-          "size": 4276
+          "sha256": "52068ed237b8c5160751dd69551aae20c6821d50575efe8309ecf3324cff2270",
+          "size": 4273
         },
         {
           "path": "agents/audit-meta.md",
-          "sha256": "3a956cd64be6dfde43237ee6a50327bc3b5e00ae67bb3f30d0214ac5275813e0",
-          "size": 4347
+          "sha256": "abe834fdf05d880d078cbf5df54e8360205d07584c33fcc9d999cf2263075ed5",
+          "size": 4343
         },
         {
           "path": "agents/audit-tracking.md",
-          "sha256": "cc7f2e435dff724e47ab80c6673a08c216538e1ac2d20085040d6b012cd98c75",
-          "size": 4624
+          "sha256": "52f52772618a95b96472ebf0a7ca15d8413312bd55d118adb2fa63d372a24f31",
+          "size": 4620
         },
         {
           "path": "agents/copy-writer.md",
-          "sha256": "20442d6181c289524d13603d3ce733d2184754695480782c5b904a6ff1372e6c",
-          "size": 6755
+          "sha256": "be2ed81924ee7f05a901e1be8ee9846f05cfdd0de06eddbbdb2e5c5557cd487b",
+          "size": 6722
         },
         {
           "path": "agents/creative-strategist.md",
-          "sha256": "5ef01e9171c116876290e10663cc988063421b93f5c18cf9cdc79fb9561b61c0",
-          "size": 9651
+          "sha256": "8f3a2e736b3ea71ecc3a5a1b0398e6e5c8b4fa5f2051b01a5f2fd92880b022f6",
+          "size": 9585
         },
         {
           "path": "agents/format-adapter.md",
-          "sha256": "bea6e616593bc4183843d7df166ca5164d2ec6fc47e7a08e1b854dce51076696",
-          "size": 6114
+          "sha256": "1f02ddfedb68de9f449ae1be4107721b9f0af7505829624093253859960bf3d9",
+          "size": 6034
         },
         {
           "path": "agents/openai.yaml",
@@ -93,13 +93,13 @@
         },
         {
           "path": "agents/visual-designer.md",
-          "sha256": "5b92d31d03bdac4541d4fd6066f6a6ec405a6980f782b9d1022a1b19121533ee",
-          "size": 11685
+          "sha256": "112955580d36e66575bc0b554f99ebf92cb154fd98c6ce96e9abf972e276f356",
+          "size": 11619
         },
         {
           "path": "dependencies.json",
-          "sha256": "642c0a2e8063dce66e7862a14c37d0ac6ec94993cfee5f2fbb5002ad9cf9261e",
-          "size": 556
+          "sha256": "4fd469cf7f80871e58b94445030aa9eb79ea0c5376b56abca14c6594e78a8ede",
+          "size": 641
         },
         {
           "path": "evals/evals.json",
@@ -133,8 +133,8 @@
         },
         {
           "path": "references/audit-ad-budget.md",
-          "sha256": "11688525471c550050e8f9d22149e76d624c7b822405495aa6027e8bc3f76d2c",
-          "size": 6719
+          "sha256": "e75ffe4dd3d7cf563c83d72b5f17a14645d42ddbc3d87cbdafd1bc733050973d",
+          "size": 6659
         },
         {
           "path": "references/benchmarks.md",
@@ -158,8 +158,8 @@
         },
         {
           "path": "references/competitor.md",
-          "sha256": "ba7814362456704260bfcf7182e9967031c3383aebc9832016f49188d792324b",
-          "size": 6239
+          "sha256": "66aa07f870ff295a6bc4a6c57e16f326e9b736e359d4c98dd70a56d03d90060b",
+          "size": 6224
         },
         {
           "path": "references/compliance.md",
@@ -178,13 +178,13 @@
         },
         {
           "path": "references/create.md",
-          "sha256": "f506ae5e9cf738b3819bdcb561b1213bd9b2f8ff46c016944120be96ae34b8bb",
-          "size": 7782
+          "sha256": "198ae44ac83640b8edcf56ee0f82635291da29141914a34bb0c61fd89bbe9d9a",
+          "size": 7752
         },
         {
           "path": "references/dna.md",
-          "sha256": "89d7b79443a57aeb3f0ac549759b640f2476097348c6b128123256aa9ac626c9",
-          "size": 9064
+          "sha256": "bea8970469e0df21f976db079c398768748b47d514f306acdb81fc765971e55f",
+          "size": 9034
         },
         {
           "path": "references/gaql-notes.md",
@@ -193,8 +193,8 @@
         },
         {
           "path": "references/generate.md",
-          "sha256": "e1b7061c3ae812c80014e7ed1d04d922190f22b1cb4fa2760b9453794bed750e",
-          "size": 5878
+          "sha256": "ed67987fc8c0e721f0acea9f8b578e2c039f6e516fba35e9ee31219b0c8ab069",
+          "size": 5578
         },
         {
           "path": "references/google-audit.md",
@@ -208,8 +208,8 @@
         },
         {
           "path": "references/google.md",
-          "sha256": "236fccff7f640ee31451b4f44be7ad5e1f1ec44374d390ac2d8144a540064513",
-          "size": 7573
+          "sha256": "af96bbaab1ff0832e2b2f23904c3316f51e3301d085c51c19b062d4f2a147600",
+          "size": 7513
         },
         {
           "path": "references/image-providers.md",
@@ -218,8 +218,8 @@
         },
         {
           "path": "references/landing.md",
-          "sha256": "3f2e0723a7f8e015c6cb556baf8c3c744358104aa8ebe9b91a48635b39e0358c",
-          "size": 5959
+          "sha256": "83360ea022c02a208cd7cb808be3090af019febf9e102181ea54c040bd4140e3",
+          "size": 5929
         },
         {
           "path": "references/launch.md",
@@ -238,8 +238,8 @@
         },
         {
           "path": "references/linkedin.md",
-          "sha256": "13baf0e9ebdc4d2cf418d9442cebc6dcafd8247e42d938044e470a1e537d44bf",
-          "size": 4709
+          "sha256": "9b95f4aa1afd7ab4b57a110540a2c2ca52fd0d245ae0bbde6c8ebe60c28d5593",
+          "size": 4664
         },
         {
           "path": "references/manual.md",
@@ -258,8 +258,8 @@
         },
         {
           "path": "references/meta.md",
-          "sha256": "8145a2fc8d34a02599884ca5216ac8615a35782eadcec3cbc05fa2803c5045b1",
-          "size": 5358
+          "sha256": "821fc5f37598d11eca3e20663217a6790cc4388d1f2e014fa3a3cea34cdcf345",
+          "size": 5298
         },
         {
           "path": "references/microsoft-audit.md",
@@ -273,8 +273,8 @@
         },
         {
           "path": "references/microsoft.md",
-          "sha256": "1b32a7e55b2ed0d98bb1dac0c41775b303a29068d2481637a5706a09c5fbda01",
-          "size": 5771
+          "sha256": "3bbd02cfc1e2ce73f4369493196567780f025f386a529235b848bd7196aa38eb",
+          "size": 5726
         },
         {
           "path": "references/monitoring.md",
@@ -283,8 +283,8 @@
         },
         {
           "path": "references/photoshoot.md",
-          "sha256": "f5e4bcd2759dad6f346cdbf046b27d181ba872097a7bea652ba7de75da9a368c",
-          "size": 8052
+          "sha256": "de4cb432e984e8a4e4ae651c706d7f4b59b0977f46521fd7e806844d38bcaad8",
+          "size": 7932
         },
         {
           "path": "references/pinterest.md",
@@ -343,8 +343,8 @@
         },
         {
           "path": "references/tiktok.md",
-          "sha256": "6337f509fcd22c223768752cb8bfd782c1aa44839fbeadd8a0f8763ce648f703",
-          "size": 6317
+          "sha256": "4a9e582a0a9b6cd6a79c77e5c70caf22296fffa63ebc7dca259bd83d606128c6",
+          "size": 6257
         },
         {
           "path": "references/voice-to-style.md",
@@ -363,8 +363,8 @@
         },
         {
           "path": "references/youtube.md",
-          "sha256": "9160f97bb65dd87ee9a064f02d12ba09bff71b52585abe49b3f01722a4330c18",
-          "size": 5596
+          "sha256": "a0ca7e928fb1d461e2c923f95c4e7fdf2f73a01ec3f9878a590367a079dfd6bc",
+          "size": 5521
         },
         {
           "path": "research-sources/README.md",
@@ -402,7 +402,7 @@
       "id": "android-development",
       "version": "1.0.1",
       "path": "library/engineering/android-development",
-      "digest": "efccd426d89a3d711498552d39d9e5bdb808cb5489b8b3ae6b1a19eb4a01dc93",
+      "digest": "60f6f1038f02983977e6379f78ad7e8309c92c481096c1e0f403962db3739d9f",
       "domain": "engineering",
       "tier": "paths",
       "description": "Build, change, debug, test or optimize native Android apps: Kotlin, Compose or Views, Gradle, adb, Rust JNI, Play release. Keep hosts.",
@@ -446,8 +446,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "fc6c941330a4bb92c97239a2349795634831b56339d439c927c212150f70a70c",
-          "size": 418
+          "sha256": "af6390cd49ea19314e55cdfdbad75d972c1cd3fe7309667903db6b49fd4ea7a4",
+          "size": 896
         },
         {
           "path": "evals/evals.json",
@@ -526,12 +526,12 @@
     },
     {
       "id": "architect",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "path": "library/engineering/architect",
-      "digest": "be3f4175c720f15e7906eeffe9d957128d9b1215710cd847fb1f554fe2dcd3a0",
+      "digest": "12496ccb361541ba1ea79cd52802fd5b2e9e21bdbea6e19a7d6d055bb32fd58f",
       "domain": "engineering",
       "tier": "always",
-      "description": "Before building something whose shape is unsettled: boundaries, interfaces, technology choice, migration, ADR. Gives a recommendation with alternatives and trade-offs.",
+      "description": "Use when technical shape is unsettled: module or process boundaries, core types, migrations, tech choices, ADRs, or broken seams from debug. Not for slice plans, repo audits, or bug triage.",
       "paths": [],
       "triggers": [
         "design",
@@ -539,7 +539,8 @@
         "ADR",
         "migration",
         "choose a technology",
-        "how should I structure"
+        "how should I structure",
+        "broken seam"
       ],
       "roles": [
         "sage"
@@ -554,8 +555,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "84da77d5313a2c03f062fa5cc16982cf6c0730d7c1fdd5ce10901957c51adf1d",
-          "size": 3558
+          "sha256": "af89c0a8d6af14d89f16926795adaf77dc911396c3b50f7d9bbc8f0ae3df0bbb",
+          "size": 5869
         },
         {
           "path": "agents/openai.yaml",
@@ -564,473 +565,13 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "d40678f7c62f0461a8a1d8aff05b1a8c46ed071db0ac5da710d89ae3e660c968",
-          "size": 83
-        },
-        {
-          "path": "doctrine/architecture/00-charter-significance-tailoring.md",
-          "sha256": "d6bace1129500740f9a3d43d162b4f97c54aa050cc339a8d85b76f3cac0c595b",
-          "size": 989
-        },
-        {
-          "path": "doctrine/architecture/README.md",
-          "sha256": "e71f24028b81b2e8e30e387f239c547b4d85366fc9dbfd6c75d2cc5fd31a1c2a",
-          "size": 2392
-        },
-        {
-          "path": "doctrine/architecture/controls/acceptance-ledger.md",
-          "sha256": "fe386e093ce31c6353342aba253a9e27d2e083007c42f9397dbdf4235f381caa",
-          "size": 1406
-        },
-        {
-          "path": "doctrine/architecture/controls/adr-admission.md",
-          "sha256": "d66822e7efda8a02579619debe147244ebdc21bfe55e97e838917772691f9884",
-          "size": 912
-        },
-        {
-          "path": "doctrine/architecture/controls/architecture-routing.md",
-          "sha256": "6d8c00204eb302af58095d3816f57907de2f3b3876b7484c5627c89b2f5b6bdc",
-          "size": 487
-        },
-        {
-          "path": "doctrine/architecture/controls/clarification-convergence.md",
-          "sha256": "beda5158db4cd9215ce93a079a0f3559471ba1a70b6bf62ab3f16abaad778cdf",
-          "size": 1143
-        },
-        {
-          "path": "doctrine/architecture/controls/control-lifecycle.md",
-          "sha256": "d5d6bfe2b619e1b29a9301a0e8dbe6e915661cf8d9989e8cfddbbeb3e184b711",
-          "size": 872
-        },
-        {
-          "path": "doctrine/architecture/controls/control-plane-budgets.md",
-          "sha256": "9714497e8c8f062ff68e0f61a298d50dab534d30bb8e0ec8517a7ddcd6e5a7d8",
-          "size": 867
-        },
-        {
-          "path": "doctrine/architecture/controls/delivery-deficits.md",
-          "sha256": "ee8e5608e3fd1149b04533d385125daf346ef04b980442082eba96feecb14cb1",
-          "size": 1018
-        },
-        {
-          "path": "doctrine/architecture/controls/effect-classification.md",
-          "sha256": "de6335cebd47ff87955fcf63c5fb3c7dadffcb6f0ae4bcaa4ab4b7af902565d0",
-          "size": 771
-        },
-        {
-          "path": "doctrine/architecture/controls/evidence-freshness.md",
-          "sha256": "49f684f6ae7aa98d42996987392ef0ea40dc471e9c329c635732782bfe3e3a8b",
-          "size": 958
-        },
-        {
-          "path": "doctrine/architecture/controls/execution-trajectory-checkpoints.md",
-          "sha256": "b9a20f7d3884a48ec121b37ae70864f5106e41c776c10ca79cae7feb36b577ec",
-          "size": 794
-        },
-        {
-          "path": "doctrine/architecture/controls/execution-trajectory.md",
-          "sha256": "e3eb87065c0e9d60a03c30a0cabcbe626164a41a97b701cee0c9d1d9934ed89e",
-          "size": 1243
-        },
-        {
-          "path": "doctrine/architecture/controls/gate-validity.md",
-          "sha256": "c29ea044b87e2d554f9e2ee21ad7480798c1967c4c2c87e01adb7be5f30a1a41",
-          "size": 875
-        },
-        {
-          "path": "doctrine/architecture/controls/intent-cancellation.md",
-          "sha256": "ceb7334d685a5dd3f874433842886377ef28efff3ee619abafba99be928aef10",
-          "size": 959
-        },
-        {
-          "path": "doctrine/architecture/controls/machinery-defect-isolation.md",
-          "sha256": "bf525772dbd82921829a6abc8fed1e1dc7c3c3de0e8b6e0c8c29c561689a65ff",
-          "size": 790
-        },
-        {
-          "path": "doctrine/architecture/controls/migration-cutover.md",
-          "sha256": "6aaa2e1d3d2c416806f064512d939e604cd09c40ebd400c57b064371f5fd8a3a",
-          "size": 670
-        },
-        {
-          "path": "doctrine/architecture/controls/objective-lineage-budgets.md",
-          "sha256": "85a34b06ad10215a2d5b6c63858213d7cc468e61e3d2f8575287bab8e02c9901",
-          "size": 1128
-        },
-        {
-          "path": "doctrine/architecture/controls/ownership-disposition.md",
-          "sha256": "a2c35d5acd3013e8ae99432550fbea0ed0031da0083dbaf5552f92480492283d",
-          "size": 822
-        },
-        {
-          "path": "doctrine/architecture/controls/rehydration-boundary.md",
-          "sha256": "ef15d4c73b35f651df0ac103954684255a21677468b32337200d8d3e911d587c",
-          "size": 838
-        },
-        {
-          "path": "doctrine/architecture/controls/retry-semantics.md",
-          "sha256": "6c0e2d71bb41a59d009534639de2167de8575d804ccd2fa1c0f4fbef26a6926d",
-          "size": 958
-        },
-        {
-          "path": "doctrine/architecture/controls/reviewer-scope.md",
-          "sha256": "6de370e18eea64b95d52a9716599e927cc6a7fab4f67a5342b79c142b47f71c5",
-          "size": 1059
-        },
-        {
-          "path": "doctrine/architecture/controls/seal-reachability.md",
-          "sha256": "41f01c706fc43b9f22c58ff68273b4374a38213189e7af4bb13e2cbaccc17291",
-          "size": 1037
-        },
-        {
-          "path": "doctrine/architecture/controls/terminal-states.md",
-          "sha256": "a9003685a5ce101c1e9dde99dd028cd312b3d145ef5944256113c42e123de40e",
-          "size": 1193
-        },
-        {
-          "path": "doctrine/architecture/methods/add.md",
-          "sha256": "d5a77d25ba44bfe347658c0ea66baa5397055e04fbe042cc307b4a26319ce1e7",
-          "size": 3425
-        },
-        {
-          "path": "doctrine/architecture/methods/assurance-case.md",
-          "sha256": "a7e5461870ab4ffb0b92954bd44f0369e3335acce8cef5ff91a2039ca2f8ecd8",
-          "size": 310
-        },
-        {
-          "path": "doctrine/architecture/methods/atam.md",
-          "sha256": "fa55cad50fe89421a9e1821220e8a5f413583631e874eec9a110540366f5bd4c",
-          "size": 2117
-        },
-        {
-          "path": "doctrine/architecture/methods/brainstorming.md",
-          "sha256": "39dba732f81f222a3862536ee44c6afa9ca027b82792fce0f4bcef2fc36b024e",
-          "size": 1886
-        },
-        {
-          "path": "doctrine/architecture/methods/cbam.md",
-          "sha256": "405613dcc7ed5e88299863115df4de3e6c068f47888f117c2e840880d57d26c2",
-          "size": 2033
-        },
-        {
-          "path": "doctrine/architecture/methods/decision-analysis.md",
-          "sha256": "51416a6ffd082ef358cce780a54ca67c16b7e6267c847a8d4d10a5982eb15e6a",
-          "size": 350
-        },
-        {
-          "path": "doctrine/architecture/methods/qaw.md",
-          "sha256": "ae0774b59e17d70fa0376f61359eb9e0ff6b57d363387c843da837502e5955e3",
-          "size": 2088
-        },
-        {
-          "path": "doctrine/architecture/methods/technology-selection.md",
-          "sha256": "ac622696b3fe83a11397e869e5ef938ccc3e267990af2520d001056c20c975eb",
-          "size": 393
-        },
-        {
-          "path": "doctrine/architecture/reviews/evidence-uncertainty.md",
-          "sha256": "fc550b2b4a864c6dc3a2cea1683a4cc088b75a84770990154896aac215d866e7",
-          "size": 748
-        },
-        {
-          "path": "doctrine/architecture/reviews/independent-evaluation.md",
-          "sha256": "2a26d4c6546212f12cd9affd4e5933552ca96e374b4fd8b83c7de665180a3d7c",
-          "size": 788
-        },
-        {
-          "path": "doctrine/architecture/reviews/review-gates.md",
-          "sha256": "aa6ef8a209fa8f5103b0a656c1ef23bf57ff7a2513b9347f481683fc735f24bc",
-          "size": 1155
-        },
-        {
-          "path": "doctrine/architecture/reviews/simplicity-yagni.md",
-          "sha256": "9af51c83a2ddec33d853e05a23ad457f9e02eea68d1e57c67c596288d61602ec",
-          "size": 721
-        },
-        {
-          "path": "doctrine/architecture/reviews/tradeoffs.md",
-          "sha256": "7f64dd98c8107d4b178fe4e9b2c16fe4750a5504e7a80d6a4a510ec4549b506d",
-          "size": 588
-        },
-        {
-          "path": "doctrine/architecture/schemas/acceptance-evidence-registry.schema.json",
-          "sha256": "af77929eede46e276e03269462ade15fba1e281cc3046921ce72f9b03ccb693a",
-          "size": 696
-        },
-        {
-          "path": "doctrine/architecture/schemas/acceptance-ledger.schema.json",
-          "sha256": "233e0021f3a1f22fd42f130f29d9680790e1a709a0772b42b62c4fa9923e758e",
-          "size": 2730
-        },
-        {
-          "path": "doctrine/architecture/schemas/acceptance-surface-proof.schema.json",
-          "sha256": "de792b5c8d2971b1a633926207f398e9aadbc1015d8d0ee5ce045cb7edcd8cc2",
-          "size": 722
-        },
-        {
-          "path": "doctrine/architecture/schemas/architecture-eval-result.schema.json",
-          "sha256": "711a41a16a49983b02bb51cb3309789eabcebdea591d08296af7e1d6adcecaff",
-          "size": 1405
-        },
-        {
-          "path": "doctrine/architecture/schemas/architecture-evidence.schema.json",
-          "sha256": "6f9a88a6f3096cae23121e28c9bc554d5f94e6b92ce9221784c9638311ae4a0a",
-          "size": 615
-        },
-        {
-          "path": "doctrine/architecture/schemas/architecture-replay-result.schema.json",
-          "sha256": "51b9737f70f18fa86625c3af16f73be8f659bea2d16b2e70eb27d42fe269da5a",
-          "size": 670
-        },
-        {
-          "path": "doctrine/architecture/schemas/architecture-review-finding.schema.json",
-          "sha256": "ba5be3606fdfd24f09e8a16bb9f624e17c5e8c6c009e65b3a82e055470c39b63",
-          "size": 3752
-        },
-        {
-          "path": "doctrine/architecture/schemas/architecture-route.schema.json",
-          "sha256": "946718b00d005086a7567aed4c7c6f0b35f4c05b8c16026ace293e4eb268b23e",
-          "size": 1290
-        },
-        {
-          "path": "doctrine/architecture/schemas/architecture-router-input.schema.json",
-          "sha256": "a194e3a91ecb83988751ac17c459152bd9b8f6a0a33100dd5656cbe1c22d055f",
-          "size": 1970
-        },
-        {
-          "path": "doctrine/architecture/schemas/architecture-state.schema.json",
-          "sha256": "3faeb01358197c9a7551772855739d3192437a0af7603d7b75eb0c1fe8d23b13",
-          "size": 6792
-        },
-        {
-          "path": "doctrine/architecture/schemas/check-contract.schema.json",
-          "sha256": "c8387e91353ddf54a5023f1e6aaeaffe4365acd9a79bc16f39859caeab46fae1",
-          "size": 598
-        },
-        {
-          "path": "doctrine/architecture/schemas/control-lifecycle.schema.json",
-          "sha256": "9ffe9b8568d7e744dfe46ad755608e0f416bc63ff52383f8418e351765906082",
-          "size": 1626
-        },
-        {
-          "path": "doctrine/architecture/schemas/delivery-deficit.schema.json",
-          "sha256": "42b5f824cce7aec20f07b3aafeface68c0492c1bc7d34e67227e744c353a5974",
-          "size": 1910
-        },
-        {
-          "path": "doctrine/architecture/schemas/downstream-acknowledgement.schema.json",
-          "sha256": "32de79906f57468c9af3aaed0065bb575ed2ae9982d934670a52658b3b27d9cf",
-          "size": 736
-        },
-        {
-          "path": "doctrine/architecture/schemas/evidence-artifact-envelope.schema.json",
-          "sha256": "2bcfbc49cab22666fa8cfa8aac31afc07fb2072c2942071e575ed36393e88b15",
-          "size": 603
-        },
-        {
-          "path": "doctrine/architecture/schemas/evidence-reachability.schema.json",
-          "sha256": "2052b1c56b14393d0bae41e15182492975c73fe2bd6ee607c1534073163f9e2d",
-          "size": 638
-        },
-        {
-          "path": "doctrine/architecture/schemas/execution-checkpoint.schema.json",
-          "sha256": "d84a6193796ba034db7011d416773babd3c4b74aa55872e664275547edd6cc31",
-          "size": 1858
-        },
-        {
-          "path": "doctrine/architecture/schemas/execution-trajectory-event.schema.json",
-          "sha256": "98f7dd4a3e7cd6d119ed68d78dfe87e77a20c20b613311dfd6deab4e91966e11",
-          "size": 2756
-        },
-        {
-          "path": "doctrine/architecture/schemas/external-provider-capability.schema.json",
-          "sha256": "8d857508f7a458a1c3652528dde32ed0d138d1d2b77aaa65769de409f7f4f6da",
-          "size": 683
-        },
-        {
-          "path": "doctrine/architecture/schemas/gate-validity-receipt.schema.json",
-          "sha256": "52320fcf522788e72943d41214369785081f4a4be50fd7320332e54af7e0a180",
-          "size": 554
-        },
-        {
-          "path": "doctrine/architecture/schemas/migration-cutover.schema.json",
-          "sha256": "90a19912f30517035c1102d0012bf06d7886f8cf08739e9e49dcd5c166dfc974",
-          "size": 2980
-        },
-        {
-          "path": "doctrine/architecture/schemas/objective-lineage-budget.schema.json",
-          "sha256": "6255244035d976193f5537ef68ec56d30ca0e653cdc2b0d787d1696ba82bb6cd",
-          "size": 2871
-        },
-        {
-          "path": "doctrine/architecture/schemas/ownership-disposition.schema.json",
-          "sha256": "aeb6aaa06966a6a080aeca78b9064eaac97c61ace011f6654f7b645d2d0b1194",
-          "size": 1253
-        },
-        {
-          "path": "doctrine/architecture/schemas/rehydration-envelope.schema.json",
-          "sha256": "5085a27d89c22e379c38635703ee233be4be8beb15233143b1915b4679e7c7e6",
-          "size": 619
-        },
-        {
-          "path": "doctrine/architecture/schemas/review-module-contract.schema.json",
-          "sha256": "200d5c01c423897ae5facd55b1fc5dd2b20f91c489b48ec64398d7258d1dfb65",
-          "size": 1782
-        },
-        {
-          "path": "doctrine/architecture/templates/acceptance-ledger.md",
-          "sha256": "340ecd48d941d92a3798215879edfa01a769715320486b7a17031ac115de55bc",
-          "size": 1052
-        },
-        {
-          "path": "doctrine/architecture/templates/adr.md",
-          "sha256": "811cd5b65967e0810a84a05c6940d5a4f9f183e822eacc35a6c3255227e694d1",
-          "size": 764
-        },
-        {
-          "path": "doctrine/architecture/templates/architecture-brief.md",
-          "sha256": "8061fab0fc0b9c6f47b59639a3ba7c42d08ec3a0ba53d96b4f96863ec8f7db44",
-          "size": 702
-        },
-        {
-          "path": "doctrine/architecture/templates/architecture-convergence-receipt.md",
-          "sha256": "41d8cb9acb2de2f522a195650b303790ddd300e532ec0c195e060b154d30ce96",
-          "size": 736
-        },
-        {
-          "path": "doctrine/architecture/templates/architecture-review.md",
-          "sha256": "dfaa91714774fd936d60dd10bed8914ed8efea2f8d121b0f359d001a6ee1db08",
-          "size": 283
-        },
-        {
-          "path": "doctrine/architecture/templates/assumption-unknown-register.md",
-          "sha256": "1a6fe46933f6e455f42d121270180284346f5ad754d9896b89625724016a0236",
-          "size": 399
-        },
-        {
-          "path": "doctrine/architecture/templates/candidate-card.md",
-          "sha256": "823fa34ab7903c9a1e9ce56bd5a2882388a4c3a3baac50d78f0bf2e8ab35647d",
-          "size": 374
-        },
-        {
-          "path": "doctrine/architecture/templates/canon-map.md",
-          "sha256": "01c32056ec5092e88fda936bf43caeb99816b8ad31177059184e8853bc62c114",
-          "size": 330
-        },
-        {
-          "path": "doctrine/architecture/templates/control-lifecycle.md",
-          "sha256": "2577bc55960152255e5570197b24b7609267c8ab2718747fbbdd3b54fd49ab64",
-          "size": 688
-        },
-        {
-          "path": "doctrine/architecture/templates/delivery-deficit.md",
-          "sha256": "99e51dc9a2f5d88d76e57d394404a642a2852860c253c2eeb773c65c8b11e09a",
-          "size": 909
-        },
-        {
-          "path": "doctrine/architecture/templates/domain-data-ownership.md",
-          "sha256": "476f0783743e324e41b304e18a3bda96280e493dfc9033d73dd766a873e37fec",
-          "size": 328
-        },
-        {
-          "path": "doctrine/architecture/templates/evidence-card.md",
-          "sha256": "61ac6a86e3f45a1c888085eb8b4a75bca8b799c9c11e368f814b1652f30420f6",
-          "size": 437
-        },
-        {
-          "path": "doctrine/architecture/templates/intent-epoch.md",
-          "sha256": "959b8ccf16aeb375cfc15a9f6912572f924430f795a5b5c184124dab64904691",
-          "size": 214
-        },
-        {
-          "path": "doctrine/architecture/templates/migration-cutover.md",
-          "sha256": "835495f167049d9b9bce079872e80ef20aa7fc9f857801e30deacb988d893138",
-          "size": 446
-        },
-        {
-          "path": "doctrine/architecture/templates/option-evaluation.md",
-          "sha256": "c435fc13c8ac89b42c200fa55147494b7adbc15fdc749a2dd1a04c8b52a76e2d",
-          "size": 553
-        },
-        {
-          "path": "doctrine/architecture/templates/ownership-disposition.md",
-          "sha256": "3d4d26642f66dc67ce6c80c66d1b9b6e03e587968caf8b40addb9d7e59328341",
-          "size": 367
-        },
-        {
-          "path": "doctrine/architecture/templates/quality-scenario.md",
-          "sha256": "b62cd02e956cca552bab80f158151635de47448e62e18dce1ee7e5e3c3cf71d5",
-          "size": 336
-        },
-        {
-          "path": "doctrine/architecture/templates/representative-workload.md",
-          "sha256": "5568df3dd807e9b301898b8cf026128c17f89249710f59f376074421623d57ef",
-          "size": 820
-        },
-        {
-          "path": "doctrine/architecture/templates/review-module-contract.md",
-          "sha256": "c23ee234475df3617cdda184532284bb16b6c467dd97e30771e91b6b0897e444",
-          "size": 613
-        },
-        {
-          "path": "doctrine/architecture/workflow/01-frame.md",
-          "sha256": "db09b974e192858774dc3fe92ba6d51753225661021bb65b0770bb43aa6445b1",
-          "size": 2256
-        },
-        {
-          "path": "doctrine/architecture/workflow/02-context-stakeholders.md",
-          "sha256": "34793f168d4ad685b45fde149ffc1f33f8c4b62cd0946b5b4d439d25693afda2",
-          "size": 751
-        },
-        {
-          "path": "doctrine/architecture/workflow/03-drivers-quality-scenarios.md",
-          "sha256": "8350929c217f9423e5be7f46990ff0cd8cbb0164b2730e8eecfed6a0776c7712",
-          "size": 531
-        },
-        {
-          "path": "doctrine/architecture/workflow/04-domain-data-change.md",
-          "sha256": "d125e8ed17e5d20f448a5e1c249cdea626f64e7fbf64bef8781a07037175783f",
-          "size": 557
-        },
-        {
-          "path": "doctrine/architecture/workflow/05-risk-uncertainty.md",
-          "sha256": "75da2e9fd13756ce59283b3db0049ea4f1bfe470b012486bc5811fd1b677929a",
-          "size": 577
-        },
-        {
-          "path": "doctrine/architecture/workflow/06-candidates.md",
-          "sha256": "8930cd335455926d3041c2dd93b5ef4ce793dd3e4834447262299c52fa225335",
-          "size": 783
-        },
-        {
-          "path": "doctrine/architecture/workflow/07-evaluate-select.md",
-          "sha256": "72eb2297c38045f259cd7cc9c9f73a24f04fd224b85ef3b0d05ae520fa526ef1",
-          "size": 818
-        },
-        {
-          "path": "doctrine/architecture/workflow/08-minimize.md",
-          "sha256": "ca88c6529fff9e3948fec5b40e310961f4d69bccbffc0233e0f958cb4879f315",
-          "size": 572
-        },
-        {
-          "path": "doctrine/architecture/workflow/09-describe-views.md",
-          "sha256": "4ca234ad1c647f59bc85f58a4636567269522ce9852ed52f72defe2fd8bacef9",
-          "size": 481
-        },
-        {
-          "path": "doctrine/architecture/workflow/10-assure-accept.md",
-          "sha256": "9950de8995ce1a559fcf65e9605fef1cb3dbef49d4b263f2e89ee67686d72d77",
-          "size": 576
-        },
-        {
-          "path": "doctrine/architecture/workflow/11-govern-evolve-retire.md",
-          "sha256": "4c391c7ea26e32b8152bc6d5fd644ad639f39cd1c4a0f803d298dd2c82553bfb",
-          "size": 678
+          "sha256": "e07d1614681f9401ccaa3e407434f09f974ef821cc0f6800a64713d1ac6d78d0",
+          "size": 290
         },
         {
           "path": "evals/evals.json",
-          "sha256": "4d98277f07279cdcab5ad67033aba18385fdd259334d9f37833540d2065c0674",
-          "size": 10171
+          "sha256": "5bf610905b93e35d5ee69d3571a62aa53f555e19400cfca54cbeac575af08964",
+          "size": 15615
         },
         {
           "path": "references/boundary-contracts.md",
@@ -1038,9 +579,9 @@
           "size": 3516
         },
         {
-          "path": "references/manual.md",
-          "sha256": "d9304a625883307249571494328aa9912b50ccd0c2d9d593e36df3a46bf7628b",
-          "size": 7860
+          "path": "references/design-it-twice-and-red-flags.md",
+          "sha256": "60ca1c3cb9c89a27d796906e1b57a0ce75ff618d866e1219cbdf54152644a4aa",
+          "size": 3575
         }
       ]
     },
@@ -1048,10 +589,10 @@
       "id": "audit",
       "version": "1.1.0",
       "path": "library/engineering/audit",
-      "digest": "dae3d77d1e40ba9812b8f03af41819cbb78ef04dd5c17e34a3d792b38d63f7ff",
+      "digest": "e0d14ade3da906724359942745ccf6b161a94e5f8258d3d9864e4ec937fff89b",
       "domain": "engineering",
       "tier": "always",
-      "description": "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
+      "description": "Diagnose a whole repository or subsystem read-only through Legion's frozen Audit plan. Use for /audit or repo-wide health and security; never for diffs, PRs, or commits.",
       "paths": [],
       "triggers": [],
       "roles": [],
@@ -1073,8 +614,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "8363f086ed6123e815b159c0313cb26c91366d9cf2b436e25766924177ac8e72",
-          "size": 4824
+          "sha256": "7d8125c59662a73de446af21d69259f52a9333db0341c2f3da062e3233b9b1bc",
+          "size": 4831
         },
         {
           "path": "agents/openai.yaml",
@@ -1083,13 +624,13 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "0a2f7a8f00abe530e18bbea52f8bd10c33a1536e2f91bb2d72138b911c7cca80",
-          "size": 257
+          "sha256": "0ccd4c1d8bc4a625f4081f1e35610103a9f5c4fa1b7620cfed4726049b7d8585",
+          "size": 526
         },
         {
           "path": "evals/evals.json",
-          "sha256": "3f95b5f13e7dd7d365ce271bfd339785b34fb8813f04f43bedfffea7fe9835e4",
-          "size": 19213
+          "sha256": "09dc1e71e60125f5bf44950151ac08849c6302c32084943f58c4a07f1c52c9b3",
+          "size": 19089
         },
         {
           "path": "evals/patterns/cases.json",
@@ -1128,8 +669,8 @@
         },
         {
           "path": "references/lens-cues.md",
-          "sha256": "825e6b9e2a93bad14d2158f79bba75d1ab6f454d66cf41a1d0bf91a1ae7f81c0",
-          "size": 12883
+          "sha256": "3ffe9e2e87afb40cfe2802903917f5c2fdcb36eba6c0d3918b89db05e16c7ba8",
+          "size": 13389
         },
         {
           "path": "references/lens-routing.md",
@@ -1143,8 +684,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "6d17507433b571893a79c917f84a62a4607cce3dbb018241366dbef9dca1b442",
-          "size": 10990
+          "sha256": "1979accd345bae097651081a2a617984b0cbab460b5bff3ab492de8cc9f7fee1",
+          "size": 11242
         },
         {
           "path": "references/migration-safety.md",
@@ -1193,8 +734,8 @@
         },
         {
           "path": "references/rubrics/github-workflow.md",
-          "sha256": "ed16350425510acca2e1f52e68f43009ee2c81d3d170e5e591ca29d241ba9336",
-          "size": 2592
+          "sha256": "ac381ed1076c454a334e5e706130434d1474836c6d1343cb95c402ef610440e3",
+          "size": 2787
         },
         {
           "path": "references/rubrics/qwik.md",
@@ -1301,7 +842,7 @@
       "id": "audit-visual",
       "version": "1.0.2",
       "path": "library/engineering/audit-visual",
-      "digest": "32c554f805c2090add54dfcb373ab4e82500ffbce2252c727acb1d15a120f622",
+      "digest": "bc160e8711c489ddcce9fe7ae2d4fb39f949a8013868446795baba76b258d6a1",
       "domain": "engineering",
       "tier": "always",
       "description": "Enumerate, capture, and reconcile rendered UI evidence through Legion's shared Audit visual provider. Use for /audit-visual or rendered-state coverage.",
@@ -1351,8 +892,8 @@
         },
         {
           "path": "references/platform-fidelity.md",
-          "sha256": "fd3a62c1746c4e3aa294f59ebaf546e77c61b3b4789059500ff0731792e9ad0b",
-          "size": 3693
+          "sha256": "78cd11fe850a59fdaed6a7fe56116b4974f6be249ad7f373cc92c9d4c433c265",
+          "size": 3705
         },
         {
           "path": "references/route-resources.json",
@@ -1465,7 +1006,7 @@
       "id": "brand-identity",
       "version": "1.0.1",
       "path": "library/design/brand-identity",
-      "digest": "420488a94eba9f6188c90ad06380bfb6d920289a08adf4e7c62ab68e139841ea",
+      "digest": "4c7862a4d143c2abd2f771b3d580ea14b0a62b159bf91658b24658548d82525f",
       "domain": "design",
       "tier": "domain",
       "description": "Create, audit, evolve or apply a brand identity, guidelines, voice, logo direction or brand book; usage proofs only for a site or app.",
@@ -1495,8 +1036,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "d21d382046b80bb6c944fa737d66d91d89acc3ef4a07ed3af5e8f7266fc040d9",
-          "size": 620
+          "sha256": "cd68c5e4e0ba6e830dadbd4a139e863ea84aff8e4564a11d8c08f23f307d2a4f",
+          "size": 616
         },
         {
           "path": "evals/evals.json",
@@ -1510,8 +1051,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "c28d5c3f4c5b8258570d230779a4ee40084b1e4f0a4482ba489ee28215d1900f",
-          "size": 32595
+          "sha256": "96cb3442e967018eb5d3bba6ccf7e5bb310f0d09b2207075c20cc7a8a4c84659",
+          "size": 32597
         },
         {
           "path": "references/visual-reference-libraries.md",
@@ -1661,10 +1202,10 @@
       "id": "commit",
       "version": "1.0.1",
       "path": "library/engineering/commit",
-      "digest": "acb39cd3d92a9e89b421f97126ed60cdbbc78bc42a6bbad395b96c645ae47bc4",
+      "digest": "5f8e5075898c6184125b3f8c6a62a567a6d5e366def447d9ac2351da851fc248",
       "domain": "engineering",
       "tier": "always",
-      "description": "Split the working tree into atomic commits by hunk id, review the frozen diff, push only when asked, read back remote HEAD.",
+      "description": "Atomic commits from frozen hunk IDs: run the fast diff gate (blocking defects only, advisory minimize), verify staged checks, commit, and push only when asked.",
       "paths": [],
       "triggers": [
         "commit",
@@ -1692,8 +1233,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "7f60d4bc2f4a4beb2d5d9ee6b348113a36e61972c127565d128fd5ee7cc24380",
-          "size": 3540
+          "sha256": "1fd32352707eeb221c7706af2065bde402d0c51d74fa7e2382f22d4195ebbe51",
+          "size": 3559
         },
         {
           "path": "evals/evals.json",
@@ -1702,8 +1243,8 @@
         },
         {
           "path": "references/review.md",
-          "sha256": "2e9c7a772f310a8bf445222d92760d6cc72a60312b3830ccce815e36177036ec",
-          "size": 23960
+          "sha256": "38edefd9cb311cf13a0ead6f4599427a558f152b77e01609a2a5ec043f3d75b7",
+          "size": 24133
         }
       ]
     },
@@ -1750,19 +1291,20 @@
     },
     {
       "id": "debug",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "path": "library/engineering/debug",
-      "digest": "34bb325a4d6030ea7fbf28bfbcca9b8f6a4cf5905df4e359558d484d5867edad",
+      "digest": "713de6ac7aaa7eb3b6046f403c7a71fa259d8a51a5f0dcc615bce45ef5556120",
       "domain": "engineering",
       "tier": "always",
-      "description": "Something is broken: a build, test or CI run failed, a command errored, output is wrong, something hangs or got slower. Find the root cause with evidence, fix it, add a regression test.",
+      "description": "Use when a build, test, CI job, or runtime behavior fails, regresses, flakes, crashes, hangs, or slows down. Not for preflight checks, completion verification, or unsettled system design.",
       "paths": [],
       "triggers": [
         "debug",
         "why is this failing",
         "build failed",
         "crash",
-        "regression"
+        "regression",
+        "flaky test"
       ],
       "roles": [],
       "disable_model_invocation": false,
@@ -1783,18 +1325,18 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "34006b66d2623a5f57fd214da07c8e513a07f2249e6dca0f3d0740353725fcab",
-          "size": 3627
+          "sha256": "08ad4c4890646a4d4a41d3d5df812c620037b79caaa89d7d648dc0a619f9072b",
+          "size": 5864
         },
         {
           "path": "evals/evals.json",
-          "sha256": "6d877652224dd3523ada5c70c6f89e7b5eb7f6c4832a31dcb4b8608aee8bd065",
-          "size": 3306
+          "sha256": "2ab8996099563367db7014640e0b7a2e31cbc05df9b1a006ea1d44a8ac4d02c7",
+          "size": 6501
         },
         {
           "path": "references/method.md",
-          "sha256": "36d4c38cc990dd86d0a6a638024640361281b8e69e0e3bdc6e8c7577018a4b45",
-          "size": 15585
+          "sha256": "e67558eebbeec1eb9e14f6eb7cb4cd5f2b5539a1589e07bd40109fd8f9dcad68",
+          "size": 15643
         }
       ]
     },
@@ -1848,9 +1390,9 @@
     },
     {
       "id": "designer",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "path": "library/design/designer",
-      "digest": "8e33ecd4df7d4a9a88a25a37cd7cab390498c403079bf9c585f1d3217d073ee5",
+      "digest": "f23f6055f47c4ae5ea2fbde7e2b80eb277ce87ee9d5b269088dbadaaac0dc936",
       "domain": "design",
       "tier": "domain",
       "description": "Design, build, restyle or critique a screen, page, component, dashboard, slide, ad, print piece or motion, checked rendered at real sizes.",
@@ -1877,8 +1419,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "25a45407bb7a578e8e06b6e9606ca07436d5d175694f71f7a11d969622717c7c",
-          "size": 3577
+          "sha256": "3c713c1f134a363c8c66b92905f308b3f999b4f576169b87f9f8ec41760c5b3e",
+          "size": 6092
         },
         {
           "path": "agents/openai.yaml",
@@ -1887,13 +1429,13 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "2202dbd369bce43780f3f83e81383007e934efde982223a406683e7079d95a90",
-          "size": 1701
+          "sha256": "951010adfb3da1f7db95d80c4274348ce8f7a41873361d4c8b488645fa95749e",
+          "size": 7068
         },
         {
           "path": "engine/GUIDE.md",
-          "sha256": "98fe9f5a788f7d93a1a19b2be1377676c9a40dac9b5a879c01f656fb0d60998b",
-          "size": 22503
+          "sha256": "e7db30b24e7fd0b173d60bb5e0380242aef63d9a49ef608b588ab3c898a08b80",
+          "size": 21666
         },
         {
           "path": "engine/agents/impeccable-asset-producer.md",
@@ -2017,13 +1559,13 @@
         },
         {
           "path": "engine/huashu/references/hero-animation-case-study.md",
-          "sha256": "b7facab08ba653af4b5af6f2b8eaa540b2bc766adeba5bc05d62c152f3aa3611",
-          "size": 11295
+          "sha256": "d2a8c95f4c0188ee661b9424a40994e1c379cbb0b40b79d637a1e4feff0afc66",
+          "size": 11099
         },
         {
           "path": "engine/huashu/references/launch-film-director-notes.md",
-          "sha256": "2ca5d5a7d656ceace67cf8516481e26527e9d30b921b1f96313a4918026f1cea",
-          "size": 13788
+          "sha256": "9b8f8651bcfa21c4fe60bd4872e93476f58811bb003f0a197d8fb89ec824e992",
+          "size": 13739
         },
         {
           "path": "engine/huashu/references/multi-perspective-parallel-case-study.md",
@@ -2082,13 +1624,13 @@
         },
         {
           "path": "engine/reference/bolder.md",
-          "sha256": "4911afc8da27ccfa642bf95317684677368ee8ca39298735af48f592e93c28d0",
-          "size": 6545
+          "sha256": "21edd0627195f0df9b873ef23c241ffb13dc951969f6983d8b6f4695966e42c6",
+          "size": 6504
         },
         {
           "path": "engine/reference/brand.md",
-          "sha256": "15fddd88405e73e93cd916e6c79ed085b4b6ed93c190e69bc0326bbfb9686a5d",
-          "size": 10518
+          "sha256": "7436351e4d50587c95ae1c83e51efe838df0578a33f748f31380f902de34ec75",
+          "size": 10466
         },
         {
           "path": "engine/reference/clarify.md",
@@ -2107,13 +1649,13 @@
         },
         {
           "path": "engine/reference/craft.md",
-          "sha256": "db7e259969d4c7714dab81f55e37644d18bda43e999d2dfd23250eb173e9b71e",
-          "size": 12058
+          "sha256": "1b694fc5734070a1164c79345d6de4454fee7ae95df47fec8ef7aab6a3bb0e61",
+          "size": 11730
         },
         {
           "path": "engine/reference/critique.md",
-          "sha256": "8ebb6906a2c38ea5050d58321cf0f854988016c63661f21d96a17448333657ae",
-          "size": 37761
+          "sha256": "e366130f20d105ee01d411b7228af37287335c927d7302211a6764b223cf266d",
+          "size": 37834
         },
         {
           "path": "engine/reference/delight.md",
@@ -2147,8 +1689,8 @@
         },
         {
           "path": "engine/reference/interaction-design.md",
-          "sha256": "0e8c949d9c8ccb32ac4631dbffe6b7f0da71067a05a80646d94c64d5fd417720",
-          "size": 8459
+          "sha256": "00a5a261ec85f4dfc8df38f0902ed75eddfd18400c4dfde01ee451e8da29843c",
+          "size": 8456
         },
         {
           "path": "engine/reference/layout.md",
@@ -2192,13 +1734,13 @@
         },
         {
           "path": "engine/reference/typeset.md",
-          "sha256": "0a9a64e75180e2e1814798e4f9cbf8b4877b3da27972fed476838b2d9e8cebb2",
-          "size": 14184
+          "sha256": "6d16edb955e6b8fb8ddff80ad81d8fd93ee1629de1ce7e9e14a253efcd3debbd",
+          "size": 14102
         },
         {
           "path": "evals/evals.json",
-          "sha256": "6e147f3b8eef80d426d51d3e4fe618113972df5afc4320bb0384976be1826d43",
-          "size": 7350
+          "sha256": "998f8b941484fa3b34ffc9be2cc4d06678fca8016e5c4633bbb9a52e1bd3d37b",
+          "size": 15428
         },
         {
           "path": "references/above-the-fold-patterns.md",
@@ -2287,8 +1829,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "5695acaf128bcb35d3a1de59b4f96f2366f7ec3355cbf5811de93312cc608eda",
-          "size": 9406
+          "sha256": "41f03378e3b3c9bf507f66366c722c28d959833f6c31dc04c015221c008bfe10",
+          "size": 9331
         },
         {
           "path": "references/motion-standards.md",
@@ -2337,8 +1879,8 @@
         },
         {
           "path": "references/visual-qa-capture.md",
-          "sha256": "0893555d52407e78c3beb6c55fb8b1637af74f44d592ba17c0620a094d406848",
-          "size": 1801
+          "sha256": "d389fea889b7953f24a553e6726d33a1c4cfa767d50e8ea53421081eb01777e5",
+          "size": 1816
         },
         {
           "path": "references/website-conversion-standards.md",
@@ -2352,8 +1894,8 @@
         },
         {
           "path": "references/website.md",
-          "sha256": "5795dba960aaa48b8e38dd1fbfe8315783f4275aa6087242c60d251eba17b224",
-          "size": 7655
+          "sha256": "106cf63b6d4fd00ed86d19798241639ec031a3626031581904f41e807b940300",
+          "size": 7635
         },
         {
           "path": "specialists/glass/GUIDE.md",
@@ -2367,52 +1909,52 @@
         },
         {
           "path": "specialists/illustration/GUIDE.md",
-          "sha256": "af5136dd17b0d919350018e68fe6aeec88e10d9c3fd68904435f7fe08ab1c43a",
-          "size": 2461
+          "sha256": "40ede94b43f86d33b2a66090b6fdef1690420b7690cc6349fe89c95ab6c16a28",
+          "size": 2467
         },
         {
           "path": "specialists/motion/GUIDE.md",
-          "sha256": "ecf3833c117c118249efad44e9a397adfb8a745098f29e198d9b086209266b70",
-          "size": 12451
+          "sha256": "da6f90c408c9c17f20ce8abd730dec106161eb6f22c64e2e0d387f1e3cd436c1",
+          "size": 12415
         },
         {
           "path": "specialists/motion/README.md",
-          "sha256": "34972bfc3baa3f493feee7bddce990e218b48a377f984da429cd27bec811badb",
-          "size": 2283
+          "sha256": "2a916f1700a270ee181977d38f984b0487b91c7c970ed818cb0a67fd9dd2338f",
+          "size": 2204
         },
         {
           "path": "specialists/motion/fluid.md",
-          "sha256": "08d67448ce829f239914749b01a594c0dd3fbc32333627a7743b5f7b9dae6bc3",
-          "size": 6542
+          "sha256": "43f7b562d5f981af64744360f09c843c2bc1a8144301cf91268ab97a50a8947b",
+          "size": 6506
         },
         {
           "path": "specialists/motion/native.md",
-          "sha256": "08de910b4d21d03738c08decbe352197afca2368d376d8ad75ae6001c4ea3ef8",
-          "size": 19990
+          "sha256": "79b3a6c441633c80a591da8b0e8ddec397b4801fd1688a0a0f806ba876e207e7",
+          "size": 19987
         },
         {
           "path": "specialists/motion/opportunities.md",
-          "sha256": "6e15a1af92b7baa15f839b9266df48e3d072b236518c5e2b9e1355f3947efe59",
-          "size": 3208
+          "sha256": "0f64dc5561fb1ecb256e0b2a78cd5075b2e968958b00146fa3d3301ab076863e",
+          "size": 3190
         },
         {
           "path": "specialists/motion/patterns/_index.md",
-          "sha256": "62819f8ff89364ab07697650cc353ae011a9ba712595af9fc30b88e3c0ffb7f4",
-          "size": 3339
+          "sha256": "aaa92802f2ff5abef0dbd51c8b0417bfefee3169bedf162e57e1795ba21d8812",
+          "size": 2871
         },
         {
           "path": "specialists/motion/patterns/attention.md",
-          "sha256": "381a45f07677df55957df33f80c427676f940d0b9f3a12dac4acc19e4f0b5486",
+          "sha256": "a9c81eaf69ed10e0e2b034ef6510124da8a374c456df7c06f0026bbf25e95542",
           "size": 3630
         },
         {
           "path": "specialists/motion/patterns/continuous.md",
-          "sha256": "62a59eafe91afaa5e825fc40d989d17ed6f4b96db7ee79025d5153a09dd6087f",
+          "sha256": "8fdfb9df2653ebab9c9a10b739ff619af32b5c0493eba78173a6f3d139acf79f",
           "size": 3053
         },
         {
           "path": "specialists/motion/patterns/entrance.md",
-          "sha256": "747c438debc28ceed5b04c3d7c14a4e6760f2cd7efbe82c054c706f92a82a2af",
+          "sha256": "608a44bb6f287b17e20d14cb84f4a25c089e199a619be25f827a43e861d09c87",
           "size": 5376
         },
         {
@@ -2422,7 +1964,7 @@
         },
         {
           "path": "specialists/motion/patterns/gesture.md",
-          "sha256": "51bd8ad29d05c27919f52628f38b57c4d9f4b00402c5faeb642e76c38b9f8778",
+          "sha256": "38228c20261710d2bab8e4040b96cd8f149f3ee233b153c81c4812559ff66d63",
           "size": 4541
         },
         {
@@ -2432,12 +1974,12 @@
         },
         {
           "path": "specialists/motion/patterns/showpiece.md",
-          "sha256": "9d502ebb5ddf28a79729bee7b29538acccffb4305016e92fdaa6f65ef2771b4c",
+          "sha256": "d7a5186a5cc7412af1d67f76e292f0595c4c124df0806dcaf0a1f7dcd331a4bb",
           "size": 4747
         },
         {
           "path": "specialists/motion/patterns/spatial.md",
-          "sha256": "940f3de104d739a1acf6356d04b02f13fe0ac0f078c8f21c7f34d5e4da66bea2",
+          "sha256": "9cf1f3a3e601379ab1e3d89b92629f9405c62c46920c452d11dc070b39014c39",
           "size": 5058
         },
         {
@@ -2447,8 +1989,8 @@
         },
         {
           "path": "specialists/motion/principles.md",
-          "sha256": "d7ad699d56b7cf029db5aab64d6d3e197736240afc44b2751ee9eb1da639ddae",
-          "size": 15458
+          "sha256": "0947093a4485862200485686f48cb80aa1b59f12b7bff2fe5b51edc0cca71c7e",
+          "size": 15440
         },
         {
           "path": "specialists/motion/reviews.md",
@@ -2457,8 +1999,8 @@
         },
         {
           "path": "specialists/motion/stack.md",
-          "sha256": "7d0bab0b47cf4f2fdcba5d2254b1652e37d8629efef30e3336353eb3570c515e",
-          "size": 15133
+          "sha256": "4ad69ee3f0a84930a853c4cc84a92fbb1a5a28fa90841683afe72e6a53059d43",
+          "size": 15115
         },
         {
           "path": "specialists/motion/webview.md",
@@ -2467,8 +2009,8 @@
         },
         {
           "path": "specialists/static-creative/GUIDE.md",
-          "sha256": "6995c7f1c4c444c7cbbae64ffb14e8c2c155d223891ffb6fc9f05e8526ff888f",
-          "size": 2727
+          "sha256": "682fff1c52a2bfdc96f448b27808f0bc3fa5a3d60e5ff10933c4766e4bb7ca1d",
+          "size": 2819
         },
         {
           "path": "specialists/static-creative/evals/evals.json",
@@ -2497,8 +2039,8 @@
         },
         {
           "path": "specialists/surface-design/GUIDE.md",
-          "sha256": "b49050d0b17a8d44c47713d3c45ea0c919df53f4e0508625c18a65ab8711aa35",
-          "size": 18504
+          "sha256": "30f0bae5faa73f7c5d70b40cfac2abba5983ef6abf441e1a6fa061431d3da9f2",
+          "size": 18346
         }
       ]
     },
@@ -2587,7 +2129,7 @@
       "id": "foundation",
       "version": "1.0.1",
       "path": "library/engineering/foundation",
-      "digest": "7c27c31db42327f4586c89f4da6196b3e414b7cd09fc1b0e989e88fbbaa5b829",
+      "digest": "cd7289c8065adf690a32fd3cee68272a74a6af6cf5b35b8a349637cda9b1bf5d",
       "domain": "engineering",
       "tier": "always",
       "description": "Create, audit, reconcile or compare a product's atomic capability foundation: atom inventories, bakeoffs, closure counts, evidence rows.",
@@ -2629,8 +2171,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "97d9725e6f8492a7b872fea7fdc18b650572e8e987b9e8e55d766d774256de93",
-          "size": 419
+          "sha256": "2476c5394645ab95f1586a9127f65664588c8b61874107fd1a7f00e6e2703e40",
+          "size": 415
         },
         {
           "path": "evals/evals.json",
@@ -2895,7 +2437,7 @@
       "id": "ios-development",
       "version": "1.0.1",
       "path": "library/engineering/ios-development",
-      "digest": "51df2afce30ed4168417f75b09f1ae221717c5845e80f3f954f6267e0bc80b30",
+      "digest": "7df8a302154fbb8d40047da3dbab3f8723aafbd45350d487a9f18b3575815786",
       "domain": "engineering",
       "tier": "paths",
       "description": "Build, change, debug, test or optimize iOS SwiftUI/UIKit apps: concurrency, persistence, Xcode, simulators. Load before Swift UI edits.",
@@ -2943,8 +2485,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "4de5a98031fb7cfe0c4ba89e299102d198f0df8aa3a5dc3cafbc237254836103",
-          "size": 1074
+          "sha256": "b4303d22cf900e97130dff7f63271c0044214bbe14910dbff8f2161291345372",
+          "size": 1433
         },
         {
           "path": "evals/evals.json",
@@ -3378,13 +2920,13 @@
         },
         {
           "path": "references/route-resources.json",
-          "sha256": "800e4dc85c34c0cd293bc4cb7d4d5a86ee6f2c00ace0002faa2e7c7ba485a52d",
-          "size": 1166
+          "sha256": "f7d71379628c041c6e40b77fd00721d7738f876e61df004d7f623b30c26c0864",
+          "size": 1162
         },
         {
           "path": "references/swiftright-portability.md",
-          "sha256": "f31bb96d8d1544ece3a3c894bacd4dbf98a7d0e2d867dfad2e6d727bfd1421cf",
-          "size": 3459
+          "sha256": "2f5e1c9c09880a3d318d3bd80f4b386da2755ad5496c9b4e4d192115156eb588",
+          "size": 3458
         },
         {
           "path": "references/swiftui.md",
@@ -3789,7 +3331,7 @@
       "id": "macos-development",
       "version": "1.0.1",
       "path": "library/engineering/macos-development",
-      "digest": "804ece50adaa58fe447d027dfda7e54c521c348fc65b2b89f116f5857c09f474",
+      "digest": "91af1ed3e0cb1c287f08dfc33912f68212d2ed9b8415d3032a5f42aa6ca3cc1a",
       "domain": "engineering",
       "tier": "paths",
       "description": "Build, change, debug, test or optimize macOS apps: SwiftUI/AppKit, windows, menus, persistence, Xcode/SwiftPM, release. Keep Rust hosts.",
@@ -3838,8 +3380,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "4de5a98031fb7cfe0c4ba89e299102d198f0df8aa3a5dc3cafbc237254836103",
-          "size": 1074
+          "sha256": "090731aeb33a73c5d6d65dd30eac9b8c50f04ca68e56c7d8eddd2d4150ad72fa",
+          "size": 1435
         },
         {
           "path": "evals/evals.json",
@@ -4288,8 +3830,8 @@
         },
         {
           "path": "references/route-resources.json",
-          "sha256": "800e4dc85c34c0cd293bc4cb7d4d5a86ee6f2c00ace0002faa2e7c7ba485a52d",
-          "size": 1166
+          "sha256": "f7d71379628c041c6e40b77fd00721d7738f876e61df004d7f623b30c26c0864",
+          "size": 1162
         },
         {
           "path": "references/swiftright-portability.md",
@@ -4657,7 +4199,7 @@
       "id": "marketing",
       "version": "1.0.1",
       "path": "library/marketing/marketing",
-      "digest": "4cd5dced3ee11ebd4445497274a663c7084b2fe7d6674f8818575c93e04626c9",
+      "digest": "65e3c74cc0b481c4ca891527e402f3b70baae0a4d42a06ca86f64e0e5a53a7bf",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use to decide positioning, pricing, launch or growth, or to lift signup or checkout conversion. Routes paid, SEO, social and copy work out.",
@@ -4691,8 +4233,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "e267fe73be41bfa08b75b9f3b57371b1f9fd76281decc4ebedcb114b4abc9330",
-          "size": 1674
+          "sha256": "09cb095e5ac09b6155ccb9d8c9d729e915b683c0201c7c696e8488e7ba7c336c",
+          "size": 6142
         },
         {
           "path": "evals/evals.json",
@@ -4701,8 +4243,8 @@
         },
         {
           "path": "references/ad-campaign.md",
-          "sha256": "0d01ffa0077032e39ed7ec4338e800b2d503c92166e04a66ba6eb8e130e70e2c",
-          "size": 6917
+          "sha256": "0dcf74580f70e96049a454a5ea8c2a1125fc06776d41c2b57a7859061fb49e9e",
+          "size": 6935
         },
         {
           "path": "references/content-assets/headless-cms.md",
@@ -4736,8 +4278,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "3c592162faf5365997144576717d6205b9abb8578ac7ba124eb7359d25811775",
-          "size": 5669
+          "sha256": "6bd1646ac806645dbb75a1af441c9636049b66a55c3cb36ea022e9b545062f31",
+          "size": 5671
         },
         {
           "path": "references/seo-structure-assets/mermaid-templates.md",
@@ -4876,8 +4418,8 @@
         },
         {
           "path": "specialists/growth/references/ab-test/reference.md",
-          "sha256": "ad65ea9e8aa420de03c1ebfd89d2384875024727b36819f1823601bf9130f172",
-          "size": 7579
+          "sha256": "0e46caac890a6227c13ba7aa73b2e0baa4abf6101d55e868306ab788d11754e2",
+          "size": 7453
         },
         {
           "path": "specialists/growth/references/ab-test/references/sample-size-guide.md",
@@ -4896,8 +4438,8 @@
         },
         {
           "path": "specialists/growth/references/analytics/reference.md",
-          "sha256": "9e6959ecfab535cd4f6268130d8d272b854e5104333a71df631e46044d4adf84",
-          "size": 8270
+          "sha256": "b2c6f322b53b141578b19806e61a1a0c2fce67bf245242489a4e3135eddc6a2a",
+          "size": 8010
         },
         {
           "path": "specialists/growth/references/analytics/references/event-library.md",
@@ -4921,8 +4463,8 @@
         },
         {
           "path": "specialists/growth/references/attribution/reference.md",
-          "sha256": "6a449e731c5efec1097bc73fe6a81badd9b44a58b99e940c63276ebcfc75b129",
-          "size": 4486
+          "sha256": "20375608fcecb34ee34d5b17100aa20709d0e5d1476eaf09152682f348e10b63",
+          "size": 4492
         },
         {
           "path": "specialists/growth/references/community/reference.md",
@@ -4931,8 +4473,8 @@
         },
         {
           "path": "specialists/growth/references/competitor-profiling/reference.md",
-          "sha256": "b0b0a7591f7b6319c1a4bb0b889bf0373eea057ae56d375964714825e5d6e456",
-          "size": 2878
+          "sha256": "2b664f60587cdc22ea363fb88d9e725677092646c0b6eb5e97a4310e0baa9531",
+          "size": 2887
         },
         {
           "path": "specialists/growth/references/content-performance/reference.md",
@@ -4941,13 +4483,13 @@
         },
         {
           "path": "specialists/growth/references/directory-submissions/reference.md",
-          "sha256": "980e3bdbbdd6df6751ac9814bba73e2e203e52fe43eb9bab877a7b5aade45d04",
-          "size": 4012
+          "sha256": "03d260d69559b8f9adb4912f0bebc7381173e454485df5b8f88170270dbe12cb",
+          "size": 4015
         },
         {
           "path": "specialists/growth/references/events/reference.md",
-          "sha256": "419c96eb527f0ed9d54e042bfddc30a6e9d983d89130bbb89c69e273e0779126",
-          "size": 3554
+          "sha256": "dca74bda82cab4fcab125a4ec8aff8b336235586ba7a5767d692e7e08872e553",
+          "size": 3563
         },
         {
           "path": "specialists/growth/references/gtm-audit.md",
@@ -4956,13 +4498,13 @@
         },
         {
           "path": "specialists/growth/references/influencer/reference.md",
-          "sha256": "678400583034ce6a1bfbda1d4875356c644e91580121eb2cb9f46ae3e789d150",
-          "size": 3790
+          "sha256": "6dde20c5ee71d3a20a680b9d1d6e4d5f9624e1102f7177dd060106830c58b994",
+          "size": 3799
         },
         {
           "path": "specialists/growth/references/lead-magnets/reference.md",
-          "sha256": "0f9d8e473c98fd8ac8ee78bce3efe54710bc5a9fc28a1aa6d828298605c572fe",
-          "size": 11505
+          "sha256": "a6a0b9254b4fb68f95b41d4a71ee12bb03d7c35886fb6827a593ce362e37155e",
+          "size": 11369
         },
         {
           "path": "specialists/growth/references/lead-magnets/references/benchmarks.md",
@@ -4991,8 +4533,8 @@
         },
         {
           "path": "specialists/growth/references/pricing/reference.md",
-          "sha256": "114f054abdcb90b5634b7119fa679aada469b247241cb0132c365733be78e967",
-          "size": 7290
+          "sha256": "0c5f5963edd980259487f05b2fe0a7fd023a6a2a1198e8375912b22fb395df7c",
+          "size": 7164
         },
         {
           "path": "specialists/growth/references/pricing/references/research-methods.md",
@@ -5006,8 +4548,8 @@
         },
         {
           "path": "specialists/growth/references/prospecting/reference.md",
-          "sha256": "aab2330f555d94a0b6328268b8690cae33d3b3e7650f3d3ba5d7a09f33ba07ee",
-          "size": 3307
+          "sha256": "7198c6ef14c946ce8a585dd94b900b7b028a09e6807379eb5bc79767d2c662eb",
+          "size": 3313
         },
         {
           "path": "specialists/growth/references/public-relations/reference.md",
@@ -5021,8 +4563,8 @@
         },
         {
           "path": "specialists/growth/references/referral/reference.md",
-          "sha256": "748747402bc8d27c467422cb0dbf06528afacf812bd6be5f8a47401395042135",
-          "size": 7290
+          "sha256": "90dabdf6ed0d7f4a7dc53711c57e4fae8a43f1600a2e5deef81ade4b93e1050e",
+          "size": 7162
         },
         {
           "path": "specialists/growth/references/referral/references/affiliate-programs.md",
@@ -5036,8 +4578,8 @@
         },
         {
           "path": "specialists/growth/references/reverse-engineer/reference.md",
-          "sha256": "83f374246ceeed847534419db966a1b8beefac29e9f2c271dec9279e4252fb58",
-          "size": 3842
+          "sha256": "0ce1761197c36ebbd117def013cf72c83f436084e57ffc324f5df39cf72396a5",
+          "size": 3845
         },
         {
           "path": "specialists/growth/references/revops/evals/evals.json",
@@ -5046,8 +4588,8 @@
         },
         {
           "path": "specialists/growth/references/revops/reference.md",
-          "sha256": "6babd8ba617bbeabab3f4c7cb5d538e192f7eaf22c39a2ca6d179181b4f75fbf",
-          "size": 15048
+          "sha256": "e5225b510a1692f5ce3425b1c5a57032573d31957a7ed35e5911aa31d449d189",
+          "size": 14800
         },
         {
           "path": "specialists/growth/references/revops/references/automation-playbooks.md",
@@ -5076,8 +4618,8 @@
         },
         {
           "path": "specialists/growth/references/sales-enablement/reference.md",
-          "sha256": "7a4979245bc5c9f45b8dc3c5bd9a035b4fe35824957e9a6f43d16f59068241ef",
-          "size": 14843
+          "sha256": "ab947b039ddc32e448d5b1777f3abd1fdb33f8270d38c2984e5d3cae0cb25504",
+          "size": 14555
         },
         {
           "path": "specialists/growth/references/sales-enablement/references/deck-frameworks.md",
@@ -5101,8 +4643,8 @@
         },
         {
           "path": "specialists/growth/references/sms/reference.md",
-          "sha256": "0eff56ac97ef4b94ad3e7fbc31bd251d3009a4544ad3fdb9ce6d8fd4f528130b",
-          "size": 3675
+          "sha256": "643a16b6b9fd6fa518fbb8273771189ffbba73a0981479a1db2e8f1fb191a9d5",
+          "size": 3684
         },
         {
           "path": "specialists/growth/references/telemetry-audit.md",
@@ -5201,7 +4743,7 @@
       "id": "plan",
       "version": "1.0.1",
       "path": "library/engineering/plan",
-      "digest": "ad6eee0f2c8278972ff751f9df713dd260f4e2c667e7b082f19790cee3fbd7e2",
+      "digest": "8da1383f8e8a8b1de8d68197f7eee15f5da31728e414fa2583f5e2b4f39d3e1b",
       "domain": "engineering",
       "tier": "always",
       "description": "Turn a spec or goal into a phased plan of small vertical slices, each with a test-first step; also task lists and run preflights.",
@@ -5242,8 +4784,8 @@
         },
         {
           "path": "references/modes.md",
-          "sha256": "543b1716131b2e9c46245fcda1169c9831b00389607344d626af1ec5d13c11df",
-          "size": 8604
+          "sha256": "e6df82d676980350845c15a8dafa3e5a5441af4a378ae3e4f0b80c1cca6bda83",
+          "size": 8616
         }
       ]
     },
@@ -5251,7 +4793,7 @@
       "id": "prune",
       "version": "1.0.1",
       "path": "library/engineering/prune",
-      "digest": "42aa5cf089f5e96643e49f3589a5e2140e49157cbf189dd29fbe3804e64afae3",
+      "digest": "c51e3bfbbf4c183c0d7c1ebd66ec730f0c0c6528d91d7055c41531ed37e5f733",
       "domain": "engineering",
       "tier": "always",
       "description": "Cut model-facing text to what checks cannot catch: `prune comments` for code comments, `prune docs` for agent prose; use when rightkit-lint fails, to adopt ratchets, or to ablate.",
@@ -5291,8 +4833,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "12d4f7388f3566bf0613b347237abb6c9a60c5ba0443ca6da1d86cc44a568874",
-          "size": 168
+          "sha256": "b3c1233c4be5942975bcdd73d3af7f39a163f0f013a46a0dd87b30705818f1b9",
+          "size": 507
         },
         {
           "path": "evals/evals.json",
@@ -5325,7 +4867,7 @@
       "id": "qa",
       "version": "1.0.1",
       "path": "library/engineering/qa",
-      "digest": "9b18d7a6e66a37d7d3b16715dd43a0304200da604ecfd935388a21f676548979",
+      "digest": "98b8593b8686edc7ba18d25745d8fc3c3035011dfe7c3f9b37238d88c1a5861b",
       "domain": "engineering",
       "tier": "always",
       "description": "Write tests only for native, backend, or web behavior, or run web app QA with functional browser assertions, viewport evidence and runtime checks. Desktop and Tauri QA runs through RightKit QA.",
@@ -5355,8 +4897,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "8a34d459970a98a73a95601f078181a474bd698c07290b1d1ca2b8c506230384",
-          "size": 161
+          "sha256": "7b7aa1efe3050b4433a6df0b3dd084e16409bb6ca245558fd1480c9fa4a70426",
+          "size": 440
         },
         {
           "path": "evals/evals.json",
@@ -5389,7 +4931,7 @@
       "id": "research",
       "version": "1.0.1",
       "path": "library/research/research",
-      "digest": "306642b41266d1258b26b1e8ac0e094656a8ef032f812837ebf7cb86ce780cfc",
+      "digest": "f3e744eee124bd93b84d6f75d056c70a3b12cea50f26cdc1bdb965a39c9aad50",
       "domain": "research",
       "tier": "domain",
       "description": "Research an external question into a cited, dated brief with stated uncertainty, when outside sources must be searched and opened.",
@@ -5420,8 +4962,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "0e3748ea285fae127435b39f6a7a62fafa9003a060b4a2644a40f4d658f4cdda",
-          "size": 337
+          "sha256": "9dbba95cf2e1d04228b399b5738029f8391938ca40f66fdb14afa992108591d9",
+          "size": 520
         },
         {
           "path": "evals/evals.json",
@@ -5622,10 +5164,10 @@
       "id": "review",
       "version": "1.0.1",
       "path": "library/engineering/review",
-      "digest": "5802b8403e695e7ed66be6eac585f8657b9d612109bd1761c2a87bed8998bd13",
+      "digest": "5da90456b2c3ea5ccd5f6d19c93b8167fbdb36adf3f68099490ed06ef693e27c",
       "domain": "engineering",
       "tier": "always",
-      "description": "Risk-tiered review of a branch, staged changes or a PR: strong reviewers only on risky hunks; one review, one recheck.",
+      "description": "Risk-tiered diff review of a branch, staged changes, or PR (changed contracts and affected callers, never whole-repo): spec fidelity, defects, and advisory cleanup.",
       "paths": [],
       "triggers": [
         "review",
@@ -5652,8 +5194,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "ec508f5fcee6102513a22121fdcc0f0651ed50d2a18b00472fd086d88ae6d1c5",
-          "size": 4232
+          "sha256": "85935507ba69f705aef0cc27a12db048349831b7cac1ea29c97d545ce5c4e159",
+          "size": 4425
         },
         {
           "path": "evals/evals.json",
@@ -5728,7 +5270,7 @@
       "id": "social",
       "version": "1.0.1",
       "path": "library/marketing/social",
-      "digest": "9dbdebc7d6825ccb5db9eba1f1936072c66e144b36e71e4ed0a5e84d5eac045c",
+      "digest": "f79a24fffeaef93790bf9cfbeae6bdb7ff0cc4d21c407bb7c89a6dca66f1b89c",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use for a social deliverable: an X, Instagram, YouTube or Pinterest post, content calendar, repurposing plan or analytics. Drafts only.",
@@ -5759,13 +5301,13 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "458a600aebdbb5f06297b5686c6ed26cbbf24c485038a7d5b672ee01271601e0",
-          "size": 1346
+          "sha256": "e99f1bc1efc36b76c21281d8b5b228d043b28e247b4c4af207aca15f107a5d8c",
+          "size": 1434
         },
         {
           "path": "evals/evals.json",
-          "sha256": "3a775dbdd6eb9066c65a5fb27c5f279ddf5a7ed54b857301f9c1f643d68e8d95",
-          "size": 7114
+          "sha256": "28cd8e7778ad32989d88f3c3729ed25bbe77e55602018062b307c06f61e6cddb",
+          "size": 7115
         },
         {
           "path": "references/content/evals/evals.json",
@@ -5774,8 +5316,8 @@
         },
         {
           "path": "references/content/reference.md",
-          "sha256": "cf2acd141f6ccef751748675fc8b0bc8c3435d4b740f021cb17f0209bfb9f0f9",
-          "size": 10558
+          "sha256": "bc9463e03050a720c5281f7fd010f28b7e757bc5edda64f06fd8f7b22c1e24fc",
+          "size": 10435
         },
         {
           "path": "references/content/references/platforms.md",
@@ -5799,8 +5341,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "38c05c7418ecaa72f5bc5448f7b8e7e84696d3792757f3aadcd38e5da30a2a4c",
-          "size": 6222
+          "sha256": "28d33ef6d05d9dfb35a692c6b4fe6ec6365c4ca91608ef1f04c71210f14fe554",
+          "size": 6224
         },
         {
           "path": "references/pinterest/reference.md",
@@ -5942,7 +5484,7 @@
       "id": "verify",
       "version": "1.0.1",
       "path": "library/engineering/verify",
-      "digest": "bec50f6d857d69d82f0e009dce32179089583727128d33d6da16b05c180fc4ec",
+      "digest": "0716d330dbf764659175c64bd737bff18450319ed1bc5d0019b1ef7dcc3bafcb",
       "domain": "engineering",
       "tier": "always",
       "description": "Before saying done, fixed or passing: run every gate with legion verify and exercise the real behavior.",
@@ -5968,8 +5510,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "e7302d7bb9b50452a9539b64b69d41740b09cc4648fd6fc597c86a4fc4814fbe",
-          "size": 3692
+          "sha256": "165f3e3707f16f007bd9d33c2ebc9de45d967f3b03ffb457934c774ee82271a2",
+          "size": 3701
         },
         {
           "path": "evals/evals.json",
@@ -5980,9 +5522,9 @@
     },
     {
       "id": "writing",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "path": "library/writing/writing",
-      "digest": "37d0f7050677bf12739e166b92850b9bb4d8ca4b16dd695f5bb9f36d6bd24ec5",
+      "digest": "ba866116332afcea66d38c04f1e356d7babe09043144f0e076d59686b6b81ea2",
       "domain": "writing",
       "tier": "domain",
       "description": "Use to draft, rewrite or edit prose a reader will receive: emails, posts, docs, proposals, copy, changelogs. Load before drafting.",
@@ -5994,80 +5536,78 @@
         "source-read",
         "artifact-write"
       ],
-      "host_requirements": [
-        "media-production"
-      ],
-      "phone_capable": false,
+      "host_requirements": [],
+      "phone_capable": true,
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "a1ee75a07806dac54bfe7f5c426e197c3608d6e9651b34a829ca851431b966c7",
-          "size": 3401
+          "sha256": "4c938a595a1d67fe148febf717120da4c5d8924861527677d125a633e5973a11",
+          "size": 5680
         },
         {
           "path": "agents/openai.yaml",
-          "sha256": "5ff7088c23c2593a5b4fae39e6e601a140d46d2860b53277362e0dd233563f25",
-          "size": 904
+          "sha256": "f826c662e309ede842027468d88e9c5f5a1c014d02f42c238677c7b1aa20c0d7",
+          "size": 424
         },
         {
           "path": "dependencies.json",
-          "sha256": "1b3cdf9d9732bba2cf77b3705470f0ce92388d6792f369ec3de2338fe0a0a0c2",
-          "size": 1751
+          "sha256": "d8d3e07957a6a1ba3296110281635f246b98db8089c1d7e8b518828867e943e6",
+          "size": 3557
         },
         {
           "path": "evals/evals.json",
-          "sha256": "6ea3d6838999b8544bac684bc833f4ce3b51d3a6830448f9fe1a032cc1aa6612",
-          "size": 7361
+          "sha256": "3a565180d429c8936560815c22c02e42a3b42eacae933deb6afe54273d68e13d",
+          "size": 11215
         },
         {
           "path": "references/content-repurposer/reference.md",
-          "sha256": "3750955542d8d2df31b66485c60db7ee80815e51bcd5ad352e3d38c9cf6b5817",
-          "size": 5564
+          "sha256": "113495464979b25366d1bea302f0cef23f9a12b1971b44fa72806c6709ba8fb8",
+          "size": 5531
         },
         {
           "path": "references/document-coauthoring.md",
-          "sha256": "17dccfdc2ac5344583de9ed004b7d9bbe0669c13a5eb3fa6abcc76489f63bc4f",
-          "size": 2242
+          "sha256": "e3521d26b46d3cb86bc9f48c09a8e4c6e82de2289f73d25e8d5c2ff55cacdf0e",
+          "size": 2183
         },
         {
           "path": "references/internal-comms.md",
-          "sha256": "1ea09c7e0d474c6facb385bbd408c33de8c9805261fe46822d144267fd67ff99",
-          "size": 2339
+          "sha256": "9cda527211fd159cb911cb8131e79be99e3f995fe2e6c497395cb6830190110b",
+          "size": 2856
         },
         {
           "path": "references/manual.md",
-          "sha256": "0a5ffd9babb7b349ba9ee139242c736507bbf96ed68756b91751b3a7abf655f6",
-          "size": 4818
+          "sha256": "ec8cae66f8c958839fec5b72e75b84c6aa7b72060de701035c3cacb29844cc92",
+          "size": 2911
         },
         {
           "path": "references/repurpose-content/reference.md",
-          "sha256": "657550c0d030e7be9e38cb283e37f16f75408e0ce2222b9bcec1da72fb12843c",
-          "size": 2689
+          "sha256": "375a33c92cabac6d5f0e76ec74fd421cbf7096d8338bd29c30c114000bd16d14",
+          "size": 2966
         },
         {
           "path": "references/research-article.md",
-          "sha256": "74fc6ea29c42a317ccad87af8fcbb8a7dc4ae513c2d2ec5bb54225b6b9eaa8a1",
-          "size": 13902
+          "sha256": "3851e151e7416d049468a1b0d465039472b204fd20c741485883156f995f58bb",
+          "size": 13223
         },
         {
           "path": "references/script.md",
-          "sha256": "7d8fdc12d7391b0615667f48ec6b7d2434ba8d436e9fef0651defef97f98b080",
-          "size": 16318
+          "sha256": "a31e429f48effa962adb6ba4f6f485853fc59e7b3fda8565910c41e006e03079",
+          "size": 16659
         },
         {
           "path": "specialists/blogs/GUIDE.md",
-          "sha256": "6d9f6d78ef384eb410923be4efa58de265a44e4ae6bf7171bd672a0af24ee452",
-          "size": 15263
+          "sha256": "f35d676c09b7268861e149aebb2eb8093bef7189abcd96eca5891768317afd21",
+          "size": 15913
         },
         {
           "path": "specialists/blogs/evals/evals.json",
-          "sha256": "7141c934cca5fae3ab2e1b5d957e5af175c6a752fdc8799f663bc2fa637bba7a",
-          "size": 8319
+          "sha256": "8b361be46bf2aded66e2566688581391d507adab5e15a03a3332e5e41bb7ba3b",
+          "size": 8788
         },
         {
           "path": "specialists/blogs/references/cannibalisation-pass.md",
-          "sha256": "d55f2fff4b961ee0652f2907928031fe10f5e3e8d4f90b5ce6500b0081cae6f4",
-          "size": 3137
+          "sha256": "ddaaca2eb1752cc842e176d2f8080d16457d77ac87ec08ca31e5703385852066",
+          "size": 3165
         },
         {
           "path": "specialists/blogs/references/content-decay-pass.md",
@@ -6076,68 +5616,68 @@
         },
         {
           "path": "specialists/blogs/references/fact-check-pass.md",
-          "sha256": "1ed733cadf56831e893040839d33218faebbc9ac063504832285a220db6e1192",
-          "size": 3017
+          "sha256": "13f13dce12cab7527fa6a31f3ae9793663bf4658c27c78e5c77a696c7c3cabe6",
+          "size": 3096
         },
         {
           "path": "specialists/blogs/references/writing-research.md",
-          "sha256": "0b4f20caa9e7448fd902919214473067462a51e46d1c9af4c123dab8a7da670b",
-          "size": 5752
+          "sha256": "5a9209a4d4d449d293e1f2edcff9356d1bc654ea07a629e9e4b2c1c107be707f",
+          "size": 5692
         },
         {
           "path": "specialists/changelog/GUIDE.md",
-          "sha256": "f880d8ada9131fc23f4d505bce3bb87b7bb7d12ad606f1ecb382df77ac0988ca",
-          "size": 4046
+          "sha256": "5031cb9ad8673acfbbaa904378e1138de40948846eef61e12b53f14f843dbe1e",
+          "size": 4032
         },
         {
           "path": "specialists/changelog/evals/evals.json",
-          "sha256": "fd9b4df924d4b2c737ec94410c08ed13a3278e6e31b6eb9c8077933f927a4b4d",
-          "size": 4074
+          "sha256": "50a04abb92667f47148f22b00b495fd21dc29a9b9ff62081896c67fc6a84324b",
+          "size": 4332
         },
         {
           "path": "specialists/copywriting/GUIDE.md",
-          "sha256": "cc8ff779d611825312b796fa238d617d509c01ced32620dd105e8275ab2e9469",
-          "size": 10941
+          "sha256": "04e57037854fe732ef5f52309c78edce4c7c618cf84050bb8dfa25310dce4a2d",
+          "size": 11433
         },
         {
           "path": "specialists/copywriting/evals/evals.json",
-          "sha256": "cb620997ad9caaf0f9bf5aa5ae040ea889285980b1961fcb9f29f79b13e14197",
-          "size": 8731
+          "sha256": "5407d763cf47c15f5fd7e973c938f89ef1e8cc93d19f8349002883f8826995fd",
+          "size": 8761
         },
         {
           "path": "specialists/copywriting/references/ad-assets/platform-specs.md",
-          "sha256": "de69753161071a8d3e4d244280562810a6c4d6ae2696c5a21940f983abd0aa8e",
-          "size": 6525
+          "sha256": "6bbb23f468026b2dee79b8ad9ed19200e15204296cd567dfe32fdf8400815068",
+          "size": 6724
         },
         {
           "path": "specialists/copywriting/references/ad.md",
-          "sha256": "029f1bf817358807e0a9f631d09d8e99060e2abc392dc4909cad285ad97f728d",
-          "size": 11411
+          "sha256": "fcf417413ee7dbe9d3aba0371613a24e013629a56914b5c22ede808c65ba6991",
+          "size": 11793
         },
         {
           "path": "specialists/copywriting/references/craft-research.md",
-          "sha256": "6f692dc8fe0dc578b7c25b54e1f9980d95540ccfbe4dbdaa94c24bfdb8a71b56",
-          "size": 3410
+          "sha256": "5b17253be572e685ea595cf40e0f896452bc1dfd9bde6836e7ba4ef35b3eaf27",
+          "size": 4084
         },
         {
           "path": "specialists/copywriting/references/hook.md",
-          "sha256": "fa3f3ca5362bf9eded7e90903b017863dd4f38bc08b6009d3ac36b65f48edfbe",
-          "size": 5333
+          "sha256": "9ccaf5c17dbc9a7badcfaf1e2257ace69c1b208b68fcbdbede2d7b1f66bcfca2",
+          "size": 5352
         },
         {
           "path": "specialists/editorial/GUIDE.md",
-          "sha256": "eb080fb4b260c2946d52e75eedb84cf1bdadfb5541edc331ae99dc2b1129ba01",
-          "size": 7417
+          "sha256": "48cc8643d783ab594c16579440effd82d1238a5d3e3ab2dbafbf963ec9e72dc8",
+          "size": 7564
         },
         {
           "path": "specialists/email/GUIDE.md",
-          "sha256": "7491afe9cc0735928b494ffae739b885f7b2373c59e1fb6ff080c5d3bf28b7df",
-          "size": 5974
+          "sha256": "e12b207b3e459755e39d2e08cf28e47e75e2bcb23b3295c9558c61da63ffbac2",
+          "size": 6362
         },
         {
           "path": "specialists/email/evals/evals.json",
-          "sha256": "572256286980aea388fc2ece278fca351ba7fce6fa9463f7c373967e44ae83e7",
-          "size": 7639
+          "sha256": "b0189d6689fca0e4d4c700acc779af0371545af41e4323ec4240ebfa3a98d5a2",
+          "size": 7773
         },
         {
           "path": "specialists/email/references/cold-outbound/benchmarks.md",
@@ -6151,8 +5691,8 @@
         },
         {
           "path": "specialists/email/references/cold-outbound/frameworks.md",
-          "sha256": "f8f4e9839fcd2366988ee6de1465137c40b58f8c3e378e8f2c7875ef965492ad",
-          "size": 5045
+          "sha256": "b318c73ee4a7cf3bec3f28bc3dd8e046f5241b26df8d253f3977bfdb6cd0c01c",
+          "size": 5368
         },
         {
           "path": "specialists/email/references/cold-outbound/personalization.md",
@@ -6166,13 +5706,13 @@
         },
         {
           "path": "specialists/email/references/sequence/evals/evals.json",
-          "sha256": "d3dbca6dd758243d3d8c4602b1068c76f38b598031fb1dfb01d9ed6598a5602c",
-          "size": 3857
+          "sha256": "331cb2d3dd4d1abc0695ec9381e0e9e673e219e67aa0ba1e094f9e00b24a573b",
+          "size": 3873
         },
         {
           "path": "specialists/email/references/sequence/reference.md",
-          "sha256": "1487096264f64cd3514a134eaab1ca0c805de397fe66e4f899fd85f0b2abde75",
-          "size": 7882
+          "sha256": "d1cd1b52ef66d24a4fae93dab419c091e9b64c32ab77f942423ef521a1191b9f",
+          "size": 7756
         },
         {
           "path": "specialists/email/references/sequence/references/copy-guidelines.md",
@@ -6191,13 +5731,13 @@
         },
         {
           "path": "specialists/profile-copy/GUIDE.md",
-          "sha256": "33b0b10550c5ab2243e1ffe716c8aa9c041990acda9c39de2b97243b39aeaa3b",
-          "size": 7368
+          "sha256": "0fb602fb32ab0f2261e8f2018a382e42a2197cff1e8d592474ea7a016b435efd",
+          "size": 7502
         },
         {
           "path": "specialists/profile-copy/evals/evals.json",
-          "sha256": "e5a04165066e4f7239b539004b32fac01dfa3935df8449ba22d5099922062abe",
-          "size": 5003
+          "sha256": "f51497e8b9921070fddc2de7a8b22e04b3c701b1a93c0223cf5a0dc225204168",
+          "size": 4722
         }
       ]
     }

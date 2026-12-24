@@ -5,7 +5,7 @@ description: Build qualified, verified prospect lists for outbound: ICP definiti
 
 # Prospecting
 
-Source pattern: coreyhaines31/marketingskills `prospecting` (MIT), rewritten. Outreach copy belongs to Writing; pipeline hygiene to `revops/reference.md`; competitor research to `competitor-profiling/reference.md`. Messaging anyone needs the user's yes; this reference stops at a verified lead sheet.
+Source pattern: coreyhaines31/marketingskills `prospecting` (MIT), rewritten. Outreach copy belongs to Writing; pipeline hygiene to `../revops/reference.md`; competitor research to `../competitor-profiling/reference.md`. Messaging anyone needs the user's yes; this reference stops at a verified lead sheet.
 
 ## Pick one motion
 

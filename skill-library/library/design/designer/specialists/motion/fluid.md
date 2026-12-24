@@ -119,8 +119,8 @@ large moving surfaces semi-transparent while traveling.
 - Materials/translucency/vibrancy (the `apple-design` §12 content) is owned by `../glass/GUIDE.md` — don't
   duplicate it here.
 - Typography optical sizing/tracking is owned by `/designer` craft rules +
-  `library/design/designer/references/typography.md`.
-- Designer review values (dismissal threshold, spring configs, boundaries): `library/design/designer/references/motion-standards.md`
+  `../../references/typography.md`.
+- Designer review values (dismissal threshold, spring configs, boundaries): `../../references/motion-standards.md`
   — keep shared values in sync; this guide is canonical on conflict.
 - Prototype interactively: an interactive demo beats static mocks; review motion in slow motion /
   frame-by-frame before shipping.

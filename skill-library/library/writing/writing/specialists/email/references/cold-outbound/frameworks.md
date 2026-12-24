@@ -2,77 +2,77 @@
 
 Frameworks beat templates — they teach thinking patterns, not copy-paste shortcuts.
 
-Examples below use placeholders. Every `[bracketed]` proof point must be replaced with a real, verified result from the sender's own records, or removed. Never ship an example claim about a named company without a source.
+Examples below are invented, concrete **illustrative cadence/specificity anchors (never copy sample facts)**. Every proof point you send must be a real, verified result from the sender's own records, or be removed. Never ship a claim about a named company without a source.
 
 ## PAS — Problem, Agitate, Solution (default)
 
 **Structure:** Identify pain → Amplify consequences → Present solution + soft CTA.
 **Best for:** Problem-aware but not solution-aware prospects. The workhorse framework.
 
-> Most [role] at companies your size spend [verified hours] per week on [task]. That's [total] a year not spent on [higher-value work]. We built a tool that [mechanism]. [Verified customer result]. Would it make sense to see how?
+> Release managers at 40-person dev shops tell us a flaky build costs them a Friday afternoon. That is a release pushed to Monday. We rerun only the tests your diff touches. One beta team cut its wait from 50 minutes to 9. Would it make sense to see how?
 
 ## BAB — Before, After, Bridge
 
 **Structure:** Current painful situation → Ideal future → Your product as the bridge.
 **Best for:** Transformation-driven offers with clear before/after. Emotional decision-makers.
 
-> Right now, your team is likely spending [verified time] on [task]. Imagine [specific outcome] on autopilot. That's what [mechanism] does. [Verified customer result]. Can I show you how?
+> Right now someone on your ops team likely retypes supplier invoices into the ledger every Thursday. Picture them arriving already matched, with only the three mismatches flagged. That is what our importer does. Can I show you on last week's batch?
 
 ## QVC — Question, Value, CTA
 
 **Structure:** Targeted pain question → Brief value → Direct next step.
 **Best for:** C-suite prospects who prefer brevity. Qualify interest immediately.
 
-> Are your [role] spending more time on [task] than on [outcome]? We help [audience] [outcome]. [Verified result]. Worth a 10-minute demo?
+> Is your support lead still tagging returns by hand? We read the return note and file the reason code for you. Worth a 10-minute demo?
 
 ## AIDA — Attention, Interest, Desire, Action
 
 **Structure:** Hook/stat → Address specific challenge → Social proof/outcome → Clear CTA.
 **Best for:** Data-driven prospects, high-ticket pitches with strong stats. Every stat needs a source.
 
-> [Sourced statistic about the prospect's segment]. Given {{Company}}'s [observable trigger], [challenge] is likely top of mind. [Verified customer] uses [mechanism] to [measured outcome]. Worth a 15-minute call?
+> Your careers page lists four warehouse roles opened this month. Onboarding that many at once usually means pick errors climb in week two. Our scan-to-confirm step catches a wrong bin before the box closes. Worth a 15-minute call?
 
 ## PPP — Praise, Picture, Push
 
 **Structure:** Genuine compliment → How things could be better → Gentle push to action.
 **Best for:** Senior prospects who respond to relationship-building. Requires genuine trigger.
 
-> Your [specific talk or post] on [topic] was spot-on, especially [specific detail]. What if [pain] could drop by half? [Mechanism] gives [role] [benefit] from day one. Open to a quick chat about how this could support your growth?
+> Your talk on cutting on-call pages was sharp, especially the point about alerts nobody owns. What if every alert arrived with its owner already named? Our router reads your service catalog to do that. Open to a quick chat?
 
 ## Star-Story-Solution
 
 **Structure:** Introduce character (customer) → Tell challenge narrative → Reveal results.
 **Best for:** Strong customer success stories with permission to use them. Humanizes the pitch.
 
-> Last year, [customer name, with permission] — [real role at a real company] — faced [challenge]. [What they did]. Within [period], [measured result]. Happy to share how this could work for {{Company}}.
+> A two-person bakery wholesaler was quoting orders by text message and losing track by Wednesday. They moved the quotes into one order board. Within a month, missed deliveries went from weekly to none. Happy to show how that could work for {{Company}}.
 
 ## SCQ — Situation, Complication, Question
 
 **Structure:** Current reality → Complicating challenge → Question that speaks to need → Optional answer.
 **Best for:** Consultative selling. Mirrors how professionals present to leadership.
 
-> Your team [observable change]. That usually means [complication]. How are you handling [specific problem]?
+> Your team just added a second region. That usually means two people editing the same price list. How are you keeping them from overwriting each other?
 
 ## ACCA — Awareness, Comprehension, Conviction, Action
 
 **Structure:** Contrarian hook → Explain benefit simply → Provide proof → Strong CTA.
 **Best for:** Analytical buyers who need evidence (engineers, CFOs, ops leaders).
 
-> Most teams measure [activity]. Measuring [outcome] instead changes what gets done. [Customer, with permission] [measured change]. Worth seeing how?
+> Most teams count tickets closed. Counting tickets reopened shows which fixes did not hold. One support team found a third of its reopens came from two macros. Worth seeing how?
 
 ## 3C's (Compliment → Case Study → CTA)
 
 **Structure:** Compliment → Case Study → CTA.
 **Best for:** Agency/services cold outreach. Case study does the heavy lifting.
 
-> Big fan of [Company]. We recently built [verified work] for [similar company] that [verified outcome]. I have a few more ideas. Interested?
+> Big fan of how your returns page states the refund date up front. We rebuilt checkout copy for a small furniture shop and its delivery-date questions fell by half. I have two ideas for yours. Interested?
 
 ## Mouse Trap
 
 **Structure:** Observation + Binary value-prop question. 1–2 sentences total.
 **Best for:** Maximum brevity. Impulsive reply based on curiosity.
 
-> Looks like you're hiring [role]. Would it be helpful to get a more granular look at how they're ramping on [task]?
+> Looks like you're hiring your first data engineer. Would a one-page view of what breaks in month one help?
 
 ## Hyper-Brevity Method
 

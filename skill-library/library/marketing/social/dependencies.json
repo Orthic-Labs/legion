@@ -47,6 +47,10 @@
       "path": "references/manual.md"
     },
     {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/x-posting.md"
+    },
+    {
       "class": "HOST_CAPABILITY",
       "capability": "web-search"
     },

@@ -1,39 +1,59 @@
 ---
 name: architect
-description: "Before building something whose shape is unsettled: boundaries, interfaces, technology choice, migration, ADR. Gives a recommendation with alternatives and trade-offs."
+description: "Use when technical shape is unsettled: module or process boundaries, core types, migrations, tech choices, ADRs, or broken seams from debug. Not for slice plans, repo audits, or bug triage."
 metadata:
   legion:
     domain: engineering
     tier: always
-    triggers: [design, architecture, ADR, migration, choose a technology, how should I structure]
+    triggers: [design, architecture, ADR, migration, choose a technology, how should I structure, broken seam]
     roles: [sage]
-    version: 1.0.1
+    version: 1.1.0
     effects: [source-read, artifact-write]
     host_requirements: []
     phone_capable: true
 ---
-# Architect
+# Architect: deep seams, named ceilings, caller first
 
-Settle boundaries, interfaces and types before code that crosses one. Architect owns architecture craft and routine architecture judgment; Sage attaches only when a material choice cannot safely close here. It performs no product-source effects. "Architect" as a non-engineering verb goes to the owning capability.
+Settle boundaries, state authority, and types before code crosses one, or redesign a broken seam escalated from `legion:debug` or `legion:arch-audit`. Performs no product-source edits.
+**Not for:** current-state repo mapping (`legion:explore`), whole-repo audits (`legion:audit`), routine bug diagnosis (`legion:debug`), or slice task tables on a settled shape (`legion:spec`, `legion:plan`).
 
-## Checklist
+## 1. Challenge & size first (zero forced ceremony)
 
-1. **Caller first**: write the 3 to 10 lines that use the new thing from its main call site. If they read awkwardly, redesign now.
-2. **Data first**: get the core types right, make illegal states unrepresentable, validate at the edges, keep core logic pure.
-3. **Depth**: a small interface hiding a lot of behavior. Reject pass-through layers, wrappers with one caller and flags that serve one case. `rg` for an existing module before adding one. A new dependency, service, table or option needs a named requirement the current design cannot meet.
-4. **Blast radius**: list every caller of what changes; plan "migrate callers, then delete the old API" in one change, with no long-lived shims.
-5. **Alternatives**: at least two real options plus "do nothing or the smallest change": how each meets the drivers, what it costs, what it makes hard later, how it fails. Pick, then cut what the drivers do not need.
-6. **ADR** when the decision is hard to reverse or surprising: `docs/adr/NNNN-<title>.md`, Context, Decision, Consequences, at most 20 lines.
+Challenge the premise first: reject unneeded services, dependencies, or wrappers when deleting or extending existing code solves the driver.
+- **D0 (no durable boundary, ownership, storage, trust, or migration change):** answer directly in chat; write no file.
+- **Strict No-Op:** if live code, tests, and churn show no contract defect or hotspot pain, return `NO_CHANGE_NEEDED` with `path:line` proof.
+- **D1-inline (whole boundary/type diff fits in <=15 lines):** showing the caller sketch + type diff in chat *is* the design.
+- **D1 (module/public API reshape) & D2 (cross-process/IPC, storage, migration, external tech choice, or structural debug handoff):** lead with a 4-line **`Decision pick`** (`depth & 2-5 numeric drivers · chosen shape & state owner · best-in-class ceiling & cost · riskiest assumption + smallest test`) and write `.legion/designs/<YYYY-MM-DD>-<slug>.md`.
 
-Output: the caller sketch, the type or interface sketch, the blast-radius list, the decision.
+## 2. Ground in live reality (`verify-before-propagate`)
 
-## Method (full text: `references/manual.md`, `doctrine/architecture/**`)
+- Read every touched contract, lockfile, and active `docs/adr/` record in this turn and cite `path:line`. Never design from memory.
+- **Optional host accelerators (use when available; inspect imports directly and note once when absent):** run `legion hotspots --top 10` (or `Blueprint`) for churn x LOC and co-change pairs; check `rustright owns --compact` and evaluate **reuse owner -> extend owner -> build new** in strict order.
 
-- **Is it architecture?** Only when it affects quality, ownership, data authority, trust, failure or deployment, a durable contract or broad impact, or is hard to reverse; else answer directly (D0), no record. Cross-boundary, migration, platform or "best shape" work is D2, other significant work D1; safety, security, privacy or irreversible data needs critical rigor. State depth, objective and rigor first.
-- **Frame, from current reality** (Blueprint when present, or the code): the problem, who is affected, the invariants, what is out of scope. Never design from memory.
-- **Shared platform first**: reuse the owner, then extend the owner, then build new; new components, or a dependency for a declared capability, need a recorded reason.
-- **Prior art before any design or build plan**: search open-source projects that solve the same problem, with link, runtime, format, dated adoption and licence, then reuse or state why not. No "Prior art" section, or a "None found" without the searches and sources, is incomplete.
-- **Drivers**: two to five quality attributes, each a scenario with a number.
-- **Write it down** (D1, D2): context, drivers, options, decision, consequences, first verifiable step. Then a fresh-reader review (`egm-review`, else one fresh `legion:oracle` given only the document); fix what it finds. A vague idea starts with `egm-brainstorm`.
+## 3. Proportionate prior art & primary sources
 
-A question gets an answer, a design request architecture; an implementation request needs no contract. Never force ceremony.
+- Survey existing workspace and open-source implementations before inventing new primitives (`REUSE | ADAPT | NOT_REUSE` with concrete reason, runtime, and license).
+- Apply proportionate external research: routine local module design needs zero external web lookups; material new external libraries, protocols, models, or shifting external requirements must be verified against current primary sources (`legion:research` / official docs & specs)—never training recall; record any unanswered comparison.
+
+## 4. Never downgrade, name the ceiling, five lenses & design it twice
+
+1. **Never downgrade; name the ceiling:** never propose an option strictly worse than a working solution on capability, speed, security, or maintainability. Prove net gain on a named driver, *and* state what the best-in-class ceiling looks like and costs so the user chooses deliberately.
+2. **Five inline lenses (one fast pass):** pressure-test through **User Advocate** (who benefits, first-felt behavior), **Simplifier** (what to cut or defer), **Systems Thinker** (couplings, failure modes, second-order effects), **Creative Provocateur** (sharper non-obvious shape), and **Operator** (deploy, observe, validate).
+3. **Caller & types first:** write the 3-10 line main call site first; make illegal states unrepresentable; parse at trust edges; reject single-case boolean flags. Apply the **Deletion Test** and **Two-Adapter Seam Rule** (`1` adapter = hypothetical; `2` = real seam).
+4. **Two shapes before one (`D1`/`D2`):** sketch at least **two structurally distinct shapes** (different state owner or boundary, 5 lines each) plus `"smallest change / no-op"`. Screen against the **8 Agent-Aware Red Flags** (`references/design-it-twice-and-red-flags.md`) and revise generic boilerplate.
+
+## 5. Riskiest assumption & smallest disproving test
+
+Name the single assumption most likely to reverse the decision. Run the cheapest disconfirming probe now (`command -> result`) when practical; otherwise mark it `UNPROVEN` and bind it as **Slice 1** of implementation.
+
+## 6. Cutover discipline, version skew & boundary contracts
+
+- **Co-deployed internal callers:** list all callers and plan atomic migration + deletion of the old API in one change (no lingering shims).
+- **Independently versioned clients, wire APIs & persisted schemas:** define an explicit expand-migrate-contract compatibility window, version-skew behavior, retention deadline, rollback path, and verification proof.
+- When crossing process, IPC, service, storage, queue, or trust boundaries, answer every applicable row in `references/boundary-contracts.md` (`Floor` rows cannot ship `OPEN`).
+
+## 7. Mechanical self-review, fresh-reader stamp & slim ADR
+
+- **4-point self-review:** (1) every driver covered, (2) zero placeholders/TBD, (3) type/ID/field names consistent, (4) caller sketches and tables unambiguous.
+- **Fresh-reader `D2` check:** send *only* the doc + cited interfaces to one fresh reader (`legion:oracle`, or `egm-review` if installed) and stamp: `review: <reader|degraded-single-context> · N findings · X resolved · Y open`.
+- **Slim ADR (`docs/adr/NNNN-<slug>.md`, <=25 lines):** write *only* when hard to reverse, surprising without context, AND a real trade-off. Include `Status`, `Product outcome`, `Context` (`<=10` lines), `Decision & rejected alternative`, `Riskiest assumption + test`, and `Cutover / Rollback / Hidden coupling`.

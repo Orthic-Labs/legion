@@ -27,11 +27,10 @@ production artifacts, motion gates, and QA multi-gate are ship-mode requirements
 exploration draft to production means running the remaining ship spine. Everything below describes
 ship mode unless marked otherwise.
 
-**Deliverable completion check:** For non-trivial work, verify that concrete candidate designs exist
-at fidelity suited to the decision and that a separate critique was performed. Prose labels or
-parameter vectors alone do not count. If either is missing, report partial and continue the needed
-work; use `../../references/manual.md` for its candidate count and divergence rule. Keep trivial
-work proportionate, and keep explicit exploration at requested fidelity.
+**Deliverable completion check:** the comparison and critique follow the tier in `../../SKILL.md`. For
+T2/T3, concrete candidates at decision fidelity and a separate critique must exist; prose labels or
+parameter vectors do not count. If either is missing, report partial and continue. Exploration lowers
+fidelity, not the tier.
 
 Route away first:
 
@@ -113,7 +112,7 @@ Output: `artifacts/page-inventory.md`. Every page in the build, with: URL, prima
 Output: `artifacts/motion-plan.md` only at this phase. **`motion-gate.json` may NOT be written here** —
 its verdict requires prototype evidence (see Phase 4 inner loop). A gate self-graded before any
 pixel renders is theater; that failure mode shipped a dead pin on 2026-07-17. Routing contract:
-`library/design/designer/specialists/motion/GUIDE.md`.
+`../motion/GUIDE.md`.
 
 ### Phase 4 — the build inner loop (HARD, per section — this is where quality lives)
 
@@ -161,7 +160,7 @@ two viewports do NOT subsume five, so the full 5-breakpoint screenshot sweep sti
 Phase 5, over the assembled surface. Axe-core, banned-words/anti-pattern greps, em-dash detection,
 and bundle-size deltas run inside the same per-section pass.
 
-**Option Divergence Gate (shared, phase 2.5).** When multiple directions/registers are presented
+**Option Divergence Gate (shared, phase 2.5; T2/T3).** When multiple directions/registers are presented
 for ONE surface, each must diverge from the OTHERS on **≥3 of 5 axes** (base theme, type category,
 accent family, layout grid, motion signature), including — mandatory — a **distinct base
 environment** AND a **distinct accent family**. Two options sharing a palette that differ only in
@@ -221,22 +220,22 @@ through client-native artifact review.
   motion respected.
 - **CSS discipline:** mind selector specificity (type-based vs element-based rules cancelling
   each other's spacing); test heading copy at every breakpoint — the viewport is part of the design.
-- Anti-slop is canonical in `library/design/designer/references/design-slop.md` (absolute bans, the three
+- Anti-slop is canonical in `../../references/design-slop.md` (absolute bans, the three
   AI-look clusters, category-reflex check) — design against it, don't rediscover it at QA.
-- Motion bar is canonical in `library/design/designer/references/motion-standards.md` (frequency table,
+- Motion bar is canonical in `../../references/motion-standards.md` (frequency table,
   easing/duration values, physicality) — build motion to it, don't wait for review to learn it.
-- Native app feedback is canonical in `library/design/designer/references/native-feedback.md` (haptic
+- Native app feedback is canonical in `../../references/native-feedback.md` (haptic
   semantics, 0.1s/1s/10s response budgets, per-platform target minimums, per-OS reduced-motion
   APIs, Fluent 2 + Material 3 tokens, SwiftUI spring defaults) — for any desktop or mobile app
   surface, build to it. `motion-standards.md` is the **web** bar; it does not cover haptics or
   native OS motion settings.
-- **Motion craft & qualitative review → `../motion/GUIDE.md` plus `library/design/designer/references/motion-standards.md`.**
+- **Motion craft & qualitative review → `../motion/GUIDE.md` plus `../../references/motion-standards.md`.**
 
 ## Completion checklist
 
 - Surface classified; its reference read; brand loaded or brand-truth pass done.
 - Truth sentence exists. Signature passes its five tests.
-- Three directions/registers explored for major work; divergence gate passed; user picked.
+- Mode and tier stated. T2/T3: comparable directions passed the divergence gate, and the pick and any critic disagreement are recorded; on major work the user picked.
 - Surface guard passed (registry diff for websites; IA/state model for apps).
 - Built with the craft rules; all states designed (apps: the hard-stop state list in `../../references/app.md`).
 - Designer critique passed; Audit Visual reconciled rendered-state evidence; QA passed declared functional/runtime checks.

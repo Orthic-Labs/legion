@@ -91,7 +91,7 @@ Consider:
 - Clear > Clever
 - Specific > Vague
 - Benefit or curiosity-driven
-- 40-60 characters ideal
+- Length by channel: see the subject line rules in [the email guide](../../GUIDE.md)
 - Test emoji (they're polarizing)
 
 **Patterns that work:**
@@ -163,7 +163,7 @@ Key emails:
 6. Advanced tip (day 10-12)
 7. Upgrade/expand (day 14+)
 
-**For detailed templates**: See [references/sequence-templates.md](legion-skill://writing/specialists/email/references/sequence/references/sequence-templates.md)
+**For detailed templates**: See [references/sequence-templates.md](references/sequence-templates.md)
 
 ---
 
@@ -206,7 +206,7 @@ Key emails:
 - Industry news roundup
 - Pricing updates
 
-**For detailed email type reference**: See [references/email-types.md](legion-skill://writing/specialists/email/references/sequence/references/email-types.md)
+**For detailed email type reference**: See [references/email-types.md](references/email-types.md)
 
 ---
 
@@ -243,7 +243,7 @@ Key emails:
 - One clear primary CTA per email
 - Button text: Action + outcome
 
-**For detailed copy, personalization, and testing guidelines**: See [references/copy-guidelines.md](legion-skill://writing/specialists/email/references/sequence/references/copy-guidelines.md)
+**For detailed copy, personalization, and testing guidelines**: See [references/copy-guidelines.md](references/copy-guidelines.md)
 
 ---
 
@@ -290,6 +290,6 @@ What to measure and benchmarks
 ## Related Skills
 
 - **marketing**: lead magnets that feed nurture sequences, cancel flows and save offers, in-app onboarding CRO, email capture popups, A/B testing of email elements, and lifecycle-stage definitions.
-- **writing copy branch** (`specialists/copywriting/GUIDE.md`): landing pages that emails link to.
+- **writing copy branch** (`../../../copywriting/GUIDE.md`): landing pages that emails link to.
 - Sending platform setup is outside this skill; the user's email platform owns it.
 

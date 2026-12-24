@@ -22,7 +22,7 @@ audit under-scoped):
 
 CodeRabbit's edge is that it *runs a suite of OSS analyzers and is diff-aware by default* — `/audit`
 matches the first with its own scanner pool (`gitleaks`/`tsc`/`eslint`/`knip`/`jscpd`/`semgrep`/…) and
-the second with the scope flags. What it does NOT do that the CLI also does: post inline GitHub PR
+the second with `--changed-from`. What it does NOT do that the CLI also does: post inline GitHub PR
 comments. If you want PR-inline delivery specifically, use the host's PR review flow, if any (CodeRabbit as an external reviewer is retired); that is not a coverage gap in `/audit`.
 
 ## Lens cues (high-signal heuristics, applied within the relevant lens)
@@ -67,6 +67,12 @@ Versioned semantic patterns for existing lenses are defined in [`pattern-cards.m
   `pre-existing`, or `unknown` (unknown when baseline is unavailable). Summarize change risk as
   `reversible`, `one-way`, or `unknown`, including blast radius and before/after evidence when
   available; remediation stays bounded and actionable.
+- `correctness` (test shape, leads only): `NO_ASSERTION` (a test that asserts nothing), `SNAPSHOT_ONLY`,
+  `SUPPRESSED` (skipped, ignored or `.only`). Name what goes unprotected before calling one a finding.
+- `security` (manifests, leads only): `preinstall`/`postinstall` lifecycle scripts and git or tarball
+  dependencies without a pinned commit or digest.
+- `minimize` (leads only): a `shortcut:` or `ponytail:` marker with no upgrade condition is a
+  `no-trigger` advisory, never a defect by itself.
 - `security` / `minimize`: read `debt_markers.meta` — surface `ponytail:` shortcuts with no upgrade trigger and TODO/FIXME density.
 - `security` (app-level — beyond the scanners): reason over the application-security taxonomy in `references/security-checklist.md` (100 checks: authn, authz/**IDOR**, injection classes, XSS/CSP, CSRF/CORS, **SSRF**, crypto, uploads, API hardening). The scanners catch secrets/CVEs/SAST patterns; this catches the *logic* they miss. Every finding still needs a real `file:line`. Deterministic backers where the project configures them: `eslint-plugin-security`, semgrep app-sec rulesets — absent tool = NOT-SCANNED, never "clean".
 - `performance` (static, catch concrete risks — a measurement exists only as imported native evidence): React re-render hazards include unstable Context values, inline object/array/arrow props to memoized children, state/context lifted so unrelated consumers rerender, components declared inside another component's render, index keys, unvirtualized large lists, and expensive derived work repeated in render. Do not recommend adding `React.memo`, `useMemo`, or `useCallback` from absence alone: establish a measured or clearly hot path with profiling evidence, and check whether React Compiler is enabled and already handles memoization. Deterministic backers (if configured in eslint): `@eslint-react/no-unstable-context-value`, `react/no-unstable-nested-components`, `react/no-array-index-key`, `react-hooks/exhaustive-deps`.

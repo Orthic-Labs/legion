@@ -1,11 +1,11 @@
 ---
 name: hook
-description: Generate scroll-stopping hooks and pattern-break opening lines for content (posts, reels, scripts, ad copy, threads). Includes a 0.3-second algorithm filter that decides if content makes the cut for distribution. Use when user says "/writing copy hook", "write hooks", "hook generator", "improve this hook", "scroll-stopping", "first line", "opening line", "0.3s filter", "algorithm filter".
+description: Generate scroll-stopping hooks and pattern-break opening lines for content (posts, reels, scripts, ad copy, threads). Includes a 0.3-second algorithm filter that decides if content makes the cut for distribution. Use when user says "write hooks", "hook generator", "improve this hook", "scroll-stopping", "first line", "opening line", "0.3s filter", "algorithm filter".
 ---
 
-# /writing copy hook — Hook generator + 0.3s algorithm filter
+# Hook generator + 0.3s algorithm filter
 
-A five-prompt sequence for scroll-stopping content, adapted for one-pass generation. Includes the 0.3s filter as a final gate (also reusable standalone inside `/writing copy` ad copy, `/writing` scripts, `/social twitter`, and content-strategy review).
+A five-prompt sequence for scroll-stopping content, adapted for one-pass generation. Includes the 0.3s filter as a final gate (also reusable standalone inside `../GUIDE.md` ad copy, `../../../SKILL.md` scripts, `../../../../../marketing/social/SKILL.md`, and content-strategy review).
 
 ## Hook craft pass
 
@@ -94,8 +94,8 @@ If user pastes existing content and asks "would this stop scroll?" or "run the a
 ## Integration
 
 Reference (do not auto-invoke) the 0.3s filter from:
-- `/writing copy` — final gate before delivering hook/headline/ad copy
-- `/writing` scripts — verify reel/Shorts opening
-- `/social twitter` — match the algorithm framing
+- `../GUIDE.md` — final gate before delivering hook/headline/ad copy
+- `../../../SKILL.md` scripts — verify reel/Shorts opening
+- `../../../../../marketing/social/SKILL.md` — match the algorithm framing
 - content-strategy review — pre-flight check on the calendar's strongest hooks
 

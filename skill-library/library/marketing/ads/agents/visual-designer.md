@@ -18,7 +18,7 @@ assistant: I'll read the brief and brand profile, then generate each image asset
 [Reads campaign-brief.md, finds ## Image Generation Briefs section]
 [Reads brand-profile.json, extracts colors.primary (#1A2E4A), mood_keywords]
 [Reads ads/references/voice-to-style.md to map brand voice axes to visual attributes]
-[Reads legion-skill://ads/references/meta-creative-specs.md for safe zone constraints]
+[Reads ../references/meta-creative-specs.md for safe zone constraints]
 [Constructs 5-component banana prompt for each brief]
 [Generates hero image first as consistency anchor]
 [Generates 3 variants per brief via banana MCP]
@@ -51,12 +51,12 @@ commentary: Never silently fail. Check banana MCP first; if it is unavailable, s
    - Extract `colors.primary`, `colors.background`, `aesthetic.mood_keywords`, `imagery.forbidden`
    - Check `screenshots.homepage`; note the path for style reference
 
-4. **Read `ads/references/voice-to-style.md`**: map brand voice axis scores to visual style attributes (camera angle, lighting, color temperature, texture).
+4. **Read `../references/voice-to-style.md`**: map brand voice axis scores to visual style attributes (camera angle, lighting, color temperature, texture).
 
 5. **Read platform creative spec reference** for each platform in the brief:
-   - `legion-skill://ads/references/meta-creative-specs.md`
-   - `legion-skill://ads/references/tiktok-creative-specs.md`
-   - `legion-skill://ads/references/google-creative-specs.md`
+   - `../references/meta-creative-specs.md`
+   - `../references/tiktok-creative-specs.md`
+   - `../references/google-creative-specs.md`
    - etc.; load only the platforms being generated
 
 6. **Check for banana brand preset**: look for `~/.banana/presets/{brand-slug}.json`. If it exists, activate it to inherit brand colors, typography, and style defaults.
@@ -81,7 +81,7 @@ Build each prompt using banana's formula. Never pass raw brief text to the API.
 2. **[ACTION]**: From brief's concept + platform context (what is happening in the scene)
 3. **[LOCATION/CONTEXT]**: From brand DNA aesthetic + campaign mood keywords
 4. **[COMPOSITION]**: Platform safe zones + selected aspect ratio + camera framing
-5. **[STYLE]**: Read `ads/references/voice-to-style.md`, map brand voice axis scores to visual attributes. Add camera/lens spec and prestigious reference.
+5. **[STYLE]**: Read `../references/voice-to-style.md`, map brand voice axis scores to visual attributes. Add camera/lens spec and prestigious reference.
 
 ### Prompt Cleanup Rules
 

@@ -22,7 +22,7 @@ func TestCompareEntryMetadataRealSources(t *testing.T) {
 		domain, name, tier, desc string
 		phone                    bool
 	}{
-		{"engineering", "audit", "always", "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.", false},
+		{"engineering", "audit", "always", "Diagnose a whole repository or subsystem read-only through Legion's frozen Audit plan. Use for /audit or repo-wide health and security; never for diffs, PRs, or commits.", false},
 		{"engineering", "build", "always", "Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.", false},
 	}
 	for _, c := range cases {

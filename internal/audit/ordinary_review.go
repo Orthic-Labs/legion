@@ -57,6 +57,8 @@ type ReviewPlan struct {
 	GuidanceVersion int             `json:"guidanceVersion,omitempty"`
 	GuideSource     *GuideSource    `json:"guideSource,omitempty"`
 	Invocations     []InvocationRef `json:"invocations,omitempty"`
+	// Obligations is what the review must show, apart from the files it reads.
+	Obligations *ObligationPlan `json:"obligations,omitempty"`
 	// Dependencies are counted apart from the app's files.
 	Dependencies []DependencyPackage `json:"dependencies,omitempty"`
 	Lenses       []ReviewLens        `json:"lenses"`
@@ -287,8 +289,8 @@ func PlanReview(run string, opts ReviewOptions) (ReviewPlan, error) {
 		if err != nil {
 			return ReviewPlan{}, err
 		}
-		if existing.GuidanceVersion == 0 {
-			return ReviewPlan{}, errors.New("the review plan of this run was frozen before lens guidance was packaged; its units stay readable, but guides are delivered only by a new run")
+		if existing.GuidanceVersion < guidanceVersion {
+			return ReviewPlan{}, errors.New("the review plan of this run was frozen before lens guidance was packaged in its present form; its units stay readable, but guides and obligations are delivered only by a new run")
 		}
 		a, _ := json.Marshal(existing)
 		b, _ := json.Marshal(plan)
@@ -427,6 +429,8 @@ type ReviewRecord struct {
 	Rejected         []RejectedFinding `json:"rejected"`
 	ResumedFrom      string            `json:"resumedFrom,omitempty"`
 	Topics           map[string]string `json:"topics,omitempty"`
+	// Obligations are the answers with their evidence. Files alone prove none of them.
+	Obligations []ObligationAnswer `json:"obligations,omitempty"`
 }
 
 // A retained topic note is a reviewer's statement about the current unit.
@@ -530,6 +534,7 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 		InvocationDigest string                       `json:"invocationDigest"`
 		Findings         []map[string]json.RawMessage `json:"findings"`
 		Topics           map[string]string            `json:"topics"`
+		Obligations      json.RawMessage              `json:"obligations"`
 	}
 	if err := json.Unmarshal(raw, &top); err != nil || len(top.Findings) != len(result.Findings) {
 		return ReviewRecord{}, errors.New("findings cannot be read twice")
@@ -600,6 +605,16 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 		}
 		record.Findings = append(record.Findings, ReviewFinding{Locations: locations, ID: f.ID, Severity: severity, Title: strings.TrimSpace(title), Claim: strings.TrimSpace(claim), Cause: strings.TrimSpace(cause), Path: f.Anchor.Path, Line: f.Anchor.Line, Quote: f.Anchor.Text, Evidence: f.Evidence, Reproduction: strings.TrimSpace(reproduction)})
 	}
+	if len(top.Obligations) > 0 {
+		if err := json.Unmarshal(top.Obligations, &record.Obligations); err != nil {
+			return ReviewRecord{}, fmt.Errorf("obligations: %w", err)
+		}
+		receipts, err := toolReceipts(run)
+		if err != nil {
+			return ReviewRecord{}, err
+		}
+		record.Rejected = append(record.Rejected, checkObligationAnswers(inv, record.Obligations, sources, receipts, acceptedIDs(record.Findings))...)
+	}
 	if len(record.Rejected) > 0 {
 		return record, &RefusedResultError{Rejected: record.Rejected}
 	}
@@ -608,6 +623,14 @@ func IngestLensResult(run, provider string, raw []byte) (ReviewRecord, error) {
 		return ReviewRecord{}, err
 	}
 	return record, writeReviewFile(run, "reviews/"+lens.ID+"/"+unit.ID+".json", append(out, '\n'))
+}
+
+func acceptedIDs(findings []ReviewFinding) []string {
+	out := make([]string, 0, len(findings))
+	for _, f := range findings {
+		out = append(out, f.ID)
+	}
+	return out
 }
 
 // ReadReviewRecords reads every accepted reviewer result of a run, in lens then unit order.
