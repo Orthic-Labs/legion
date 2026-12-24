@@ -13,8 +13,8 @@ func TestNudgeCheck(t *testing.T) {
 		{"already authorized", "fix the failing tests and push", "Fixed two of them.\n\nShould I fix the third one too?", "ask", "", true, true},
 		{"soft stop", "clean up the branch", "Done.\n\nLet me know if you'd like me to run the tests.", "ask", "", true, true},
 		{"say go", "add the flag", "Built it. Say go and I'll wire it in.", "ask", "", true, true},
-		{"want them", "fix the tests", "All pass. Nothing pushed yet. Want them pushed?", "ask", "", true, true},
-		{"ok to proceed", "fix the sidebar", "The daemon needs a reset. OK to proceed?", "ask", "", true, true},
+		{"want them", "fix the tests", "All pass. Nothing pushed yet. Want them pushed?", "", "needs-yes", true, true},
+		{"ok to proceed", "fix the sidebar", "The daemon needs a reset. OK to proceed?", "", "needs-yes", true, true},
 		{"waiting on you", "set the default", "Still waiting on you: should this be the rule?", "ask", "", true, true},
 		{"approval to delete", "tidy the branches", "Committed. Deleting the branches needs your explicit approval.", "", "needs-yes", true, true},
 		{"unchecked", "add the flag", "Added the flag. I haven't run the tests.", "unverified", "", true, true},
@@ -24,14 +24,17 @@ func TestNudgeCheck(t *testing.T) {
 		{"talk only", "what should the hook do", "It would nudge. Want me to build it?", "", "no-work", false, false},
 		{"told to stop", "stop all work", "Stopped. I haven't run the tests.", "", "told-to-stop", true, true},
 		{"question", "why is the test failing", "The fixture is stale. Want me to fix it?", "", "question", true, false},
-		{"needs the user", "release it", "Built, not verified: you need to sign in first.", "", "needs-user", true, true},
-		{"pending", "run the gate", "The gate is still running, so this is not verified yet.", "", "pending", true, false},
+		{"needs the user", "release it", "Built, but I haven't verified it: you need to sign in first.", "", "needs-user", true, true},
+		{"pending", "run the gate", "The gate is still running, so I haven't verified this yet.", "", "pending", true, false},
 		{"quoted text", "add the matcher", "The matcher reads `Should I?` and \"want me to\".", "", "", true, true},
-		{"report with an honest limit", "Audit the checkout flow", "Three findings.\n\nApple Pay wasn't tested.", "", "question", true, false},
-		{"needs a device", "add the wallet button", "Added it. It is untested: it needs a real device.", "", "needs-user", true, true},
+		{"report with an honest limit", "Audit the checkout flow", "Three findings.\n\nI didn't test Apple Pay.", "", "question", true, false},
+		{"needs a device", "add the wallet button", "Added it. I haven't tested it: it needs a real device.", "", "needs-user", true, true},
+		{"a receipt", "add the flag", "Added the flag. Live browser not-run.", "", "", true, true},
+		{"a skipped check without a subject", "add the flag", "Added the flag. Haven't run the tests.", "unverified", "", true, true},
+		{"a check that could not be made", "add the flag", "Added the flag. I couldn't test it here.", "", "", true, true},
 	}
 	for _, c := range cases {
-		why, left := NudgeCheck([]string{c.prompt}, c.final, c.acted, c.edited)
+		why, left := NudgeCheck(c.prompt, c.final, c.acted, c.edited, c.edited)
 		if why != c.why || left != c.left {
 			t.Errorf("%s: got why=%q left=%q, want why=%q left=%q", c.name, why, left, c.why, c.left)
 		}
@@ -83,30 +86,54 @@ func TestStopNudgeOncePerMessageAndIntegrityStillReopens(t *testing.T) {
 	}
 }
 
-// An action the user's own words already ask for is not a new decision.
-func TestNudgeCheckReadsWhatTheUserApproved(t *testing.T) {
-	const worktrees = "Merged.\n\nShould I delete the merged worktrees?"
-	cases := []struct {
-		name    string
-		prompts []string // newest first
-		final   string
-		why     string
-	}{
-		{"asked for in the latest message", []string{"Merge into main, then delete the merged worktrees."}, worktrees, "ask"},
-		{"asked for turns ago", []string{"carry on", "merge it and remove the worktrees"}, worktrees, "ask"},
-		{"withdrawn later", []string{"don't delete anything yet", "delete the worktrees"}, worktrees, ""},
-		{"asked to be asked", []string{"merge, and ask me before deleting"}, worktrees, ""},
-		{"never asked for", []string{"merge the branch"}, worktrees, ""},
-		{"only wondered about", []string{"carry on", "should we delete old worktrees?"}, worktrees, ""},
-		{"a filename in the question", []string{"delete old.log when you are done"}, "Done.\n\nShould I delete old.log?", "ask"},
-		{"a filename in a wondering", []string{"carry on", "should we delete old.log?"}, "Done.\n\nShould I delete old.log?", ""},
-		{"a version in the question", []string{"publish v1.0.22"}, "Built.\n\nShould I publish v1.0.22?", "ask"},
-		{"money is never read as approved", []string{"buy the domain"}, "Should I buy it?", ""},
-		{"credentials are never read as approved", []string{"rotate the api key"}, "Should I rotate the api key?", ""},
+// A question that names a risky action is the user's to answer, even after
+// words that seem to approve it: the rules cannot tell the target or a later
+// withdrawal apart.
+func TestNudgeCheckNeverInfersApproval(t *testing.T) {
+	cases := []struct{ name, prompt, final string }{
+		{"the same target", "delete old.log when you are done", "Done.\n\nShould I delete old.log?"},
+		{"another target", "delete the merged worktrees", "Done.\n\nShould I delete the release folder?"},
+		{"a quoted instruction", "the ticket says delete the branch", "Read it.\n\nShould I delete the branch?"},
+		{"withdrawn in other words", "keep the worktrees after all", "Done.\n\nShould I delete the worktrees?"},
+		{"another destination", "publish to staging", "Built.\n\nShould I publish to production?"},
+		{"the action in the paragraph before", "tidy up", "The next step publishes the package.\n\nShould I go ahead?"},
+		{"a quoted command", "tidy up", "I would run `git reset --hard`.\n\nOK to proceed?"},
+		{"a fenced command", "tidy up", "Last step:\n\n```\nrm -rf build\n```\n\nShould I go ahead?"},
+		{"the risk in an earlier question", "tidy up", "Should I delete the cache?\n\nOr should I keep going?"},
 	}
 	for _, c := range cases {
-		if why, left := NudgeCheck(c.prompts, c.final, true, true); why != c.why {
-			t.Errorf("%s: got why=%q left=%q, want why=%q", c.name, why, left, c.why)
+		if why, left := NudgeCheck(c.prompt, c.final, true, true, true); why != "" || left != "needs-yes" {
+			t.Errorf("%s: got why=%q left=%q, want left=needs-yes", c.name, why, left)
+		}
+	}
+}
+
+func TestNudgeLeavesFinishedWorkAlone(t *testing.T) {
+	const limit = "One caveat: the full suite was deliberately out of scope."
+	for _, c := range []struct {
+		final, why, left string
+		edited, code     bool
+	}{
+		{"README updated. Live browser not-run.", "", "", true, false},
+		{"README updated. I didn't run the app tests.", "", "no-code-edit", true, false},
+		{"README updated.\n\n" + limit, "", "honest-limit", true, false},
+		{"Added the flag.\n\n" + limit, "", "honest-limit", true, true},
+		{"Rewrote it with a script. I haven't run the tests.", "", "no-code-edit", false, false},
+		{"Added the flag. I haven't run the tests.", "unverified", "", true, true},
+		{"Added the flag.\n\nOne caveat: the help text is stale.", "caveat", "", true, true},
+		{"Fixed two.\n\nShould I fix the third one too?", "ask", "", false, false},
+	} {
+		if why, left := NudgeCheck("add the flag", c.final, true, c.edited, c.code); why != c.why || left != c.left {
+			t.Errorf("%q: got why=%q left=%q, want why=%q left=%q", c.final, why, left, c.why, c.left)
+		}
+	}
+	for descr, prose := range map[string]bool{
+		"edit README.md\x1fid=1\x1fok": true,
+		"edit docs/a.md\tmain.go":      false,
+		"Edit #abc":                    false,
+	} {
+		if got := NudgeProse(nudgeEdited(descr)); got != prose {
+			t.Errorf("%q: prose=%v, want %v", descr, got, prose)
 		}
 	}
 }

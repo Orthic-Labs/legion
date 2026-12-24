@@ -84,7 +84,7 @@ type ReviewInvocation struct {
 	Answer      string             `json:"obligationAnswer,omitempty"`
 }
 
-const obligationAnswerField = "Answer each obligation without gaps in the result's obligations array: obligation_id, status CHECKED, GAP or NA, observation, evidence_ref (path:start-end, one or a list, covering every site listed), evidence_type, snapshot_sha (the filesDigest of this file), and app_root, guide_digest and dependency_context as given here. Put the id of a finding that breaks the claim in findings; the obligation is still CHECKED. NA and GAP need a reason. An obligation without an answer stays a GAP, and a finding on one obligation closes no other."
+const obligationAnswerField = "Answer each obligation without gaps in the result's obligations array: obligation_id, status CHECKED or GAP, observation, evidence_ref (path:start-end, one or a list, covering every site listed), evidence_type, snapshot_sha (the filesDigest of this file), and app_root, guide_digest and dependency_context as given here. Put the id of a finding that breaks the claim in findings; the obligation is still CHECKED. A GAP needs a reason. Every obligation listed applies, so if you think one does not, answer GAP and say why. An obligation without an answer stays a GAP, and a finding on one obligation closes no other."
 
 const invocationResultField = "Set invocationDigest in the result to the digest review.json lists for this lens and unit, which is the SHA-256 of this file. A result without it is refused."
 

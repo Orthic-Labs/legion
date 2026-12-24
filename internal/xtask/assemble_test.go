@@ -823,3 +823,19 @@ func TestAWindowsTreeRefusesCodexHooksThatNeedAUnixShell(t *testing.T) {
 		})
 	}
 }
+
+// Flattening drops the domain folder, so a reference that climbs out of a
+// library skill has to be rewritten in the runtime copy as in the plugin.
+func TestBothPackagedTreesKeepLibraryReferencesResolving(t *testing.T) {
+	repo := newAssembleRepo(t)
+	writeAssembleFile(t, repo, "skill-library/library/engineering/plan/references/manual.md", "Read `../../../_shared/shared.md`.\n")
+	out := filepath.Join(t.TempDir(), "payload")
+	if _, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, hostSuffix()), Out: out}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tree := range []string{"plugin/skills", "share/legion/assets/skills"} {
+		if got := readFile(t, out, tree+"/plan/references/manual.md"); got != "Read `../../_shared/shared.md`.\n" {
+			t.Errorf("%s: %q", tree, got)
+		}
+	}
+}

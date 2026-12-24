@@ -38,9 +38,8 @@ Route away first:
 - Brand identity system (when none exists) -> `/brand-identity` first
 - Qualitative review/critique of an existing surface with no build work -> `/designer critique`
 - Rendered-state enumeration, capture, coverage, or regression evidence -> `/audit-visual`
-- Deep specialist passes and deliverables (PPTX decks, motion renders, live in-browser
-  variants) -> `/designer <command>` — this skill is the entry; impeccable is the engine room for
-  `critique/polish/bolder/quieter/typeset/colorize/layout/delight/live/deck/motion/video`.
+- Deep specialist passes and deliverables (PPTX decks, motion renders) -> `/designer <command>` — this skill is the entry; impeccable is the engine room for
+  `critique/polish/bolder/quieter/typeset/colorize/layout/delight/deck/motion`.
 
 ## Step 1 — Classify the surface, load its reference
 

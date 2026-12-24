@@ -5,7 +5,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -236,6 +238,11 @@ func RunSignerCommand(command []string, payload state.OMap, timeout time.Duratio
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
+	// A signer that is not there has failed, not timed out: on a busy machine
+	// the PATH search alone can outlast the timeout.
+	if err != nil && (errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist)) {
+		return failSign("signer-failed: OSError")
+	}
 	if ctx.Err() == context.DeadlineExceeded {
 		return failSign("signer-timeout")
 	}

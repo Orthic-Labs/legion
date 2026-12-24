@@ -420,6 +420,10 @@ func TestSignerRoundTrip(t *testing.T) {
 	if res := RunSignerCommand([]string{"definitely-not-a-command-legion"}, state.OMap{}, time.Second); res.OK || !strings.HasPrefix(res.Reason, "signer-failed") {
 		t.Fatalf("missing command: %#v", res)
 	}
+	// The same when the search outlasts the timeout.
+	if res := RunSignerCommand([]string{"definitely-not-a-command-legion"}, state.OMap{}, time.Nanosecond); res.OK || !strings.HasPrefix(res.Reason, "signer-failed") {
+		t.Fatalf("missing command after the timeout: %#v", res)
+	}
 }
 
 func TestOwnerAuthorizeSigned(t *testing.T) {

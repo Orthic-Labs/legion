@@ -4,14 +4,17 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
 
 // The stop nudge (L11): a turn that did work is pushed once to finish it when
-// it ends by asking for leave it may already have, by admitting a check it did
-// not make, or with a caveat. It grants no permission, fires at most once for
-// each message of the user, and stays silent when it is unsure.
+// it ends by asking for leave for ordinary work, by admitting in the first
+// person a check it skipped, or with a caveat. A receipt such as "not run", a
+// limit declared deliberate and a turn with no code edit end quietly, the last
+// for a skipped check or a caveat. It grants no permission, fires
+// at most once for each message of the user, and stays silent when it is unsure.
 
 const nudgeText = "legion nudge: before you end the turn, reread what the user asked, including later corrections. " +
 	"If their words already cover that exact action on that exact target, do it now. " +
@@ -30,14 +33,20 @@ var (
 		`|\b(?:ok|okay|all right) to (?:proceed|go|continue|start)\b(?:[^.!?\n]|[.!?][^\s.!?])*\?|\bconfirm(?:ing)? before i\b|\bwaiting for your go\b` +
 		`|\bneeds? your (?:explicit )?(?:approval|ok|yes|go[- ]ahead)\b|\b(?:waiting (?:for|on)|i need|need) your (?:ok|okay|yes|approval|go[- ]ahead|confirmation)\b` +
 		`|\bonce you (?:confirm|approve|say)\b|\bwhenever you(?:'re| are) ready\b`)
-	nudgeUnverified = regexp.MustCompile(`(?i)\b(?:have not|haven't|has not|hasn't|did not|didn't|not yet|was not|wasn't|were not|weren't|is not|isn't|am not|i'm not)` +
-		`(?: yet| been| actually)* (?:verif\w+|test\w*|run|ran|check\w*|confirm\w*|compiled|built)\b` +
-		`|\bnot (?:yet )?(?:verified|tested|checked|confirmed)\b|\b(?:unverified|untested)\b|\bnot[- ]run\b`)
+	// Only a first-person admission: "live browser not-run" is a receipt of
+	// what the work did not cover, not a step the model skipped.
+	nudgeUnverified = regexp.MustCompile(`(?i)(?:\bi(?: have not| haven't|'ve not| did not| didn't)|(?m:(?:^|[.!?] )(?:haven't|didn't)))` +
+		`(?: yet| actually| also)* (?:verif\w+|test\w*|run|ran|check\w*|confirm\w*|compiled?|built|build)\b`)
 	nudgeCaveat = regexp.MustCompile(`(?i)\b(?:one|a|two) (?:small |minor |last |important )?caveat\b|(?m:^\W*caveats?\b)`)
 
-	// What only the user can settle.
-	nudgeRisk = regexp.MustCompile(`(?i)\b(?:publish\w*|releas\w+|deploy\w*|delet\w+|remov\w+|destroy\w*|wipe|erase|drops?|dropping|force[- ]push\w*|overwrit\w+` +
-		`|spend\w*|pay|purchase|buy|send\w*|email\w*|post(?:ing)?|sign(?:ing)? ?in|log ?in|signing (?:key|certificate|identity)|administrator|sudo|turn(?:ing)? off|disabl\w+|password|passphrase|credentials?|api key|secret|rotate|revoke|production)\b`)
+	// A limit the reply says it chose is not work left undone.
+	nudgeDeliberate = regexp.MustCompile(`(?i)\b(?:deliberate\w*|intentional\w*|on purpose|by design|out of scope|outside (?:the |this )?scope|as (?:you )?(?:asked|requested))\b`)
+
+	// What only the user can settle. A question that names one of these is left
+	// alone whatever the user said earlier: rules on words cannot tell which
+	// target they named or whether they withdrew it.
+	nudgeRisk = regexp.MustCompile(`(?i)\b(?:publish\w*|releas\w+|deploy\w*|delet\w+|remov\w+|destroy\w*|wipe|erase|drops?|dropping|push\w*|merg\w+|reset\w*|discard\w*|revert\w*|install\w*|force[- ]push\w*|overwrit\w+` +
+		`|rm|spend\w*|pay|purchase|buy|send\w*|email\w*|post(?:ing)?|sign(?:ing)? ?in|log ?in|signing (?:key|certificate|identity)|administrator|sudo|turn(?:ing)? off|disabl\w+|password|passphrase|credentials?|api key|secret|rotate|revoke|production)\b`)
 	nudgeNeedsUser = regexp.MustCompile(`(?i)\bblocked\b|\bonly you\b|\byou(?:'ll| will)? (?:need|have) to\b|\bneeds? you to\b|\byour (?:machine|phone|account|password)\b|\bby hand\b` +
 		`|\b(?:requires?|needs?) (?:a |the )?(?:real |physical )?(?:device|hardware|phone|iphone)\b|\bno (?:device|hardware|credentials?|network access)\b`)
 	nudgePending = regexp.MustCompile(`(?i)\b(?:still running|running in the background|wake[- ]?up|waiting (?:on|for) (?:the|a|that) (?:build|gate|tests?|run|agent|ci|checks?))\b` +
@@ -51,17 +60,6 @@ var (
 	// A request for a report: its honest limits are the answer, not unfinished work.
 	nudgeReport = regexp.MustCompile(`(?i)^\W*(?:please )?(?:audit|review|investigate|research|inspect|analy[sz]e|assess|compare|summari[sz]e)\b`)
 
-	// Actions a user's own words can already have asked for. Money, sign-ins,
-	// credentials, administrator rights and production are never read that way.
-	nudgeGrantable = []*regexp.Regexp{
-		regexp.MustCompile(`(?i)\b(?:delet\w+|remov\w+)`), regexp.MustCompile(`(?i)\b(?:publish\w*|releas\w+)`),
-		regexp.MustCompile(`(?i)\bdeploy\w*`), regexp.MustCompile(`(?i)\b(?:drops?|dropping)\b`),
-		regexp.MustCompile(`(?i)\bforce[- ]push\w*`), regexp.MustCompile(`(?i)\boverwrit\w+`),
-		regexp.MustCompile(`(?i)\b(?:send\w*|email\w*|post(?:ing)?)\b`),
-	}
-	nudgeSentence = regexp.MustCompile(`(?:[^.!?;\n]|[.!?;][^\s.!?;])+[.!?;]*`)
-	nudgeNegated  = regexp.MustCompile(`(?i)\b(?:don't|do not|never|not|no|without|before (?:you|i|we)|ask(?: me)?(?: first| before)?|hold off)\b`)
-
 	nudgeActs  = regexp.MustCompile(`(?i)^(?:bash|powershell|shell|exec_command|run_terminal_command|edit|multiedit|write|notebookedit|apply_patch|write_file|edit_file|str_replace)$`)
 	nudgeEdits = regexp.MustCompile(`(?i)^(?:edit|multiedit|write|notebookedit|apply_patch|write_file|edit_file|str_replace)$`)
 )
@@ -72,63 +70,59 @@ func NudgeTool(name string) (acted, edited bool) {
 	return nudgeActs.MatchString(name), nudgeEdits.MatchString(name)
 }
 
-// nudgeEnding is the last two paragraphs of a reply, without quoted text.
-func nudgeEnding(final string) []string {
-	text := nudgeQuoted.ReplaceAllString(strings.ReplaceAll(final, "’", "'"), " ")
+// nudgeParagraphs are the last n paragraphs of a text.
+func nudgeParagraphs(text string, n int) []string {
 	var parts []string
 	for _, part := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n\n") {
 		if part = strings.TrimSpace(part); part != "" {
 			parts = append(parts, part)
 		}
 	}
-	return parts[max(0, len(parts)-2):]
+	return parts[max(0, len(parts)-n):]
 }
 
-// nudgeApproved says whether the user's own words, newest first, already ask
-// for every risky action named in the question. The newest sentence that names
-// an action decides, so a later "don't delete" withdraws an earlier "delete".
-func nudgeApproved(prompts []string, asked string) bool {
-	risks := nudgeRisk.FindAllString(asked, -1)
-	for _, risk := range risks {
-		var family *regexp.Regexp
-		for _, f := range nudgeGrantable {
-			if f.MatchString(risk) {
-				family = f
-			}
-		}
-		if family == nil || !nudgeAsked(prompts, family) {
+// nudgeEnding is the last two paragraphs of a reply, without quoted text.
+func nudgeEnding(final string) []string {
+	return nudgeParagraphs(nudgeQuoted.ReplaceAllString(strings.ReplaceAll(final, "’", "'"), " "), 2)
+}
+
+// NudgeProse says whether these edited files are all documentation.
+func NudgeProse(paths []string) bool {
+	for _, p := range paths {
+		switch strings.ToLower(filepath.Ext(p)) {
+		case ".md", ".mdx", ".txt", ".rst", ".adoc":
+		default:
 			return false
 		}
 	}
-	return len(risks) > 0
+	return len(paths) > 0
 }
 
-func nudgeAsked(prompts []string, action *regexp.Regexp) bool {
-	for _, prompt := range prompts {
-		sentences := nudgeSentence.FindAllString(strings.ReplaceAll(prompt, "’", "'"), -1)
-		for i := len(sentences) - 1; i >= 0; i-- {
-			at := action.FindStringIndex(sentences[i])
-			if at == nil {
-				continue
-			}
-			return !strings.HasSuffix(sentences[i], "?") && !nudgeNegated.MatchString(sentences[i][:at[0]])
-		}
+// nudgeEdited are the files an edit call recorded in the loop ledger.
+func nudgeEdited(descr string) []string {
+	body, _, _ := strings.Cut(descr, "\x1f")
+	paths, ok := strings.CutPrefix(body, "edit ")
+	if !ok {
+		return nil
 	}
-	return false
+	return strings.Split(paths, "\t")
 }
 
 // NudgeCheck says why an ending should be pushed to finish (why is "ask",
 // "unverified" or "caveat"), or what kept it alone. Both are empty for an
-// ending that is simply finished. prompts are the user's messages of this
-// session, newest first; acted and edited describe the turn's tool calls.
-func NudgeCheck(prompts []string, final string, acted, edited bool) (why, left string) {
+// ending that is simply finished. prompt is the user's latest message; acted
+// and edited describe the turn's tool calls, and code says that an edit call
+// touched something other than documentation.
+func NudgeCheck(prompt, final string, acted, edited, code bool) (why, left string) {
 	ending := nudgeEnding(final)
-	var asked string
 	for _, part := range ending {
 		if nudgeAsk.MatchString(part) {
-			why, asked = "ask", part
+			why = "ask"
 		}
 	}
+	// A question points back at what was just said, and a quoted command is
+	// what it is about. Both only ever keep the nudge quiet.
+	risky := nudgeRisk.MatchString(strings.Join(nudgeParagraphs(final, 3), "\n\n"))
 	all := strings.Join(ending, "\n\n")
 	if why == "" && nudgeUnverified.MatchString(all) {
 		why = "unverified"
@@ -136,10 +130,7 @@ func NudgeCheck(prompts []string, final string, acted, edited bool) (why, left s
 	if why == "" && nudgeCaveat.MatchString(all) {
 		why = "caveat"
 	}
-	var prompt string
-	if len(prompts) > 0 {
-		prompt = strings.ReplaceAll(prompts[0], "’", "'")
-	}
+	prompt = strings.ReplaceAll(prompt, "’", "'")
 	switch {
 	case why == "":
 		return "", ""
@@ -153,33 +144,25 @@ func NudgeCheck(prompts []string, final string, acted, edited bool) (why, left s
 		left = "needs-user"
 	case nudgePending.MatchString(all):
 		left = "pending"
-	case why == "ask" && nudgeRisk.MatchString(asked) && !nudgeApproved(prompts, asked):
+	case why == "ask" && risky:
 		left = "needs-yes"
+	case why == "caveat" && nudgeDeliberate.MatchString(all):
+		left = "honest-limit"
+	case why != "ask" && !code:
+		left = "no-code-edit"
 	default:
 		return why, ""
 	}
 	return "", left
 }
 
-// liveNudgePrompts are the session's typed prompts, newest first.
-func liveNudgePrompts(ctx context.Context, db *sql.DB, session string) []string {
-	rows, err := db.QueryContext(ctx, "SELECT prompt FROM turns WHERE session=? ORDER BY turn DESC LIMIT 40", sanitizeSession(session))
-	if err != nil {
-		return nil
+// liveNudgePrompt is the session's latest typed prompt.
+func liveNudgePrompt(ctx context.Context, db *sql.DB, session string) string {
+	var prompt sql.NullString
+	if db.QueryRowContext(ctx, "SELECT prompt FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1", sanitizeSession(session)).Scan(&prompt) != nil {
+		return ""
 	}
-	defer rows.Close()
-	var prompts []string
-	for rows.Next() {
-		var prompt sql.NullString
-		if rows.Scan(&prompt) != nil {
-			return nil
-		}
-		prompts = append(prompts, prompt.String)
-	}
-	if rows.Err() != nil {
-		return nil
-	}
-	return prompts
+	return prompt.String
 }
 
 // liveStopNudge is the nudge for this stop, if one is due.
@@ -192,21 +175,22 @@ func liveStopNudge(ctx context.Context, db *sql.DB, env Envelope, cfg map[string
 	if err != nil || reopened > 0 || calls <= 0 || liveTurnNudged(ctx, db, env.Session) {
 		return StopResult{}, false
 	}
-	rows, err := db.QueryContext(ctx, "SELECT tool FROM loop_calls WHERE session=? ORDER BY seq DESC LIMIT ?", liveLoopSessionOf(env), calls)
+	rows, err := db.QueryContext(ctx, "SELECT tool, descr FROM loop_calls WHERE session=? ORDER BY seq DESC LIMIT ?", liveLoopSessionOf(env), calls)
 	if err != nil {
 		return StopResult{}, false
 	}
 	defer rows.Close()
-	var acted, edited bool
+	var acted, edited, code bool
 	for rows.Next() {
-		var tool sql.NullString
-		if rows.Scan(&tool) != nil {
+		var tool, descr sql.NullString
+		if rows.Scan(&tool, &descr) != nil {
 			return StopResult{}, false
 		}
 		a, e := NudgeTool(tool.String)
 		acted, edited = acted || a, edited || e
+		code = code || e && !NudgeProse(nudgeEdited(descr.String))
 	}
-	why, _ := NudgeCheck(liveNudgePrompts(ctx, db, env.Session), *env.FinalMessage, acted, edited)
+	why, _ := NudgeCheck(liveNudgePrompt(ctx, db, env.Session), *env.FinalMessage, acted, edited, code)
 	if rows.Err() != nil || why == "" {
 		return StopResult{}, false
 	}

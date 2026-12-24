@@ -66,6 +66,15 @@ func TestAPushGoesUncheckedWhenTheGateStaysSilent(t *testing.T) {
 	}
 }
 
+func TestAStoredPassCountsUnderAnotherHome(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
+	v := pushThroughAGateProgram(t, context.Background(), "answers")
+	if !v.Allow || len(v.Passed) != 1 || len(v.Notes) != 0 {
+		t.Fatalf("the gate's stored pass was not taken: %+v", v)
+	}
+}
+
 func TestTheGateIsAskedInThePushersOwnEnvironment(t *testing.T) {
 	v := pushThroughAGateProgram(t, context.Background(), "answers")
 	if !v.Allow || len(v.Passed) != 1 || len(v.Notes) != 0 {

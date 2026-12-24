@@ -4,11 +4,16 @@ All notable changes to Legion are recorded here.
 
 ## [1.0.22] — 2026-12-24
 
-- Stop hook (L11): a turn that did work and then stopped to ask for something already approved, admitted it was
-  unverified or left a caveat is nudged once to finish. Publishing, deleting, spending, sending and signing in still
-  wait for you. `stop_nudge.enabled` turns it off.
-- Audit: an accepted packet no longer closes a review obligation by itself; each needs its own bound evidence.
+- Stop hook (L11): a turn that did work and then stopped to ask about ordinary work, admitted it had skipped a
+  check or left a caveat on a code edit is nudged once to finish. A question about publishing, deleting, pushing, merging,
+  resetting, installing, spending, sending or signing in is always left for you, whatever was said earlier, so an
+  action you already approved may still be asked about again. `stop_nudge.enabled` turns it off.
+- Audit: an accepted packet no longer closes a review obligation by itself; each needs its own bound evidence,
+  and a reviewer can no longer mark one not applicable.
   Added workflow, test-shape, manifest and debt-marker leads.
+- Packaging: references between library skills now resolve in the runtime copy as well as in the plugin.
+- Designer: the guides no longer offer a `live` command that does not ship, and ask for a web search or a question round
+  only when the project cannot answer.
 - Review and commit: advisory notes no longer block a commit; dead flags and calls are removed.
 - Skills: writing, architect and debug rewritten to fit their budgets; designer states a mode and tier before the
   first edit. A value parsed in two places is now handed from debug to architect.

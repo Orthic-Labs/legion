@@ -151,7 +151,7 @@ func TestAnAcceptedPacketClosesNoObligation(t *testing.T) {
 	auditJSON(t, "report", run)
 	report, _ := os.ReadFile(filepath.Join(run, "report.md"))
 	verdict, _ := os.ReadFile(filepath.Join(run, "verdict.json"))
-	for _, want := range []string{"0/2 applicable obligations CHECKED; 2 GAP; 0 reasoned NA", "assigned files in accepted packets", "Deterministic tool checks:", "Confirmed findings: 0", "obligations remain open"} {
+	for _, want := range []string{"0/2 applicable obligations CHECKED; 2 GAP. Scope", "assigned files in accepted packets", "Deterministic tool checks:", "Confirmed findings: 0", "obligations remain open"} {
 		if !strings.Contains(string(report), want) {
 			t.Errorf("report.md lacks %q:\n%s", want, report)
 		}
@@ -212,7 +212,7 @@ func TestEvidenceThatDoesNotFitLeavesTheObligationOpen(t *testing.T) {
 		"a file not in the packet":  func(a map[string]any) { a["evidence_ref"] = "apps/one/src-tauri/Cargo.lock:1-2" },
 		"lines past the end":        func(a map[string]any) { a["evidence_ref"] = "apps/one/src-tauri/src/store.rs:1-900" },
 		"a run that did not happen": func(a map[string]any) { a["evidence_type"] = "runtime" },
-		"NA without a reason":       func(a map[string]any) { a["status"] = "NA" },
+		"NA with a reason":          func(a map[string]any) { a["status"], a["reason"] = "NA", "this command is not used" },
 		"an unknown obligation":     func(a map[string]any) { a["obligation_id"] = "tauri-ipc:apps/one:other" },
 		"an unknown finding":        func(a map[string]any) { a["findings"] = []string{"f9"} },
 	} {
