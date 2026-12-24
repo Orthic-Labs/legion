@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,8 +17,6 @@ const (
 	liveDebuggerNudge = "Legion: a command failed. Load legion:debug with the Skill tool and find the root cause before the next attempt."
 	liveCommitNudge   = "Legion: this is a git commit. Use legion:commit (load it with the Skill tool) for the review, verify and commit workflow."
 )
-
-var liveCheckCommands = map[string]bool{"xcodebuild": true, "gradle": true, "gradlew": true, "gate": true, "run-batch.sh": true}
 
 func liveSkillRecords(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
 	if db == nil {
@@ -51,15 +50,14 @@ func liveSkillRecords(ctx context.Context, db *sql.DB, env Envelope) (HookResult
 		if env.Tool.Kind != "shell" || env.Tool.Command == nil {
 			return HookResult{}, nil
 		}
-		words := shellCommandWords(*env.Tool.Command)
-		if liveFailedRun(env) && liveIsCheckCommand(words) {
+		if liveCheckFailed(env) {
 			// Once in a turn: the next failure of the same turn has the hint.
 			if liveNudged(ctx, db, env, "debug_nudged", turnStart(ctx, db, env)) {
 				return HookResult{}, nil
 			}
 			return HookResult{Context: liveDebuggerNudge}, nil
 		}
-		if (env.Tool.ExitCode == nil || *env.Tool.ExitCode == 0) && liveIsCommit(words) {
+		if (env.Tool.ExitCode == nil || *env.Tool.ExitCode == 0) && liveIsCommit(shellCommandWords(*env.Tool.Command)) {
 			return liveCommitNudgeResult(ctx, db, env), nil
 		}
 	}
@@ -184,43 +182,120 @@ func liveIsCommit(words []string) bool {
 	}
 	return false
 }
-func liveIsCheckCommand(words []string) bool {
-	if len(words) == 0 {
-		return false
+
+// liveCheckValued are the options, before the subcommand of a check program,
+// whose value is the next word.
+var liveCheckValued = hgSet("-C", "--config", "--manifest-path", "--color", "-Z", "--package-path", "--prefix", "--filter", "-F", "--cwd", "--dir")
+
+// liveSubcommands are the operands of a program's arguments, in order.
+func liveSubcommands(argv []string) []string {
+	var out []string
+	for i := 0; i < len(argv); i++ {
+		switch {
+		case liveCheckValued[argv[i]]:
+			i++
+		case strings.HasPrefix(argv[i], "-"), strings.HasPrefix(argv[i], "+"):
+		default:
+			out = append(out, strings.ToLower(argv[i]))
+		}
 	}
-	for _, w := range words[1:] {
-		if w == "--help" || w == "-h" {
+	return out
+}
+
+var (
+	liveGoChecks     = hgSet("test", "build", "vet")
+	liveCargoChecks  = hgSet("test", "check", "clippy", "build", "nextest", "bench")
+	liveSwiftChecks  = hgSet("test", "build")
+	liveXcodeChecks  = hgSet("test", "build", "build-for-testing", "test-without-building")
+	liveGateReads    = hgSet("status", "stored", "doctor", "version", "standin", "cancel")
+	liveScriptChecks = []string{"test", "check", "typecheck", "build"}
+)
+
+// liveIsCheck reports whether one parsed command runs a build or a test.
+func liveIsCheck(e ShellEntry) bool {
+	for _, a := range e.Argv {
+		if a == "--help" || a == "-h" || a == "--version" {
 			return false
 		}
 	}
-	p := strings.ToLower(filepath.Base(words[0]))
-	if p == "cargo" {
-		for _, w := range words[1:] {
-			if !strings.HasPrefix(w, "-") {
-				return map[string]bool{"build": true, "test": true, "check": true, "clippy": true, "nextest": true, "bench": true}[strings.ToLower(w)]
-			}
-		}
-		return false
+	subs := liveSubcommands(e.Argv)
+	first := ""
+	if len(subs) > 0 {
+		first = subs[0]
 	}
-	if p == "swift" {
-		for _, w := range words[1:] {
-			if !strings.HasPrefix(w, "-") {
-				return w == "build" || w == "test"
-			}
-		}
-		return false
-	}
-	if liveCheckCommands[p] {
+	switch strings.ToLower(e.Exe) {
+	case "pytest", "vitest", "jest", "tsc", "run-batch.sh":
 		return true
-	}
-	if p == "pnpm" || p == "npm" || p == "yarn" || p == "bun" {
-		for _, w := range words[1:] {
-			if !strings.HasPrefix(w, "-") {
-				return strings.HasPrefix(strings.ToLower(w), "test") || strings.HasPrefix(strings.ToLower(w), "build")
-			}
+	case "go":
+		return liveGoChecks[first]
+	case "cargo":
+		return liveCargoChecks[first]
+	case "swift":
+		return liveSwiftChecks[first]
+	case "gate":
+		return first != "" && !liveGateReads[first]
+	case "xcodebuild":
+		return slices.ContainsFunc(subs, func(s string) bool { return liveXcodeChecks[s] })
+	case "make":
+		return slices.Contains(subs, "test") || slices.Contains(subs, "check")
+	case "gradle", "gradlew":
+		// :app:testDebugUnitTest is the test task of one module.
+		return slices.ContainsFunc(subs, func(s string) bool {
+			task := s[strings.LastIndexByte(s, ':')+1:]
+			return task == "check" || task == "build" || strings.HasPrefix(task, "test")
+		})
+	case "npx":
+		return first == "playwright" || liveRunsTool(first)
+	case "npm", "pnpm", "yarn", "bun":
+		if (first == "run" || first == "exec") && len(subs) > 1 {
+			first = subs[1]
 		}
+		// test:unit and build:web are scripts of the same kind.
+		name, _, _ := strings.Cut(first, ":")
+		return slices.Contains(liveScriptChecks, name) || liveRunsTool(first)
 	}
 	return false
+}
+
+func liveRunsTool(name string) bool { return name == "vitest" || name == "jest" || name == "tsc" }
+
+// livePassThrough are the commands that may stand beside a check and still leave
+// a failure the check's own: they show what it wrote.
+var livePassThrough = hgSet("legion", "tee", "cat", "head", "tail")
+
+// liveCheckFailed reports whether the failure of this call is that of a build or
+// a test in its command. A check that ran alone owns the exit code. Beside other
+// commands (a cd, a filter, a copy) the exit code may be theirs, and the output
+// has to show what only a failed check prints.
+func liveCheckFailed(env Envelope) bool {
+	if !liveFailedRun(env) {
+		return false
+	}
+	command := strings.ReplaceAll(*env.Tool.Command, "\r", "")
+	checks, others, through := 0, 0, 0
+	pipefail := false
+	for _, e := range ParseShellEntries(command) {
+		switch {
+		case liveIsCheck(e):
+			checks++
+		case e.Exe == "set" || e.Exe == "export":
+			pipefail = pipefail || e.Exe == "set" && slices.Contains(e.Argv, "pipefail")
+		case livePassThrough[e.Exe]:
+			through++
+		default:
+			others++
+		}
+	}
+	if checks == 0 {
+		return false
+	}
+	if others == 0 && (through == 0 || pipefail) {
+		return true
+	}
+	if env.Tool.Output == nil {
+		return false
+	}
+	return ledgerEvidence(*env.Tool.Output).certain || ledgerGateFail.MatchString(*env.Tool.Output)
 }
 func shellCommandWords(command string) []string {
 	return strings.Fields(strings.NewReplacer(";", " ", "&&", " ", "||", " ", "\n", " ").Replace(command))
