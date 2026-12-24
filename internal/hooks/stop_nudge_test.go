@@ -31,7 +31,7 @@ func TestNudgeCheck(t *testing.T) {
 		{"needs a device", "add the wallet button", "Added it. It is untested: it needs a real device.", "", "needs-user", true, true},
 	}
 	for _, c := range cases {
-		why, left := NudgeCheck([]string{c.prompt}, c.final, c.acted, c.edited)
+		why, left := NudgeCheck(c.prompt, c.final, c.acted, c.edited)
 		if why != c.why || left != c.left {
 			t.Errorf("%s: got why=%q left=%q, want why=%q left=%q", c.name, why, left, c.why, c.left)
 		}
@@ -83,30 +83,21 @@ func TestStopNudgeOncePerMessageAndIntegrityStillReopens(t *testing.T) {
 	}
 }
 
-// An action the user's own words already ask for is not a new decision.
-func TestNudgeCheckReadsWhatTheUserApproved(t *testing.T) {
-	const worktrees = "Merged.\n\nShould I delete the merged worktrees?"
-	cases := []struct {
-		name    string
-		prompts []string // newest first
-		final   string
-		why     string
-	}{
-		{"asked for in the latest message", []string{"Merge into main, then delete the merged worktrees."}, worktrees, "ask"},
-		{"asked for turns ago", []string{"carry on", "merge it and remove the worktrees"}, worktrees, "ask"},
-		{"withdrawn later", []string{"don't delete anything yet", "delete the worktrees"}, worktrees, ""},
-		{"asked to be asked", []string{"merge, and ask me before deleting"}, worktrees, ""},
-		{"never asked for", []string{"merge the branch"}, worktrees, ""},
-		{"only wondered about", []string{"carry on", "should we delete old worktrees?"}, worktrees, ""},
-		{"a filename in the question", []string{"delete old.log when you are done"}, "Done.\n\nShould I delete old.log?", "ask"},
-		{"a filename in a wondering", []string{"carry on", "should we delete old.log?"}, "Done.\n\nShould I delete old.log?", ""},
-		{"a version in the question", []string{"publish v1.0.22"}, "Built.\n\nShould I publish v1.0.22?", "ask"},
-		{"money is never read as approved", []string{"buy the domain"}, "Should I buy it?", ""},
-		{"credentials are never read as approved", []string{"rotate the api key"}, "Should I rotate the api key?", ""},
+// A question that names a risky action is the user's to answer, even after
+// words that seem to approve it: the rules cannot tell the target or a later
+// withdrawal apart.
+func TestNudgeCheckNeverInfersApproval(t *testing.T) {
+	cases := []struct{ name, prompt, final string }{
+		{"the same target", "delete old.log when you are done", "Done.\n\nShould I delete old.log?"},
+		{"another target", "delete the merged worktrees", "Done.\n\nShould I delete the release folder?"},
+		{"a quoted instruction", "the ticket says delete the branch", "Read it.\n\nShould I delete the branch?"},
+		{"withdrawn in other words", "keep the worktrees after all", "Done.\n\nShould I delete the worktrees?"},
+		{"another destination", "publish to staging", "Built.\n\nShould I publish to production?"},
+		{"the risk in an earlier question", "tidy up", "Should I delete the cache?\n\nOr should I keep going?"},
 	}
 	for _, c := range cases {
-		if why, left := NudgeCheck(c.prompts, c.final, true, true); why != c.why {
-			t.Errorf("%s: got why=%q left=%q, want why=%q", c.name, why, left, c.why)
+		if why, left := NudgeCheck(c.prompt, c.final, true, true); why != "" || left != "needs-yes" {
+			t.Errorf("%s: got why=%q left=%q, want left=needs-yes", c.name, why, left)
 		}
 	}
 }

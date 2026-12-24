@@ -9,7 +9,7 @@ import (
 )
 
 // The stop nudge (L11): a turn that did work is pushed once to finish it when
-// it ends by asking for leave it may already have, by admitting a check it did
+// it ends by asking for leave for ordinary work, by admitting a check it did
 // not make, or with a caveat. It grants no permission, fires at most once for
 // each message of the user, and stays silent when it is unsure.
 
@@ -35,7 +35,9 @@ var (
 		`|\bnot (?:yet )?(?:verified|tested|checked|confirmed)\b|\b(?:unverified|untested)\b|\bnot[- ]run\b`)
 	nudgeCaveat = regexp.MustCompile(`(?i)\b(?:one|a|two) (?:small |minor |last |important )?caveat\b|(?m:^\W*caveats?\b)`)
 
-	// What only the user can settle.
+	// What only the user can settle. A question that names one of these is left
+	// alone whatever the user said earlier: rules on words cannot tell which
+	// target they named or whether they withdrew it.
 	nudgeRisk = regexp.MustCompile(`(?i)\b(?:publish\w*|releas\w+|deploy\w*|delet\w+|remov\w+|destroy\w*|wipe|erase|drops?|dropping|force[- ]push\w*|overwrit\w+` +
 		`|spend\w*|pay|purchase|buy|send\w*|email\w*|post(?:ing)?|sign(?:ing)? ?in|log ?in|signing (?:key|certificate|identity)|administrator|sudo|turn(?:ing)? off|disabl\w+|password|passphrase|credentials?|api key|secret|rotate|revoke|production)\b`)
 	nudgeNeedsUser = regexp.MustCompile(`(?i)\bblocked\b|\bonly you\b|\byou(?:'ll| will)? (?:need|have) to\b|\bneeds? you to\b|\byour (?:machine|phone|account|password)\b|\bby hand\b` +
@@ -50,17 +52,6 @@ var (
 
 	// A request for a report: its honest limits are the answer, not unfinished work.
 	nudgeReport = regexp.MustCompile(`(?i)^\W*(?:please )?(?:audit|review|investigate|research|inspect|analy[sz]e|assess|compare|summari[sz]e)\b`)
-
-	// Actions a user's own words can already have asked for. Money, sign-ins,
-	// credentials, administrator rights and production are never read that way.
-	nudgeGrantable = []*regexp.Regexp{
-		regexp.MustCompile(`(?i)\b(?:delet\w+|remov\w+)`), regexp.MustCompile(`(?i)\b(?:publish\w*|releas\w+)`),
-		regexp.MustCompile(`(?i)\bdeploy\w*`), regexp.MustCompile(`(?i)\b(?:drops?|dropping)\b`),
-		regexp.MustCompile(`(?i)\bforce[- ]push\w*`), regexp.MustCompile(`(?i)\boverwrit\w+`),
-		regexp.MustCompile(`(?i)\b(?:send\w*|email\w*|post(?:ing)?)\b`),
-	}
-	nudgeSentence = regexp.MustCompile(`(?:[^.!?;\n]|[.!?;][^\s.!?;])+[.!?;]*`)
-	nudgeNegated  = regexp.MustCompile(`(?i)\b(?:don't|do not|never|not|no|without|before (?:you|i|we)|ask(?: me)?(?: first| before)?|hold off)\b`)
 
 	nudgeActs  = regexp.MustCompile(`(?i)^(?:bash|powershell|shell|exec_command|run_terminal_command|edit|multiedit|write|notebookedit|apply_patch|write_file|edit_file|str_replace)$`)
 	nudgeEdits = regexp.MustCompile(`(?i)^(?:edit|multiedit|write|notebookedit|apply_patch|write_file|edit_file|str_replace)$`)
@@ -84,49 +75,16 @@ func nudgeEnding(final string) []string {
 	return parts[max(0, len(parts)-2):]
 }
 
-// nudgeApproved says whether the user's own words, newest first, already ask
-// for every risky action named in the question. The newest sentence that names
-// an action decides, so a later "don't delete" withdraws an earlier "delete".
-func nudgeApproved(prompts []string, asked string) bool {
-	risks := nudgeRisk.FindAllString(asked, -1)
-	for _, risk := range risks {
-		var family *regexp.Regexp
-		for _, f := range nudgeGrantable {
-			if f.MatchString(risk) {
-				family = f
-			}
-		}
-		if family == nil || !nudgeAsked(prompts, family) {
-			return false
-		}
-	}
-	return len(risks) > 0
-}
-
-func nudgeAsked(prompts []string, action *regexp.Regexp) bool {
-	for _, prompt := range prompts {
-		sentences := nudgeSentence.FindAllString(strings.ReplaceAll(prompt, "’", "'"), -1)
-		for i := len(sentences) - 1; i >= 0; i-- {
-			at := action.FindStringIndex(sentences[i])
-			if at == nil {
-				continue
-			}
-			return !strings.HasSuffix(sentences[i], "?") && !nudgeNegated.MatchString(sentences[i][:at[0]])
-		}
-	}
-	return false
-}
-
 // NudgeCheck says why an ending should be pushed to finish (why is "ask",
 // "unverified" or "caveat"), or what kept it alone. Both are empty for an
-// ending that is simply finished. prompts are the user's messages of this
-// session, newest first; acted and edited describe the turn's tool calls.
-func NudgeCheck(prompts []string, final string, acted, edited bool) (why, left string) {
+// ending that is simply finished. prompt is the user's latest message; acted
+// and edited describe the turn's tool calls.
+func NudgeCheck(prompt, final string, acted, edited bool) (why, left string) {
 	ending := nudgeEnding(final)
-	var asked string
+	var risky bool
 	for _, part := range ending {
 		if nudgeAsk.MatchString(part) {
-			why, asked = "ask", part
+			why, risky = "ask", risky || nudgeRisk.MatchString(part)
 		}
 	}
 	all := strings.Join(ending, "\n\n")
@@ -136,10 +94,7 @@ func NudgeCheck(prompts []string, final string, acted, edited bool) (why, left s
 	if why == "" && nudgeCaveat.MatchString(all) {
 		why = "caveat"
 	}
-	var prompt string
-	if len(prompts) > 0 {
-		prompt = strings.ReplaceAll(prompts[0], "’", "'")
-	}
+	prompt = strings.ReplaceAll(prompt, "’", "'")
 	switch {
 	case why == "":
 		return "", ""
@@ -153,7 +108,7 @@ func NudgeCheck(prompts []string, final string, acted, edited bool) (why, left s
 		left = "needs-user"
 	case nudgePending.MatchString(all):
 		left = "pending"
-	case why == "ask" && nudgeRisk.MatchString(asked) && !nudgeApproved(prompts, asked):
+	case why == "ask" && risky:
 		left = "needs-yes"
 	default:
 		return why, ""
@@ -161,25 +116,13 @@ func NudgeCheck(prompts []string, final string, acted, edited bool) (why, left s
 	return "", left
 }
 
-// liveNudgePrompts are the session's typed prompts, newest first.
-func liveNudgePrompts(ctx context.Context, db *sql.DB, session string) []string {
-	rows, err := db.QueryContext(ctx, "SELECT prompt FROM turns WHERE session=? ORDER BY turn DESC LIMIT 40", sanitizeSession(session))
-	if err != nil {
-		return nil
+// liveNudgePrompt is the session's latest typed prompt.
+func liveNudgePrompt(ctx context.Context, db *sql.DB, session string) string {
+	var prompt sql.NullString
+	if db.QueryRowContext(ctx, "SELECT prompt FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1", sanitizeSession(session)).Scan(&prompt) != nil {
+		return ""
 	}
-	defer rows.Close()
-	var prompts []string
-	for rows.Next() {
-		var prompt sql.NullString
-		if rows.Scan(&prompt) != nil {
-			return nil
-		}
-		prompts = append(prompts, prompt.String)
-	}
-	if rows.Err() != nil {
-		return nil
-	}
-	return prompts
+	return prompt.String
 }
 
 // liveStopNudge is the nudge for this stop, if one is due.
@@ -206,7 +149,7 @@ func liveStopNudge(ctx context.Context, db *sql.DB, env Envelope, cfg map[string
 		a, e := NudgeTool(tool.String)
 		acted, edited = acted || a, edited || e
 	}
-	why, _ := NudgeCheck(liveNudgePrompts(ctx, db, env.Session), *env.FinalMessage, acted, edited)
+	why, _ := NudgeCheck(liveNudgePrompt(ctx, db, env.Session), *env.FinalMessage, acted, edited)
 	if rows.Err() != nil || why == "" {
 		return StopResult{}, false
 	}

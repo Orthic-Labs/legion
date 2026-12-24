@@ -4,9 +4,9 @@ All notable changes to Legion are recorded here.
 
 ## [1.0.22] — 2026-12-24
 
-- Stop hook (L11): a turn that did work and then stopped to ask for something already approved, admitted it was
-  unverified or left a caveat is nudged once to finish. Publishing, deleting, spending, sending and signing in still
-  wait for you. `stop_nudge.enabled` turns it off.
+- Stop hook (L11): a turn that did work and then stopped to ask about ordinary work, admitted it was unverified or
+  left a caveat is nudged once to finish. A question about publishing, deleting, spending, sending or signing in is
+  always left for you, whatever was said earlier. `stop_nudge.enabled` turns it off.
 - Audit: an accepted packet no longer closes a review obligation by itself; each needs its own bound evidence.
   Added workflow, test-shape, manifest and debt-marker leads.
 - Review and commit: advisory notes no longer block a commit; dead flags and calls are removed.
