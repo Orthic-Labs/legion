@@ -23,11 +23,11 @@ const nudgeText = "legion nudge: before you end the turn, reread what the user a
 var (
 	// Code, quotes and quoted strings are text about an ending, not the ending.
 	nudgeQuoted = regexp.MustCompile("(?s:```.*?```)|`[^`\n]*`|(?m:^[ \t]*>.*$)|\"[^\"\n]*\"|“[^”\n]*”")
-	nudgeAsk    = regexp.MustCompile(`(?i)\b(?:should|shall|can|may) i\b[^.!?\n]*\?` +
+	nudgeAsk    = regexp.MustCompile(`(?i)\b(?:should|shall|can|may) i\b(?:[^.!?\n]|[.!?][^\s.!?])*\?` +
 		`|\b(?:do you )?want me to\b|\bwould you like me to\b` +
 		`|\b(?:let me know|tell me) (?:if|whether|when|how you)\b|\bif you(?:'d| would)? (?:want|like|prefer)\b` +
-		`|\bsay (?:go|yes|the word)\b|\bwant (?:them|it|these|those|that|this)\b[^.!?\n]*\?|\bwaiting (?:on|for) you\b` +
-		`|\b(?:ok|okay|all right) to (?:proceed|go|continue|start)\b[^.!?\n]*\?|\bconfirm(?:ing)? before i\b|\bwaiting for your go\b` +
+		`|\bsay (?:go|yes|the word)\b|\bwant (?:them|it|these|those|that|this)\b(?:[^.!?\n]|[.!?][^\s.!?])*\?|\bwaiting (?:on|for) you\b` +
+		`|\b(?:ok|okay|all right) to (?:proceed|go|continue|start)\b(?:[^.!?\n]|[.!?][^\s.!?])*\?|\bconfirm(?:ing)? before i\b|\bwaiting for your go\b` +
 		`|\bneeds? your (?:explicit )?(?:approval|ok|yes|go[- ]ahead)\b|\b(?:waiting (?:for|on)|i need|need) your (?:ok|okay|yes|approval|go[- ]ahead|confirmation)\b` +
 		`|\bonce you (?:confirm|approve|say)\b|\bwhenever you(?:'re| are) ready\b`)
 	nudgeUnverified = regexp.MustCompile(`(?i)\b(?:have not|haven't|has not|hasn't|did not|didn't|not yet|was not|wasn't|were not|weren't|is not|isn't|am not|i'm not)` +
@@ -59,7 +59,7 @@ var (
 		regexp.MustCompile(`(?i)\bforce[- ]push\w*`), regexp.MustCompile(`(?i)\boverwrit\w+`),
 		regexp.MustCompile(`(?i)\b(?:send\w*|email\w*|post(?:ing)?)\b`),
 	}
-	nudgeSentence = regexp.MustCompile(`[^.!?;\n]+[.!?;]?`)
+	nudgeSentence = regexp.MustCompile(`(?:[^.!?;\n]|[.!?;][^\s.!?;])+[.!?;]*`)
 	nudgeNegated  = regexp.MustCompile(`(?i)\b(?:don't|do not|never|not|no|without|before (?:you|i|we)|ask(?: me)?(?: first| before)?|hold off)\b`)
 
 	nudgeActs  = regexp.MustCompile(`(?i)^(?:bash|powershell|shell|exec_command|run_terminal_command|edit|multiedit|write|notebookedit|apply_patch|write_file|edit_file|str_replace)$`)

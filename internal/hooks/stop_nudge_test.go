@@ -98,6 +98,9 @@ func TestNudgeCheckReadsWhatTheUserApproved(t *testing.T) {
 		{"asked to be asked", []string{"merge, and ask me before deleting"}, worktrees, ""},
 		{"never asked for", []string{"merge the branch"}, worktrees, ""},
 		{"only wondered about", []string{"carry on", "should we delete old worktrees?"}, worktrees, ""},
+		{"a filename in the question", []string{"delete old.log when you are done"}, "Done.\n\nShould I delete old.log?", "ask"},
+		{"a filename in a wondering", []string{"carry on", "should we delete old.log?"}, "Done.\n\nShould I delete old.log?", ""},
+		{"a version in the question", []string{"publish v1.0.22"}, "Built.\n\nShould I publish v1.0.22?", "ask"},
 		{"money is never read as approved", []string{"buy the domain"}, "Should I buy it?", ""},
 		{"credentials are never read as approved", []string{"rotate the api key"}, "Should I rotate the api key?", ""},
 	}
