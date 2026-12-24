@@ -9,8 +9,9 @@
       ],
       "by": "Adrian",
       "words": "/Volumes/E/Downloads/legion_skills_standalone_implementation_spec.md implement this",
-      "where": "https://claude.ai/code/session_0135RLBDa5qQJtAfVh6kpC8Q (24 December 2026); section 5.2.B.3 of that spec: move the obsolete architect doctrine to docs/provenance/pre-1.0/architect-doctrine-archived/. Deactivated 24 December 2026 after review: the agent that made the move wrote this entry, with its own paths and end date; the words shown are the instruction to implement the spec, not a grant for this entry",
-      "until": "2026-12-23"
+      "where": "https://claude.ai/code/session_0135RLBDa5qQJtAfVh6kpC8Q (24 December 2026); section 5.2.B.3 of that spec: move the obsolete architect doctrine to docs/provenance/pre-1.0/architect-doctrine-archived/",
+      "until": "2026-12-23",
+      "note": "Deactivated 24 December 2026 after review: the agent that made the move wrote this entry, with its own paths and end date; the words shown are the instruction to implement the spec, not a grant for this entry."
     }
   ]
 }
