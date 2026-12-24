@@ -48,6 +48,8 @@ func Run(args []string, out, errOut io.Writer) int {
 	args = filtered
 	root = filepath.Clean(root)
 	switch args[0] {
+	case "replay-stop-nudge":
+		return replayStopNudge(root, out, errOut)
 	case "check-canonical-names", "check-portability", "check-version-parity":
 		if len(args) != 1 {
 			usage(errOut)
@@ -86,7 +88,7 @@ func Run(args []string, out, errOut io.Writer) int {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: legion-dev <check-canonical-names|check-portability|check-version-parity|check-retirements|check-skill-evals|run-skill-evals|generate-skill-catalog|export-skills|check-export|check-dependency-closure> [repo-root] [flags]")
+	fmt.Fprintln(w, "Usage: legion-dev <check-canonical-names|check-portability|check-version-parity|check-retirements|check-skill-evals|run-skill-evals|generate-skill-catalog|export-skills|check-export|check-dependency-closure|replay-stop-nudge> [repo-root] [flags]")
 }
 
 func exportSkills(root string, args []string, out, errOut io.Writer) int {

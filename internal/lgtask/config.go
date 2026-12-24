@@ -84,6 +84,7 @@ var schema = []schemaKey{
 	{"checks.complexity", "bool", true, true},
 	{"checks.max_new_files", "int", 3, false},
 	{"checks.max_items", "int", 8, false},
+	{"stop_nudge.enabled", "bool", true, false},
 	{"stop_verify.enabled", "bool", true, true},
 	{"stop_verify.require_full", "bool", true, true},
 	{"stop_verify.require_commands", "bool", true, true},

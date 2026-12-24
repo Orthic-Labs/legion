@@ -17,6 +17,10 @@ import (
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
+// HumanPrompt says whether a prompt was typed by the user rather than sent by
+// the host.
+func HumanPrompt(prompt string) bool { return livePromptTyped(prompt) }
+
 // livePromptTyped mirrors core/hooks/orders.py's typed() gate. Host-generated
 // notices must not create turns or wake prompt-only handlers.
 func livePromptTyped(prompt string) bool {

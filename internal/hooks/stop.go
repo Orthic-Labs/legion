@@ -16,6 +16,7 @@ type StopResult struct {
 	Reason      string
 	Kind        string
 	BPCondition any
+	Why         string // Why a nudge fired.
 }
 
 // StopHandler is the injected stop-module dispatcher. It performs no effect

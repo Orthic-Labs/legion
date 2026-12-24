@@ -95,6 +95,7 @@ var hookCfgSchema = []hookCfgEntry{
 	{"checks.complexity", "bool", true},
 	{"checks.max_new_files", "int", 3},
 	{"checks.max_items", "int", 8},
+	{"stop_nudge.enabled", "bool", true},
 	{"stop_verify.enabled", "bool", true},
 	{"stop_verify.require_full", "bool", true},
 	{"stop_verify.require_commands", "bool", true},

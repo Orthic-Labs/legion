@@ -62,6 +62,9 @@ func bindLiveHandlers(deps *DispatchDependencies) {
 		if note := supervisionNote(ctx, db, env); note != "" {
 			results = append(results, StopResult{Module: "supervision", Kind: "supervision", Reason: note})
 		}
+		if nudge, ok := liveStopNudge(ctx, db, env, cfg); ok {
+			results = append(results, nudge)
+		}
 		return arbitrateConfiguredStop(ctx, db, env, results)
 	}
 	deps.Generic = func(ctx context.Context, name string, env Envelope) (HookResult, bool, error) {
