@@ -12,6 +12,8 @@ All notable changes to Legion are recorded here.
   and a reviewer can no longer mark one not applicable.
   Added workflow, test-shape, manifest and debt-marker leads.
 - Packaging: references between library skills now resolve in the runtime copy as well as in the plugin.
+- Designer: the guides no longer offer a `live` command that does not ship, and ask for a web search or a question round
+  only when the project cannot answer.
 - Review and commit: advisory notes no longer block a commit; dead flags and calls are removed.
 - Skills: writing, architect and debug rewritten to fit their budgets; designer states a mode and tier before the
   first edit. A value parsed in two places is now handed from debug to architect.

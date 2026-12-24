@@ -52,7 +52,7 @@ Paths are under `library/design/designer/` unless shown from `library/`.
 | Build/redesign a website, landing page, product page, portfolio, ecommerce front | `specialists/surface-design/GUIDE.md`, then `references/website.md` |
 | Build/redesign product or app UI, dashboard, tool, settings, table, workflow | `specialists/surface-design/GUIDE.md`, then `references/app.md` |
 | Flyer, social post, OG image, banner, ad creative, poster, print, packaging insert | `specialists/static-creative/GUIDE.md`, then `specialists/static-creative/references/marketing.md` |
-| Deep craft command: craft, shape, polish, bolder, quieter, colorize, typeset, layout, delight, harden, live, document | `engine/GUIDE.md`, then exactly one `engine/reference/<command>.md` |
+| Deep craft command: craft, shape, polish, bolder, quieter, colorize, typeset, layout, delight, harden, document | `engine/GUIDE.md`, then exactly one `engine/reference/<command>.md` |
 | Slide deck, editable PPTX, motion render, device frame | `engine/huashu/GUIDE.md` |
 | Qualitatively critique an existing rendered surface | `designer` critique via `engine/GUIDE.md` |
 | Enumerate/capture rendered states or prove visual regression coverage | `audit-visual` |
@@ -79,7 +79,7 @@ Paths are under `library/design/designer/` unless shown from `library/`.
 4. For static creative, produce the artifact through the available image/design workflow; do not
    turn it into a frontend build unless the requested deliverable is HTML.
 5. Use the engine branch for a named deep-craft command or when the surface workflow explicitly
-   needs its detector/live tooling. The engine is implementation detail, not another user-facing skill.
+   needs its detector. The engine is implementation detail, not another user-facing skill.
 6. For a rendered ship claim, run Designer's qualitative critique, Audit Visual's declared rendered-state
    coverage/regression checks, & QA's declared functional/browser/runtime checks. Approving human eyes
    approve visual taste.

@@ -1392,7 +1392,7 @@
       "id": "designer",
       "version": "1.1.0",
       "path": "library/design/designer",
-      "digest": "f23f6055f47c4ae5ea2fbde7e2b80eb277ce87ee9d5b269088dbadaaac0dc936",
+      "digest": "e0a5556f21abeb6e51ed13dc83ad7f43ead5e5ede1f5a5d05911649df762afcc",
       "domain": "design",
       "tier": "domain",
       "description": "Design, build, restyle or critique a screen, page, component, dashboard, slide, ad, print piece or motion, checked rendered at real sizes.",
@@ -1434,8 +1434,8 @@
         },
         {
           "path": "engine/GUIDE.md",
-          "sha256": "e7db30b24e7fd0b173d60bb5e0380242aef63d9a49ef608b588ab3c898a08b80",
-          "size": 21666
+          "sha256": "8012078ec13ffee5888dd8dbc3e121463c86af6ce74be0ccc69e75874fdfc308",
+          "size": 21612
         },
         {
           "path": "engine/agents/impeccable-asset-producer.md",
@@ -1829,8 +1829,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "41f03378e3b3c9bf507f66366c722c28d959833f6c31dc04c015221c008bfe10",
-          "size": 9331
+          "sha256": "81c8cbe759d3b941b8df99184dd5ca6742ec886184ab19a42f852fc81ef79b35",
+          "size": 9312
         },
         {
           "path": "references/motion-standards.md",
@@ -2039,8 +2039,8 @@
         },
         {
           "path": "specialists/surface-design/GUIDE.md",
-          "sha256": "30f0bae5faa73f7c5d70b40cfac2abba5983ef6abf441e1a6fa061431d3da9f2",
-          "size": 18346
+          "sha256": "4307fcf7a118fc97f06fc86a978dacca4478163afd8a32c67f1f6f1e92b82534",
+          "size": 18307
         }
       ]
     },
