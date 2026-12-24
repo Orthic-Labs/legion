@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,7 +20,9 @@ const (
 	ordinaryInvocationKind = "legion-audit-invocation"
 	// guidanceVersion marks a review plan whose lens questions carry the lens
 	// plan and whose lens-to-unit invocations are frozen. Earlier plans have 0.
-	guidanceVersion = 1
+	// Version 2 freezes the obligations and the basis of each review; a plan of
+	// version 1 stays readable and is never reused.
+	guidanceVersion = 2
 	// guideSkillMinVersion is the oldest audit skill whose guide files match this binary.
 	guideSkillMinVersion = "1.1.0"
 	maxGuideExcerpt      = 8192
@@ -74,7 +77,14 @@ type ReviewInvocation struct {
 	// Withheld names dependency source this lens needed to judge an effect of
 	// the unit and did not receive. It keeps the lens a GAP.
 	Withheld []string `json:"withheld,omitempty"`
+	// Basis is what outside the unit this review rests on. A resumed run reuses the answer only when it is the same.
+	Basis []unitPath `json:"basis,omitempty"`
+	// Obligations are what this lens must show for this unit, and Answer says how.
+	Obligations []ReviewObligation `json:"obligations,omitempty"`
+	Answer      string             `json:"obligationAnswer,omitempty"`
 }
+
+const obligationAnswerField = "Answer each obligation without gaps in the result's obligations array: obligation_id, status CHECKED, GAP or NA, observation, evidence_ref (path:start-end, one or a list, covering every site listed), evidence_type, snapshot_sha (the filesDigest of this file), and app_root, guide_digest and dependency_context as given here. Put the id of a finding that breaks the claim in findings; the obligation is still CHECKED. NA and GAP need a reason. An obligation without an answer stays a GAP, and a finding on one obligation closes no other."
 
 const invocationResultField = "Set invocationDigest in the result to the digest review.json lists for this lens and unit, which is the SHA-256 of this file. A result without it is refused."
 
@@ -389,7 +399,15 @@ func boundExcerpt(content []byte) (string, bool) {
 }
 
 func guideDigest(inv ReviewInvocation) string {
-	return bytesDigest(objectBytes([]any{inv.Questions, inv.Standards, inv.GuideSource, inv.Guides, inv.OmittedGuides, inv.Flows, inv.Counterparts, inv.OmittedCounterparts, inv.Limitations, inv.Withheld}))
+	parts := []any{inv.Questions, inv.Standards, inv.GuideSource, inv.Guides, inv.OmittedGuides, inv.Flows, inv.Counterparts, inv.OmittedCounterparts, inv.Limitations, inv.Withheld}
+	if inv.Answer != "" || len(inv.Basis) > 0 {
+		obligations := slices.Clone(inv.Obligations)
+		for i := range obligations {
+			obligations[i].Unit = "" // unit ids differ between runs
+		}
+		parts = append(parts, obligationPolicy, inv.Basis, obligations)
+	}
+	return bytesDigest(objectBytes(parts))
 }
 
 type guidePick struct {
@@ -446,6 +464,7 @@ func (p *ReviewPlan) freezeGuidance(root string, files FrozenFiles, skillDir str
 	p.GuideSource, p.Invocations = &src, nil
 	docs := map[string][]byte{}
 	included := map[string]map[string]bool{}
+	invocations := map[string]*ReviewInvocation{}
 	for _, pk := range picks {
 		l, u := lenses[pk.lens], units[pk.unit]
 		inv := ReviewInvocation{SchemaVersion: 1, Kind: ordinaryInvocationKind, Lens: pk.lens, Unit: pk.unit, PacketDigest: u.Digest, FilesDigest: p.FilesDigest,
@@ -481,12 +500,21 @@ func (p *ReviewPlan) freezeGuidance(root string, files FrozenFiles, skillDir str
 				included[prefix][c.Path] = true
 			}
 		}
-		raw := objectBytes(inv)
+		inv.Basis = scan.reviewBasis(files, u.Files)
+		invocations[pk.lens+"\x00"+pk.unit] = &inv
+	}
+	p.freezeObligations(files, scan, invocations)
+	for _, pk := range picks {
+		inv := invocations[pk.lens+"\x00"+pk.unit]
+		if len(inv.Obligations) > 0 {
+			inv.Answer = obligationAnswerField
+		}
+		raw := objectBytes(*inv)
 		if raw == nil {
 			return nil, errors.New("cannot encode an invocation")
 		}
 		docs["invocations/"+pk.lens+"/"+pk.unit+".json"] = raw
-		p.Invocations = append(p.Invocations, InvocationRef{Lens: pk.lens, Unit: pk.unit, Digest: bytesDigest(raw), GuideDigest: guideDigest(inv), OmittedGuides: inv.OmittedGuides, Withheld: inv.Withheld})
+		p.Invocations = append(p.Invocations, InvocationRef{Lens: pk.lens, Unit: pk.unit, Digest: bytesDigest(raw), GuideDigest: guideDigest(*inv), OmittedGuides: inv.OmittedGuides, Withheld: inv.Withheld})
 	}
 	p.Dependencies = nil
 	prefixes := make([]string, 0, len(scan.packages))
@@ -539,8 +567,11 @@ func validateInvocationRefs(plan ReviewPlan) error {
 		}
 		return nil
 	}
-	if plan.GuidanceVersion != guidanceVersion {
-		return fmt.Errorf("review.json has guidance version %d; this legion reads %d", plan.GuidanceVersion, guidanceVersion)
+	if plan.GuidanceVersion < 0 || plan.GuidanceVersion > guidanceVersion {
+		return fmt.Errorf("review.json has guidance version %d; this legion reads up to %d", plan.GuidanceVersion, guidanceVersion)
+	}
+	if (plan.GuidanceVersion >= 2) != (plan.Obligations != nil) || plan.Obligations != nil && plan.Obligations.Policy != obligationPolicy {
+		return fmt.Errorf("the plan does not carry the obligations of %s", obligationPolicy)
 	}
 	if plan.GuideSource == nil {
 		return errors.New("the plan names no guide source")
@@ -608,10 +639,34 @@ func (p ReviewPlan) checkInvocation(run string, lens ReviewLens, u ReviewUnit) (
 	if err := json.Unmarshal(raw, &inv); err != nil {
 		return inv, fmt.Errorf("invocation %s/%s is not valid: %w", lens.ID, u.ID, err)
 	}
-	if inv.Kind != ordinaryInvocationKind || inv.SchemaVersion != 1 || inv.Lens != lens.ID || inv.Unit != u.ID || inv.PacketDigest != u.Digest ||
-		inv.FilesDigest != p.FilesDigest || inv.Contract != lens.Contract || !slices.Equal(inv.Questions, lens.Questions) || p.GuideSource == nil || inv.GuideSource != *p.GuideSource || guideDigest(inv) != ref.GuideDigest ||
-		!slices.Equal(inv.OmittedGuides, ref.OmittedGuides) || !slices.Equal(inv.Withheld, ref.Withheld) {
-		return inv, fmt.Errorf("invocation %s/%s does not match the review plan", lens.ID, u.ID)
+	var differs []string
+	for _, c := range []struct {
+		field string
+		bad   bool
+	}{
+		{"kind", inv.Kind != ordinaryInvocationKind || inv.SchemaVersion != 1}, {"lens", inv.Lens != lens.ID}, {"unit", inv.Unit != u.ID},
+		{"packet", inv.PacketDigest != u.Digest}, {"files", inv.FilesDigest != p.FilesDigest}, {"contract", inv.Contract != lens.Contract},
+		{"questions", !slices.Equal(inv.Questions, lens.Questions)}, {"guide source", p.GuideSource == nil || p.GuideSource != nil && inv.GuideSource != *p.GuideSource},
+		{"guidance digest", guideDigest(inv) != ref.GuideDigest}, {"omitted guides", !slices.Equal(inv.OmittedGuides, ref.OmittedGuides)},
+		{"withheld", !slices.Equal(inv.Withheld, ref.Withheld)},
+	} {
+		if c.bad {
+			differs = append(differs, c.field)
+		}
+	}
+	if len(differs) > 0 {
+		return inv, fmt.Errorf("invocation %s/%s does not match the review plan: %s", lens.ID, u.ID, strings.Join(differs, ", "))
+	}
+	if p.Obligations != nil {
+		var frozen []ReviewObligation
+		for _, o := range p.Obligations.Items {
+			if o.Lens == lens.ID && o.Unit == u.ID {
+				frozen = append(frozen, o)
+			}
+		}
+		if !slices.EqualFunc(frozen, inv.Obligations, func(a, b ReviewObligation) bool { return bytes.Equal(objectBytes(a), objectBytes(b)) }) {
+			return inv, fmt.Errorf("invocation %s/%s does not hold the obligations of the review plan", lens.ID, u.ID)
+		}
 	}
 	short := strings.TrimPrefix(lens.ID, "reasoning.")
 	if p.GuideSource.Version == "" && len(inv.Guides) != 0 {

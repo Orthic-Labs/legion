@@ -2,18 +2,18 @@
 
 `commit` is the pre-commit safety net: the lenses a whole-repository audit runs, scoped to the diff that is changing, repaired autonomously, so broken or over-engineered code never lands. It uses the packaged lenses (`correctness`, `security`, `minimize`, `ai-slop`, `schema` and the rest); no external reviewer binary is required. It absorbs the retired delivery skill, so its second half covers delivery states.
 
-Bounds: at most 8 child agents; at most 4 outward requests, namely `git fetch` and `git push` to the verified origin and two read-only GitHub API reads (rulesets and branch protection), the reads only when the host provides GitHub access; the run adds no tasks. It may call `legion:audit`, `legion:audit-fix`, `legion:architect` and `legion:learn`. Terminal state: the frozen diff is verified, committed, pushed and identity-proven. Read the host's GitHub access rules before pushing.
+Bounds: at most 8 child agents; at most 4 outward requests, namely `git fetch` and `git push` to the verified origin and two read-only GitHub API reads (rulesets and branch protection), the reads only when the host provides GitHub access; the run adds no tasks. It may call `legion:architect` and `legion:learn`; it never dispatches a whole-repository audit. The diff contract it shares with review is `../../../_shared/review-evidence.md`. Terminal state: the frozen diff is verified, committed, pushed and identity-proven. Read the host's GitHub access rules before pushing.
 
 Use frozen candidate paths or hunks only. Do not widen callers, tests, history, branch policy, rebuilds, durable-memory writes, commit or push without a matching capability.
 
 ## When to use, and when not
 
 - **Use** for "commit", "review then commit", "fix this diff and push", any guarded commit-and-ship, and end-to-end PR delivery.
-- **Not** for whole-repository health (`legion:audit`, `legion:audit-fix`), for designing a refactor (`legion:architect`), or for a trivial doc-only typo, which needs no gate: just commit with the host's attribution.
+- **Not** for whole-repository health (`/audit`, `/audit-fix`), for designing a refactor (`legion:architect`), or for a trivial doc-only typo, which needs no gate: just commit with the host's attribution.
 
 ## 1. Scope the diff: one explicit delivery unit
 
-`legion hunks --worktree` and `legion risk --worktree` give the inventory: unstaged and untracked changes, with a risk tier per hunk. Committed-but-unpushed, staged, unstaged and untracked changes can be four different tasks from four sessions; fusing them yields a commit message that is true of nothing. Narrow to the working tree (`--worktree`), the last commit, a base (`--base <ref>`) or an explicit path or hunk set. When the `legion` CLI is installed, `legion audit <root> --type local` writes the same inventory; never use `--type all` there, which means whole repository and returns no changed files. If the set is empty, stop: nothing to commit.
+`legion hunks --worktree` and `legion risk --worktree` give the inventory: unstaged and untracked changes, with a risk tier per hunk. Committed-but-unpushed, staged, unstaged and untracked changes can be four different tasks from four sessions; fusing them yields a commit message that is true of nothing. Narrow to the working tree (`--worktree`), the last commit, a base (`--base <ref>`) or an explicit path or hunk set. Scope and read horizon follow `../../../_shared/review-evidence.md`. If the set is empty, stop: nothing to commit.
 
 **Mixed intent.** Before accepting the set as one commit, look for unrelated clusters: different package boundaries, unrelated directories, two distinct semantic changes. When clearly separable, propose two commits (or a stacked sequence), say which files fall in which cluster and let the user pick.
 
@@ -88,14 +88,16 @@ The out-of-diff location must be connected by real evidence (a graph edge, an im
 | high | plus read the out-of-diff callers impact named; widen test selection to them |
 | critical | plus user-gated: surface the risk and evidence, do not autonomously push |
 
-**Lens set by diff profile**, taking the union when several match (doc-only, config-only, code, test-only, migration or SQL, new dependency, UI, public API, performance-targeted), using the same policy `legion:audit` applies:
+**Lens set by diff profile**, taking the union when several match (doc-only, config-only, code, test-only, migration or SQL, new dependency, UI, public API, performance-targeted), using the same policy `/audit` applies:
 
 | Run on the diff | Skip (whole-repository only) |
 | --- | --- |
-| `correctness`, `security`, `minimize`, `ai-slop`, `schema` | `negative_space`, repository-wide dead-file sweep |
+| `correctness`, `security`, `schema` | `negative_space`, repository-wide dead-file sweep |
 | `performance` static (N+1, re-render introduced by the change) | `doc-drift` unless docs are in the diff |
 | `a11y` only if the diff touches UI | `performance` runtime pass (no app boot here) |
 | `data-safety` only if the diff touches a migration or raw or ORM SQL | repository-wide lenses on unchanged files |
+
+**Advisory lenses.** `minimize`, `ai-slop` and `naming` report under Advisory: they never enter the blocking repair loop, never block a commit and never mark the run `incomplete`. A broken required keyboard, focus or dialog flow is a blocking defect.
 
 Every finding needs a real `file:line`; verify each locally before acting.
 
@@ -196,4 +198,4 @@ Keep stable finding ids, a kind (`outcome`, `safety`, `advisory`) and a criterio
 
 ## Relationship to the audit
 
-`commit` is `legion:audit-fix` intersected with the diff, plus the commit and push: the same lenses, the same fix tiers and the same `legion:architect` route, scoped to changed files and ending in a shipped commit. Run `legion:audit` for whole-repository health.
+`commit` is `/audit-fix` intersected with the diff, plus the commit and push: the same lenses, the same fix tiers and the same `legion:architect` route, scoped to changed files and ending in a shipped commit. Run `/audit` for whole-repository health.

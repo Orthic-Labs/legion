@@ -16,14 +16,13 @@
 
 | Entry point | Subject & responsibility | What a clean outcome means |
 |---|---|---|
-| `/review` | Interactive review of selected work against intent | Selected work meets reviewed requirements within stated limits |
-| `/pr-review` | Proposed automated review of an exact base, merge base & head | No confirmed P0 regression or required gap. P1 findings may remain. |
+| `/review` | Review of selected work, a branch or a PR against intent | Selected work meets reviewed requirements within stated limits |
 | `/audit` | Repository inventory, applicable checks & semantic review | Declared repository scope satisfies required checks |
 | `/oracle` | Independent completion review against raw request | Producer's completion claim is supported under Oracle doctrine |
 | `/council` | Optional perspectives on a genuinely unresolved decision | Advisory recommendation only |
 | Gate | Build, tests, runtime, artifacts, release policy | Only the gate can qualify the artifact |
 
-Keep the first three entry points distinct. Reuse one finding format & coverage calculation. Keep Oracle read-only, with its existing response contract. The caller records unanswered requirements as gaps, even if a reviewer returned PASS. No automatic Council or six-model quorum.
+Keep the first two entry points distinct. Reuse one finding format & coverage calculation. Keep Oracle read-only, with its existing response contract. The caller records unanswered requirements as gaps, even if a reviewer returned PASS. No automatic Council or six-model quorum.
 
 The existing [profiles](https://github.com/Orthic-Labs/legion/blob/40289fd54feef4261ee254fbc9d06fac2c578d36/engine/crates/legion-audit/src/profiles.rs) bind repository checks to applicable build & test evidence. [Filtered audits](https://github.com/Orthic-Labs/legion/blob/40289fd54feef4261ee254fbc9d06fac2c578d36/engine/bins/legion/src/commands/audit.rs#L131) cannot meet the full gate. Keep these semantics for legacy consumers. Introduce the proposed static report under a distinct schema. Never feed its PASS to an existing release or full-audit gate.
 

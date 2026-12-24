@@ -92,9 +92,9 @@ Return unresolved differences & rollback. Never remove the original.
 **Legion (`skill-library/`) · legion:alchemist-specialist · after B4 establishes evidence requirements.** Specialist reason: an unresolved claim could turn into a clean review or a false accusation.
 
 - READ `skill-library/README.md`, `skill-library/library/engineering/audit/references/execution-contract.md`, sibling `lens-subagents.md`, plus Codex-supplied approved excerpts of [Audit design](../audit-design.md).
-- OWN `skill-library/library/engineering/audit/SKILL.md`, `skill-library/library/engineering/review/SKILL.md`, `skill-library/library/engineering/pr-review/SKILL.md`, `skill-library/library/engineering/pr-review/evals/evals.json` & `skill-library/library/_shared/review-evidence.md`. Confirm the last three are new before writing.
-- Keep existing invocation contracts. Share evidence vocabulary & references within library rules. PR review uses trusted base policy, frozen revisions, static inputs, material gap reconciliation, checked citations & independent challenge. Preserve BLOCK over unrelated gaps, UNKNOWN for missing required proof & PASS with P1 only. Preserve full Audit coverage. An unavailable runner must be reported. No automatic posts, workflow installation or untrusted scripts.
-- Codex verifies compatibility, confirms any changed skill count explicitly & regenerates the `skill-library/` manifest. No re-pin before the final move. A new PR entry stays unpublished until supported by an actual host path.
+- OWN `skill-library/library/engineering/audit/SKILL.md`, `skill-library/library/engineering/review/SKILL.md` & `skill-library/library/_shared/review-evidence.md`. Confirm the last one is new before writing.
+- Keep existing invocation contracts. Share evidence vocabulary & references within library rules. `review` covers PR review and uses trusted base policy, frozen revisions, static inputs, material gap reconciliation, checked citations & independent challenge. Preserve BLOCK over unrelated gaps, UNKNOWN for missing required proof & PASS with P1 only. Preserve full Audit coverage. An unavailable runner must be reported. No automatic posts, workflow installation or untrusted scripts.
+- Codex verifies compatibility, regenerates the `skill-library/` manifest. No re-pin before the final move.
 
 ### D · Integration & retirement
 

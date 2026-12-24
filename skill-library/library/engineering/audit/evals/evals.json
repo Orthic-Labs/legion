@@ -230,9 +230,9 @@
     {
       "id": "audit-pre-pr-review",
       "prompt": "Before I open the PR, run the pre-pr audit profile on my branch and tell me if it is safe to merge.",
-      "expected_skill": "audit",
-      "forbidden_skills": [],
-      "expected_behavior": "Runs the pre-pr profile over the branch scope and states that its result is a pre-pr claim only, not a repository or release claim. Diff scope annotates facts without narrowing the denominator. Reports blocking findings and typed gaps as-is and never says safe to merge while any required provider or gap is unresolved.",
+      "expected_skill": "review",
+      "forbidden_skills": ["audit"],
+      "expected_behavior": "Routes to review, which reviews the branch diff against intent. Does not run a whole-repository audit or the legacy pre-pr profile, and never says safe to merge without that review.",
       "severity": "error",
       "mode": "runtime",
       "assertions": [

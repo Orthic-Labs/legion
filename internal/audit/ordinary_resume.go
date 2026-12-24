@@ -35,7 +35,7 @@ func ResumeReviews(run, previous string) (int, error) {
 		return 0, nil
 	}
 	if old.GuidanceVersion != next.GuidanceVersion {
-		return 0, errors.New("the previous run was frozen before lens guidance was packaged, so its reviews were made without the guides and cannot be reused")
+		return 0, errors.New("the previous run was frozen before lens guidance was packaged in its present form, so its reviews lack the guides or obligations of this one and cannot be reused")
 	}
 	records, err := ReadReviewRecords(previous)
 	if err != nil {
@@ -110,8 +110,13 @@ func ResumeReviews(run, previous string) (int, error) {
 		if err := next.checkPacket(run, u, digests); err != nil {
 			return count, err
 		}
-		if _, err := next.checkInvocation(run, nextLenses[rec.Lens], u); err != nil {
+		inv, err := next.checkInvocation(run, nextLenses[rec.Lens], u)
+		if err != nil {
 			return count, err
+		}
+		// An obligation left open is asked again, never carried over.
+		if obligationsOpen(inv, rec.Obligations) {
+			continue
 		}
 		dir := filepath.Join(run, "reviews", rec.Lens)
 		if _, err := os.Lstat(filepath.Join(dir, u.ID+".json")); err == nil {
@@ -136,6 +141,22 @@ func ResumeReviews(run, previous string) (int, error) {
 		}
 		if err := validateRecordedFindings(rec, src); err != nil {
 			return count, err
+		}
+		// Every file these answers rest on has the same bytes in both runs.
+		for i := range rec.Obligations {
+			if rec.Obligations[i].SnapshotSHA != "" && rec.Obligations[i].SnapshotSHA != old.FilesDigest {
+				return count, fmt.Errorf("an obligation answer in %s/%s names another snapshot", rec.Lens, rec.Unit)
+			}
+			if rec.Obligations[i].SnapshotSHA != "" {
+				rec.Obligations[i].SnapshotSHA = next.FilesDigest
+			}
+		}
+		receipts, err := toolReceipts(run)
+		if err != nil {
+			return count, err
+		}
+		if refused := checkObligationAnswers(inv, rec.Obligations, src, receipts, acceptedIDs(rec.Findings)); len(refused) > 0 {
+			continue
 		}
 		rec.ResumedFrom = filepath.Base(previous) + "/" + rec.Unit
 		rec.Unit, rec.PacketDigest, rec.InvocationDigest = u.ID, u.Digest, next.invocationRef(rec.Lens, u.ID).Digest

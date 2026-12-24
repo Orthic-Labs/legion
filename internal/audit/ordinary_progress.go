@@ -155,13 +155,13 @@ func renderLensCoverage(b *strings.Builder, r *OrdinaryRun) {
 	if r.Plan == nil || len(r.Lenses) == 0 {
 		return
 	}
-	b.WriteString("## Lens coverage\n\nEach lens reads only the files assigned to it. A file read by one lens is not read by the others.\n\n")
+	b.WriteString("## Lens coverage\n\nEach lens is given only the files assigned to it. A file given to one lens is not given to the others, and a file in an accepted packet is not proof that anything in it was checked.\n\n")
 	for _, c := range r.Lenses {
 		if !c.Planned {
 			fmt.Fprintf(b, "- %s: not planned. %d in-scope files are assigned to no unit of this lens.\n", reportCode(c.Lens), c.NotAssigned)
 			continue
 		}
-		fmt.Fprintf(b, "- %s: %d of %d assigned units accepted, %d of %d assigned files read", reportCode(c.Lens), c.AcceptedUnits, c.AssignedUnits, c.ReadFiles, c.AssignedFiles)
+		fmt.Fprintf(b, "- %s: %d of %d assigned units accepted, %d of %d assigned files in accepted packets", reportCode(c.Lens), c.AcceptedUnits, c.AssignedUnits, c.FilesInAccepted, c.AssignedFiles)
 		if c.NotAssigned > 0 {
 			fmt.Fprintf(b, ", %d in-scope files not assigned to it", c.NotAssigned)
 		}

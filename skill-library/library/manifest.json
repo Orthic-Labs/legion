@@ -1048,10 +1048,10 @@
       "id": "audit",
       "version": "1.1.0",
       "path": "library/engineering/audit",
-      "digest": "54c3a0ae21a285edb86fa22e1d9702e18a4aa6e0c8583c63adfe17e66331c8ad",
+      "digest": "f1293d44d8e16ffc25e6364628962176903be2e3972bbc57b77a627235ad6d94",
       "domain": "engineering",
       "tier": "always",
-      "description": "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
+      "description": "Diagnose a whole repository or subsystem read-only through Legion's frozen Audit plan. Use for /audit or repo-wide health and security; never for diffs, PRs, or commits.",
       "paths": [],
       "triggers": [],
       "roles": [],
@@ -1073,8 +1073,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "8363f086ed6123e815b159c0313cb26c91366d9cf2b436e25766924177ac8e72",
-          "size": 4824
+          "sha256": "7d8125c59662a73de446af21d69259f52a9333db0341c2f3da062e3233b9b1bc",
+          "size": 4831
         },
         {
           "path": "agents/openai.yaml",
@@ -1088,8 +1088,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "cd3a6ba90077beec556c8dfa4c255c3256ddfde41bd97e2eb6cc299cbd3a9e73",
-          "size": 19219
+          "sha256": "09dc1e71e60125f5bf44950151ac08849c6302c32084943f58c4a07f1c52c9b3",
+          "size": 19089
         },
         {
           "path": "evals/patterns/cases.json",
@@ -1128,8 +1128,8 @@
         },
         {
           "path": "references/lens-cues.md",
-          "sha256": "825e6b9e2a93bad14d2158f79bba75d1ab6f454d66cf41a1d0bf91a1ae7f81c0",
-          "size": 12883
+          "sha256": "c1938a8e59f97c0aa7115f6ee711f7e0881afad6ec1a240d29e1ae9c4c1ae0ae",
+          "size": 12884
         },
         {
           "path": "references/lens-routing.md",
@@ -1143,8 +1143,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "6d17507433b571893a79c917f84a62a4607cce3dbb018241366dbef9dca1b442",
-          "size": 10990
+          "sha256": "1979accd345bae097651081a2a617984b0cbab460b5bff3ab492de8cc9f7fee1",
+          "size": 11242
         },
         {
           "path": "references/migration-safety.md",
@@ -1661,10 +1661,10 @@
       "id": "commit",
       "version": "1.0.1",
       "path": "library/engineering/commit",
-      "digest": "acb39cd3d92a9e89b421f97126ed60cdbbc78bc42a6bbad395b96c645ae47bc4",
+      "digest": "5f8e5075898c6184125b3f8c6a62a567a6d5e366def447d9ac2351da851fc248",
       "domain": "engineering",
       "tier": "always",
-      "description": "Split the working tree into atomic commits by hunk id, review the frozen diff, push only when asked, read back remote HEAD.",
+      "description": "Atomic commits from frozen hunk IDs: run the fast diff gate (blocking defects only, advisory minimize), verify staged checks, commit, and push only when asked.",
       "paths": [],
       "triggers": [
         "commit",
@@ -1692,8 +1692,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "7f60d4bc2f4a4beb2d5d9ee6b348113a36e61972c127565d128fd5ee7cc24380",
-          "size": 3540
+          "sha256": "1fd32352707eeb221c7706af2065bde402d0c51d74fa7e2382f22d4195ebbe51",
+          "size": 3559
         },
         {
           "path": "evals/evals.json",
@@ -1702,8 +1702,8 @@
         },
         {
           "path": "references/review.md",
-          "sha256": "2e9c7a772f310a8bf445222d92760d6cc72a60312b3830ccce815e36177036ec",
-          "size": 23960
+          "sha256": "38edefd9cb311cf13a0ead6f4599427a558f152b77e01609a2a5ec043f3d75b7",
+          "size": 24133
         }
       ]
     },
@@ -5622,10 +5622,10 @@
       "id": "review",
       "version": "1.0.1",
       "path": "library/engineering/review",
-      "digest": "4d245ff4099008b168db88fb1766c3812dc9bed76b989e6f13b907c8d4bf4f5c",
+      "digest": "5da90456b2c3ea5ccd5f6d19c93b8167fbdb36adf3f68099490ed06ef693e27c",
       "domain": "engineering",
       "tier": "always",
-      "description": "Risk-tiered review of a branch, staged changes or a PR: strong reviewers only on risky hunks; one review, one recheck.",
+      "description": "Risk-tiered diff review of a branch, staged changes, or PR (changed contracts and affected callers, never whole-repo): spec fidelity, defects, and advisory cleanup.",
       "paths": [],
       "triggers": [
         "review",
@@ -5652,8 +5652,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "b51bac727a0d0787927014312ea71b0e779b05f3bead49f81fac1f5411f22353",
-          "size": 4242
+          "sha256": "85935507ba69f705aef0cc27a12db048349831b7cac1ea29c97d545ce5c4e159",
+          "size": 4425
         },
         {
           "path": "evals/evals.json",
