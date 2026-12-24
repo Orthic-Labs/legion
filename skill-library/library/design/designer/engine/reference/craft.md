@@ -40,6 +40,8 @@ What should this be built on?
 
 Default: Astro for brand briefs, the project's existing framework for product briefs. Ask once; don't re-ask mid-task.
 
+The pauses, shape confirmation, mock generation and extra tooling below follow the Precedence section of `../GUIDE.md`: at T0 or T1 outside ship mode, state the plan in a line and build.
+
 ## Step 1: Shape the Design
 
 Run /designer shape, passing along whatever feature description the user provided. Shape is **required** for craft; it is what produces a confirmed direction.

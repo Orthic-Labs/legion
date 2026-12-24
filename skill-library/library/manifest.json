@@ -1392,7 +1392,7 @@
       "id": "designer",
       "version": "1.1.0",
       "path": "library/design/designer",
-      "digest": "e0a5556f21abeb6e51ed13dc83ad7f43ead5e5ede1f5a5d05911649df762afcc",
+      "digest": "ceeec35401e3e1312b185444f04fa0b0fae5eae8c239f14115e587f9b99553f0",
       "domain": "design",
       "tier": "domain",
       "description": "Design, build, restyle or critique a screen, page, component, dashboard, slide, ad, print piece or motion, checked rendered at real sizes.",
@@ -1434,8 +1434,8 @@
         },
         {
           "path": "engine/GUIDE.md",
-          "sha256": "8012078ec13ffee5888dd8dbc3e121463c86af6ce74be0ccc69e75874fdfc308",
-          "size": 21612
+          "sha256": "4e9cb13c273449beb0c674e2b6bb766a8b3768c7cca1017eae6211797cea87a5",
+          "size": 22321
         },
         {
           "path": "engine/agents/impeccable-asset-producer.md",
@@ -1649,8 +1649,8 @@
         },
         {
           "path": "engine/reference/craft.md",
-          "sha256": "1b694fc5734070a1164c79345d6de4454fee7ae95df47fec8ef7aab6a3bb0e61",
-          "size": 11730
+          "sha256": "855831a15d5cc6ee8afa1a4c30138cbaaad7f83b5ffe810d66e0237447786f5f",
+          "size": 11918
         },
         {
           "path": "engine/reference/critique.md",
