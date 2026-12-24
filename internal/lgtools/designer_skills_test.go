@@ -11,8 +11,9 @@ import (
 )
 
 // designerCallRE is a `legion designer <sub>` call written in a skill or
-// contract. A placeholder such as <name> does not match.
-var designerCallRE = regexp.MustCompile(`legion designer ([a-z][a-z0-9-]*)`)
+// contract, or a list of them (`legion designer a|b|c`). A placeholder such as
+// <name> does not match.
+var designerCallRE = regexp.MustCompile(`legion designer ([a-z][a-z0-9-]*(?:\|[a-z][a-z0-9-]*)*)`)
 
 // Every `legion designer <sub>` the skill library names must be a subcommand
 // the program dispatches, and its script must be in the designer tree that the
@@ -34,7 +35,9 @@ func TestEveryDesignerCallInTheSkillLibraryHasAScript(t *testing.T) {
 			return err
 		}
 		for _, m := range designerCallRE.FindAllStringSubmatch(string(raw), -1) {
-			calls[m[1]] = append(calls[m[1]], path)
+			for _, sub := range strings.Split(m[1], "|") {
+				calls[sub] = append(calls[sub], path)
+			}
 		}
 		return nil
 	})

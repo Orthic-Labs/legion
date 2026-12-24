@@ -1850,7 +1850,7 @@
       "id": "designer",
       "version": "1.0.1",
       "path": "library/design/designer",
-      "digest": "8e33ecd4df7d4a9a88a25a37cd7cab390498c403079bf9c585f1d3217d073ee5",
+      "digest": "b71363fc7c24a9396c36e197ec6e3233a35f7989a27be5b85a8f94e6a5176e52",
       "domain": "design",
       "tier": "domain",
       "description": "Design, build, restyle or critique a screen, page, component, dashboard, slide, ad, print piece or motion, checked rendered at real sizes.",
@@ -1877,8 +1877,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "25a45407bb7a578e8e06b6e9606ca07436d5d175694f71f7a11d969622717c7c",
-          "size": 3577
+          "sha256": "01876a17722cab333f6155c33c9f2d50ad1c675e8fec0cca5b176182ed844053",
+          "size": 3552
         },
         {
           "path": "agents/openai.yaml",

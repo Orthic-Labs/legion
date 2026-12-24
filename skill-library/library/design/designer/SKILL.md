@@ -30,7 +30,7 @@ REQUIRED_READS:
 PRECEDENCE: The selected specialist's REQUIRED_READS override this budget; exploration may omit completion work only when the user asks for exploration or a draft.
 TERMINAL: Rendered acceptance proven.
 
-Load `/brand` when branded. Pick exploration for explicitly rough work, deliverable for a finished standalone artifact, ship for production; a one-shot request is not exploration. Route with the table in `references/manual.md` (Route). Tools: `legion designer detect|design-gate|open-for-review|live`.
+Load `/brand` when branded. Pick exploration for explicitly rough work, deliverable for a finished standalone artifact, ship for production; a one-shot request is not exploration. Route with the table in `references/manual.md` (Route). Tools: `legion designer detect|context`.
 
 ## Core (every mode)
 
