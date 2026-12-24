@@ -26,8 +26,8 @@ user-invokable: false
 ### 3. Platform Selection
 - Derive the industry mix from the brief (no industry template ships with this skill)
 - Match business type to recommended platform mix
-- Read `ads/references/budget-allocation.md` for platform selection matrix
-- Read `ads/references/conversion-tracking.md` for tracking setup requirements
+- Read `../../ads/references/budget-allocation.md` for platform selection matrix
+- Read `../../ads/references/conversion-tracking.md` for tracking setup requirements
 - Assess platform fit based on:
   - Target audience demographics per platform
   - Product/service type suitability
@@ -68,7 +68,7 @@ Account
 ### 5. Budget Planning
 
 #### Monthly Budget Distribution
-Read `ads/references/budget-allocation.md` for the 70/20/10 framework.
+Read `../../ads/references/budget-allocation.md` for the 70/20/10 framework.
 
 | Tier | Allocation | Purpose |
 |------|-----------|---------|

@@ -2153,7 +2153,7 @@ src/registry/coverage/language.rust.json,existing,L09,keep,,,engine data; remova
 src/registry/coverage/long-tail/index.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/external-system-kinds.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/families.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
-src/registry/host-projection.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
+src/registry/host-projection.json,existing,L09,delete,,,successor: the catalog the release assembles from the skills themselves (internal/xtask/assemble_catalog.go)
 src/registry/journey-templates.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/lenses/commercial-routing.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/lenses/index.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
@@ -2173,7 +2173,7 @@ src/registry/providers-runtime.json,existing,L09,keep,,,engine data; removal of 
 src/registry/providers.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/recipes/index.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/remediation/mechanical.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
-src/registry/routing/domains.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
+src/registry/routing/domains.json,existing,L09,delete,,,successor: the catalog the release assembles from the skills themselves (internal/xtask/assemble_catalog.go)
 src/registry/rules/ast-grep/structural-core.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/rules/code/architecture/core.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/rules/code/ast-grep/core.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
@@ -2220,7 +2220,7 @@ src/registry/security-rule-aliases.json,existing,L09,keep,,,engine data; removal
 src/registry/skill-export.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/skills/designer-audit-profile.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/skills/designer-transformations.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
-src/registry/skills/index.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
+src/registry/skills/index.json,existing,L09,delete,,,successor: the catalog the release assembles from the skills themselves (internal/xtask/assemble_catalog.go)
 src/registry/skills/writing-audit-profile.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/skills/writing-transformations.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment
 src/registry/stack-catalogue.json,existing,L09,keep,,,engine data; removal of unreferenced data needs a ledger amendment

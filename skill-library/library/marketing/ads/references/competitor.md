@@ -9,7 +9,7 @@ user-invokable: false
 ## Process
 
 1. Identify target competitors (from user input or industry analysis)
-2. Read `ads/references/benchmarks.md` for industry CPC/CTR/CVR baselines
+2. Read `benchmarks.md` for industry CPC/CTR/CVR baselines
 3. Research competitor ad presence across platforms
 4. Analyze ad copy, creative, and messaging themes
 5. Estimate competitor spend and keyword strategy

@@ -67,6 +67,58 @@
       "path": "specialists/blogs/references/writing-research.md"
     },
     {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/document-coauthoring.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/internal-comms.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/blogs/references/cannibalisation-pass.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/blogs/references/content-decay-pass.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/blogs/references/fact-check-pass.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/copywriting/references/ad-assets/platform-specs.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/copywriting/references/ad.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/copywriting/references/hook.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/email/references/cold-outbound/benchmarks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/email/references/cold-outbound/follow-up-sequences.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/email/references/cold-outbound/frameworks.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/email/references/cold-outbound/personalization.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "specialists/email/references/cold-outbound/subject-lines.md"
+    },
+    {
       "class": "HOST_CAPABILITY",
       "capability": "media-production"
     }

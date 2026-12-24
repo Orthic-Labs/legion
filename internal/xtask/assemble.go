@@ -370,7 +370,6 @@ func assembleCopyBinaries(repo, binDir, out, suffix string) ([]string, error) {
 // assembleAssets writes share/legion/assets and returns the policy pack JSON.
 func assembleAssets(repo, assets, schemaPath string) ([]byte, error) {
 	for _, c := range []struct{ from, to string }{
-		{"src/registry/skills/index.json", "registry/index.json"},
 		{"src/config/capability-aliases.json", "registry/capability-aliases.json"},
 		{"src/registry/providers.json", "registry/providers.json"},
 		{"src/lib/minimize/POLICY.md", "lib/minimize/POLICY.md"},
@@ -379,6 +378,13 @@ func assembleAssets(repo, assets, schemaPath string) ([]byte, error) {
 		if err := assembleCopyFile(filepath.Join(repo, filepath.FromSlash(c.from)), filepath.Join(assets, filepath.FromSlash(c.to)), 0o644); err != nil {
 			return nil, err
 		}
+	}
+	catalog, err := assembleCatalog(repo)
+	if err != nil {
+		return nil, err
+	}
+	if err := assembleWriteJSON(filepath.Join(assets, "registry", "index.json"), catalog); err != nil {
+		return nil, err
 	}
 	if err := assembleCopyTree(filepath.Join(repo, "skills"), filepath.Join(assets, "skills"), assembleDefaultFilter()); err != nil {
 		return nil, err
@@ -758,6 +764,9 @@ func assemblePluginSkills(repo, plugin string, filter assembleFilter) error {
 	if err != nil {
 		return fmt.Errorf("assemble: %w", err)
 	}
+	if err := assembleCheckSourceReferences(library, sources); err != nil {
+		return err
+	}
 	if err := assembleFlattenLibraryFiltered(library, skills, filter); err != nil {
 		return err
 	}
@@ -779,7 +788,7 @@ func assemblePluginSkills(repo, plugin string, filter assembleFilter) error {
 			return err
 		}
 	}
-	return assembleCheckPluginReferences(plugin)
+	return nil
 }
 
 func assembleRootManifest(plugin, version string) error {
@@ -1048,6 +1057,10 @@ func assemblePlugin(repo, out, version, platform string) error {
 	if _, err := plugininstall.ProjectAntigravityAgents(plugin, plugininstall.BundleAntigravityAgents{
 		SourceDir: "adapters/claude/agents",
 	}); err != nil {
+		return err
+	}
+	// The check runs once every file a skill may name is in place, the agents included.
+	if err := assembleCheckPluginReferences(plugin); err != nil {
 		return err
 	}
 	if err := plugininstall.NormalizeAntigravityManifest(plugin, plugininstall.BundleAntigravityManifest{

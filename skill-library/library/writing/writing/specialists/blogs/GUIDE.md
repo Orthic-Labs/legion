@@ -7,9 +7,9 @@ description: Use when writing, auditing, upgrading, publishing, planning, or QA-
 
 The job is not "write an article." The job is to ship a post that can rank, convert, and survive expert review: keyword-mapped, answer-first, internally linked, cited, brand-voiced, non-generic, schema-ready, and preview-tested.
 
-This guide is based on `references/writing-research.md`. Where SEO gates apply, also use the `seo` skill (`skills/seo/SKILL.md`), which runs its checks through `legion seo`.
+This guide is based on `references/writing-research.md`. Where SEO gates apply, also use the `seo` skill (`../../../../marketing/seo/SKILL.md`), which runs its checks through `legion seo`.
 
-Load `references/writing-research.md` for serious drafts, audits, upgrades, posts that feel generic, or any request asking for better writing craft, research depth, hooks, intros, information gain, or "why would this rank?" For blog titles, intros, TL;DRs, meta descriptions, CTAs, and section hooks, apply the copy craft gates from `skills/writing/specialists/copywriting/references/craft-research.md`; do not route the whole blog task to `copywriting` unless the user is writing sales/landing-page copy rather than a blog post.
+Load `references/writing-research.md` for serious drafts, audits, upgrades, posts that feel generic, or any request asking for better writing craft, research depth, hooks, intros, information gain, or "why would this rank?" For blog titles, intros, TL;DRs, meta descriptions, CTAs, and section hooks, apply the copy craft gates from `../copywriting/references/craft-research.md`; do not route the whole blog task to `copywriting` unless the user is writing sales/landing-page copy rather than a blog post.
 
 ## State Machine
 
@@ -66,7 +66,7 @@ Hard stop until these exist:
 - One primary target query/keyword
 - Search intent: informational, commercial, local, troubleshooting, comparison, transactional
 - Secondary keyword cluster
-- 4-6 FAQ questions from real related queries or plausible long-tail intent — source from real questions (Search Console query export, People Also Ask, support logs, forums; see the Search Console report in `skills/seo/references/analytics-report.md`), not keyword-planner abstractions
+- 4-6 FAQ questions from real related queries or plausible long-tail intent — source from real questions (Search Console query export, People Also Ask, support logs, forums; see the Search Console report in `../../../../marketing/seo/references/analytics-report.md`), not keyword-planner abstractions
 - Ranking angle: why this post deserves to exist
 - Internal destination pages: 2-3 related posts, 2-3 service/product pages, 1 pricing/contact/shop page
 - Existing-post decision: create new post, refresh existing post, consolidate/canonicalize, or skip

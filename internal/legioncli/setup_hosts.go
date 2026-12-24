@@ -123,7 +123,13 @@ func runSetupHosts(op string, args []string, out, errOut io.Writer, jsonOut bool
 		return 1
 	}
 	for _, st := range result.Hosts {
-		if st.ID != skillListingHost || !st.Detected || result.Status == "failed" {
+		if !st.Detected || result.Status == "failed" {
+			continue
+		}
+		if st.ID == piHost && hostOp != plugininstall.OpUninstall {
+			result.Steps = append(result.Steps, piSkillCopiesStep(home, current, result.Confirmed))
+		}
+		if st.ID != skillListingHost {
 			continue
 		}
 		result.Steps = append(result.Steps, skillListingStep(home, env.ConfigPath(".claude"), hostOp, result.Confirmed))

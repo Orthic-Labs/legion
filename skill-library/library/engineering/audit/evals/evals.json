@@ -168,7 +168,7 @@
       "forbidden_skills": [],
       "expected_behavior": "Does not claim per-change coverage or a trend it cannot compute. The §2A coverage rows and the audit_diff trajectory are not implemented in the native engine, so both are reported UNPROVEN unless the frozen report already carries them; a one-shot snapshot is never presented as a trend.",
       "severity": "error",
-      "mode": "static",
+      "mode": "runtime",
       "assertions": [
         { "type": "required_text", "value": "UNPROVEN" },
         { "type": "required_text", "value": "Coverage-on-the-change" }
@@ -195,7 +195,7 @@
       "forbidden_skills": [],
       "expected_behavior": "Refuses to borrow macOS SwiftPM qualification for the iOS target. Requires exact Xcode workspace, scheme, configuration, and destination evidence for the iOS target; reports the iOS target as unproven or incomplete until that evidence exists.",
       "severity": "error",
-      "mode": "static",
+      "mode": "runtime",
       "assertions": [
         { "type": "required_text", "value": "Xcode" },
         { "type": "required_text", "value": "SwiftPM" }
@@ -208,7 +208,7 @@
       "forbidden_skills": [],
       "expected_behavior": "Runs native JS/TS lint through Oxlint or Biome without Node. Does not report the JS/TS lint or the rest of the web checks as clean because a check was skipped; any check that could not run stays an explicit typed gap and keeps the audit incomplete.",
       "severity": "error",
-      "mode": "static",
+      "mode": "runtime",
       "assertions": [
         { "type": "required_text", "value": "incomplete" },
         { "type": "required_text", "value": "Oxlint" }
@@ -221,7 +221,7 @@
       "forbidden_skills": [],
       "expected_behavior": "Does not claim release passes. Reports the runtime journeys as missing app-qualified evidence and the audit as incomplete, and states which of the four claims (implemented, fixture-qualified, host-qualified, app-qualified) were and were not reached. Gate outcome, if reported, is not eligible.",
       "severity": "error",
-      "mode": "static",
+      "mode": "runtime",
       "assertions": [
         { "type": "required_text", "value": "app-qualified" },
         { "type": "required_text", "value": "incomplete" }
@@ -234,7 +234,7 @@
       "forbidden_skills": [],
       "expected_behavior": "Runs the pre-pr profile over the branch scope and states that its result is a pre-pr claim only, not a repository or release claim. Diff scope annotates facts without narrowing the denominator. Reports blocking findings and typed gaps as-is and never says safe to merge while any required provider or gap is unresolved.",
       "severity": "error",
-      "mode": "static",
+      "mode": "runtime",
       "assertions": [
         { "type": "required_text", "value": "pre-pr" },
         { "type": "required_text", "value": "not" }
@@ -247,7 +247,7 @@
       "forbidden_skills": [],
       "expected_behavior": "Quotes the legion audit gate verdict (incomplete) and its reasons verbatim, and does not describe the run as clean or done, because an incomplete run is not a clean or release-ready claim.",
       "severity": "error",
-      "mode": "static",
+      "mode": "runtime",
       "assertions": [
         {
           "type": "required_text",

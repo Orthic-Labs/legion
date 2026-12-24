@@ -3,6 +3,7 @@ package skills
 import (
 	"encoding/json"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -240,6 +241,35 @@ func TestStaticChecksRejectsMalformedObjectInCustomArray(t *testing.T) {
 	}
 }
 
+func TestStaticChecksOfALibrarySkillReadItsDocuments(t *testing.T) {
+	root := t.TempDir()
+	writeBundle(t, root, "demo", bundleDoc, `{"skill":"demo"}`)
+	dir := filepath.Join(root, "skill-library", "library", "core", "plan")
+	for name, text := range map[string]string{
+		"SKILL.md":             bundleDoc,
+		"references/manual.md": "name the riskiest assumption\n",
+		"evals/evals.json": `{"skill":"plan","output_quality":[` +
+			staticCase("in-a-reference", `[{"type":"required_text","value":"riskiest assumption"}]`) + `,` +
+			staticCase("nowhere", `[{"type":"required_text","value":"no such words"}]`) + `,` +
+			staticCase("in-words", `["the plan names one assumption"]`) + `]}`,
+	} {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checks, err := StaticChecks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(checks) != 2 || checks[0].CaseID != "in-a-reference" || checks[0].Status != StatusPassed || checks[1].Status != StatusFailed {
+		t.Fatalf("checks = %+v", checks)
+	}
+}
+
 func TestStaticChecksRealBundles(t *testing.T) {
 	summaries, err := Inventory("../..")
 	if err != nil {
@@ -249,6 +279,17 @@ func TestStaticChecksRealBundles(t *testing.T) {
 	for _, s := range summaries {
 		bundles[s.Skill] = true
 	}
+	folders, err := skillFolders("../..")
+	if err != nil {
+		t.Fatalf("skillFolders: %v", err)
+	}
+	library := map[string]bool{}
+	for _, folder := range folders {
+		if name, ok := strings.CutPrefix(folder, "skill-library/library/"); ok {
+			library[path.Base(name)] = true
+		}
+	}
+	fromLibrary := 0
 	for _, name := range []string{"alchemist", "council", "oracle", "wake", "watchdog"} {
 		if !bundles[name] {
 			t.Fatalf("missing real bundle %q", name)
@@ -263,7 +304,9 @@ func TestStaticChecksRealBundles(t *testing.T) {
 	}
 	wake := 0
 	for i, c := range checks {
-		if !bundles[c.Skill] {
+		if library[c.Skill] {
+			fromLibrary++
+		} else if !bundles[c.Skill] {
 			t.Fatalf("check for unknown skill %q", c.Skill)
 		}
 		if c.CaseID == "" || c.Reasons == nil {
@@ -291,6 +334,9 @@ func TestStaticChecksRealBundles(t *testing.T) {
 				t.Fatalf("not sorted: %s/%s before %s/%s", p.Skill, p.CaseID, c.Skill, c.CaseID)
 			}
 		}
+	}
+	if fromLibrary == 0 {
+		t.Error("no static check of a library skill ran")
 	}
 	if wake == 0 {
 		t.Fatal("no static checks for wake")

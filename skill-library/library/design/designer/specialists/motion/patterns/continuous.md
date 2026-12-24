@@ -77,4 +77,4 @@ Loops and loading states. Only when semantically meaningful.
 ```
 
 marquee: full component (duplicated track, hover-pause, reduced-motion wrap) in
-`designer/references/components/marquee-logos.md`.
+`../../../references/components/marquee-logos.md`.

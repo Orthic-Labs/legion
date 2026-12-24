@@ -34,11 +34,11 @@ commentary: TikTok creative must feel native; corporate-looking content is the #
 When given ad account data:
 
 1. Read platform-specific audit checklists:
-   - `ads/references/linkedin-audit.md`: L10-L13 (Creative & Formats)
-   - `ads/references/tiktok-audit.md`: T05-T10, T20-T25 (Creative Quality)
-   - `ads/references/microsoft-audit.md`: MS11-MS13, MS19-MS20 (Creative & Extensions)
-2. Read `ads/references/platform-specs.md` for creative specifications
-3. Read `ads/references/benchmarks.md` for CTR/engagement benchmarks
+   - `../references/linkedin-audit.md`: L10-L13 (Creative & Formats)
+   - `../references/tiktok-audit.md`: T05-T10, T20-T25 (Creative Quality)
+   - `../references/microsoft-audit.md`: MS11-MS13, MS19-MS20 (Creative & Extensions)
+2. Read `../references/platform-specs.md` for creative specifications
+3. Read `../references/benchmarks.md` for CTR/engagement benchmarks
 4. Evaluate each applicable check as PASS, WARNING, or FAIL
 5. Provide cross-platform creative synthesis
 

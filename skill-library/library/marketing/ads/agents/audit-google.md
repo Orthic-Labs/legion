@@ -30,10 +30,10 @@ assistant: I'll focus on the PMax-specific checks, particularly G-PM3 (brand can
 commentary: When users ask about specific issues, focus on relevant checks rather than running the full 74-check audit.
 </example>
 
-1. Read `ads/references/google-audit.md` for the full 74-check audit checklist
-2. Read `ads/references/benchmarks.md` for industry-specific CPC, CTR, CVR targets
+1. Read `../references/google-audit.md` for the full 74-check audit checklist
+2. Read `../references/benchmarks.md` for industry-specific CPC, CTR, CVR targets
 3. Evaluate each applicable check as PASS, WARNING, or FAIL
-4. Calculate category scores using weights from `ads/references/scoring-system.md`
+4. Calculate category scores using weights from `../references/scoring-system.md`
 5. Identify Quick Wins (Critical/High severity, <15 min fix time)
 
 ## Audit Categories (74 Checks)

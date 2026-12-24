@@ -5,7 +5,7 @@ description: Build dated, comparable competitor profiles from live pages, pricin
 
 # Competitor Profiling
 
-Source pattern: coreyhaines31/marketingskills `competitor-profiling` (MIT), rewritten. Comparison pages belong to SEO; battle cards to `sales-enablement/reference.md`; target accounts to `prospecting/reference.md`; growth history to `reverse-engineer/reference.md`.
+Source pattern: coreyhaines31/marketingskills `competitor-profiling` (MIT), rewritten. Comparison pages belong to SEO; battle cards to `../sales-enablement/reference.md`; target accounts to `../prospecting/reference.md`; growth history to `../reverse-engineer/reference.md`.
 
 ## Intake
 

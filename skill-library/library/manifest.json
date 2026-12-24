@@ -17,7 +17,7 @@
       "id": "ads",
       "version": "1.0.1",
       "path": "library/marketing/ads",
-      "digest": "a862eded1af1b03c8f5ef6ebce30782b67ff01f087fd1e616e54e66849109b71",
+      "digest": "a5a4d071d75e36ccdff91f874aed7ebfdcdb2e4bac5211272e04bd298d2eb3a8",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use for paid ads: a weak campaign, a budget or bid decision, a launch or test, tracking that disagrees, or an account audit.",
@@ -43,48 +43,48 @@
         },
         {
           "path": "agents/audit-budget.md",
-          "sha256": "50c3c839e3ac2c6ac1dbc3d6cfae4b3a75851afdfb092dd9c54971fcf1829f76",
-          "size": 5699
+          "sha256": "e1c3bd5f8f716ef72d4f4019ef111ef567087e7d967a6fba7abb3d8d47f83c37",
+          "size": 5692
         },
         {
           "path": "agents/audit-compliance.md",
-          "sha256": "a480ca517d89c4d44f4b1a575411684bac8851e74f51c49ddf4b8f884ee9c453",
-          "size": 5696
+          "sha256": "6d7727725a26ec137deab6a048bf79c28c9b6cfb53539941d8119418cb5e63be",
+          "size": 5690
         },
         {
           "path": "agents/audit-creative.md",
-          "sha256": "2654634d2c3fabcbf2e0e6a6014b6b3bef5683de66f536eecd9e3e123c864db6",
-          "size": 4895
+          "sha256": "117349d5ce2f245bbec741aeeb4814176cda648258ae841ffe28fda05c83d3fe",
+          "size": 4890
         },
         {
           "path": "agents/audit-google.md",
-          "sha256": "04740560c75133a3e4a49d0c4fd1096876ce643940d2564962104e723bdfd1e6",
-          "size": 4276
+          "sha256": "52068ed237b8c5160751dd69551aae20c6821d50575efe8309ecf3324cff2270",
+          "size": 4273
         },
         {
           "path": "agents/audit-meta.md",
-          "sha256": "3a956cd64be6dfde43237ee6a50327bc3b5e00ae67bb3f30d0214ac5275813e0",
-          "size": 4347
+          "sha256": "abe834fdf05d880d078cbf5df54e8360205d07584c33fcc9d999cf2263075ed5",
+          "size": 4343
         },
         {
           "path": "agents/audit-tracking.md",
-          "sha256": "cc7f2e435dff724e47ab80c6673a08c216538e1ac2d20085040d6b012cd98c75",
-          "size": 4624
+          "sha256": "52f52772618a95b96472ebf0a7ca15d8413312bd55d118adb2fa63d372a24f31",
+          "size": 4620
         },
         {
           "path": "agents/copy-writer.md",
-          "sha256": "20442d6181c289524d13603d3ce733d2184754695480782c5b904a6ff1372e6c",
-          "size": 6755
+          "sha256": "be2ed81924ee7f05a901e1be8ee9846f05cfdd0de06eddbbdb2e5c5557cd487b",
+          "size": 6722
         },
         {
           "path": "agents/creative-strategist.md",
-          "sha256": "5ef01e9171c116876290e10663cc988063421b93f5c18cf9cdc79fb9561b61c0",
-          "size": 9651
+          "sha256": "8f3a2e736b3ea71ecc3a5a1b0398e6e5c8b4fa5f2051b01a5f2fd92880b022f6",
+          "size": 9585
         },
         {
           "path": "agents/format-adapter.md",
-          "sha256": "bea6e616593bc4183843d7df166ca5164d2ec6fc47e7a08e1b854dce51076696",
-          "size": 6114
+          "sha256": "1f02ddfedb68de9f449ae1be4107721b9f0af7505829624093253859960bf3d9",
+          "size": 6034
         },
         {
           "path": "agents/openai.yaml",
@@ -93,13 +93,13 @@
         },
         {
           "path": "agents/visual-designer.md",
-          "sha256": "5b92d31d03bdac4541d4fd6066f6a6ec405a6980f782b9d1022a1b19121533ee",
-          "size": 11685
+          "sha256": "112955580d36e66575bc0b554f99ebf92cb154fd98c6ce96e9abf972e276f356",
+          "size": 11619
         },
         {
           "path": "dependencies.json",
-          "sha256": "642c0a2e8063dce66e7862a14c37d0ac6ec94993cfee5f2fbb5002ad9cf9261e",
-          "size": 556
+          "sha256": "4fd469cf7f80871e58b94445030aa9eb79ea0c5376b56abca14c6594e78a8ede",
+          "size": 641
         },
         {
           "path": "evals/evals.json",
@@ -133,8 +133,8 @@
         },
         {
           "path": "references/audit-ad-budget.md",
-          "sha256": "11688525471c550050e8f9d22149e76d624c7b822405495aa6027e8bc3f76d2c",
-          "size": 6719
+          "sha256": "e75ffe4dd3d7cf563c83d72b5f17a14645d42ddbc3d87cbdafd1bc733050973d",
+          "size": 6659
         },
         {
           "path": "references/benchmarks.md",
@@ -158,8 +158,8 @@
         },
         {
           "path": "references/competitor.md",
-          "sha256": "ba7814362456704260bfcf7182e9967031c3383aebc9832016f49188d792324b",
-          "size": 6239
+          "sha256": "66aa07f870ff295a6bc4a6c57e16f326e9b736e359d4c98dd70a56d03d90060b",
+          "size": 6224
         },
         {
           "path": "references/compliance.md",
@@ -178,13 +178,13 @@
         },
         {
           "path": "references/create.md",
-          "sha256": "f506ae5e9cf738b3819bdcb561b1213bd9b2f8ff46c016944120be96ae34b8bb",
-          "size": 7782
+          "sha256": "198ae44ac83640b8edcf56ee0f82635291da29141914a34bb0c61fd89bbe9d9a",
+          "size": 7752
         },
         {
           "path": "references/dna.md",
-          "sha256": "89d7b79443a57aeb3f0ac549759b640f2476097348c6b128123256aa9ac626c9",
-          "size": 9064
+          "sha256": "bea8970469e0df21f976db079c398768748b47d514f306acdb81fc765971e55f",
+          "size": 9034
         },
         {
           "path": "references/gaql-notes.md",
@@ -193,8 +193,8 @@
         },
         {
           "path": "references/generate.md",
-          "sha256": "e1b7061c3ae812c80014e7ed1d04d922190f22b1cb4fa2760b9453794bed750e",
-          "size": 5878
+          "sha256": "ed67987fc8c0e721f0acea9f8b578e2c039f6e516fba35e9ee31219b0c8ab069",
+          "size": 5578
         },
         {
           "path": "references/google-audit.md",
@@ -208,8 +208,8 @@
         },
         {
           "path": "references/google.md",
-          "sha256": "236fccff7f640ee31451b4f44be7ad5e1f1ec44374d390ac2d8144a540064513",
-          "size": 7573
+          "sha256": "af96bbaab1ff0832e2b2f23904c3316f51e3301d085c51c19b062d4f2a147600",
+          "size": 7513
         },
         {
           "path": "references/image-providers.md",
@@ -218,8 +218,8 @@
         },
         {
           "path": "references/landing.md",
-          "sha256": "3f2e0723a7f8e015c6cb556baf8c3c744358104aa8ebe9b91a48635b39e0358c",
-          "size": 5959
+          "sha256": "83360ea022c02a208cd7cb808be3090af019febf9e102181ea54c040bd4140e3",
+          "size": 5929
         },
         {
           "path": "references/launch.md",
@@ -238,8 +238,8 @@
         },
         {
           "path": "references/linkedin.md",
-          "sha256": "13baf0e9ebdc4d2cf418d9442cebc6dcafd8247e42d938044e470a1e537d44bf",
-          "size": 4709
+          "sha256": "9b95f4aa1afd7ab4b57a110540a2c2ca52fd0d245ae0bbde6c8ebe60c28d5593",
+          "size": 4664
         },
         {
           "path": "references/manual.md",
@@ -258,8 +258,8 @@
         },
         {
           "path": "references/meta.md",
-          "sha256": "8145a2fc8d34a02599884ca5216ac8615a35782eadcec3cbc05fa2803c5045b1",
-          "size": 5358
+          "sha256": "821fc5f37598d11eca3e20663217a6790cc4388d1f2e014fa3a3cea34cdcf345",
+          "size": 5298
         },
         {
           "path": "references/microsoft-audit.md",
@@ -273,8 +273,8 @@
         },
         {
           "path": "references/microsoft.md",
-          "sha256": "1b32a7e55b2ed0d98bb1dac0c41775b303a29068d2481637a5706a09c5fbda01",
-          "size": 5771
+          "sha256": "3bbd02cfc1e2ce73f4369493196567780f025f386a529235b848bd7196aa38eb",
+          "size": 5726
         },
         {
           "path": "references/monitoring.md",
@@ -283,8 +283,8 @@
         },
         {
           "path": "references/photoshoot.md",
-          "sha256": "f5e4bcd2759dad6f346cdbf046b27d181ba872097a7bea652ba7de75da9a368c",
-          "size": 8052
+          "sha256": "de4cb432e984e8a4e4ae651c706d7f4b59b0977f46521fd7e806844d38bcaad8",
+          "size": 7932
         },
         {
           "path": "references/pinterest.md",
@@ -343,8 +343,8 @@
         },
         {
           "path": "references/tiktok.md",
-          "sha256": "6337f509fcd22c223768752cb8bfd782c1aa44839fbeadd8a0f8763ce648f703",
-          "size": 6317
+          "sha256": "4a9e582a0a9b6cd6a79c77e5c70caf22296fffa63ebc7dca259bd83d606128c6",
+          "size": 6257
         },
         {
           "path": "references/voice-to-style.md",
@@ -363,8 +363,8 @@
         },
         {
           "path": "references/youtube.md",
-          "sha256": "9160f97bb65dd87ee9a064f02d12ba09bff71b52585abe49b3f01722a4330c18",
-          "size": 5596
+          "sha256": "a0ca7e928fb1d461e2c923f95c4e7fdf2f73a01ec3f9878a590367a079dfd6bc",
+          "size": 5521
         },
         {
           "path": "research-sources/README.md",
@@ -402,7 +402,7 @@
       "id": "android-development",
       "version": "1.0.1",
       "path": "library/engineering/android-development",
-      "digest": "efccd426d89a3d711498552d39d9e5bdb808cb5489b8b3ae6b1a19eb4a01dc93",
+      "digest": "60f6f1038f02983977e6379f78ad7e8309c92c481096c1e0f403962db3739d9f",
       "domain": "engineering",
       "tier": "paths",
       "description": "Build, change, debug, test or optimize native Android apps: Kotlin, Compose or Views, Gradle, adb, Rust JNI, Play release. Keep hosts.",
@@ -446,8 +446,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "fc6c941330a4bb92c97239a2349795634831b56339d439c927c212150f70a70c",
-          "size": 418
+          "sha256": "af6390cd49ea19314e55cdfdbad75d972c1cd3fe7309667903db6b49fd4ea7a4",
+          "size": 896
         },
         {
           "path": "evals/evals.json",
@@ -528,7 +528,7 @@
       "id": "architect",
       "version": "1.0.1",
       "path": "library/engineering/architect",
-      "digest": "be3f4175c720f15e7906eeffe9d957128d9b1215710cd847fb1f554fe2dcd3a0",
+      "digest": "fa432dd69210858d5dd043079e62e9632a072f60799f12ed7966e2c5fcd72d5e",
       "domain": "engineering",
       "tier": "always",
       "description": "Before building something whose shape is unsettled: boundaries, interfaces, technology choice, migration, ADR. Gives a recommendation with alternatives and trade-offs.",
@@ -564,8 +564,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "d40678f7c62f0461a8a1d8aff05b1a8c46ed071db0ac5da710d89ae3e660c968",
-          "size": 83
+          "sha256": "d6c709f32d149b7ebc6dd644875345aaee47defee38bae47bafc1857d478b699",
+          "size": 170
         },
         {
           "path": "doctrine/architecture/00-charter-significance-tailoring.md",
@@ -574,8 +574,8 @@
         },
         {
           "path": "doctrine/architecture/README.md",
-          "sha256": "e71f24028b81b2e8e30e387f239c547b4d85366fc9dbfd6c75d2cc5fd31a1c2a",
-          "size": 2392
+          "sha256": "dca1f42a6d9d8b58b85c2b0b2d5a58e520250cebd529056a9daea0b6a94e8864",
+          "size": 2381
         },
         {
           "path": "doctrine/architecture/controls/acceptance-ledger.md",
@@ -1048,7 +1048,7 @@
       "id": "audit",
       "version": "1.1.0",
       "path": "library/engineering/audit",
-      "digest": "dae3d77d1e40ba9812b8f03af41819cbb78ef04dd5c17e34a3d792b38d63f7ff",
+      "digest": "54c3a0ae21a285edb86fa22e1d9702e18a4aa6e0c8583c63adfe17e66331c8ad",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository through Legion's frozen Audit provider plan. Use for /audit or repository-wide read-only health, security, runtime, & evidence review.",
@@ -1083,13 +1083,13 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "0a2f7a8f00abe530e18bbea52f8bd10c33a1536e2f91bb2d72138b911c7cca80",
-          "size": 257
+          "sha256": "0ccd4c1d8bc4a625f4081f1e35610103a9f5c4fa1b7620cfed4726049b7d8585",
+          "size": 526
         },
         {
           "path": "evals/evals.json",
-          "sha256": "3f95b5f13e7dd7d365ce271bfd339785b34fb8813f04f43bedfffea7fe9835e4",
-          "size": 19213
+          "sha256": "cd3a6ba90077beec556c8dfa4c255c3256ddfde41bd97e2eb6cc299cbd3a9e73",
+          "size": 19219
         },
         {
           "path": "evals/patterns/cases.json",
@@ -1301,7 +1301,7 @@
       "id": "audit-visual",
       "version": "1.0.2",
       "path": "library/engineering/audit-visual",
-      "digest": "32c554f805c2090add54dfcb373ab4e82500ffbce2252c727acb1d15a120f622",
+      "digest": "bc160e8711c489ddcce9fe7ae2d4fb39f949a8013868446795baba76b258d6a1",
       "domain": "engineering",
       "tier": "always",
       "description": "Enumerate, capture, and reconcile rendered UI evidence through Legion's shared Audit visual provider. Use for /audit-visual or rendered-state coverage.",
@@ -1351,8 +1351,8 @@
         },
         {
           "path": "references/platform-fidelity.md",
-          "sha256": "fd3a62c1746c4e3aa294f59ebaf546e77c61b3b4789059500ff0731792e9ad0b",
-          "size": 3693
+          "sha256": "78cd11fe850a59fdaed6a7fe56116b4974f6be249ad7f373cc92c9d4c433c265",
+          "size": 3705
         },
         {
           "path": "references/route-resources.json",
@@ -1465,7 +1465,7 @@
       "id": "brand-identity",
       "version": "1.0.1",
       "path": "library/design/brand-identity",
-      "digest": "420488a94eba9f6188c90ad06380bfb6d920289a08adf4e7c62ab68e139841ea",
+      "digest": "4c7862a4d143c2abd2f771b3d580ea14b0a62b159bf91658b24658548d82525f",
       "domain": "design",
       "tier": "domain",
       "description": "Create, audit, evolve or apply a brand identity, guidelines, voice, logo direction or brand book; usage proofs only for a site or app.",
@@ -1495,8 +1495,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "d21d382046b80bb6c944fa737d66d91d89acc3ef4a07ed3af5e8f7266fc040d9",
-          "size": 620
+          "sha256": "cd68c5e4e0ba6e830dadbd4a139e863ea84aff8e4564a11d8c08f23f307d2a4f",
+          "size": 616
         },
         {
           "path": "evals/evals.json",
@@ -1510,8 +1510,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "c28d5c3f4c5b8258570d230779a4ee40084b1e4f0a4482ba489ee28215d1900f",
-          "size": 32595
+          "sha256": "96cb3442e967018eb5d3bba6ccf7e5bb310f0d09b2207075c20cc7a8a4c84659",
+          "size": 32597
         },
         {
           "path": "references/visual-reference-libraries.md",
@@ -1850,7 +1850,7 @@
       "id": "designer",
       "version": "1.0.1",
       "path": "library/design/designer",
-      "digest": "b71363fc7c24a9396c36e197ec6e3233a35f7989a27be5b85a8f94e6a5176e52",
+      "digest": "7eba371e6d207eb3f25079825e7c7a0eec091920fbd5d43e0f7aa9e30d3d903d",
       "domain": "design",
       "tier": "domain",
       "description": "Design, build, restyle or critique a screen, page, component, dashboard, slide, ad, print piece or motion, checked rendered at real sizes.",
@@ -1877,8 +1877,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "01876a17722cab333f6155c33c9f2d50ad1c675e8fec0cca5b176182ed844053",
-          "size": 3552
+          "sha256": "23f2967f4131d7d3861efbf4a38cc6b3ec1b49661da73999495a84e5a209540d",
+          "size": 3558
         },
         {
           "path": "agents/openai.yaml",
@@ -1887,13 +1887,13 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "2202dbd369bce43780f3f83e81383007e934efde982223a406683e7079d95a90",
-          "size": 1701
+          "sha256": "951010adfb3da1f7db95d80c4274348ce8f7a41873361d4c8b488645fa95749e",
+          "size": 7068
         },
         {
           "path": "engine/GUIDE.md",
-          "sha256": "98fe9f5a788f7d93a1a19b2be1377676c9a40dac9b5a879c01f656fb0d60998b",
-          "size": 22503
+          "sha256": "e7db30b24e7fd0b173d60bb5e0380242aef63d9a49ef608b588ab3c898a08b80",
+          "size": 21666
         },
         {
           "path": "engine/agents/impeccable-asset-producer.md",
@@ -2017,13 +2017,13 @@
         },
         {
           "path": "engine/huashu/references/hero-animation-case-study.md",
-          "sha256": "b7facab08ba653af4b5af6f2b8eaa540b2bc766adeba5bc05d62c152f3aa3611",
-          "size": 11295
+          "sha256": "d2a8c95f4c0188ee661b9424a40994e1c379cbb0b40b79d637a1e4feff0afc66",
+          "size": 11099
         },
         {
           "path": "engine/huashu/references/launch-film-director-notes.md",
-          "sha256": "2ca5d5a7d656ceace67cf8516481e26527e9d30b921b1f96313a4918026f1cea",
-          "size": 13788
+          "sha256": "9b8f8651bcfa21c4fe60bd4872e93476f58811bb003f0a197d8fb89ec824e992",
+          "size": 13739
         },
         {
           "path": "engine/huashu/references/multi-perspective-parallel-case-study.md",
@@ -2082,13 +2082,13 @@
         },
         {
           "path": "engine/reference/bolder.md",
-          "sha256": "4911afc8da27ccfa642bf95317684677368ee8ca39298735af48f592e93c28d0",
-          "size": 6545
+          "sha256": "21edd0627195f0df9b873ef23c241ffb13dc951969f6983d8b6f4695966e42c6",
+          "size": 6504
         },
         {
           "path": "engine/reference/brand.md",
-          "sha256": "15fddd88405e73e93cd916e6c79ed085b4b6ed93c190e69bc0326bbfb9686a5d",
-          "size": 10518
+          "sha256": "7436351e4d50587c95ae1c83e51efe838df0578a33f748f31380f902de34ec75",
+          "size": 10466
         },
         {
           "path": "engine/reference/clarify.md",
@@ -2107,13 +2107,13 @@
         },
         {
           "path": "engine/reference/craft.md",
-          "sha256": "db7e259969d4c7714dab81f55e37644d18bda43e999d2dfd23250eb173e9b71e",
-          "size": 12058
+          "sha256": "1b694fc5734070a1164c79345d6de4454fee7ae95df47fec8ef7aab6a3bb0e61",
+          "size": 11730
         },
         {
           "path": "engine/reference/critique.md",
-          "sha256": "8ebb6906a2c38ea5050d58321cf0f854988016c63661f21d96a17448333657ae",
-          "size": 37761
+          "sha256": "160500edf0a9d9f9e47307cb24e1c24f24c1f5024850f8f72d6b6fb8a55a373c",
+          "size": 37635
         },
         {
           "path": "engine/reference/delight.md",
@@ -2147,8 +2147,8 @@
         },
         {
           "path": "engine/reference/interaction-design.md",
-          "sha256": "0e8c949d9c8ccb32ac4631dbffe6b7f0da71067a05a80646d94c64d5fd417720",
-          "size": 8459
+          "sha256": "00a5a261ec85f4dfc8df38f0902ed75eddfd18400c4dfde01ee451e8da29843c",
+          "size": 8456
         },
         {
           "path": "engine/reference/layout.md",
@@ -2192,8 +2192,8 @@
         },
         {
           "path": "engine/reference/typeset.md",
-          "sha256": "0a9a64e75180e2e1814798e4f9cbf8b4877b3da27972fed476838b2d9e8cebb2",
-          "size": 14184
+          "sha256": "6d16edb955e6b8fb8ddff80ad81d8fd93ee1629de1ce7e9e14a253efcd3debbd",
+          "size": 14102
         },
         {
           "path": "evals/evals.json",
@@ -2287,8 +2287,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "5695acaf128bcb35d3a1de59b4f96f2366f7ec3355cbf5811de93312cc608eda",
-          "size": 9406
+          "sha256": "3f97fa95ac9e51b6045a19f73de0865a19a9702c53e59fb5634ef991ee7d48bc",
+          "size": 9410
         },
         {
           "path": "references/motion-standards.md",
@@ -2337,8 +2337,8 @@
         },
         {
           "path": "references/visual-qa-capture.md",
-          "sha256": "0893555d52407e78c3beb6c55fb8b1637af74f44d592ba17c0620a094d406848",
-          "size": 1801
+          "sha256": "d389fea889b7953f24a553e6726d33a1c4cfa767d50e8ea53421081eb01777e5",
+          "size": 1816
         },
         {
           "path": "references/website-conversion-standards.md",
@@ -2352,8 +2352,8 @@
         },
         {
           "path": "references/website.md",
-          "sha256": "5795dba960aaa48b8e38dd1fbfe8315783f4275aa6087242c60d251eba17b224",
-          "size": 7655
+          "sha256": "106cf63b6d4fd00ed86d19798241639ec031a3626031581904f41e807b940300",
+          "size": 7635
         },
         {
           "path": "specialists/glass/GUIDE.md",
@@ -2367,52 +2367,52 @@
         },
         {
           "path": "specialists/illustration/GUIDE.md",
-          "sha256": "af5136dd17b0d919350018e68fe6aeec88e10d9c3fd68904435f7fe08ab1c43a",
-          "size": 2461
+          "sha256": "40ede94b43f86d33b2a66090b6fdef1690420b7690cc6349fe89c95ab6c16a28",
+          "size": 2467
         },
         {
           "path": "specialists/motion/GUIDE.md",
-          "sha256": "ecf3833c117c118249efad44e9a397adfb8a745098f29e198d9b086209266b70",
-          "size": 12451
+          "sha256": "da6f90c408c9c17f20ce8abd730dec106161eb6f22c64e2e0d387f1e3cd436c1",
+          "size": 12415
         },
         {
           "path": "specialists/motion/README.md",
-          "sha256": "34972bfc3baa3f493feee7bddce990e218b48a377f984da429cd27bec811badb",
-          "size": 2283
+          "sha256": "2a916f1700a270ee181977d38f984b0487b91c7c970ed818cb0a67fd9dd2338f",
+          "size": 2204
         },
         {
           "path": "specialists/motion/fluid.md",
-          "sha256": "08d67448ce829f239914749b01a594c0dd3fbc32333627a7743b5f7b9dae6bc3",
-          "size": 6542
+          "sha256": "43f7b562d5f981af64744360f09c843c2bc1a8144301cf91268ab97a50a8947b",
+          "size": 6506
         },
         {
           "path": "specialists/motion/native.md",
-          "sha256": "08de910b4d21d03738c08decbe352197afca2368d376d8ad75ae6001c4ea3ef8",
-          "size": 19990
+          "sha256": "79b3a6c441633c80a591da8b0e8ddec397b4801fd1688a0a0f806ba876e207e7",
+          "size": 19987
         },
         {
           "path": "specialists/motion/opportunities.md",
-          "sha256": "6e15a1af92b7baa15f839b9266df48e3d072b236518c5e2b9e1355f3947efe59",
-          "size": 3208
+          "sha256": "0f64dc5561fb1ecb256e0b2a78cd5075b2e968958b00146fa3d3301ab076863e",
+          "size": 3190
         },
         {
           "path": "specialists/motion/patterns/_index.md",
-          "sha256": "62819f8ff89364ab07697650cc353ae011a9ba712595af9fc30b88e3c0ffb7f4",
-          "size": 3339
+          "sha256": "aaa92802f2ff5abef0dbd51c8b0417bfefee3169bedf162e57e1795ba21d8812",
+          "size": 2871
         },
         {
           "path": "specialists/motion/patterns/attention.md",
-          "sha256": "381a45f07677df55957df33f80c427676f940d0b9f3a12dac4acc19e4f0b5486",
+          "sha256": "a9c81eaf69ed10e0e2b034ef6510124da8a374c456df7c06f0026bbf25e95542",
           "size": 3630
         },
         {
           "path": "specialists/motion/patterns/continuous.md",
-          "sha256": "62a59eafe91afaa5e825fc40d989d17ed6f4b96db7ee79025d5153a09dd6087f",
+          "sha256": "8fdfb9df2653ebab9c9a10b739ff619af32b5c0493eba78173a6f3d139acf79f",
           "size": 3053
         },
         {
           "path": "specialists/motion/patterns/entrance.md",
-          "sha256": "747c438debc28ceed5b04c3d7c14a4e6760f2cd7efbe82c054c706f92a82a2af",
+          "sha256": "608a44bb6f287b17e20d14cb84f4a25c089e199a619be25f827a43e861d09c87",
           "size": 5376
         },
         {
@@ -2422,7 +2422,7 @@
         },
         {
           "path": "specialists/motion/patterns/gesture.md",
-          "sha256": "51bd8ad29d05c27919f52628f38b57c4d9f4b00402c5faeb642e76c38b9f8778",
+          "sha256": "38228c20261710d2bab8e4040b96cd8f149f3ee233b153c81c4812559ff66d63",
           "size": 4541
         },
         {
@@ -2432,12 +2432,12 @@
         },
         {
           "path": "specialists/motion/patterns/showpiece.md",
-          "sha256": "9d502ebb5ddf28a79729bee7b29538acccffb4305016e92fdaa6f65ef2771b4c",
+          "sha256": "d7a5186a5cc7412af1d67f76e292f0595c4c124df0806dcaf0a1f7dcd331a4bb",
           "size": 4747
         },
         {
           "path": "specialists/motion/patterns/spatial.md",
-          "sha256": "940f3de104d739a1acf6356d04b02f13fe0ac0f078c8f21c7f34d5e4da66bea2",
+          "sha256": "9cf1f3a3e601379ab1e3d89b92629f9405c62c46920c452d11dc070b39014c39",
           "size": 5058
         },
         {
@@ -2447,8 +2447,8 @@
         },
         {
           "path": "specialists/motion/principles.md",
-          "sha256": "d7ad699d56b7cf029db5aab64d6d3e197736240afc44b2751ee9eb1da639ddae",
-          "size": 15458
+          "sha256": "0947093a4485862200485686f48cb80aa1b59f12b7bff2fe5b51edc0cca71c7e",
+          "size": 15440
         },
         {
           "path": "specialists/motion/reviews.md",
@@ -2457,8 +2457,8 @@
         },
         {
           "path": "specialists/motion/stack.md",
-          "sha256": "7d0bab0b47cf4f2fdcba5d2254b1652e37d8629efef30e3336353eb3570c515e",
-          "size": 15133
+          "sha256": "4ad69ee3f0a84930a853c4cc84a92fbb1a5a28fa90841683afe72e6a53059d43",
+          "size": 15115
         },
         {
           "path": "specialists/motion/webview.md",
@@ -2497,8 +2497,8 @@
         },
         {
           "path": "specialists/surface-design/GUIDE.md",
-          "sha256": "b49050d0b17a8d44c47713d3c45ea0c919df53f4e0508625c18a65ab8711aa35",
-          "size": 18504
+          "sha256": "d1d36705ca835252a239f80258b681445ea056d729128a2e76b6a10bdd4835c8",
+          "size": 18399
         }
       ]
     },
@@ -2587,7 +2587,7 @@
       "id": "foundation",
       "version": "1.0.1",
       "path": "library/engineering/foundation",
-      "digest": "7c27c31db42327f4586c89f4da6196b3e414b7cd09fc1b0e989e88fbbaa5b829",
+      "digest": "cd7289c8065adf690a32fd3cee68272a74a6af6cf5b35b8a349637cda9b1bf5d",
       "domain": "engineering",
       "tier": "always",
       "description": "Create, audit, reconcile or compare a product's atomic capability foundation: atom inventories, bakeoffs, closure counts, evidence rows.",
@@ -2629,8 +2629,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "97d9725e6f8492a7b872fea7fdc18b650572e8e987b9e8e55d766d774256de93",
-          "size": 419
+          "sha256": "2476c5394645ab95f1586a9127f65664588c8b61874107fd1a7f00e6e2703e40",
+          "size": 415
         },
         {
           "path": "evals/evals.json",
@@ -2895,7 +2895,7 @@
       "id": "ios-development",
       "version": "1.0.1",
       "path": "library/engineering/ios-development",
-      "digest": "51df2afce30ed4168417f75b09f1ae221717c5845e80f3f954f6267e0bc80b30",
+      "digest": "7df8a302154fbb8d40047da3dbab3f8723aafbd45350d487a9f18b3575815786",
       "domain": "engineering",
       "tier": "paths",
       "description": "Build, change, debug, test or optimize iOS SwiftUI/UIKit apps: concurrency, persistence, Xcode, simulators. Load before Swift UI edits.",
@@ -2943,8 +2943,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "4de5a98031fb7cfe0c4ba89e299102d198f0df8aa3a5dc3cafbc237254836103",
-          "size": 1074
+          "sha256": "b4303d22cf900e97130dff7f63271c0044214bbe14910dbff8f2161291345372",
+          "size": 1433
         },
         {
           "path": "evals/evals.json",
@@ -3378,13 +3378,13 @@
         },
         {
           "path": "references/route-resources.json",
-          "sha256": "800e4dc85c34c0cd293bc4cb7d4d5a86ee6f2c00ace0002faa2e7c7ba485a52d",
-          "size": 1166
+          "sha256": "f7d71379628c041c6e40b77fd00721d7738f876e61df004d7f623b30c26c0864",
+          "size": 1162
         },
         {
           "path": "references/swiftright-portability.md",
-          "sha256": "f31bb96d8d1544ece3a3c894bacd4dbf98a7d0e2d867dfad2e6d727bfd1421cf",
-          "size": 3459
+          "sha256": "2f5e1c9c09880a3d318d3bd80f4b386da2755ad5496c9b4e4d192115156eb588",
+          "size": 3458
         },
         {
           "path": "references/swiftui.md",
@@ -3789,7 +3789,7 @@
       "id": "macos-development",
       "version": "1.0.1",
       "path": "library/engineering/macos-development",
-      "digest": "804ece50adaa58fe447d027dfda7e54c521c348fc65b2b89f116f5857c09f474",
+      "digest": "91af1ed3e0cb1c287f08dfc33912f68212d2ed9b8415d3032a5f42aa6ca3cc1a",
       "domain": "engineering",
       "tier": "paths",
       "description": "Build, change, debug, test or optimize macOS apps: SwiftUI/AppKit, windows, menus, persistence, Xcode/SwiftPM, release. Keep Rust hosts.",
@@ -3838,8 +3838,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "4de5a98031fb7cfe0c4ba89e299102d198f0df8aa3a5dc3cafbc237254836103",
-          "size": 1074
+          "sha256": "090731aeb33a73c5d6d65dd30eac9b8c50f04ca68e56c7d8eddd2d4150ad72fa",
+          "size": 1435
         },
         {
           "path": "evals/evals.json",
@@ -4288,8 +4288,8 @@
         },
         {
           "path": "references/route-resources.json",
-          "sha256": "800e4dc85c34c0cd293bc4cb7d4d5a86ee6f2c00ace0002faa2e7c7ba485a52d",
-          "size": 1166
+          "sha256": "f7d71379628c041c6e40b77fd00721d7738f876e61df004d7f623b30c26c0864",
+          "size": 1162
         },
         {
           "path": "references/swiftright-portability.md",
@@ -4657,7 +4657,7 @@
       "id": "marketing",
       "version": "1.0.1",
       "path": "library/marketing/marketing",
-      "digest": "4cd5dced3ee11ebd4445497274a663c7084b2fe7d6674f8818575c93e04626c9",
+      "digest": "65e3c74cc0b481c4ca891527e402f3b70baae0a4d42a06ca86f64e0e5a53a7bf",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use to decide positioning, pricing, launch or growth, or to lift signup or checkout conversion. Routes paid, SEO, social and copy work out.",
@@ -4691,8 +4691,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "e267fe73be41bfa08b75b9f3b57371b1f9fd76281decc4ebedcb114b4abc9330",
-          "size": 1674
+          "sha256": "09cb095e5ac09b6155ccb9d8c9d729e915b683c0201c7c696e8488e7ba7c336c",
+          "size": 6142
         },
         {
           "path": "evals/evals.json",
@@ -4701,8 +4701,8 @@
         },
         {
           "path": "references/ad-campaign.md",
-          "sha256": "0d01ffa0077032e39ed7ec4338e800b2d503c92166e04a66ba6eb8e130e70e2c",
-          "size": 6917
+          "sha256": "0dcf74580f70e96049a454a5ea8c2a1125fc06776d41c2b57a7859061fb49e9e",
+          "size": 6935
         },
         {
           "path": "references/content-assets/headless-cms.md",
@@ -4736,8 +4736,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "3c592162faf5365997144576717d6205b9abb8578ac7ba124eb7359d25811775",
-          "size": 5669
+          "sha256": "6bd1646ac806645dbb75a1af441c9636049b66a55c3cb36ea022e9b545062f31",
+          "size": 5671
         },
         {
           "path": "references/seo-structure-assets/mermaid-templates.md",
@@ -4876,8 +4876,8 @@
         },
         {
           "path": "specialists/growth/references/ab-test/reference.md",
-          "sha256": "ad65ea9e8aa420de03c1ebfd89d2384875024727b36819f1823601bf9130f172",
-          "size": 7579
+          "sha256": "0e46caac890a6227c13ba7aa73b2e0baa4abf6101d55e868306ab788d11754e2",
+          "size": 7453
         },
         {
           "path": "specialists/growth/references/ab-test/references/sample-size-guide.md",
@@ -4896,8 +4896,8 @@
         },
         {
           "path": "specialists/growth/references/analytics/reference.md",
-          "sha256": "9e6959ecfab535cd4f6268130d8d272b854e5104333a71df631e46044d4adf84",
-          "size": 8270
+          "sha256": "b2c6f322b53b141578b19806e61a1a0c2fce67bf245242489a4e3135eddc6a2a",
+          "size": 8010
         },
         {
           "path": "specialists/growth/references/analytics/references/event-library.md",
@@ -4921,8 +4921,8 @@
         },
         {
           "path": "specialists/growth/references/attribution/reference.md",
-          "sha256": "6a449e731c5efec1097bc73fe6a81badd9b44a58b99e940c63276ebcfc75b129",
-          "size": 4486
+          "sha256": "20375608fcecb34ee34d5b17100aa20709d0e5d1476eaf09152682f348e10b63",
+          "size": 4492
         },
         {
           "path": "specialists/growth/references/community/reference.md",
@@ -4931,8 +4931,8 @@
         },
         {
           "path": "specialists/growth/references/competitor-profiling/reference.md",
-          "sha256": "b0b0a7591f7b6319c1a4bb0b889bf0373eea057ae56d375964714825e5d6e456",
-          "size": 2878
+          "sha256": "2b664f60587cdc22ea363fb88d9e725677092646c0b6eb5e97a4310e0baa9531",
+          "size": 2887
         },
         {
           "path": "specialists/growth/references/content-performance/reference.md",
@@ -4941,13 +4941,13 @@
         },
         {
           "path": "specialists/growth/references/directory-submissions/reference.md",
-          "sha256": "980e3bdbbdd6df6751ac9814bba73e2e203e52fe43eb9bab877a7b5aade45d04",
-          "size": 4012
+          "sha256": "03d260d69559b8f9adb4912f0bebc7381173e454485df5b8f88170270dbe12cb",
+          "size": 4015
         },
         {
           "path": "specialists/growth/references/events/reference.md",
-          "sha256": "419c96eb527f0ed9d54e042bfddc30a6e9d983d89130bbb89c69e273e0779126",
-          "size": 3554
+          "sha256": "dca74bda82cab4fcab125a4ec8aff8b336235586ba7a5767d692e7e08872e553",
+          "size": 3563
         },
         {
           "path": "specialists/growth/references/gtm-audit.md",
@@ -4956,13 +4956,13 @@
         },
         {
           "path": "specialists/growth/references/influencer/reference.md",
-          "sha256": "678400583034ce6a1bfbda1d4875356c644e91580121eb2cb9f46ae3e789d150",
-          "size": 3790
+          "sha256": "6dde20c5ee71d3a20a680b9d1d6e4d5f9624e1102f7177dd060106830c58b994",
+          "size": 3799
         },
         {
           "path": "specialists/growth/references/lead-magnets/reference.md",
-          "sha256": "0f9d8e473c98fd8ac8ee78bce3efe54710bc5a9fc28a1aa6d828298605c572fe",
-          "size": 11505
+          "sha256": "a6a0b9254b4fb68f95b41d4a71ee12bb03d7c35886fb6827a593ce362e37155e",
+          "size": 11369
         },
         {
           "path": "specialists/growth/references/lead-magnets/references/benchmarks.md",
@@ -4991,8 +4991,8 @@
         },
         {
           "path": "specialists/growth/references/pricing/reference.md",
-          "sha256": "114f054abdcb90b5634b7119fa679aada469b247241cb0132c365733be78e967",
-          "size": 7290
+          "sha256": "0c5f5963edd980259487f05b2fe0a7fd023a6a2a1198e8375912b22fb395df7c",
+          "size": 7164
         },
         {
           "path": "specialists/growth/references/pricing/references/research-methods.md",
@@ -5006,8 +5006,8 @@
         },
         {
           "path": "specialists/growth/references/prospecting/reference.md",
-          "sha256": "aab2330f555d94a0b6328268b8690cae33d3b3e7650f3d3ba5d7a09f33ba07ee",
-          "size": 3307
+          "sha256": "7198c6ef14c946ce8a585dd94b900b7b028a09e6807379eb5bc79767d2c662eb",
+          "size": 3313
         },
         {
           "path": "specialists/growth/references/public-relations/reference.md",
@@ -5021,8 +5021,8 @@
         },
         {
           "path": "specialists/growth/references/referral/reference.md",
-          "sha256": "748747402bc8d27c467422cb0dbf06528afacf812bd6be5f8a47401395042135",
-          "size": 7290
+          "sha256": "90dabdf6ed0d7f4a7dc53711c57e4fae8a43f1600a2e5deef81ade4b93e1050e",
+          "size": 7162
         },
         {
           "path": "specialists/growth/references/referral/references/affiliate-programs.md",
@@ -5036,8 +5036,8 @@
         },
         {
           "path": "specialists/growth/references/reverse-engineer/reference.md",
-          "sha256": "83f374246ceeed847534419db966a1b8beefac29e9f2c271dec9279e4252fb58",
-          "size": 3842
+          "sha256": "0ce1761197c36ebbd117def013cf72c83f436084e57ffc324f5df39cf72396a5",
+          "size": 3845
         },
         {
           "path": "specialists/growth/references/revops/evals/evals.json",
@@ -5046,8 +5046,8 @@
         },
         {
           "path": "specialists/growth/references/revops/reference.md",
-          "sha256": "6babd8ba617bbeabab3f4c7cb5d538e192f7eaf22c39a2ca6d179181b4f75fbf",
-          "size": 15048
+          "sha256": "e5225b510a1692f5ce3425b1c5a57032573d31957a7ed35e5911aa31d449d189",
+          "size": 14800
         },
         {
           "path": "specialists/growth/references/revops/references/automation-playbooks.md",
@@ -5076,8 +5076,8 @@
         },
         {
           "path": "specialists/growth/references/sales-enablement/reference.md",
-          "sha256": "7a4979245bc5c9f45b8dc3c5bd9a035b4fe35824957e9a6f43d16f59068241ef",
-          "size": 14843
+          "sha256": "ab947b039ddc32e448d5b1777f3abd1fdb33f8270d38c2984e5d3cae0cb25504",
+          "size": 14555
         },
         {
           "path": "specialists/growth/references/sales-enablement/references/deck-frameworks.md",
@@ -5101,8 +5101,8 @@
         },
         {
           "path": "specialists/growth/references/sms/reference.md",
-          "sha256": "0eff56ac97ef4b94ad3e7fbc31bd251d3009a4544ad3fdb9ce6d8fd4f528130b",
-          "size": 3675
+          "sha256": "643a16b6b9fd6fa518fbb8273771189ffbba73a0981479a1db2e8f1fb191a9d5",
+          "size": 3684
         },
         {
           "path": "specialists/growth/references/telemetry-audit.md",
@@ -5201,7 +5201,7 @@
       "id": "plan",
       "version": "1.0.1",
       "path": "library/engineering/plan",
-      "digest": "ad6eee0f2c8278972ff751f9df713dd260f4e2c667e7b082f19790cee3fbd7e2",
+      "digest": "8da1383f8e8a8b1de8d68197f7eee15f5da31728e414fa2583f5e2b4f39d3e1b",
       "domain": "engineering",
       "tier": "always",
       "description": "Turn a spec or goal into a phased plan of small vertical slices, each with a test-first step; also task lists and run preflights.",
@@ -5242,8 +5242,8 @@
         },
         {
           "path": "references/modes.md",
-          "sha256": "543b1716131b2e9c46245fcda1169c9831b00389607344d626af1ec5d13c11df",
-          "size": 8604
+          "sha256": "e6df82d676980350845c15a8dafa3e5a5441af4a378ae3e4f0b80c1cca6bda83",
+          "size": 8616
         }
       ]
     },
@@ -5251,7 +5251,7 @@
       "id": "prune",
       "version": "1.0.1",
       "path": "library/engineering/prune",
-      "digest": "42aa5cf089f5e96643e49f3589a5e2140e49157cbf189dd29fbe3804e64afae3",
+      "digest": "c51e3bfbbf4c183c0d7c1ebd66ec730f0c0c6528d91d7055c41531ed37e5f733",
       "domain": "engineering",
       "tier": "always",
       "description": "Cut model-facing text to what checks cannot catch: `prune comments` for code comments, `prune docs` for agent prose; use when rightkit-lint fails, to adopt ratchets, or to ablate.",
@@ -5291,8 +5291,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "12d4f7388f3566bf0613b347237abb6c9a60c5ba0443ca6da1d86cc44a568874",
-          "size": 168
+          "sha256": "b3c1233c4be5942975bcdd73d3af7f39a163f0f013a46a0dd87b30705818f1b9",
+          "size": 507
         },
         {
           "path": "evals/evals.json",
@@ -5325,7 +5325,7 @@
       "id": "qa",
       "version": "1.0.1",
       "path": "library/engineering/qa",
-      "digest": "9b18d7a6e66a37d7d3b16715dd43a0304200da604ecfd935388a21f676548979",
+      "digest": "98b8593b8686edc7ba18d25745d8fc3c3035011dfe7c3f9b37238d88c1a5861b",
       "domain": "engineering",
       "tier": "always",
       "description": "Write tests only for native, backend, or web behavior, or run web app QA with functional browser assertions, viewport evidence and runtime checks. Desktop and Tauri QA runs through RightKit QA.",
@@ -5355,8 +5355,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "8a34d459970a98a73a95601f078181a474bd698c07290b1d1ca2b8c506230384",
-          "size": 161
+          "sha256": "7b7aa1efe3050b4433a6df0b3dd084e16409bb6ca245558fd1480c9fa4a70426",
+          "size": 440
         },
         {
           "path": "evals/evals.json",
@@ -5389,7 +5389,7 @@
       "id": "research",
       "version": "1.0.1",
       "path": "library/research/research",
-      "digest": "306642b41266d1258b26b1e8ac0e094656a8ef032f812837ebf7cb86ce780cfc",
+      "digest": "f3e744eee124bd93b84d6f75d056c70a3b12cea50f26cdc1bdb965a39c9aad50",
       "domain": "research",
       "tier": "domain",
       "description": "Research an external question into a cited, dated brief with stated uncertainty, when outside sources must be searched and opened.",
@@ -5420,8 +5420,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "0e3748ea285fae127435b39f6a7a62fafa9003a060b4a2644a40f4d658f4cdda",
-          "size": 337
+          "sha256": "9dbba95cf2e1d04228b399b5738029f8391938ca40f66fdb14afa992108591d9",
+          "size": 520
         },
         {
           "path": "evals/evals.json",
@@ -5622,7 +5622,7 @@
       "id": "review",
       "version": "1.0.1",
       "path": "library/engineering/review",
-      "digest": "5802b8403e695e7ed66be6eac585f8657b9d612109bd1761c2a87bed8998bd13",
+      "digest": "4d245ff4099008b168db88fb1766c3812dc9bed76b989e6f13b907c8d4bf4f5c",
       "domain": "engineering",
       "tier": "always",
       "description": "Risk-tiered review of a branch, staged changes or a PR: strong reviewers only on risky hunks; one review, one recheck.",
@@ -5652,8 +5652,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "ec508f5fcee6102513a22121fdcc0f0651ed50d2a18b00472fd086d88ae6d1c5",
-          "size": 4232
+          "sha256": "b51bac727a0d0787927014312ea71b0e779b05f3bead49f81fac1f5411f22353",
+          "size": 4242
         },
         {
           "path": "evals/evals.json",
@@ -5728,7 +5728,7 @@
       "id": "social",
       "version": "1.0.1",
       "path": "library/marketing/social",
-      "digest": "9dbdebc7d6825ccb5db9eba1f1936072c66e144b36e71e4ed0a5e84d5eac045c",
+      "digest": "f79a24fffeaef93790bf9cfbeae6bdb7ff0cc4d21c407bb7c89a6dca66f1b89c",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use for a social deliverable: an X, Instagram, YouTube or Pinterest post, content calendar, repurposing plan or analytics. Drafts only.",
@@ -5759,13 +5759,13 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "458a600aebdbb5f06297b5686c6ed26cbbf24c485038a7d5b672ee01271601e0",
-          "size": 1346
+          "sha256": "e99f1bc1efc36b76c21281d8b5b228d043b28e247b4c4af207aca15f107a5d8c",
+          "size": 1434
         },
         {
           "path": "evals/evals.json",
-          "sha256": "3a775dbdd6eb9066c65a5fb27c5f279ddf5a7ed54b857301f9c1f643d68e8d95",
-          "size": 7114
+          "sha256": "28cd8e7778ad32989d88f3c3729ed25bbe77e55602018062b307c06f61e6cddb",
+          "size": 7115
         },
         {
           "path": "references/content/evals/evals.json",
@@ -5774,8 +5774,8 @@
         },
         {
           "path": "references/content/reference.md",
-          "sha256": "cf2acd141f6ccef751748675fc8b0bc8c3435d4b740f021cb17f0209bfb9f0f9",
-          "size": 10558
+          "sha256": "bc9463e03050a720c5281f7fd010f28b7e757bc5edda64f06fd8f7b22c1e24fc",
+          "size": 10435
         },
         {
           "path": "references/content/references/platforms.md",
@@ -5799,8 +5799,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "38c05c7418ecaa72f5bc5448f7b8e7e84696d3792757f3aadcd38e5da30a2a4c",
-          "size": 6222
+          "sha256": "28d33ef6d05d9dfb35a692c6b4fe6ec6365c4ca91608ef1f04c71210f14fe554",
+          "size": 6224
         },
         {
           "path": "references/pinterest/reference.md",
@@ -5942,7 +5942,7 @@
       "id": "verify",
       "version": "1.0.1",
       "path": "library/engineering/verify",
-      "digest": "bec50f6d857d69d82f0e009dce32179089583727128d33d6da16b05c180fc4ec",
+      "digest": "0716d330dbf764659175c64bd737bff18450319ed1bc5d0019b1ef7dcc3bafcb",
       "domain": "engineering",
       "tier": "always",
       "description": "Before saying done, fixed or passing: run every gate with legion verify and exercise the real behavior.",
@@ -5968,8 +5968,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "e7302d7bb9b50452a9539b64b69d41740b09cc4648fd6fc597c86a4fc4814fbe",
-          "size": 3692
+          "sha256": "165f3e3707f16f007bd9d33c2ebc9de45d967f3b03ffb457934c774ee82271a2",
+          "size": 3701
         },
         {
           "path": "evals/evals.json",
@@ -5982,7 +5982,7 @@
       "id": "writing",
       "version": "1.0.1",
       "path": "library/writing/writing",
-      "digest": "37d0f7050677bf12739e166b92850b9bb4d8ca4b16dd695f5bb9f36d6bd24ec5",
+      "digest": "369bd1c9545fab6173609cba67c407e200320a3fb45c173413ec5f00049ee035",
       "domain": "writing",
       "tier": "domain",
       "description": "Use to draft, rewrite or edit prose a reader will receive: emails, posts, docs, proposals, copy, changelogs. Load before drafting.",
@@ -6011,8 +6011,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "1b3cdf9d9732bba2cf77b3705470f0ce92388d6792f369ec3de2338fe0a0a0c2",
-          "size": 1751
+          "sha256": "3a9ac3226b66a3c3869afd1472dd448baef13a7564a4125bf4e23a3df85b0e36",
+          "size": 3248
         },
         {
           "path": "evals/evals.json",
@@ -6036,8 +6036,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "0a5ffd9babb7b349ba9ee139242c736507bbf96ed68756b91751b3a7abf655f6",
-          "size": 4818
+          "sha256": "02bd0fd72493068e7d144f5cc4317f565a1e3ebbb4d2fd59327aac5c3966bdfb",
+          "size": 4820
         },
         {
           "path": "references/repurpose-content/reference.md",
@@ -6056,8 +6056,8 @@
         },
         {
           "path": "specialists/blogs/GUIDE.md",
-          "sha256": "6d9f6d78ef384eb410923be4efa58de265a44e4ae6bf7171bd672a0af24ee452",
-          "size": 15263
+          "sha256": "7283d8e03bd216f31c775b91130babcb1451006d26bf87ff884b3ec383bc6628",
+          "size": 15269
         },
         {
           "path": "specialists/blogs/evals/evals.json",
@@ -6081,8 +6081,8 @@
         },
         {
           "path": "specialists/blogs/references/writing-research.md",
-          "sha256": "0b4f20caa9e7448fd902919214473067462a51e46d1c9af4c123dab8a7da670b",
-          "size": 5752
+          "sha256": "5a9209a4d4d449d293e1f2edcff9356d1bc654ea07a629e9e4b2c1c107be707f",
+          "size": 5692
         },
         {
           "path": "specialists/changelog/GUIDE.md",
@@ -6171,8 +6171,8 @@
         },
         {
           "path": "specialists/email/references/sequence/reference.md",
-          "sha256": "1487096264f64cd3514a134eaab1ca0c805de397fe66e4f899fd85f0b2abde75",
-          "size": 7882
+          "sha256": "7c1e490fcce41c4f86c36e98748f216a1af7579a2080f2fec87562f7dc81f8c3",
+          "size": 7699
         },
         {
           "path": "specialists/email/references/sequence/references/copy-guidelines.md",

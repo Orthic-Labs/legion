@@ -6,7 +6,7 @@ Direct illustration as a communication problem, not a decoration problem. This g
 
 1. Take the communication objective from the request: what must a viewer understand without reading copy?
 2. Load the consuming project's brand or style contract for medium, palette, typography, and negatives. If none exists, ask for one or state the style assumption explicitly before generating.
-3. Apply `../../../_shared/parametric-design.md` for variant spread and `../../../_shared/anti-slop.md` to any copy produced alongside the artwork.
+3. Apply `../../../../_shared/parametric-design.md` for variant spread and `../../../../_shared/anti-slop.md` to any copy produced alongside the artwork.
 
 ## Method
 

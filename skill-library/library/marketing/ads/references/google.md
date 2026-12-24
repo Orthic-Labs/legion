@@ -10,9 +10,9 @@ user-invokable: false
 
 1. Collect Google Ads account data (export, Change History, Search Terms Report)
 2. **Validate**: confirm data covers ≥30 days and includes Search Terms Report before proceeding
-3. Read `ads/references/google-audit.md` for full 74-check audit
-4. Read `ads/references/benchmarks.md` for Google-specific benchmarks
-5. Read `ads/references/scoring-system.md` for weighted scoring
+3. Read `google-audit.md` for full 74-check audit
+4. Read `benchmarks.md` for Google-specific benchmarks
+5. Read `scoring-system.md` for weighted scoring
 6. Evaluate all applicable checks as PASS, WARNING, or FAIL
 7. **Validate**: confirm all 74 checks evaluated before calculating score
 8. Calculate Google Ads Health Score (0-100)
@@ -82,7 +82,7 @@ user-invokable: false
 
 ## GAQL & Data Accuracy
 
-Before analyzing data, read `ads/references/gaql-notes.md` for known GAQL field incompatibilities,
+Before analyzing data, read `gaql-notes.md` for known GAQL field incompatibilities,
 deduplication patterns, and filter scope best practices. Key rules:
 
 - Deduplicate keywords by `(ad_group_id + keyword_text + match_type)` before any analysis

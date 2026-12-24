@@ -73,16 +73,18 @@ func TestCheckBudgetsPassAndFail(t *testing.T) {
 	dir := t.TempDir()
 	long := strings.Repeat("x", BudgetLimits["skill_body"]+1)
 	writeTree(t, dir, map[string]string{
-		"skills/alchemist/SKILL.md":     "---\nname: alchemist\n---\n" + long,
-		"skills/notacommand/SKILL.md":   "---\nname: x\n---\n" + long,
-		"library/core/ok/SKILL.md":      "---\nname: ok\n---\nshort",
-		"roster/legion/SOUL.md":         strings.Repeat("s", BudgetLimits["soul"]+1),
-		"adapters/claude/agents/a.md":   strings.Repeat("a", BudgetLimits["generated_agent"]+1),
-		"adapters/cards/c.md":           "---\nk: v\n---\n" + strings.Repeat("c", BudgetLimits["role_card_body"]+1),
-		"adapters/codex/agents/ok.toml": "small",
-		"newfile.sh":                    "#!/bin/sh\n# a comment\n",
-		"nested/sub/new.json":           "{}",
-		"docs/guide.md":                 "# heading is fine\n",
+		"skills/alchemist/SKILL.md":                "---\nname: alchemist\n---\n" + long,
+		"skill-library/library/core/big/SKILL.md":  "---\nname: big\n---\n" + long,
+		"skill-library/library/core/wide/SKILL.md": "---\nname: wide\ndescription: \"" + strings.Repeat("d", 141) + "\"\nmetadata:\n  legion:\n    tier: domain\n---\nshort",
+		"skill-library/library/core/ok/SKILL.md":   "---\nname: ok\ndescription: \"" + strings.Repeat("d", 200) + "\"\nmetadata:\n  legion:\n    tier: always\n---\nshort",
+		"skill-library/library/_shared/SKILL.md":   long,
+		"roster/legion/SOUL.md":                    strings.Repeat("s", BudgetLimits["soul"]+1),
+		"adapters/claude/agents/a.md":              strings.Repeat("a", BudgetLimits["generated_agent"]+1),
+		"adapters/cards/c.md":                      "---\nk: v\n---\n" + strings.Repeat("c", BudgetLimits["role_card_body"]+1),
+		"adapters/codex/agents/ok.toml":            "small",
+		"newfile.sh":                               "#!/bin/sh\n# a comment\n",
+		"nested/sub/new.json":                      "{}",
+		"docs/guide.md":                            "# heading is fine\n",
 	})
 	var out, errOut bytes.Buffer
 	code := CheckBudgets(dir, []string{"--new-files", "newfile.sh", "docs/guide.md", "nested/sub/new.json"}, &out, &errOut)
@@ -92,6 +94,8 @@ func TestCheckBudgetsPassAndFail(t *testing.T) {
 	msg := errOut.String()
 	for _, want := range []string{
 		"skills/alchemist/SKILL.md: body 6145 bytes, limit 6144",
+		"skill-library/library/core/big/SKILL.md: body 6145 bytes, limit 6144",
+		"skill-library/library/core/wide/SKILL.md: description 141 characters, limit 140",
 		"roster/legion/SOUL.md: 1025 bytes, limit 1024",
 		"adapters/claude/agents/a.md: 2049 bytes, limit 2048",
 		"adapters/cards/c.md: body 1537 bytes, limit 1536",
@@ -102,12 +106,12 @@ func TestCheckBudgetsPassAndFail(t *testing.T) {
 			t.Errorf("stderr lacks %q:\n%s", want, msg)
 		}
 	}
-	if strings.Contains(msg, "notacommand") || strings.Contains(msg, "guide.md") || strings.Contains(msg, "new.json") {
-		t.Errorf("only listed skills and code files are checked:\n%s", msg)
+	if strings.Contains(msg, "core/ok") || strings.Contains(msg, "_shared") || strings.Contains(msg, "guide.md") || strings.Contains(msg, "new.json") {
+		t.Errorf("only shipped skills over a limit and code files are checked:\n%s", msg)
 	}
 
 	clean := t.TempDir()
-	writeTree(t, clean, map[string]string{"library/core/ok/SKILL.md": "---\nname: ok\n---\nshort"})
+	writeTree(t, clean, map[string]string{"skill-library/library/core/ok/SKILL.md": "---\nname: ok\n---\nshort"})
 	out.Reset()
 	errOut.Reset()
 	if code := CheckBudgets(clean, nil, &out, &errOut); code != 0 || out.String() != "budgets ok\n" {

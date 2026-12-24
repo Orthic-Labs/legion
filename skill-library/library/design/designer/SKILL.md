@@ -23,7 +23,7 @@ MAY_ADD_TASKS: NO
 MAY_CALL_SKILLS: brand (branded or customer-facing), qa (rendered evidence), writing (copy handoff), audit-visual (coverage)
 REQUIRED_READS:
 - The selected branch's GUIDE and every input it names
-- `../_shared/parametric-design.md` for visual direction; `../_shared/anti-slop.md` for prose
+- `../../_shared/parametric-design.md` for visual direction; `../../_shared/anti-slop.md` for prose
 - The platform reference (`references/website.md`, `app.md`, `native-app.md`) when a platform is named
 - `references/manual.md` for mixed, production, unfamiliar or non-trivial work
 - `engine/reference/critique.md` for critique; `references/visual-qa-capture.md` for rendered evidence; `references/animations.md` for motion

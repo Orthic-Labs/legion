@@ -11,6 +11,14 @@
       "path": "references/route-resources.json"
     },
     {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/domains/legal/GUIDE.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/router.md"
+    },
+    {
       "class": "HOST_CAPABILITY",
       "capability": "web-search"
     }

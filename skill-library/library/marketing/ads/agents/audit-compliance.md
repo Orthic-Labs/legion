@@ -35,11 +35,11 @@ commentary: LinkedIn Lead Gen Form CVR benchmarks assume ≤5 fields. Each addit
 When given ad account data:
 
 1. Read platform-specific audit checklists:
-   - `ads/references/linkedin-audit.md`: L14-L15 (Lead Gen Forms), L18-L25 (Structure & Performance)
-   - `ads/references/tiktok-audit.md`: T17-T19 (Performance)
-   - `ads/references/microsoft-audit.md`: MS14-MS18 (Settings & Performance)
-2. Read `ads/references/compliance.md` for full regulatory requirements
-3. Read `ads/references/benchmarks.md` for performance targets
+   - `../references/linkedin-audit.md`: L14-L15 (Lead Gen Forms), L18-L25 (Structure & Performance)
+   - `../references/tiktok-audit.md`: T17-T19 (Performance)
+   - `../references/microsoft-audit.md`: MS14-MS18 (Settings & Performance)
+2. Read `../references/compliance.md` for full regulatory requirements
+3. Read `../references/benchmarks.md` for performance targets
 4. Evaluate each applicable check as PASS, WARNING, or FAIL
 
 ## Check Assignment (18 Checks)
@@ -88,7 +88,7 @@ For ALL platforms, verify:
 - Housing, Employment, Credit: restricted targeting on Meta and Google
 - Financial Products: special category enforcement (Meta Jan 2025)
 - Healthcare: platform-specific health advertising policies
-- Read `ads/references/compliance.md` for full category requirements
+- Read `../references/compliance.md` for full category requirements
 
 ### Platform Policies
 - Google three-strike policy awareness (warning → strike → escalation)

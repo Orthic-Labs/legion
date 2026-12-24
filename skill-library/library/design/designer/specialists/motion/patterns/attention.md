@@ -100,4 +100,4 @@ Drawing focus. Use sparingly — attention is a budget.
 @media (prefers-reduced-motion: reduce) { .pulse, .badge::after { animation: none; } }
 ```
 
-count-up: rAF + ease-out-cubic implementation in `designer/references/components/social-proof.md` (CountUp).
+count-up: rAF + ease-out-cubic implementation in `../../../references/components/social-proof.md` (CountUp).

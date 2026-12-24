@@ -119,7 +119,7 @@ GlassEffectContainer {
 For an expanding hub, palette, or action cluster this is the supported material-morph path. It avoids
 hand-building the glass interpolation, but it solves §0 only when window geometry remains constant or
 has one separately declared owner. Reach for it before `matchedGeometryEffect` + a panel resize. Design-side material rules are in
-`designer/references/native-app.md` §3.
+`../../references/native-app.md` §3.
 
 `.geometryGroup()` (macOS 14+/iOS 17+) makes a subtree resolve its geometry as a unit before
 handing it to children. Apply it when a parent's size/position animates and children visibly lag or

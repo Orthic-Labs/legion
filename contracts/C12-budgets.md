@@ -21,7 +21,7 @@ Retired on 18 December 2026: the Python budget checker `check_budgets.py`. Its s
 | Role card body (generated, `adapters/cards/<name>.md`) | at most 1.5 KB | `legion-dev check-budgets` (C03) |
 | `SOUL.md` | at most 1 KB (1,024 bytes) (defined here) | `legion-dev check-budgets` (C03-R13) |
 | Generated agent, including the host rules block | at most 2 KB | `legion-dev check-budgets` |
-| SKILL.md body, in `library/` and in `skills/` | at most 6 KB (amended 14 Dec 2026, C02) | `legion-dev check-budgets` (C02-R06) |
+| SKILL.md body, in `skill-library/library/` and in `skills/` | at most 6 KB (amended 14 Dec 2026, C02) | `legion-dev check-budgets` (C02-R06) |
 | Hook latency, per host | p95 at most 150 ms; a single stop at most 2 s | Measurement, below |
 | Aggregate hook overhead | at most 3% of task wall time, on the qualification task set | Qualification |
 | Background processes | 0 | CI |

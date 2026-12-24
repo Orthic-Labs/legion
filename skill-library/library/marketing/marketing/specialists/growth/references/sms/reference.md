@@ -5,7 +5,7 @@ description: Plan SMS, MMS and WhatsApp marketing and transactional messaging: w
 
 # SMS and WhatsApp Marketing
 
-Source pattern: coreyhaines31/marketingskills `sms` (MIT), rewritten. Email sequences belong to Writing and the owning email tool; phone-capture popups to `cro/references/popup.md`.
+Source pattern: coreyhaines31/marketingskills `sms` (MIT), rewritten. Email sequences belong to Writing and the owning email tool; phone-capture popups to `../../../cro/references/popup.md`.
 
 Sending any message to real recipients, importing a list, or registering a sender needs the user's yes for that action. Produce plans, consent copy and message drafts by default. Account access (the SMS platform, the registry) comes from the host vault; never ask for keys in chat.
 

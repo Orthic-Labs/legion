@@ -113,7 +113,7 @@ Ask: "As a customer uses more of [metric], do they get more value?"
 - **Support level** — Email → Priority → Dedicated
 - **Access** — API, SSO, custom branding
 
-**For detailed tier structures and persona-based packaging**: See [references/tier-structure.md](legion-skill://marketing/specialists/growth/references/pricing/references/tier-structure.md)
+**For detailed tier structures and persona-based packaging**: See [references/tier-structure.md](references/tier-structure.md)
 
 ---
 
@@ -136,7 +136,7 @@ Identifies which features customers value most:
 - Ask: Most important? Least important?
 - Results inform tier packaging
 
-**For detailed research methods**: See [references/research-methods.md](legion-skill://marketing/specialists/growth/references/pricing/references/research-methods.md)
+**For detailed research methods**: See [references/research-methods.md](references/research-methods.md)
 
 ---
 

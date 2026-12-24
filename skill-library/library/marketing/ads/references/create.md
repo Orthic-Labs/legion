@@ -56,7 +56,7 @@ Ask (combine into one message; omit any already provided via flags):
 
 ### Step 4: Select Copy Framework
 
-Read `ads/references/copy-frameworks.md` and recommend a framework based on
+Read `copy-frameworks.md` and recommend a framework based on
 campaign goal + platform + audience temperature:
 
 | Framework | Best For |
@@ -93,7 +93,7 @@ After `creative-strategist` completes, run `copy-writer`. It reads the existing
 headlines, primary text, and CTAs.
 
 Additional instructions for `copy-writer`:
-- Read `ads/references/copy-frameworks.md` and apply the selected framework
+- Read `copy-frameworks.md` and apply the selected framework
   structure to all ad copy
 - Generate 2 framework variants per platform: primary (recommended framework)
   + secondary (alternative for A/B testing)

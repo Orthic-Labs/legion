@@ -1,6 +1,7 @@
 package xtask
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"os"
@@ -9,6 +10,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/Orthic-Labs/legion/internal/skills"
 )
 
 var (
@@ -186,8 +189,111 @@ func assembleRefOwner(plugin, file string) string {
 	return parts[0]
 }
 
-func assembleCheckPluginReferences(plugin string) error {
+// assembleCheckSourceReferences refuses a library whose documents name a file
+// of the package that is not there, before the layout is flattened.
+func assembleCheckSourceReferences(library string, sources map[string]string) error {
+	if len(sources) == 0 {
+		return nil
+	}
+	tree, err := skills.ReadDocTree(library)
+	if err != nil {
+		return fmt.Errorf("assemble: %w", err)
+	}
+	var folders []string
+	for _, dir := range sources {
+		rel, err := filepath.Rel(library, dir)
+		if err != nil {
+			return fmt.Errorf("assemble: %w", err)
+		}
+		folders = append(folders, filepath.ToSlash(rel))
+	}
+	problems, err := assembleMissingDocRefs(tree, folders)
+	if err != nil {
+		return err
+	}
+	return assembleRefProblems(problems, "the skill library")
+}
+
+func assembleRefProblem(file, target string) string {
+	return fmt.Sprintf("%s references %q, which no file in the package answers to", file, target)
+}
+
+func assembleMissingDocRefs(tree skills.DocTree, folders []string) ([]string, error) {
+	sort.Strings(folders)
 	var problems []string
+	for _, folder := range folders {
+		for _, file := range tree.Files(folder) {
+			refs, err := tree.Refs(folder, file)
+			if err != nil {
+				return nil, fmt.Errorf("assemble: %w", err)
+			}
+			for _, ref := range refs {
+				if ref.Path == "" {
+					problems = append(problems, assembleRefProblem(file, ref.Target))
+				}
+			}
+		}
+	}
+	return problems, nil
+}
+
+// assembleSchemeRefs finds legion-skill:// links. No host opens one: a link in
+// a shipped file is a path.
+func assembleSchemeRefs(plugin string) ([]string, error) {
+	var problems []string
+	for _, top := range []string{"skills", "roster"} {
+		dir := filepath.Join(plugin, top)
+		err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				if os.IsNotExist(err) && p == dir {
+					return filepath.SkipAll
+				}
+				return err
+			}
+			if !d.Type().IsRegular() {
+				return nil
+			}
+			raw, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			if i := bytes.Index(raw, []byte("legion-skill://")); i >= 0 {
+				rel, _ := filepath.Rel(plugin, p)
+				problems = append(problems, fmt.Sprintf("%s:%d holds a legion-skill:// link", filepath.ToSlash(rel), 1+bytes.Count(raw[:i], []byte("\n"))))
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, fmt.Errorf("assemble: %w", err)
+		}
+	}
+	return problems, nil
+}
+
+func assembleCheckPluginReferences(plugin string) error {
+	problems, err := assembleSchemeRefs(plugin)
+	if err != nil {
+		return err
+	}
+	tree, err := skills.ReadDocTree(plugin)
+	if err != nil {
+		return fmt.Errorf("assemble: %w", err)
+	}
+	var folders []string
+	entries, err := os.ReadDir(filepath.Join(plugin, "skills"))
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("assemble: %w", err)
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			folders = append(folders, "skills/"+e.Name())
+		}
+	}
+	missing, err := assembleMissingDocRefs(tree, folders)
+	if err != nil {
+		return err
+	}
+	reported := map[string]bool{}
 	for _, top := range []string{"skills", "roster"} {
 		files, err := assembleMarkdownFiles(filepath.Join(plugin, top))
 		if err != nil {
@@ -203,8 +309,10 @@ func assembleCheckPluginReferences(plugin string) error {
 				resolved, inside := assembleRefResolve(plugin, file, ref.target)
 				switch {
 				case !inside:
+					reported[assembleRefProblem(filepath.ToSlash(rel), ref.target)] = true
 					problems = append(problems, fmt.Sprintf("plugin %s %q: %s references %q, which resolves to %s, outside the plugin folder", top, assembleRefOwner(plugin, file), filepath.ToSlash(rel), ref.target, resolved))
 				case !assembleRefExists(plugin, file, ref.target):
+					reported[assembleRefProblem(filepath.ToSlash(rel), ref.target)] = true
 					problems = append(problems, fmt.Sprintf("plugin %s %q: %s references %q, which resolves to %s, and the plugin does not contain it", top, assembleRefOwner(plugin, file), filepath.ToSlash(rel), ref.target, resolved))
 				}
 			}
@@ -212,11 +320,21 @@ func assembleCheckPluginReferences(plugin string) error {
 				_, atRoot := os.Lstat(filepath.Join(plugin, filepath.FromSlash(target)))
 				_, beside := os.Lstat(filepath.Join(filepath.Dir(file), filepath.FromSlash(target)))
 				if atRoot != nil && beside != nil {
+					reported[assembleRefProblem(filepath.ToSlash(rel), target)] = true
 					problems = append(problems, fmt.Sprintf("plugin %s %q: %s references %q, and the plugin does not contain it", top, assembleRefOwner(plugin, file), filepath.ToSlash(rel), target))
 				}
 			}
 		}
 	}
+	for _, m := range missing {
+		if !reported[m] {
+			problems = append(problems, m)
+		}
+	}
+	return assembleRefProblems(problems, "the assembled plugin")
+}
+
+func assembleRefProblems(problems []string, where string) error {
 	if len(problems) == 0 {
 		return nil
 	}
@@ -227,7 +345,7 @@ func assembleCheckPluginReferences(plugin string) error {
 		extra = fmt.Sprintf("\nassemble: and %d more broken references", total-shown)
 		problems = problems[:shown]
 	}
-	return fmt.Errorf("assemble: %d broken required reference(s) in the assembled plugin:\nassemble: %s%s", total, strings.Join(problems, "\nassemble: "), extra)
+	return fmt.Errorf("assemble: %d broken required reference(s) in %s:\nassemble: %s%s", total, where, strings.Join(problems, "\nassemble: "), extra)
 }
 
 func assembleLibrarySources(library string) (map[string]string, error) {

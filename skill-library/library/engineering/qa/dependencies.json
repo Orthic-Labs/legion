@@ -3,6 +3,18 @@
   "kind": "legion-skill-dependencies",
   "resources": [
     {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/manual.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/quality-observations.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/skill-evaluation.md"
+    },
+    {
       "class": "HOST_CAPABILITY",
       "capability": "legion"
     }

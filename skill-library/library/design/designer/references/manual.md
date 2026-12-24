@@ -68,7 +68,7 @@ Paths are under `library/design/designer/` unless shown from `library/`.
 ## Parametric generation contract (mandatory)
 
 Every generated artifact — surface, static creative, or the copy riding on it — is parametrized,
-not one-shot vibes-to-final. Full axis tables, fingerprints, and phase tagging: `skills/_shared/parametric-design.md`.
+not one-shot vibes-to-final. Full axis tables, fingerprints, and phase tagging: `../../../_shared/parametric-design.md`.
 
 1. Convert the brief into an explicit parameter vector before generating; state assumptions on any
    ambiguous high-impact axis.
@@ -90,7 +90,7 @@ not one-shot vibes-to-final. Full axis tables, fingerprints, and phase tagging: 
    mutation of that vector, not a fresh redesign.
 
 All copy/microcopy this skill produces (headlines, CTAs, body, captions) gets the anti-slop pass in
-embedded mode before it ships — `skills/_shared/anti-slop.md`, silent unless findings change the output.
+embedded mode before it ships — `../../../_shared/anti-slop.md`, silent unless findings change the output.
 
 ## Boundaries
 

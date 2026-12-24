@@ -3,6 +3,10 @@
   "kind": "legion-skill-dependencies",
   "resources": [
     {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/manual.md"
+    },
+    {
       "class": "PROJECT_OVERLAY",
       "path": "<project-overlay>/storytelling-guide.md",
       "optional": true,

@@ -16,7 +16,7 @@ Context: generation-manifest.json exists with 6 generated assets.
 user: Validate the generated ad assets.
 assistant: I'll read the manifest and validate each asset against platform specs.
 [Reads generation-manifest.json]
-[Reads legion-skill://ads/references/meta-creative-specs.md for Meta dimensions]
+[Reads ../references/meta-creative-specs.md for Meta dimensions]
 [For each asset: checks dimensions from the manifest against the spec]
 [Checks file sizes against platform limits]
 [Reports missing formats per platform]
@@ -29,10 +29,10 @@ commentary: Validate every asset in the manifest. Be precise about which dimensi
 1. **Read generation-manifest.json** from the current directory. If not found, check for `ad-assets/` directory and glob for `*.png` files.
 
 2. **Read platform spec references** for each platform in the manifest:
-   - `legion-skill://ads/references/meta-creative-specs.md`
-   - `legion-skill://ads/references/google-creative-specs.md`
-   - `legion-skill://ads/references/tiktok-creative-specs.md`
-   - `legion-skill://ads/references/linkedin-creative-specs.md`
+   - `../references/meta-creative-specs.md`
+   - `../references/google-creative-specs.md`
+   - `../references/tiktok-creative-specs.md`
+   - `../references/linkedin-creative-specs.md`
    - etc.; load only platforms present in the manifest
 
 3. **Validate each asset** without any Python dependency: take dimensions from the manifest's recorded generation size, confirm format and dimensions with `file [filepath]` (prints `PNG image data, W x H`), and file size with `wc -c < [filepath]`.

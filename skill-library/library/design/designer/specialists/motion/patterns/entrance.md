@@ -152,4 +152,4 @@ const child = {
 }
 ```
 
-type-on and per-word masked headlines: `designer/references/components/text-effects.md`.
+type-on and per-word masked headlines: `../../../references/components/text-effects.md`.

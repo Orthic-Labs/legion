@@ -55,34 +55,35 @@ func newAssembleRepo(t *testing.T) string {
 		copyRealRepoFile(t, repo, "tools/designer/"+rel)
 	}
 	files := map[string]string{
-		"release/version.json":                              `{"schemaVersion":1,"kind":"legion-release-version","version":"1.0.1"}`,
-		".claude-plugin/plugin.json":                        `{"name":"legion","version":"1.0.1","description":"a & b"}`,
-		".codex-plugin/plugin.json":                         `{"name":"legion","version":"1.0.1"}`,
-		".antigravity-plugin/plugin.json":                   `{"name":"legion","version":"1.0.1"}`,
-		".muse-plugin/plugin.json":                          `{"name":"legion","version":"1.0.1"}`,
-		".claude-plugin/marketplace.json":                   `{"name":"orthic-labs","owner":{"name":"Orthic Labs"},"plugins":[{"name":"legion","source":"./","version":"1.0.1"}]}`,
-		".agents/plugins/marketplace.json":                  `{"name":"legion","plugins":[{"name":"legion","source":{"source":"local","path":"./"},"category":"Coding"}]}`,
-		"hooks.json":                                        `{"legion":{}}`,
-		"hooks/hooks.json":                                  `{"hooks":{}}`,
-		"skills/alchemist/SKILL.md":                         fixtureCommandSkill,
-		"skills/alchemist/__pycache__/x.pyc":                "junk",
-		"adapters/claude/agents/alchemist.md":               "---\nname: alchemist\ndescription: \"Builds the change.\"\ntools: Read, Edit, Write, Bash\nmodel: haiku\n---\nagent\n",
-		"adapters/codex/agents/alchemist.toml":              "agent\n",
-		"core/hooks/legion-hook":                            "#!/bin/sh\n",
-		"core/hooks/__pycache__/run.cpython.pyc":            "junk",
-		"src/registry/skills/index.json":                    `{"schemaVersion":2,"bundles":[{"id":"alchemist","source":"skills/alchemist/SKILL.md","manifest":null},{"id":"plan","source":"skills/plan/SKILL.md","manifest":null}]}`,
-		"src/config/capability-aliases.json":                `{}`,
-		"src/registry/providers.json":                       `{}`,
-		"src/lib/minimize/POLICY.md":                        "policy\n",
-		"packs/native/manifest.v1.json":                     `{}`,
-		"src/registry/mcp-tools.json":                       fixtureMCPSchema,
-		"src/lib/guard/compat/policy/arcane-policy-v1.json": fixturePolicy,
-		"cmd/legion/main.go":                                "package main\n",
-		"cmd/legion-dev/main.go":                            "package main\n",
-		"cmd/xtask/main.go":                                 "package main\n",
-		"skill-library/library/engineering/plan/SKILL.md":   fixtureLibrarySkill,
-		"skill-library/library/_shared/shared.md":           "shared\n",
-		"skill-library/library/manifest.json":               "{}",
+		"release/version.json":                   `{"schemaVersion":1,"kind":"legion-release-version","version":"1.0.1"}`,
+		".claude-plugin/plugin.json":             `{"name":"legion","version":"1.0.1","description":"a & b"}`,
+		".codex-plugin/plugin.json":              `{"name":"legion","version":"1.0.1"}`,
+		".antigravity-plugin/plugin.json":        `{"name":"legion","version":"1.0.1"}`,
+		".muse-plugin/plugin.json":               `{"name":"legion","version":"1.0.1"}`,
+		".claude-plugin/marketplace.json":        `{"name":"orthic-labs","owner":{"name":"Orthic Labs"},"plugins":[{"name":"legion","source":"./","version":"1.0.1"}]}`,
+		".agents/plugins/marketplace.json":       `{"name":"legion","plugins":[{"name":"legion","source":{"source":"local","path":"./"},"category":"Coding"}]}`,
+		"hooks.json":                             `{"legion":{}}`,
+		"hooks/hooks.json":                       `{"hooks":{}}`,
+		"skills/alchemist/SKILL.md":              fixtureCommandSkill,
+		"skills/alchemist/__pycache__/x.pyc":     "junk",
+		"adapters/claude/agents/alchemist.md":    "---\nname: alchemist\ndescription: \"Builds the change.\"\ntools: Read, Edit, Write, Bash\nmodel: haiku\n---\nagent\n",
+		"adapters/codex/agents/alchemist.toml":   "agent\n",
+		"core/hooks/legion-hook":                 "#!/bin/sh\n",
+		"core/hooks/__pycache__/run.cpython.pyc": "junk",
+		"src/registry/capabilities.json":         `{"capabilities":{"shell":{"degradation":"none","remedy":"add a shell","probe":{"kind":"command","command":"sh"}},"okf":{"degradation":"skip","remedy":"add okf","probe":null}}}`,
+		"skill-library/library/manifest.json":    `{"skills":[{"id":"plan","path":"library/engineering/plan","domain":"engineering","description":"From the manifest.","effects":["source-read"],"host_requirements":["shell"]}]}`,
+		"skill-library/library/engineering/plan/references/route-resources.json": `{"schema_version":2,"methods":{"export":[{"class":"HOST_CAPABILITY","capability":"okf"}]}}`,
+		"src/config/capability-aliases.json":                                     `{}`,
+		"src/registry/providers.json":                                            `{}`,
+		"src/lib/minimize/POLICY.md":                                             "policy\n",
+		"packs/native/manifest.v1.json":                                          `{}`,
+		"src/registry/mcp-tools.json":                                            fixtureMCPSchema,
+		"src/lib/guard/compat/policy/arcane-policy-v1.json":                      fixturePolicy,
+		"cmd/legion/main.go":                                                     "package main\n",
+		"cmd/legion-dev/main.go":                                                 "package main\n",
+		"cmd/xtask/main.go":                                                      "package main\n",
+		"skill-library/library/engineering/plan/SKILL.md":                        fixtureLibrarySkill,
+		"skill-library/library/_shared/shared.md":                                "shared\n",
 	}
 	for rel, content := range files {
 		writeAssembleFile(t, repo, rel, content)
@@ -229,7 +230,7 @@ func TestTheFoldersOfASkillThatMovedToTheLibraryAreNoSkill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(repo, "skills", "plan", "references"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(repo, "skills", "plan", "old"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	got, err := assembleFixture(t, repo)
@@ -241,7 +242,7 @@ func TestTheFoldersOfASkillThatMovedToTheLibraryAreNoSkill(t *testing.T) {
 			t.Errorf("%s differs because of a leftover folder", rel)
 		}
 	}
-	if exists(got, "plugin/skills/plan/references") {
+	if exists(got, "plugin/skills/plan/old") {
 		t.Error("the leftover folder is in the release")
 	}
 }

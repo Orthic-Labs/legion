@@ -5,7 +5,7 @@ description: Work out how another company grew from public evidence: a dated log
 
 # Reverse-Engineering a Competitor's Marketing
 
-Source pattern: coreyhaines31/marketingskills `reverse-engineer-marketing` (MIT), rewritten. This explains how a company got here in date order; `competitor-profiling/reference.md` describes what it is today. Execution of plays goes to SEO, Social, Ads, Writing.
+Source pattern: coreyhaines31/marketingskills `reverse-engineer-marketing` (MIT), rewritten. This explains how a company got here in date order; `../competitor-profiling/reference.md` describes what it is today. Execution of plays goes to SEO, Social, Ads, Writing.
 
 ## Intake
 

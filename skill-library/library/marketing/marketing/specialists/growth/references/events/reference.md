@@ -5,7 +5,7 @@ description: Plan, run, sponsor, speak at or attend events and webinars: choosin
 
 # Event Marketing
 
-Source pattern: coreyhaines31/marketingskills `events` (MIT), rewritten. Joint webinars with partners: `partnerships/reference.md`. Pre-event meeting outreach and invitations are outreach and need the user's yes.
+Source pattern: coreyhaines31/marketingskills `events` (MIT), rewritten. Joint webinars with partners: `../partnerships/reference.md`. Pre-event meeting outreach and invitations are outreach and need the user's yes.
 
 ## Intake
 
@@ -19,7 +19,7 @@ Events are expensive, risky and hard to measure, so selection carries the levera
 
 - Before: build a named target list from attendee and speaker lists, book short specific meetings in advance, announce with a reason to find you.
 - During: aim for qualified conversations, record what each person said, cared about and agreed to next, and capture content.
-- After: follow up within a day or two referencing the real conversation. Hot gets a personal note and a next step, warm gets a relevant asset, badge scans with no conversation get one light touch or nothing. Tag the source in the CRM (`revops/reference.md`).
+- After: follow up within a day or two referencing the real conversation. Hot gets a personal note and a next step, warm gets a relevant asset, badge scans with no conversation get one light touch or nothing. Tag the source in the CRM (`../revops/reference.md`).
 
 ## Hosting formats
 
@@ -39,7 +39,7 @@ Record what you are allowed to record. Published recordings and transcripts get 
 
 ## Measure
 
-Vanity: registrations, scans, impressions. Real: qualified conversations, meetings, opportunities, influenced pipeline. Decisive: cost per qualified meeting and per opportunity. Events touch multiple points, so use source tags plus self-reported attribution and never claim last-click credit (`attribution/reference.md`). Judge a recurring series on a trend of two or three runs.
+Vanity: registrations, scans, impressions. Real: qualified conversations, meetings, opportunities, influenced pipeline. Decisive: cost per qualified meeting and per opportunity. Events touch multiple points, so use source tags plus self-reported attribution and never claim last-click credit (`../attribution/reference.md`). Judge a recurring series on a trend of two or three runs.
 
 ## Common failures
 

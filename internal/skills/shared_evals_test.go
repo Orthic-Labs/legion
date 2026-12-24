@@ -62,7 +62,7 @@ func TestInventoryEvalsRealSharedLibrary(t *testing.T) {
 	if tot.Files != 65 {
 		t.Fatalf("eval files = %d, want 65", tot.Files)
 	}
-	if tot.Modes["human"] != 3 || tot.Modes["runtime"] != 10 || len(tot.UnknownModes) != 0 {
+	if tot.Modes["human"] != 3 || tot.Modes["runtime"] != 17 || len(tot.UnknownModes) != 0 {
 		t.Fatalf("modes = %v unknown = %v", tot.Modes, tot.UnknownModes)
 	}
 	modeSum := tot.NoMode

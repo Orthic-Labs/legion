@@ -19,7 +19,7 @@ If two appear, the site has failed:
 - Stock photos, abstract tech renders, AI screenshots with garbled text.
 - CTA color sprinkled everywhere with no attention logic.
 
-(Full anti-slop catalog + three AI-look clusters: `designer/references/design-slop.md`.)
+(Full anti-slop catalog + three AI-look clusters: `design-slop.md`.)
 
 ## Phase 0 — Site truth
 

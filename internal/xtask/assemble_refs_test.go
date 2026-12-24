@@ -40,8 +40,8 @@ func TestExtractedReferencesAreTheOnesASkillRequiresReading(t *testing.T) {
 
 func TestFlattenedLibraryReferencesAreRewrittenToTheDeliveredLocation(t *testing.T) {
 	repo := newAssembleRepo(t)
-	social := withBody("---\nname: social\ndescription: Social posts.\n---", "- `../../_shared/anti-slop.md` for prose\n- [manual](references/manual.md)\n- `../plan/SKILL.md` is a sibling in the source domain\n")
-	manual := "# Manual\n\nRead `library/_shared/anti-slop.md` and [the plan](../../../engineering/plan/SKILL.md).\n"
+	social := withBody("---\nname: social\ndescription: Social posts.\n---", "- `../../_shared/anti-slop.md` for prose\n- [manual](references/manual.md)\n- `../../engineering/plan/SKILL.md` is in another source domain\n")
+	manual := "# Manual\n\nRead `../../../_shared/anti-slop.md` and [the plan](../../../engineering/plan/SKILL.md).\n"
 	writeAssembleFile(t, repo, "skill-library/library/marketing/social/SKILL.md", social)
 	writeAssembleFile(t, repo, "skill-library/library/marketing/social/references/manual.md", manual)
 	writeAssembleFile(t, repo, "skill-library/library/_shared/anti-slop.md", "no slop\n")
@@ -90,11 +90,11 @@ func TestABrokenRequiredReferenceStopsTheBuildAndNamesIt(t *testing.T) {
 		want            []string
 	}{
 		{"a missing file in a library skill", "skill-library/library/engineering/plan/SKILL.md", withBody(fixtureLibrarySkill[:strings.Index(fixtureLibrarySkill, "\n\n# Plan")], "Read [it](references/missing.md)."),
-			[]string{`plugin skills "plan"`, "skills/plan/SKILL.md", `"references/missing.md"`, "resolves to skills/plan/references/missing.md", "does not contain it"}},
+			[]string{`engineering/plan/SKILL.md references "references/missing.md"`, "in the skill library"}},
 		{"a doctrine file that is not delivered", "skills/alchemist/SKILL.md", withBody(fixtureCommandSkill[:strings.Index(fixtureCommandSkill, "\n\n# Alchemist")], "Method: `../../roster/alchemist/DOCTRINE.md`."),
 			[]string{`plugin skills "alchemist"`, `"../../roster/alchemist/DOCTRINE.md"`, "resolves to roster/alchemist/DOCTRINE.md", "does not contain it"}},
 		{"a shared file that is not delivered", "skill-library/library/engineering/plan/SKILL.md", withBody(fixtureLibrarySkill[:strings.Index(fixtureLibrarySkill, "\n\n# Plan")], "Read `../_shared/absent.md`."),
-			[]string{`"../_shared/absent.md"`, "resolves to skills/_shared/absent.md"}},
+			[]string{`engineering/plan/SKILL.md references "../_shared/absent.md"`, "in the skill library"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			repo := newAssembleRepo(t)
@@ -252,5 +252,29 @@ func TestAPathFromThePluginRootMustBeInThePlugin(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), `"skills/seo/SKILL.md"`) {
 		t.Errorf("a path that is in the plugin is reported:\n%v", err)
+	}
+}
+
+func TestADocumentPathMustResolveInBothLayouts(t *testing.T) {
+	for _, c := range []struct{ name, file, text, want string }{
+		{"a scheme link", "skill-library/library/engineering/plan/references/a.md", "See [b](legion-skill://plan/references/b.md).\n", "legion-skill:// link"},
+		{"a path from the wrong folder", "skill-library/library/engineering/plan/references/a.md", "Load `plan/references/b.md`.\n", `"plan/references/b.md"`},
+		{"a missing reference", "skill-library/library/engineering/plan/references/a.md", "Load `references/none.md`.\n", `"references/none.md"`},
+		{"a missing shared file", "skill-library/library/engineering/plan/references/a.md", "Load `../../../_shared/none.md`.\n", `none.md"`},
+		{"paths that are right or not the package's", "skill-library/library/engineering/plan/references/a.md",
+			"Load `references/b.md`, `../references/b.md` and `../../../_shared/shared.md`. Write `docs/plan.md` and `artifacts/motion.md`.\nSee https://example.com/x/references/z.md.\n```\ncat references/none.md `references/none.md`\n```\n", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			repo := newAssembleRepo(t)
+			writeAssembleFile(t, repo, "skill-library/library/engineering/plan/references/b.md", "# B\n")
+			writeAssembleFile(t, repo, c.file, c.text)
+			_, err := AssembleNativeRelease(AssembleOptions{RepoRoot: repo, BinDir: newAssembleBins(t, hostSuffix()), Out: filepath.Join(t.TempDir(), "payload")})
+			if c.want == "" && err != nil {
+				t.Fatal(err)
+			}
+			if c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+				t.Fatalf("error = %v, want %s", err, c.want)
+			}
+		})
 	}
 }

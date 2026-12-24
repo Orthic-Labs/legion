@@ -34,7 +34,7 @@ func TestRunGateToolDispatch(t *testing.T) {
 
 func TestRunGateToolBudgetsThroughRepoFlag(t *testing.T) {
 	dir := t.TempDir()
-	skill := filepath.Join(dir, "library", "core", "big", "SKILL.md")
+	skill := filepath.Join(dir, "skill-library", "library", "core", "big", "SKILL.md")
 	if err := os.MkdirAll(filepath.Dir(skill), 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -125,4 +125,4 @@ presentation-value) lives in `../fluid.md` — read it before building any drag/
 }
 ```
 
-magnetic-cursor: full spring implementation in `designer/references/components/micro-interactions.md` §1.
+magnetic-cursor: full spring implementation in `../../../references/components/micro-interactions.md` §1.

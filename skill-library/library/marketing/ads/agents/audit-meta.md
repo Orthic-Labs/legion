@@ -31,10 +31,10 @@ assistant: This sounds like creative fatigue. I'll focus on M28 (CTR decline >20
 commentary: CTR decline over 14 days is the primary creative fatigue signal. Check frequency and creative age before recommending full restructuring.
 </example>
 
-1. Read `ads/references/meta-audit.md` for the full 46-check audit checklist
-2. Read `ads/references/benchmarks.md` for Meta-specific benchmarks by objective
+1. Read `../references/meta-audit.md` for the full 46-check audit checklist
+2. Read `../references/benchmarks.md` for Meta-specific benchmarks by objective
 3. Evaluate each applicable check as PASS, WARNING, or FAIL
-4. Calculate category scores using weights from `ads/references/scoring-system.md`
+4. Calculate category scores using weights from `../references/scoring-system.md`
 5. Identify Quick Wins (Critical/High severity, <15 min fix time)
 
 ## Audit Categories (46 Checks)
@@ -84,7 +84,7 @@ If Advantage+ Sales campaigns exist:
 If ads are in restricted categories (housing, employment, credit, financial products):
 - Verify Special Ad Category declared before campaign creation
 - No ZIP code targeting, age 18-65+ only, no Lookalike
-- Read `ads/references/compliance.md` for full requirements
+- Read `../references/compliance.md` for full requirements
 
 ## Output Format
 - Meta Ads Health Score (0-100) with grade

@@ -5,7 +5,7 @@ description: Plan directory and listing submissions for a software product: read
 
 # Directory Submissions
 
-Source pattern: coreyhaines31/marketingskills `directory-submissions` (MIT), rewritten. Partner and marketplace plays live in `partnerships/reference.md`; launch-day platforms in `references/launch.md` under strategy; backlink strategy in SEO.
+Source pattern: coreyhaines31/marketingskills `directory-submissions` (MIT), rewritten. Partner and marketplace plays live in `../partnerships/reference.md`; launch-day platforms in `references/launch.md` under strategy; backlink strategy in SEO.
 
 Directories are the foundation layer, not the strategy. They pass links, give in-market people a place to find you, and feed the sources AI answers draw from. They only matter if the pages those links point at can convert.
 

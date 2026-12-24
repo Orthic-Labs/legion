@@ -356,8 +356,8 @@ from automatic natural-language capability selection; explicit user intent resol
 Dispatch is a public workflow capability: natural-language delegation intent selects it
 semantically, while `/dispatch` remains a deterministic explicit invocation of the same capability.
 
-Domains never decide routing. Generated registries (`src/registry/skills/index.json`,
-`src/registry/routing/domains.json`, `src/registry/host-projection.json`, `skills/manifests/*.json`)
+Domains never decide routing. Generated registries (`skill-library/library/manifest.json` and the
+release's `registry/index.json`, which `internal/xtask/assemble_catalog.go` builds from the skills)
 are projections only: fix source, regenerate projection; never hand-edit projection semantics.
 
 ## 10. Context loading
