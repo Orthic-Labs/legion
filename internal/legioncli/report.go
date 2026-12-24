@@ -14,12 +14,16 @@ import (
 	"github.com/Orthic-Labs/legion/internal/audit"
 )
 
+// reportSupported names every kind and format the command renders.
+const reportSupported = "supported: --report audit --format json|md|html|sarif; --report review --format md; --report assurance|trend|debt --format json|md"
+
 // runReport mirrors engine/bins/legion/src/commands/report.rs.  Report files
 // are data: this command never claims a report is complete unless it parsed
 // one of the two supported evidence schemas.
 func runReport(args []string, out, errOut io.Writer, jsonOut bool) int {
 	if len(args) == 0 {
 		fmt.Fprintln(errOut, "Usage: legion report REPORT [--report KIND] [--format FORMAT] [--out FILE]")
+		fmt.Fprintln(errOut, reportSupported)
 		return 2
 	}
 	pathName, kind, format, outPath := "", "audit", "json", ""
@@ -98,12 +102,11 @@ func runReport(args []string, out, errOut io.Writer, jsonOut bool) int {
 		fmt.Fprintln(errOut, "legion report: invalid report:", err)
 		return 2
 	}
-	schema, err := reportSchema(raw, value)
-	if err != nil {
+	if _, err := reportSchema(raw, value); err != nil {
 		fmt.Fprintln(errOut, "legion report: invalid report:", err)
 		return 2
 	}
-	rendered, err := renderReport(value, schema, kind, format, outPath != "")
+	rendered, err := renderReport(value, kind, format)
 	if kind == "audit" && format == "json" && err == nil {
 		var pretty bytes.Buffer
 		if err := json.Indent(&pretty, raw, "", "  "); err != nil {
@@ -403,7 +406,7 @@ func oneOf(s string, values ...string) bool {
 	return false
 }
 
-func renderReport(v map[string]any, schema int, kind, format string, fileOutput bool) (string, error) {
+func renderReport(v map[string]any, kind, format string) (string, error) {
 	if kind == "audit" && format == "json" {
 		b, _ := json.MarshalIndent(v, "", "  ")
 		return string(append(b, '\n')), nil
@@ -424,19 +427,8 @@ func renderReport(v map[string]any, schema int, kind, format string, fileOutput 
 		if format == "markdown" || format == "md" {
 			return reportMarkdown(v), nil
 		}
-		if format == "github-review" {
-			if !fileOutput {
-				return "", fmt.Errorf("--format github-review requires --out; output is a file only")
-			}
-			return reportGitHub(v)
-		}
-	case "ponytail":
-		if format == "markdown" || format == "md" {
-			return reportPonytail(v), nil
-		}
 	}
-	_ = schema
-	return "", fmt.Errorf("unsupported report/format combination: --report %s --format %s", kind, format)
+	return "", fmt.Errorf("unsupported report/format combination: --report %s --format %s (%s)", kind, format, reportSupported)
 }
 
 func reportStatus(v map[string]any) string {
@@ -500,12 +492,6 @@ func reportMarkdown(v map[string]any) string {
 func reportHTML(v map[string]any) string {
 	return "<!doctype html><html><head><title>Evidence Report</title></head><body><h1>Evidence Report</h1><p>Status: <code>" + html.EscapeString(reportStatus(v)) + "</code></p><pre>" + html.EscapeString(reportMarkdown(v)) + "</pre></body></html>\n"
 }
-func reportPonytail(v map[string]any) string { return reportMarkdown(v) }
-func reportGitHub(v map[string]any) (string, error) {
-	b, err := json.MarshalIndent(map[string]any{"body": reportMarkdown(v), "event": "COMMENT", "comments": []any{}}, "", "  ")
-	return string(append(b, '\n')), err
-}
-
 func reportSARIF(v map[string]any) (string, error) {
 	results, rules := []any{}, []any{}
 	for _, item := range reportList(v, "findings") {
