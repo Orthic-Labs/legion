@@ -16,15 +16,15 @@ import (
 
 // obligationPolicy names the rules that freeze and close obligations. A change
 // of the rules changes the name, so no earlier answer is reused under new rules.
-const obligationPolicy = "tauri-ipc/1"
+const obligationPolicy = "tauri-ipc/2"
 
 const obligationsGap = "review.obligations"
 
-// Obligation states.
+// Obligation states. There is no not-applicable state: the plan freezes only
+// commands that apply, and a reviewer cannot take one out of the count.
 const (
 	ObligationChecked = "CHECKED"
 	ObligationGap     = "GAP"
-	ObligationNA      = "NA"
 )
 
 // Evidence types. Reading source never closes an obligation that needs a run.
@@ -116,7 +116,6 @@ type ObligationCoverage struct {
 	Applicable int                `json:"applicable"`
 	Checked    int                `json:"checked"`
 	Gap        int                `json:"gap"`
-	NA         int                `json:"na"`
 	Dynamic    int                `json:"dynamicRegistrationsUnresolved"`
 	Scope      string             `json:"scope"`
 	Items      []ObligationStatus `json:"items"`
@@ -330,13 +329,11 @@ func (o ReviewObligation) refuse(a ObligationAnswer, snapshot string, sources ma
 			return "a GAP needs a reason"
 		}
 		return ""
-	case ObligationNA:
-		if strings.TrimSpace(a.Reason) == "" {
-			return "NA needs the reason the obligation does not apply"
-		}
 	case ObligationChecked:
+	case "NA":
+		return "NA is not accepted: every obligation of the plan applies, so answer GAP and say why"
 	default:
-		return "status must be CHECKED, GAP or NA"
+		return "status must be CHECKED or GAP"
 	}
 	switch {
 	case a.SnapshotSHA != snapshot:
@@ -347,8 +344,6 @@ func (o ReviewObligation) refuse(a ObligationAnswer, snapshot string, sources ma
 		return "guide_digest is not the one this obligation was frozen with"
 	case !slices.Equal(a.Dependencies, o.Dependencies):
 		return "dependency_context is not the one this obligation was frozen with"
-	case a.Status == ObligationNA:
-		return ""
 	case strings.TrimSpace(a.Observation) == "":
 		return "CHECKED needs the observation that shows the claim holds or fails"
 	case a.EvidenceType != EvidenceSource && a.EvidenceType != EvidenceRuntime:
@@ -456,9 +451,6 @@ func (o ReviewObligation) settle(records []ReviewRecord, groups []GroupStatus) O
 		return out
 	}
 	out.Status = a.Status
-	if a.Status == ObligationNA {
-		out.Reasons = []string{a.Reason}
-	}
 	return out
 }
 
@@ -473,8 +465,6 @@ func obligationCoverage(plan *ReviewPlan, records []ReviewRecord, groups []Group
 		switch s.Status {
 		case ObligationChecked:
 			c.Checked++
-		case ObligationNA:
-			c.NA++
 		default:
 			c.Gap++
 		}
@@ -540,7 +530,7 @@ func renderDimensions(b *strings.Builder, r *OrdinaryRun) {
 	case c == nil:
 		b.WriteString("- Obligation status: none frozen for this run.\n")
 	default:
-		fmt.Fprintf(b, "- Obligation status: %d/%d applicable obligations CHECKED; %d GAP; %d reasoned NA. Scope: %s.\n", c.Checked, c.Applicable, c.Gap, c.NA, c.Scope)
+		fmt.Fprintf(b, "- Obligation status: %d/%d applicable obligations CHECKED; %d GAP. Scope: %s.\n", c.Checked, c.Applicable, c.Gap, c.Scope)
 	}
 	t := toolOutcomes(r.Rows)
 	fmt.Fprintf(b, "- Deterministic tool checks: %d pass, %d fail, %d blocked, %d not-run.\n", t["pass"], t["fail"], t["blocked"], t["not-run"])
