@@ -32,6 +32,10 @@ step line. `actionlint` output, when present, is the first evidence; this pack c
 - Missing `timeout-minutes` on jobs that run project code.
 - Artifacts uploaded without a retention decision, or published without a recorded digest.
 
+## Leads (a finding only with a named consequence)
+- `fetch-depth: 0` where no later step reads history.
+- A pull-request workflow with no `concurrency:` group, so superseded runs keep burning.
+
 ## Not findings
 - Pinning policy for first-party actions in the same organisation when the repo documents an exception.
 - Style: step naming, key order.

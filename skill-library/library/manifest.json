@@ -589,7 +589,7 @@
       "id": "audit",
       "version": "1.1.0",
       "path": "library/engineering/audit",
-      "digest": "f1293d44d8e16ffc25e6364628962176903be2e3972bbc57b77a627235ad6d94",
+      "digest": "e0d14ade3da906724359942745ccf6b161a94e5f8258d3d9864e4ec937fff89b",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository or subsystem read-only through Legion's frozen Audit plan. Use for /audit or repo-wide health and security; never for diffs, PRs, or commits.",
@@ -669,8 +669,8 @@
         },
         {
           "path": "references/lens-cues.md",
-          "sha256": "c1938a8e59f97c0aa7115f6ee711f7e0881afad6ec1a240d29e1ae9c4c1ae0ae",
-          "size": 12884
+          "sha256": "3ffe9e2e87afb40cfe2802903917f5c2fdcb36eba6c0d3918b89db05e16c7ba8",
+          "size": 13389
         },
         {
           "path": "references/lens-routing.md",
@@ -734,8 +734,8 @@
         },
         {
           "path": "references/rubrics/github-workflow.md",
-          "sha256": "ed16350425510acca2e1f52e68f43009ee2c81d3d170e5e591ca29d241ba9336",
-          "size": 2592
+          "sha256": "ac381ed1076c454a334e5e706130434d1474836c6d1343cb95c402ef610440e3",
+          "size": 2787
         },
         {
           "path": "references/rubrics/qwik.md",
