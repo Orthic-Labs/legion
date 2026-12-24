@@ -12,6 +12,11 @@ func TestNudgeCheck(t *testing.T) {
 	}{
 		{"already authorized", "fix the failing tests and push", "Fixed two of them.\n\nShould I fix the third one too?", "ask", "", true, true},
 		{"soft stop", "clean up the branch", "Done.\n\nLet me know if you'd like me to run the tests.", "ask", "", true, true},
+		{"say go", "add the flag", "Built it. Say go and I'll wire it in.", "ask", "", true, true},
+		{"want them", "fix the tests", "All pass. Nothing pushed yet. Want them pushed?", "ask", "", true, true},
+		{"ok to proceed", "fix the sidebar", "The daemon needs a reset. OK to proceed?", "ask", "", true, true},
+		{"waiting on you", "set the default", "Still waiting on you: should this be the rule?", "ask", "", true, true},
+		{"approval to delete", "tidy the branches", "Committed. Deleting the branches needs your explicit approval.", "", "needs-yes", true, true},
 		{"unchecked", "add the flag", "Added the flag. I haven't run the tests.", "unverified", "", true, true},
 		{"caveat", "add the flag", "Added it. One caveat: the help text is stale.", "caveat", "", true, true},
 		{"new material fact", "migrate the schema", "The migration would drop the users table.\n\nThe next step drops it; should I go ahead?", "", "needs-yes", true, true},

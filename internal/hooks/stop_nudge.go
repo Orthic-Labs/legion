@@ -25,7 +25,9 @@ var (
 	nudgeAsk    = regexp.MustCompile(`(?i)\b(?:should|shall|can|may) i\b[^.!?\n]*\?` +
 		`|\b(?:do you )?want me to\b|\bwould you like me to\b` +
 		`|\b(?:let me know|tell me) (?:if|whether|when|how you)\b|\bif you(?:'d| would)? (?:want|like|prefer)\b` +
-		`|\bsay the word\b|\b(?:waiting (?:for|on)|i need|need) your (?:ok|okay|yes|approval|go[- ]ahead|confirmation)\b` +
+		`|\bsay (?:go|yes|the word)\b|\bwant (?:them|it|these|those|that|this)\b[^.!?\n]*\?|\bwaiting (?:on|for) you\b` +
+		`|\b(?:ok|okay|all right) to (?:proceed|go|continue|start)\b[^.!?\n]*\?|\bconfirm(?:ing)? before i\b|\bwaiting for your go\b` +
+		`|\bneeds? your (?:explicit )?(?:approval|ok|yes|go[- ]ahead)\b|\b(?:waiting (?:for|on)|i need|need) your (?:ok|okay|yes|approval|go[- ]ahead|confirmation)\b` +
 		`|\bonce you (?:confirm|approve|say)\b|\bwhenever you(?:'re| are) ready\b`)
 	nudgeUnverified = regexp.MustCompile(`(?i)\b(?:have not|haven't|has not|hasn't|did not|didn't|not yet|was not|wasn't|were not|weren't|is not|isn't|am not|i'm not)` +
 		`(?: yet| been| actually)* (?:verif\w+|test\w*|run|ran|check\w*|confirm\w*|compiled|built)\b` +
