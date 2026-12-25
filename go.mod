@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/bogusyogi/rightkit/plugin-install v0.0.0-20261223091723-5926c31bec5e
-	github.com/bogusyogi/rightkit/rundb v0.0.0-20261225103511-ce780201546b
+	github.com/bogusyogi/rightkit/rundb v0.0.0-20261225112717-f8a0042ddd92
 	github.com/mattn/go-isatty v0.0.20
 	github.com/pelletier/go-toml/v2 v2.2.4
 	github.com/ulikunitz/xz v0.5.18
