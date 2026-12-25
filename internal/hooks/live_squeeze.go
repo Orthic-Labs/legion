@@ -12,6 +12,10 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/bogusyogi/rightkit/rundb"
+
+	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
 var squeezeDigits = regexp.MustCompile(`[0-9]+`)
@@ -141,6 +145,9 @@ func liveSqueezePostCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[s
 	if err := liveSqueezeEvent(ctx, db, env, raw-compressedLen, cmd); err != nil {
 		return HookResult{}, err
 	}
+	if run := telemetry.From(ctx); run != nil {
+		run.Shortened(shortened(env.Tool, full, path))
+	}
 	if len(env.Tool.OutputObj) > 0 {
 		var obj map[string]any
 		if json.Unmarshal(env.Tool.OutputObj, &obj) == nil && obj != nil {
@@ -155,6 +162,35 @@ func liveSqueezePostCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[s
 		}
 	}
 	return HookResult{ReplaceOutput: text}, nil
+}
+
+// shortened describes an output for telemetry. The text of a failure is kept only
+// where a build or test that Legion can read printed it.
+func shortened(tool *Tool, full, path string) telemetry.Output {
+	o := telemetry.Output{Program: programOf(*tool.Command), Exit: tool.ExitCode, Bytes: len(full), SHA256: rundb.Digest(full), Ref: path, Without: "it did not fail"}
+	if tool.ExitCode == nil || *tool.ExitCode != 0 {
+		o.Without = "no build or test that Legion can read"
+		if found := ledgerEvidence(full); found.certain {
+			o.Excerpt, o.Without = strings.Join(found.lines, "\n"), ""
+		}
+	}
+	return o
+}
+
+// programOf names what a command line runs: its check, else its first program
+// that is not there to prepare the shell.
+func programOf(command string) string {
+	first := ""
+	for _, e := range ParseShellEntries(strings.ReplaceAll(command, "\r", "")) {
+		name := rundb.CommandName(append([]string{e.Exe}, e.Argv...))
+		if liveIsCheck(e) {
+			return name
+		}
+		if first == "" && e.Exe != "cd" && e.Exe != "set" && e.Exe != "export" {
+			first = name
+		}
+	}
+	return first
 }
 
 func liveSqueezeExemptCommand(cmd string) bool {
@@ -310,16 +346,7 @@ func liveSqueezeWriteLog(realRoot, text string, absolute bool) (string, error) {
 }
 
 func liveSqueezeEvent(ctx context.Context, db *sql.DB, env Envelope, saved int, cmd string) error {
-	if db == nil {
-		return nil
-	}
-	b, _ := json.Marshal(map[string]any{"saved": saved, "cmd": truncatePrompt(cmd, 120)})
-	s := env.Session
-	if s == "" {
-		s = "default"
-	}
-	_, e := db.ExecContext(ctx, "INSERT INTO events (ts,kind,session,harness,task_id,data_json) VALUES(?,?,?,?,NULL,?)", time.Now().Unix(), "squeeze", s, env.Host, string(b))
-	return e
+	return logEvent(ctx, db, time.Now().Unix(), "squeeze", liveSession(env), env.Host, map[string]any{"saved": saved, "cmd": truncatePrompt(cmd, 120)})
 }
 func formatComma(n int) string {
 	s := fmt.Sprint(n)

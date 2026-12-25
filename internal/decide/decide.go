@@ -273,7 +273,7 @@ func (c *Client) decide(ctx context.Context, req Request) (Result, error) {
 	if cached, found, cerr := c.readCache(cpath, s); cerr != nil {
 		return res, cerr
 	} else if found {
-		c.usage(cache, newRec("backend", backend, "model", model, "label", req.Label, "cache", true, "n", int64(questions.Len())))
+		c.usage(ctx, cache, newRec("backend", backend, "model", model, "label", req.Label, "cache", true, "n", int64(questions.Len())))
 		res.Cached = true
 		if req.Hook && shadow {
 			res.Withheld = true
@@ -324,7 +324,7 @@ func (c *Client) decide(ctx context.Context, req Request) (Result, error) {
 	elapsed := func() int64 { return c.deps.Now().Sub(started).Milliseconds() }
 	if rerr != nil {
 		c.breakerRecord(cache, false, s)
-		c.usage(cache, newRec("backend", backend, "model", model, "label", req.Label,
+		c.usage(ctx, cache, newRec("backend", backend, "model", model, "label", req.Label,
 			"error", runePrefix(rerr.Error(), 200), "ms", elapsed()))
 		return res, decideErrorf("%s request failed: %s", backend, rerr.Error())
 	}
@@ -360,7 +360,7 @@ func (c *Client) decide(ctx context.Context, req Request) (Result, error) {
 		reported = dataObj.Value("model")
 	}
 	usage, _ := dataObj.Value("usage").(*pyjson.Object)
-	c.usage(cache, newRec("backend", backend, "model", reported, "label", req.Label, "n", int64(questions.Len()),
+	c.usage(ctx, cache, newRec("backend", backend, "model", reported, "label", req.Label, "n", int64(questions.Len()),
 		"ok", int64(answers.Len()), "ms", elapsed(), "in_tok", usage.Value("input_tokens"), "cost", usage.Value("cost")))
 	c.writeCache(cpath, answers)
 	if req.Hook && shadow {
@@ -376,7 +376,7 @@ func (c *Client) decide(ctx context.Context, req Request) (Result, error) {
 			}
 			kept.Set(qid, slim)
 		}
-		c.usage(cache, newRec("backend", backend, "model", reported, "label", req.Label, "shadow", true, "answers", kept))
+		c.usage(ctx, cache, newRec("backend", backend, "model", reported, "label", req.Label, "shadow", true, "answers", kept))
 		res.Withheld = true
 		return res, errWithheld
 	}

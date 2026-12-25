@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bogusyogi/rightkit/rundb"
@@ -88,11 +89,12 @@ type Ended struct {
 	Says     string   `json:"says,omitempty"`
 	Steps    []Step   `json:"steps,omitempty"`
 	Passed   []string `json:"passed,omitempty"`
-	Left     int      `json:"left_out,omitempty"` // steps that did not fit
+	acts
+	Left int `json:"left_out,omitempty"` // steps and acts that did not fit
 }
 
-// Run is one run of Legion. A nil Run records nothing. Its methods are called
-// from one goroutine.
+// Run is one run of Legion. A nil Run records nothing. Start, Step and End are
+// called from one goroutine; what a check did may come from another.
 type Run struct {
 	home, file, origin, id string
 	began                  time.Time
@@ -100,6 +102,9 @@ type Run struct {
 	started, ended         bool
 	steps                  []Step
 	passed                 []string
+
+	mu  sync.Mutex
+	did acts
 }
 
 // New prepares the record of a run that began at a time, and writes nothing.
@@ -118,12 +123,6 @@ func With(ctx context.Context, r *Run) context.Context {
 		return ctx
 	}
 	return context.WithValue(ctx, key{}, r)
-}
-
-// From is the run whose work this is, nil when none is recorded.
-func From(ctx context.Context) *Run {
-	r, _ := ctx.Value(key{}).(*Run)
-	return r
 }
 
 // Start writes the first record. It is called once it is sure that this program
@@ -163,7 +162,7 @@ func (r *Run) End(decision, code string, exit int, err error) {
 	}
 	r.ended = true
 	outcome := OutcomeOf(err)
-	data := Ended{Name: r.who.Name, Source: r.who.Source, Agent: r.who.Agent, Tool: r.who.Tool, Decision: decision, Code: code, Exit: &exit, Steps: r.steps, Passed: r.passed}
+	data := Ended{Name: r.who.Name, Source: r.who.Source, Agent: r.who.Agent, Tool: r.who.Tool, Decision: decision, Code: code, Exit: &exit, Steps: r.steps, Passed: r.passed, acts: r.done()}
 	failed := false
 	for _, s := range r.steps {
 		failed = failed || s.Outcome != rundb.Pass
@@ -188,7 +187,11 @@ func (r *Run) End(decision, code string, exit int, err error) {
 		case data.Says != "" || data.Passed != nil:
 			data.Says, data.Passed = "", nil
 		default:
-			return
+			left, more := data.drop()
+			if !more {
+				return
+			}
+			data.Left += left
 		}
 	}
 }

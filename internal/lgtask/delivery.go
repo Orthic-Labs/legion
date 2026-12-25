@@ -11,6 +11,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/delivery"
 	"github.com/Orthic-Labs/legion/internal/ladder"
 	"github.com/Orthic-Labs/legion/internal/state"
+	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
 func cfgFlag(cfg map[string]any, key string, def bool) bool {
@@ -50,8 +51,10 @@ func (e *Env) deliveryEvent(proj, hook string, v delivery.Verdict) {
 	if !v.Allow {
 		decision = "deny"
 	}
-	payload, _ := json.Marshal(map[string]any{"decision": decision, "code": v.Code, "hook": hook, "reason": v.Reason, "notes": v.Notes})
+	data := map[string]any{"decision": decision, "code": v.Code, "hook": hook, "reason": v.Reason, "notes": v.Notes}
+	payload, _ := json.Marshal(data)
 	_, _ = st.DB.ExecContext(e.ctx(), "INSERT INTO events (ts, kind, session, harness, task_id, data_json) VALUES (?, 'delivery', NULL, 'git', NULL, ?)", e.now().Unix(), string(payload))
+	telemetry.From(e.ctx()).Act("delivery", data)
 }
 
 // runPushCheck is the pre-push decision: the pushed refs come on stdin as git

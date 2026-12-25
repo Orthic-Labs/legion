@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
 const (
@@ -19,13 +21,16 @@ const (
 )
 
 func liveSkillRecords(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {
-	if db == nil {
+	if db == nil && env.Event != "prompt" {
 		return HookResult{}, nil
 	}
 	switch env.Event {
 	case "prompt":
 		if env.Prompt != nil && livePromptTyped(*env.Prompt) {
-			liveLogSkill(env, liveSlashSkill(*env.Prompt, liveKnownSkill))
+			if skill := liveSlashSkill(*env.Prompt, liveKnownSkill); skill != "" {
+				skillAct(ctx, telemetry.SkillRequested, skill, "")
+				liveLogSkill(env, skill)
+			}
 		}
 	case "pre_tool":
 		return liveCommitNudgeResult(ctx, db, env), nil
@@ -53,6 +58,7 @@ func liveSkillRecords(ctx context.Context, db *sql.DB, env Envelope) (HookResult
 		if liveCheckFailed(env) {
 			// Once in a turn: the next failure of the same turn has the hint.
 			if liveNudged(ctx, db, env, "debug_nudged", turnStart(ctx, db, env)) {
+				skillAct(ctx, telemetry.SkillSuppressed, "legion:debug", "hinted-this-turn")
 				return HookResult{}, nil
 			}
 			return HookResult{Context: liveDebuggerNudge}, nil
@@ -68,9 +74,7 @@ func liveEvent(ctx context.Context, db *sql.DB, kind string, env Envelope, data 
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	b, _ := json.Marshal(data)
-	_, err := db.ExecContext(ctx, "INSERT INTO events (ts, kind, session, harness, task_id, data_json) VALUES (?, ?, ?, ?, NULL, ?)", time.Now().Unix(), kind, liveSession(env), env.Host, string(b))
-	return err
+	return logEvent(ctx, db, time.Now().Unix(), kind, liveSession(env), env.Host, data)
 }
 
 func liveSession(env Envelope) string {
@@ -127,9 +131,11 @@ func liveCommitNudgeResult(ctx context.Context, db *sql.DB, env Envelope) HookRe
 	var n int
 	_ = db.QueryRowContext(ctx, "SELECT COUNT(1) FROM events WHERE kind = 'skill_call' AND session = ? AND data_json LIKE '%commit%'", session).Scan(&n)
 	if n > 0 {
+		skillAct(ctx, telemetry.SkillSuppressed, "legion:commit", "called-before")
 		return HookResult{}
 	}
 	if liveNudged(ctx, db, env, "commit_nudged", 0) {
+		skillAct(ctx, telemetry.SkillSuppressed, "legion:commit", "hinted-this-session")
 		return HookResult{}
 	}
 	return HookResult{Context: liveCommitNudge}

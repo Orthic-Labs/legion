@@ -18,6 +18,7 @@ var commands = []string{"status", "inspect", "targets", "components", "stacks", 
 // and a telemetry query must change no file.
 func RunRecorded(args []string, out, errOut io.Writer) int {
 	run := commandRun(args)
+	telemetry.OfCommand(run)
 	code := Run(args, out, errOut)
 	run.End(telemetry.None, "", code, nil)
 	return code

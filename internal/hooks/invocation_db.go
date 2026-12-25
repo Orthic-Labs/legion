@@ -160,10 +160,8 @@ func (d *InvocationDB) pending(ctx context.Context, session string) ([]invocatio
 }
 
 func (d *InvocationDB) ack(ctx context.Context, session string, upto int64) error {
-	payload, _ := json.Marshal(map[string]int64{"upto": upto})
 	return withImmediateWrite(ctx, d.db, func(conn *sql.Conn) error {
-		_, err := conn.ExecContext(ctx, "INSERT INTO events (ts, kind, session, harness, task_id, data_json) VALUES (?, 'agy_nudge_seen', ?, 'agy', NULL, ?)", time.Now().Unix(), session, string(payload))
-		if err != nil {
+		if err := logEvent(ctx, conn, time.Now().Unix(), "agy_nudge_seen", session, HostAgy, map[string]int64{"upto": upto}); err != nil {
 			return fmt.Errorf("hooks: acknowledge queued nudges: %w", err)
 		}
 		return nil

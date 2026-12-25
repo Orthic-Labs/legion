@@ -39,6 +39,9 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 			env.ProjectRoot = CheckoutRoot(project)
 		}
 		deps.Telemetry.Start(hookRun(host, hook, env))
+		if code == 0 {
+			suggested(deps.Telemetry, response.Output)
+		}
 		deps.Telemetry.End(decisionOf(response.Result), codeOf(response.Result.Code), code, err)
 		return code
 	}
