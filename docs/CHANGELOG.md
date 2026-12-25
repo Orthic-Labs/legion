@@ -6,6 +6,7 @@ All notable changes to Legion are recorded here.
 
 - Stop nudge: a closing question that starts with an action, such as "Run the tests now, or leave it?", now counts
   as asking for leave. "Reinstall", "uninstall" and "republish" count as risky, so those questions stay with you.
+- Blueprint status: a missing program is no longer reported as a timeout on a busy machine.
 
 ## [1.0.22] — 2026-12-24
 

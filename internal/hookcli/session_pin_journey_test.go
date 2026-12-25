@@ -40,10 +40,14 @@ func newPinJourney(t *testing.T) *pinJourney {
 		j.exe = "legion.exe"
 	}
 	j.built = testkit.Program(t)
-	for _, dir := range []string{j.home} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
+	// These journeys move and delete the running release. Keep the home offline
+	// so that the background update check cannot hold the program open.
+	config := filepath.Join(j.home, ".legion", "config.json")
+	if err := os.MkdirAll(filepath.Dir(config), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config, []byte(`{"update":{"check":false}}`), 0o600); err != nil {
+		t.Fatal(err)
 	}
 	j.project = testkit.Repo(t, "empty", func(dir string) {
 		for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "start"}} {
@@ -190,15 +194,6 @@ func TestARunningTurnKeepsItsReleaseAndTheNextPromptMovesTheSession(t *testing.T
 
 func TestASessionWhoseReleaseIsGoneRunsTheCurrentOne(t *testing.T) {
 	j := newPinJourney(t)
-	// This journey deletes the running release between requests. Keep its
-	// temporary home offline so an unrelated updater cannot hold the EXE open.
-	config := filepath.Join(j.home, ".legion", "config.json")
-	if err := os.MkdirAll(filepath.Dir(config), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(config, []byte(`{"update":{"check":false}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	j.release("current", "1.0.11", "aaaa", 1)
 	j.fire("gone", "session_start", "startup")
 	j.fire("schema", "session_start", "startup")
