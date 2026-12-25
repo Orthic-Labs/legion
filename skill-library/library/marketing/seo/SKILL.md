@@ -45,5 +45,5 @@ References: `references/okf-output.md` (agent OKF bundle), `references/analytics
 
 ## Approval and access
 
-- **Approval:** Diagnosis and drafts need none. Changing a live page, sitemap, robots file, redirect or schema, submitting URLs for indexing, or contacting a site for links needs the user's yes.
+- **Approval:** Diagnosis and drafts need none. A request that names the action is the yes. Ask once before changing a live page, sitemap, robots file, redirect or schema, or submitting URLs, when the request did not name that, and before contacting any site for links.
 - **Access:** Name the account per step; if one is missing, say which and continue without it. Keep logins, passwords, API keys and tokens in the host's vault; never ask for them in chat, print them, or put them in files or URLs.

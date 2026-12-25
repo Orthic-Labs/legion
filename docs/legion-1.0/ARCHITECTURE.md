@@ -456,7 +456,7 @@ Amended 19 December 2026 (C04 19D-1, C05 19E): a push needs the gate's stored pa
 A repo can tighten this (`push.policy: r3`) but never loosen it below the table, so a one-line docs fix never
 triggers a full build. Push depth is the highest depth among the commits being pushed.
 
-`push.qualification` (C08, C05; defined in C05, changes the earlier "CI counts as R3 for a push"; Adrian must confirm) is `local` by default: R3 is verified locally before the push. For public CI-qualified repositories it is `ci`: a CI run can only exist after the push, so the push needs R0 and the commit's tree identity, and R3 is the CI qualification run verified for the pushed tree, required before delivery (`gh pr merge`, `gh release create`, a publish command, an install). `pre-push` enforces the first, the delivery rule of `bash_gate` the second.
+`push.qualification` (C08, C05; defined in C05, changes the earlier "CI counts as R3 for a push") is `local` by default: R3 is verified locally before the push. For public CI-qualified repositories it is `ci`: a CI run can only exist after the push, so the push needs R0 and the commit's tree identity, and R3 is the CI qualification run verified for the pushed tree, required before delivery (`gh pr merge`, `gh release create`, a publish command, an install). `pre-push` enforces the first, the delivery rule of `bash_gate` the second.
 
 ### Evidence binding (C05)
 

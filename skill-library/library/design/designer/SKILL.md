@@ -68,4 +68,4 @@ For T2/T3 the parent dispatches one read-only critic; with none available, self-
 
 ## Approval and access
 
-Working-tree edits need no approval; publishing, deploying, or replacing a live site's assets needs the user's yes. Logins and keys stay in the host vault, never in chat, files or URLs (`references/manual.md`, Approval and access).
+Working-tree edits need no approval. A request that names the action is the yes. Ask once before publishing, deploying, or replacing a live site's assets when the request did not name that. Logins and keys stay in the host vault, never in chat, files or URLs (`references/manual.md`, Approval and access).

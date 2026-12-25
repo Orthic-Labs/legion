@@ -122,7 +122,7 @@ embedded mode before it ships — `../../../_shared/anti-slop.md`, silent unless
 
 ## Approval and access
 
-- **Approval:** Designs and code edits in the working tree need no approval. Publishing, deploying, or replacing a live site's assets needs the user's yes.
+- **Approval:** Designs and code edits in the working tree need no approval. A request that names the action is the yes. Ask once before publishing, deploying, or replacing a live site's assets when the request did not name that.
 - **Access:** Name the account or connection used for each step (for example the Search Console property, the ad account, the X account, the mailbox). Logins, passwords, API keys and tokens stay in the host's vault, password manager or secret store; never ask for them in chat, never print them, never put them in files or URLs. If a needed connection is missing, say which one and continue with what does not need it.
 
 ## Motion source

@@ -33,4 +33,4 @@ A table: URL, previous and current clicks and impressions, change, position chan
 
 ## Needs the user's yes
 
-Publishing any refreshed post, any redirect or consolidation, deleting or noindexing a page, and changing a URL. Present these as a proposed list; do nothing live without approval.
+A request that names the action is the yes. Otherwise ask once, for all of them together, before: publishing any refreshed post, any redirect or consolidation, deleting or noindexing a page, and changing a URL. Present these as one proposed list.

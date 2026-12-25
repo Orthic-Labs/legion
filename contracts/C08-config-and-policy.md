@@ -293,7 +293,7 @@ Builds, runs, commits and pushes never need the signer. Neither do `legion guard
 - C08-R05. `receipt.verify_cmd` is an argument vector with the placeholders above, run without a shell. `null` means no receipt verifies.
 - C08-R06. `budget.expensive` has the built-in default when empty or absent.
 - C08-R07. `run_halt.scope` is `repo_kind`. Any other value is invalid.
-- C08-R08. With `run_halt.enforced_by` `check-app`, Legion records and sets the task `halted` and refuses nothing (C04-R28). The value is set only after the owner confirms the tool reports that it enforces the rule.
+- C08-R08. With `run_halt.enforced_by` `check-app`, Legion records and sets the task `halted` and refuses nothing (C04-R28). The value is set only when the tool's own report shows that it enforces the rule.
 - C08-R09. `signer.mode` is `unsigned` or `signed`. In `unsigned` mode every `session_start` and `legion doctor` says `rule changes unsigned`.
 - C08-R10. The policy files, the secrets and VCS paths, and every protected key are denied to the agent's edit tools and shell writes, on every platform (C04-R14).
 - C08-R11. A signature covers the fields of the wire format above. The action digest binds the exact change; the nonce is accepted once; the lifetime is at most 120 seconds.

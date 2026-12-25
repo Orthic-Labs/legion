@@ -1006,7 +1006,7 @@
       "id": "brand-identity",
       "version": "1.0.1",
       "path": "library/design/brand-identity",
-      "digest": "4c7862a4d143c2abd2f771b3d580ea14b0a62b159bf91658b24658548d82525f",
+      "digest": "bb915055641ed7e7c665ef5614658bd86cc1063e661daf55116db1aee63233ee",
       "domain": "design",
       "tier": "domain",
       "description": "Create, audit, evolve or apply a brand identity, guidelines, voice, logo direction or brand book; usage proofs only for a site or app.",
@@ -1026,8 +1026,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "3dde78417d9a73938a52d49deb1b053e60060a0707666df1e9d9a6366005dbab",
-          "size": 2290
+          "sha256": "d0c012db778263a3b2c98e864f60b97fc493310cbfcfac549bc695a8f4b30314",
+          "size": 2354
         },
         {
           "path": "agents/openai.yaml",
@@ -1121,7 +1121,7 @@
       "id": "calendar-work",
       "version": "1.0.1",
       "path": "library/operations/calendar-work",
-      "digest": "03042dfbcceafa11a772ff5ee77974c5ae89c80f85ab830663ba061a7ab78e0c",
+      "digest": "00041bd739c02abadde82e502293e32e470c99ce35cecc774c3fdb2001a95a3f",
       "domain": "operations",
       "tier": "domain",
       "description": "Use for calendar help: free time, conflicts, booking, moving or blocking time. Changes involving other people wait for a yes.",
@@ -1138,8 +1138,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "f6e15055a6a383ab076df8c9310d23b407a266a2ae87e141288f30edd9573990",
-          "size": 2964
+          "sha256": "be5371f66c2bbc397ae8e9abcc830840660939a48cb3bada7de4133f9d1ba198",
+          "size": 3074
         },
         {
           "path": "agents/openai.yaml",
@@ -1392,7 +1392,7 @@
       "id": "designer",
       "version": "1.1.0",
       "path": "library/design/designer",
-      "digest": "ceeec35401e3e1312b185444f04fa0b0fae5eae8c239f14115e587f9b99553f0",
+      "digest": "05138ab987cdd1e1d9c90794a32f31afe1439358f0eac08ab20f93a8f07874cb",
       "domain": "design",
       "tier": "domain",
       "description": "Design, build, restyle or critique a screen, page, component, dashboard, slide, ad, print piece or motion, checked rendered at real sizes.",
@@ -1419,8 +1419,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "3c713c1f134a363c8c66b92905f308b3f999b4f576169b87f9f8ec41760c5b3e",
-          "size": 6092
+          "sha256": "d5fed32f79205548ea1530aac9a3ee98e632ddd1c102d56a2270955792b15e9f",
+          "size": 6166
         },
         {
           "path": "agents/openai.yaml",
@@ -1649,8 +1649,8 @@
         },
         {
           "path": "engine/reference/craft.md",
-          "sha256": "855831a15d5cc6ee8afa1a4c30138cbaaad7f83b5ffe810d66e0237447786f5f",
-          "size": 11918
+          "sha256": "1df34cf63f38a6a34f4e1bf80143fe27508cc2075b03a1d7b01b1aab6f0c0d9a",
+          "size": 11829
         },
         {
           "path": "engine/reference/critique.md",
@@ -1684,8 +1684,8 @@
         },
         {
           "path": "engine/reference/init.md",
-          "sha256": "5652d06ed3b90d5baa59b8e10c645a7df8e6d3b30f2f18c0403e7567a843166a",
-          "size": 9942
+          "sha256": "e0de5fc2b4a5297ea7de9760eecfe3cd7302714ddd816bc0d7632874eed0aea1",
+          "size": 9965
         },
         {
           "path": "engine/reference/interaction-design.md",
@@ -1709,8 +1709,8 @@
         },
         {
           "path": "engine/reference/overdrive.md",
-          "sha256": "238b086440ed76eb4c8464cb34b7e4ec862f438e3f8ba7d7d4db9f86e6854b46",
-          "size": 8600
+          "sha256": "35523eb81d4710fc7d547671298feb62fb538783c1d772b25049ff7137b41f4b",
+          "size": 8628
         },
         {
           "path": "engine/reference/polish.md",
@@ -1729,8 +1729,8 @@
         },
         {
           "path": "engine/reference/shape.md",
-          "sha256": "a7f2aa530cec0fcfa2aeef886a09c20230d7af54be6b3a3b1e07984ff10ba297",
-          "size": 11381
+          "sha256": "17a1af2d726dbf1692643b2de79da33f3f0cb897280f68021ef399050178f42b",
+          "size": 11354
         },
         {
           "path": "engine/reference/typeset.md",
@@ -1829,8 +1829,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "81c8cbe759d3b941b8df99184dd5ca6742ec886184ab19a42f852fc81ef79b35",
-          "size": 9312
+          "sha256": "189685cc4c7ba928655fd8804b733b57267152faf5e61e100df5f7302497dd3c",
+          "size": 9386
         },
         {
           "path": "references/motion-standards.md",
@@ -2395,7 +2395,7 @@
       "id": "invoice-filing",
       "version": "1.0.1",
       "path": "library/operations/invoice-filing",
-      "digest": "61e07d5b5e1ce288dd59c47530c910f70fe4c985667295d61147302f0c90d103",
+      "digest": "97e8bdd88f73906076d4f8bb1218adbf51e9aa2628b9bfa15c8ae517418b3a06",
       "domain": "operations",
       "tier": "domain",
       "description": "Use when invoices or receipts need reading, naming and sorting for tax or an accountant, with a ledger. Files on a yes; never pays.",
@@ -2413,8 +2413,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "56cc412ed30d985d14e7e04591fdc7ceeaa0e5f57e55990e246d9539c024324c",
-          "size": 3357
+          "sha256": "5d796baf08dc28fb77aed129d6da7c77971284259674eb97993acd783a073562",
+          "size": 3356
         },
         {
           "path": "agents/openai.yaml",
@@ -5208,7 +5208,7 @@
       "id": "seo",
       "version": "1.0.1",
       "path": "library/marketing/seo",
-      "digest": "291a5f0da4faacd061e0ae3848484f70ab706fe572c789599ea123f04f9ba104",
+      "digest": "4cf5627aaa0ee0b416b6989b303dfa9f4e21c1865c50c56efd2b7f1f299fc478",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use when search visibility is the question: indexing, rankings, traffic change, on-page, schema, CWV, keyword data or AI-search citations.",
@@ -5236,8 +5236,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "bfcf233596b8c950a2a185117ef561bd5808bfddd09df72a9081c7c456b1264b",
-          "size": 3501
+          "sha256": "2817eca2e82c14c937b94411ae7ce1df48804b529bf260212a1dae0b172fe24a",
+          "size": 3576
         },
         {
           "path": "UPSTREAM",
@@ -5524,7 +5524,7 @@
       "id": "writing",
       "version": "1.0.2",
       "path": "library/writing/writing",
-      "digest": "ba866116332afcea66d38c04f1e356d7babe09043144f0e076d59686b6b81ea2",
+      "digest": "a63ce62d30d1e303077d191ee754e3fc398b6bbde43e8b2abf89e41f0e75b61a",
       "domain": "writing",
       "tier": "domain",
       "description": "Use to draft, rewrite or edit prose a reader will receive: emails, posts, docs, proposals, copy, changelogs. Load before drafting.",
@@ -5596,8 +5596,8 @@
         },
         {
           "path": "specialists/blogs/GUIDE.md",
-          "sha256": "f35d676c09b7268861e149aebb2eb8093bef7189abcd96eca5891768317afd21",
-          "size": 15913
+          "sha256": "ae59d570a63620105353c245467b289fec5b183f653c7c45cd333ea5384e00e6",
+          "size": 15962
         },
         {
           "path": "specialists/blogs/evals/evals.json",
@@ -5606,18 +5606,18 @@
         },
         {
           "path": "specialists/blogs/references/cannibalisation-pass.md",
-          "sha256": "ddaaca2eb1752cc842e176d2f8080d16457d77ac87ec08ca31e5703385852066",
-          "size": 3165
+          "sha256": "d0cebe98c994b2ed0f3ad2b7f733e31ab08d62028f18007307b9867fb51baf12",
+          "size": 3263
         },
         {
           "path": "specialists/blogs/references/content-decay-pass.md",
-          "sha256": "2b32f56bf15264511935c60c2fb229570f7c49ef6aafa80b8b63e632b7bef7e3",
-          "size": 3275
+          "sha256": "7c3d6ade1a85015cc83307db388ca4a7ddba21ea812bde03ae06608fc91a43a8",
+          "size": 3341
         },
         {
           "path": "specialists/blogs/references/fact-check-pass.md",
-          "sha256": "13f13dce12cab7527fa6a31f3ae9793663bf4658c27c78e5c77a696c7c3cabe6",
-          "size": 3096
+          "sha256": "c59148693e24418bb0dcdafbfdb9e158db6fa9acfb3a141c1534782454e47b83",
+          "size": 3193
         },
         {
           "path": "specialists/blogs/references/writing-research.md",

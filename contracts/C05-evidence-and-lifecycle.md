@@ -41,7 +41,7 @@ Rules of the ladder:
 
 Enforcement: the `pre-push` git hook and the `git push` rule of `bash_gate` check the push requirement (R0 and tree identity under `ci`; R3 under `local`). Delivery commands (`gh pr merge`, `gh release create`, the publish commands, an install; the set `DELIVERY` of C04) are refused when R3 is not verified for the pushed tree, under both modes. A repository on L0 or L1 has no R3 requirement in either mode.
 
-Adrian must confirm `push.qualification`; see Not verified.
+`push.qualification` needs no confirmation from Adrian (OD-45).
 
 ## Shape: evidence record
 
@@ -318,7 +318,7 @@ Adrian approved the frozen scope of Cognition V1 (`docs/plans/2026-12-14-enginee
 - Which command is a repository's R3. The managed example in C08 uses `gate build . --workspace root`; the workspace ids are the repository's.
 - That the Oracle skill writes `oracle_validation`.
 - Blueprint rev 2.1 (read in `bp-final-rev2`, packages 03 to 06 and `02-architecture.md` lines 255 to 270): the whole reserved section is defined here. The conditions source's real shape, the id and rank fields, how a stop ending reaches Legion, and Blueprint's failure-signature format are not specified in the pack. Which of `awaiting-run` and `implemented` an `unverified` ending is was chosen here and is not Blueprint's.
-- That Adrian accepts `push.qualification` `ci` (defined here; changes the plan's "CI counts as R3 for a push"): R0 and the tree identity gate the push and the CI R3 gates delivery. `local` is the default until he confirms.
+- `push.qualification` `ci` (defined here; changes the plan's "CI counts as R3 for a push"): R0 and the tree identity gate the push and the CI R3 gates delivery. `local` is the default.
 - Whether `rustright` accepts `--fix <repo>@<sha>` verification as described: Legion's `git cat-file -e` and the other repository's `legion verify --status` were not run.
 - No receipt was verified and no `legion verify` was run. Nothing in this contract was executed.
 - `policy_digest`: `ladder` and `push` are hashed as whole objects, so unset subkeys depend on each implementation's defaults, and the merge rule for lists and nulls is unstated. The fixtures use a recursive dict merge in which lists replace. L01 fixes the rule.
