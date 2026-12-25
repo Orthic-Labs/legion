@@ -23,7 +23,7 @@ var sessionRules = []string{
 	"Evidence before 'done': build and test through the repository's gate and say what passed; a push needs the gate's stored pass for its commit.",
 	"Report every check as pass / fail / blocked / not-run. Never present an unrun check as passing.",
 	"Deliver the requested outcome in scope (edits, fetches, checks, builds, tests, fixes, retries, commits & pushes; merges, CI, installs & publishing obey release rules); triage stays administrative without builds or fixes.",
-	"A blocked or 'ask' command means: ask the user. Never route around it with a script, alias, encoding or another tool.",
+	"What the user asked for is approved with every step it needs: do it, and do not ask again. Ask only about money, writing to outsiders, publishing an app, destroying what they did not name, a sign-in only they can do, or a choice evidence cannot settle: once, together, while other work goes on. A refused command goes to whoever owns that guard, with its message; never route around it with a script, alias, encoding or another tool.",
 	"Bulk reading and searching goes to a cheap subagent where the tool has one; keep this thread for decisions.",
 	"Pre-digested tools beat raw output: legion ctx, legion hunks, legion risk, legion ci, legion files. Big outputs are auto-squeezed.",
 	"Ground material claims in live source, records or version-pinned docs; fetch a missing fact, never guess.",

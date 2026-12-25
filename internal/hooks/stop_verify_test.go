@@ -269,6 +269,55 @@ func TestStopHoldsTheTurnToItsLaneOnce(t *testing.T) {
 	}
 }
 
+// Another chat that switches the branch of the same folder weakens no test; a
+// test that is weakened here is found on whichever branch it is.
+func TestABranchSwitchIsNoWeakenedTest(t *testing.T) {
+	repo := hgTestRepo(t)
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit := func(message string) {
+		t.Helper()
+		hgGitIn(t, repo, "add", "-A")
+		hgGitIn(t, repo, "commit", "-q", "-m", message)
+	}
+	const two, one = "package p\n\nfunc a() { t.Fatal(1); t.Fatal(2) }\n", "package p\n\nfunc a() { t.Fatal(1) }\n"
+	hgGitIn(t, repo, "checkout", "-q", "-b", "older")
+	write("moved_test.go", one)
+	write("mine_test.go", two)
+	commit("older")
+	hgGitIn(t, repo, "checkout", "-q", "-b", "newer")
+	write("moved_test.go", two)
+	commit("newer")
+	hgGitIn(t, repo, "reflog", "expire", "--expire=now", "--all")
+	hgGitIn(t, repo, "reset", "-q", "--soft", "HEAD")
+	base := strings.TrimSpace(hgGitIn(t, repo, "rev-parse", "HEAD"))
+	touched := []string{"moved_test.go", "mine_test.go"}
+	weak := func() string {
+		return strings.Join(hgAnalyze(context.Background(), nil, repo, base, touched, DefaultHookConfig(), nil, nil).weakening, "\n")
+	}
+	write("moved_test.go", one)
+	if got := weak(); !strings.Contains(got, "moved_test.go") {
+		t.Fatalf("weakened without a switch: %q", got)
+	}
+	write("moved_test.go", two)
+	hgGitIn(t, repo, "checkout", "-q", "older")
+	if got := weak(); got != "" {
+		t.Fatalf("after a switch: %q", got)
+	}
+	write("mine_test.go", one)
+	if got := weak(); !strings.Contains(got, "mine_test.go") || strings.Contains(got, "moved_test.go") {
+		t.Fatalf("weakened after a switch, not committed: %q", got)
+	}
+	commit("weaker")
+	if got := weak(); !strings.Contains(got, "mine_test.go") || strings.Contains(got, "moved_test.go") {
+		t.Fatalf("weakened after a switch, committed: %q", got)
+	}
+}
+
 // What a merge brought in is another branch's change; what this session
 // committed or left outside the lane is its own.
 func TestAMergeInTheTurnIsNotALaneFinding(t *testing.T) {

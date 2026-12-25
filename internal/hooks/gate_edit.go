@@ -21,7 +21,7 @@ import (
 // regular expressions of core/lib/checks.py that the guard reads.
 
 var (
-	hgAssertRx = hgRx(`\b(assert\w*|expect\s*\(|assertEquals|assertThat|assert_eq!|assert_ne!|assert!|require\.\w+|should\.|\.should\b|t\.(Error|Fatal)f?\(|verify\(|check\.\w+\()`)
+	hgAssertRx = hgRx(`\b(assert\w*|(?:expect|unwrap)_err\s*\(|expect\s*\(|assertEquals|assertThat|assert_eq!|assert_ne!|assert!|require\.\w+|should\.|\.should\b|t\.(Error|Fatal)f?\(|verify\(|check\.\w+\()`)
 	hgSkipRx   = hgRx(`(\.skip\(|\bxit\(|\bxdescribe\(|\bxtest\(|\bfit\(|\bfdescribe\(|\.only\(|@pytest\.mark\.(skip|xfail)|@unittest\.skip|pytest\.skip\(|#\[ignore\]|t\.Skip\(|@Disabled\b|@Ignore\b|\bskip\s*:\s*true|\.todo\()`)
 	hgSuppress = hgRx(`(eslint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck|#\s*type:\s*ignore|#\s*noqa|#\s*pylint:\s*disable|#\s*pyright:\s*ignore|//\s*nolint|#\[allow\(|@SuppressWarnings|#\s*rubocop:disable|//\s*NOSONAR|istanbul ignore|pragma:\s*no cover)`)
 	hgGatePath = hgRx(`(^|/)\.github/workflows/|(^|/)\.gitlab-ci\.ya?ml$|(^|/)\.circleci/|(^|/)azure-pipelines\.ya?ml$|` +

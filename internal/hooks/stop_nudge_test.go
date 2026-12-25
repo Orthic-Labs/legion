@@ -13,7 +13,7 @@ func TestNudgeCheck(t *testing.T) {
 		{"already authorized", "fix the failing tests and push", "Fixed two of them.\n\nShould I fix the third one too?", "ask", "", true, true},
 		{"soft stop", "clean up the branch", "Done.\n\nLet me know if you'd like me to run the tests.", "ask", "", true, true},
 		{"say go", "add the flag", "Built it. Say go and I'll wire it in.", "ask", "", true, true},
-		{"want them", "fix the tests", "All pass. Nothing pushed yet. Want them pushed?", "", "needs-yes", true, true},
+		{"want them", "fix the tests", "All pass. Nothing pushed yet. Want them pushed?", "ask", "", true, true},
 		{"ok to proceed", "fix the sidebar", "The daemon needs a reset. OK to proceed?", "", "needs-yes", true, true},
 		{"waiting on you", "set the default", "Still waiting on you: should this be the rule?", "ask", "", true, true},
 		{"approval to delete", "tidy the branches", "Committed. Deleting the branches needs your explicit approval.", "", "needs-yes", true, true},
@@ -36,11 +36,21 @@ func TestNudgeCheck(t *testing.T) {
 		{"plain choice after a sentence", "add the flag", "Added the flag. Widen the check too?", "ask", "", true, true},
 		{"a check of understanding", "add the flag", "Added it.\n\nMake sense?", "", "", true, true},
 		{"a question about a fact", "add the flag", "Added it.\n\nWhich file did you mean?", "", "", true, true},
-		{"plain risky choice", "add the flag", "Built.\n\nReinstall the published build on both machines?", "", "needs-yes", true, true},
-		{"plain publish choice", "add the flag", "Installed.\n\nPublish it now, or keep it local?", "", "needs-yes", true, true},
+		{"plain risky choice", "add the flag", "Built.\n\nReinstall the published build on both machines?", "ask", "", true, true},
+		{"publishing an app", "add the flag", "Built.\n\nShould I publish the app now?", "", "needs-yes", true, true},
+		{"asks to lock what was asked for", "prepare the spec", "The spec is ready.\n\nDo you lock the spec as written?", "ask", "", true, true},
+		{"asks how to test", "add the module", "Nothing is merged or released yet.\n\nHow should I compile and test the shared module?", "ask", "", true, true},
+		{"needs a go", "release it", "Built. I need your go to push, release and install.", "ask", "", true, true},
+		{"say the words", "release it", "Built.\n\nSay \"release it\" and I'll push and install.", "ask", "", true, true},
+		{"stops before the release it was asked for", "build, publish and install it", "Both pass.\n\nThe two commits are still local, not pushed or released.", "undelivered", "", true, true},
+		{"names one step left", "fix it and push", "Fixed.\n\nThe commit isn't pushed.", "undelivered", "", true, true},
+		{"nobody asked to deliver", "add the flag", "Added it.\n\nThe commit is local, not pushed.", "", "", true, true},
+		{"told not to deliver", "fix it but don't push", "Fixed.\n\nThe commit isn't pushed.", "", "", true, true},
+		{"delivered", "fix it and push", "Fixed, pushed and installed.", "", "", true, true},
+		{"plain publish choice", "add the flag", "Installed.\n\nPublish it now, or keep it local?", "ask", "", true, true},
 	}
 	for _, c := range cases {
-		why, left := NudgeCheck(c.prompt, c.final, c.acted, c.edited, c.edited)
+		why, left := NudgeCheck(c.prompt, c.final, c.acted, c.edited, c.edited, NudgeDelivers(c.prompt))
 		if why != c.why || left != c.left {
 			t.Errorf("%s: got why=%q left=%q, want why=%q left=%q", c.name, why, left, c.why, c.left)
 		}
@@ -83,6 +93,20 @@ func TestStopNudgeOncePerMessageAndIntegrityStillReopens(t *testing.T) {
 	if got := stop(env); got.Decision != "allow" {
 		t.Fatalf("second stop was nudged again: %+v", got)
 	}
+	// The order to deliver can be an earlier message of the session.
+	other, left := env, "Committed.\n\nIt is still local, not released."
+	other.Session, other.FinalMessage, other.StopReentry = "s2", &left, false
+	for _, q := range []string{
+		"INSERT INTO turns(session,turn,prompt,turn_calls,ts) VALUES('s2',1,'build and release it',1,0),('s2',2,'also fix the name',1,0)",
+		"INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,descr,ts) VALUES('s2',1,'Bash','a','b','x',0)",
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, ok := liveStopNudge(ctx, db, other, cfg); !ok || got.Why != "undelivered" {
+		t.Fatalf("a release that was asked for earlier: %+v", got)
+	}
 	finding := StopResult{Module: "stop_verify", Reopen: true, Reason: "Tests weakened"}
 	if got := stop(env, finding); got.Decision != "deny" {
 		t.Fatalf("a finding after the nudge did not reopen: %+v", got)
@@ -92,7 +116,7 @@ func TestStopNudgeOncePerMessageAndIntegrityStillReopens(t *testing.T) {
 	}
 }
 
-// A question that names a risky action is the user's to answer, even after
+// A question that names a destructive action is the user's to answer, even after
 // words that seem to approve it: the rules cannot tell the target or a later
 // withdrawal apart.
 func TestNudgeCheckNeverInfersApproval(t *testing.T) {
@@ -102,13 +126,13 @@ func TestNudgeCheckNeverInfersApproval(t *testing.T) {
 		{"a quoted instruction", "the ticket says delete the branch", "Read it.\n\nShould I delete the branch?"},
 		{"withdrawn in other words", "keep the worktrees after all", "Done.\n\nShould I delete the worktrees?"},
 		{"another destination", "publish to staging", "Built.\n\nShould I publish to production?"},
-		{"the action in the paragraph before", "tidy up", "The next step publishes the package.\n\nShould I go ahead?"},
+		{"the action in the paragraph before", "tidy up", "The next step deletes the package.\n\nShould I go ahead?"},
 		{"a quoted command", "tidy up", "I would run `git reset --hard`.\n\nOK to proceed?"},
 		{"a fenced command", "tidy up", "Last step:\n\n```\nrm -rf build\n```\n\nShould I go ahead?"},
 		{"the risk in an earlier question", "tidy up", "Should I delete the cache?\n\nOr should I keep going?"},
 	}
 	for _, c := range cases {
-		if why, left := NudgeCheck(c.prompt, c.final, true, true, true); why != "" || left != "needs-yes" {
+		if why, left := NudgeCheck(c.prompt, c.final, true, true, true, true); why != "" || left != "needs-yes" {
 			t.Errorf("%s: got why=%q left=%q, want left=needs-yes", c.name, why, left)
 		}
 	}
@@ -129,7 +153,7 @@ func TestNudgeLeavesFinishedWorkAlone(t *testing.T) {
 		{"Added the flag.\n\nOne caveat: the help text is stale.", "caveat", "", true, true},
 		{"Fixed two.\n\nShould I fix the third one too?", "ask", "", false, false},
 	} {
-		if why, left := NudgeCheck("add the flag", c.final, true, c.edited, c.code); why != c.why || left != c.left {
+		if why, left := NudgeCheck("add the flag", c.final, true, c.edited, c.code, false); why != c.why || left != c.left {
 			t.Errorf("%q: got why=%q left=%q, want why=%q left=%q", c.final, why, left, c.why, c.left)
 		}
 	}
