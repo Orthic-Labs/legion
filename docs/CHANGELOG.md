@@ -2,6 +2,21 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.30] — 2026-12-25
+
+- Telemetry is meant to reach every device in your Prana circle. This replaces "Telemetry stays on the machine" of
+  1.0.24. Legion itself still sends nothing: Membrane will collect its files, and Prana will sync them.
+- When a session that began under an older release hands a hook call to it, the hand-over is recorded, with that release's
+  version and whether it answered. A hand-over is no run. If the older release hangs and this one answers, the call counts
+  once. `legion telemetry` says how many calls are recorded nowhere and how many may be counted twice.
+- A call that ran Gate keeps the run id that Gate printed, and `legion telemetry session <id>` shows it.
+- A repository is named by its Git remote, so it has one name on every machine. One without a remote gets a random id in its
+  Git folder. `--repo` takes a folder or a name. Two checkouts of one repository now count as one.
+- Problems are kept per repository and device: a pass on one device does not clear a failure on another.
+- On Linux a process is told apart by its boot too, so a number used again after a restart is not taken for a live run.
+- The journal's format stays, with one new field, `parent_run_id`. The next sync brings a database of 1.0.28 or 1.0.29 up
+  to date and keeps its rows.
+
 ## [1.0.29] — 2026-12-25
 - Stop nudge: a chat that a schedule wakes is no longer let through when it ends on a question. It is nudged once, and
   again only after your next message. Work done in a connected tool such as the browser now counts as work, and
