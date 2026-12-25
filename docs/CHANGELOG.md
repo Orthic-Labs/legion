@@ -2,6 +2,17 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.25] — 2026-12-25
+- What you ask for is approved with every step it needs. Every session start says so, and a handoff no longer tells the
+  next session that your approvals are void: it says to check your words at their source and go on without asking again.
+- Stop nudge: a turn is now also nudged when it asks leave to push, merge, release or install, and when it stops before
+  one of these in a session where you asked for it. Questions about deleting, resetting, spending, writing to people,
+  signing in, production or publishing an app are still left for you. It still fires at most once for each message of
+  yours, gives no permission, and leaves turns alone that did no work or only answered a question.
+- Edit guard: `expect_err(` and `unwrap_err(` count as assertions, so changing `.err().expect(` to `.expect_err(` is no
+  longer refused, and removing one is.
+- Stop checks: a file that only a branch switch changed is no longer reported as a weakened test, a changed gate, a
+  suppression or a change outside the frozen area. What was edited or committed here still is.
 ## [1.0.24] — 2026-12-25
 - Telemetry: Legion now records every hook run and every `legion` command on this machine, with its time, result and
   the checks that acted, failed or were slow. `legion telemetry` shows today, and `legion telemetry problems`,
