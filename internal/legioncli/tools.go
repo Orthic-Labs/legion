@@ -59,6 +59,7 @@ var tools = map[string]tool{
 	"doctor":         task(lgtask.RunDoctor),
 	"stats":          task(lgtask.RunStats),
 	"telemetry":      plain(runTelemetry),
+	"trace":          plain(runTrace),
 	"orders":         task(lgtask.RunOrders),
 	"handoff":        task(lgtask.RunHandoff),
 	"files":          plain(lgtools.RunFiles),

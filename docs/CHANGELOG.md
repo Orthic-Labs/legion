@@ -7,6 +7,9 @@ All notable changes to Legion are recorded here.
   calls older than 14 days, and problems that have been recovered for 14 days. It removes a journal file only when two
   snapshots of the database hold it. Daily totals and open problems stay. Nothing outside telemetry's own files is touched.
 - `legion telemetry export <new folder>` writes the records with a manifest and a checksum. Absolute paths are replaced.
+- `legion trace <transcript file or session id>` reads a named past session of Claude Code or Codex: which tools and
+  programs ran, how each ended, which skills were called, where the history has gaps and what it cannot tell. It keeps no
+  prompt, reply, argument or output, and its database is apart from the live one.
 - A database of 1.0.24 to 1.0.27 is filled again from the journal by the next sync.
 ## [1.0.27] — 2026-12-25
 - Telemetry, step 2: each run also records what Legion did (nudges, refusals, hints, loop stops), each output it

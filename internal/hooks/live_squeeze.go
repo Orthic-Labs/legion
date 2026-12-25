@@ -167,7 +167,7 @@ func liveSqueezePostCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[s
 // shortened describes an output for telemetry. The text of a failure is kept only
 // where a build or test that Legion can read printed it.
 func shortened(tool *Tool, full, path string) telemetry.Output {
-	o := telemetry.Output{Program: programOf(*tool.Command), Exit: tool.ExitCode, Bytes: len(full), SHA256: rundb.Digest(full), Ref: path, Without: "it did not fail"}
+	o := telemetry.Output{Program: ProgramOf(*tool.Command), Exit: tool.ExitCode, Bytes: len(full), SHA256: rundb.Digest(full), Ref: path, Without: "it did not fail"}
 	if tool.ExitCode == nil || *tool.ExitCode != 0 {
 		o.Without = "no build or test that Legion can read"
 		if found := ledgerEvidence(full); found.certain {
@@ -177,9 +177,9 @@ func shortened(tool *Tool, full, path string) telemetry.Output {
 	return o
 }
 
-// programOf names what a command line runs: its check, else its first program
+// ProgramOf names what a command line runs: its check, else its first program
 // that is not there to prepare the shell.
-func programOf(command string) string {
+func ProgramOf(command string) string {
 	first := ""
 	for _, e := range ParseShellEntries(strings.ReplaceAll(command, "\r", "")) {
 		name := rundb.CommandName(append([]string{e.Exe}, e.Argv...))
