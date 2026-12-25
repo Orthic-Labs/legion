@@ -1,6 +1,8 @@
 package telemetrydb
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -72,7 +74,8 @@ func TestADatabaseOfTheFirstVersionIsUpgraded(t *testing.T) {
 	home := t.TempDir()
 	hookRun(home, "one", "stop", func(r *telemetry.Run) { r.End(telemetry.None, "", 0, nil) })
 	old := Open(Homes{home}, &Took{})
-	old.Version, old.Schema, old.Upgrade, old.Fill = 1, schemaOne, nil, nil
+	old.Version, old.Schema, old.Upgrade = 1, schemaOne, nil
+	old.Fill = func(context.Context, *sql.DB) error { return nil }
 	s, _, err := old.Sync(t.Context())
 	if err != nil {
 		t.Fatal(err)

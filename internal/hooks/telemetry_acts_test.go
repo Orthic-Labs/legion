@@ -39,7 +39,8 @@ func TestTelemetryHasEveryEventOfTheStoreAndNoWords(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out, diag bytes.Buffer
-		deps := DispatchDependencies{Telemetry: telemetry.New(home, time.Now())}
+		deps := LiveDependencies()
+		deps.Telemetry = telemetry.New(home, time.Now())
 		if code := RunHost(t.Context(), []string{HostClaude, hook}, bytes.NewReader(raw), &out, &diag, deps, &sqlite.Driver{}, home, project, common); code != 0 {
 			t.Fatalf("%s: exit %d: %s", hook, code, diag.String())
 		}
