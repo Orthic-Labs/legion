@@ -70,11 +70,12 @@ func TestARecordThatIsTooLongKeepsItsEnd(t *testing.T) {
 	}
 }
 
-func TestADatabaseOfTheFirstVersionIsUpgraded(t *testing.T) {
+func TestADatabaseOfTheFirstVersionIsFilledAgain(t *testing.T) {
 	home := t.TempDir()
 	hookRun(home, "one", "stop", func(r *telemetry.Run) { r.End(telemetry.None, "", 0, nil) })
 	old := Open(Homes{home}, &Took{})
-	old.Version, old.Schema, old.Upgrade = 1, schemaOne, nil
+	old.Version, old.Upgrade = 1, nil
+	old.Schema = "create table runs (run_id text primary key) without rowid; create index runs_day on runs (run_id); create view problems as select * from runs; insert into runs values ('x')"
 	old.Fill = func(context.Context, *sql.DB) error { return nil }
 	s, _, err := old.Sync(t.Context())
 	if err != nil {
@@ -83,11 +84,10 @@ func TestADatabaseOfTheFirstVersionIsUpgraded(t *testing.T) {
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	hookRun(home, "two", "stop", func(r *telemetry.Run) {
-		r.Act("gate", map[string]string{"code": "x"})
-		r.End(telemetry.None, "", 0, nil)
-	})
-	if got := ask1(t, home, 0, "--sync"); !strings.Contains(got, "2 runs since") || !strings.Contains(got, "They did: 1 gate.") {
+	if got := ask1(t, home, 1); !strings.Contains(got, "sync") {
+		t.Errorf("a query of tables that it does not know says: %s", got)
+	}
+	if got := ask1(t, home, 0, "--sync"); !strings.Contains(got, "Read 2 new records") || !strings.Contains(got, "1 runs since") {
 		t.Error(got)
 	}
 }

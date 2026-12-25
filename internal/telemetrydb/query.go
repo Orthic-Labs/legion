@@ -92,7 +92,12 @@ type Overview struct {
 	Database    int64      `json:"database_bytes"`
 }
 
-func collect[T any](ctx context.Context, db *sql.DB, scan func(*sql.Rows) (T, error), query string, args ...any) ([]T, error) {
+// asker is a database or a transaction.
+type asker interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+func collect[T any](ctx context.Context, db asker, scan func(*sql.Rows) (T, error), query string, args ...any) ([]T, error) {
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -298,14 +303,13 @@ type Did struct {
 
 func session(ctx context.Context, db *sql.DB, id string) ([]Did, error) {
 	return collect(ctx, db, func(rows *sql.Rows) (d Did, err error) {
-		var run string
-		var seq int
+		var run, seq int
 		return d, rows.Scan(&d.At, &run, &seq, &d.Kind, &d.Name, &d.Tool, &d.Agent, &d.MS, &d.Outcome, &d.Decision, &d.Code, &d.Says)
-	}, `select at, run_id, -1 as seq, source, name, tool, agent, coalesce(duration_ms, 0), outcome, decision, code, '' from runs where session = ?
-		union all select r.at, s.run_id, s.seq, 'check', s.name, '', '', s.duration_ms, s.outcome, s.decision, s.code, s.says
-		from steps s join runs r using (origin_id, run_id) where r.session = ?
-		union all select r.at, a.run_id, 1000 + a.seq, 'action', a.kind, '', '', 0, '', '', a.code, a.reason
-		from actions a join runs r using (origin_id, run_id) where a.session = ? order by 1, 2, 3`, id, id, id)
+	}, `select at, id, -1 as seq, source, name, tool, agent, coalesce(duration_ms, 0), outcome, decision, code, '' from runs where session = ?
+		union all select r.at, r.id, s.seq, 'check', s.name, '', '', s.duration_ms, s.outcome, s.decision, s.code, s.says
+		from steps s join runs r on r.id = s.run where r.session = ?
+		union all select r.at, r.id, 1000 + a.seq, 'action', a.kind, '', '', 0, '', '', a.code, a.reason
+		from actions a join runs r on r.id = a.run where r.session = ? order by 1, 2, 3`, id, id, id)
 }
 
 func lastSync(ctx context.Context, db *sql.DB) (string, error) {

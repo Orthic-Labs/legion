@@ -5,7 +5,9 @@ package telemetrydb
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,27 +30,33 @@ const eachFault = `select signature, max(module) as module, max(example) as exam
 	case when min(recovered_at) = '' then 'open' else 'recovered' end as state,
 	case when min(recovered_at) = '' then '' else max(recovered_at) end as recovered_at from faults`
 
-const schema = schemaOne + schemaTwo
+// Rows are kept in the order in which they came, and an id begins with its time:
+// a sync then writes few pages.
+const schema = schemaRuns + schemaSums + schemaActs
 
-const schemaOne = `
+const schemaRuns = `
 create table runs (
-	origin_id text not null, run_id text not null, start_event_id text, end_event_id text,
+	id integer primary key, origin_id text not null, run_id text not null, start_event_id text, end_event_id text,
 	at text not null, duration_ms real, source text not null, name text not null, repo text not null,
 	session text not null, agent text not null, harness text not null, model text not null,
 	tool text not null, tool_call_id text not null, outcome text not null, decision text not null,
 	code text not null, exit_code integer, version text not null, gate_run_id text not null,
 	pid integer not null, process_start integer not null, day text not null,
-	primary key (origin_id, run_id)) without rowid;
+	unique (run_id, origin_id));
 create index runs_day on runs (day, at, name, version, repo, outcome, decision, duration_ms);
 create index runs_session on runs (session, at);
 create index runs_unended on runs (at) where end_event_id is null;
 create index runs_unstarted on runs (at) where start_event_id is null;
 create table steps (
-	origin_id text not null, run_id text not null, seq integer not null, name text not null,
+	run integer not null, seq integer not null, name text not null,
 	duration_ms real not null, outcome text not null, decision text not null, code text not null, says text not null,
-	day text not null, at text not null, version text not null, repo text not null,
-	primary key (origin_id, run_id, seq)) without rowid;
+	day text not null, at text not null, version text not null, repo text not null);
+create index steps_run on steps (run);
 create index steps_day on steps (day, at, name, version, repo, outcome, decision, duration_ms);
+create table events (event_id text primary key, digest blob not null) without rowid;
+`
+
+const schemaSums = `
 create table daily (
 	day text not null, what text not null, name text not null, version text not null, repo text not null,
 	outcome text not null, decision text not null, bucket integer not null, count integer not null, longest real not null,
@@ -59,29 +67,28 @@ create table faults (
 	primary key (signature, repo)) without rowid;
 create table passes (module text not null, repo text not null, last_at text not null, primary key (module, repo)) without rowid;
 create view problems as ` + eachFault + ` group by signature;
-create table events (event_id text primary key, digest text not null) without rowid;
 create table quarantine (event_id text not null, digest text not null, why text not null, primary key (event_id, digest)) without rowid;
 create table torn (path text not null, generation integer not null, offset integer not null, why text not null, primary key (path, generation, offset)) without rowid;
 create table cursor (path text primary key, generation integer not null, at integer not null, size integer not null, head text not null, before text not null) without rowid;
 create table synced (one integer primary key check (one = 1), at text not null);
 `
 
-// schemaTwo is what version 2 adds: what a run did, and what cannot be observed.
-const schemaTwo = `
+// schemaActs is what a run did, and what cannot be observed.
+const schemaActs = `
 create table actions (
-	event_id text primary key, origin_id text not null, run_id text not null, seq integer not null, at text not null,
+	event_id text not null, run integer not null, seq integer not null, at text not null,
 	kind text not null, code text not null, reason text not null, parent text not null, data_json text not null,
-	repo text not null, session text not null, harness text not null) without rowid;
+	repo text not null, session text not null, harness text not null);
 create index actions_kind on actions (kind, at, repo, harness, code, reason);
-create index actions_session on actions (session, at);
+create index actions_run on actions (run);
 create table outputs (
-	origin_id text not null, run_id text not null, seq integer not null, at text not null, program text not null,
+	run integer not null, seq integer not null, at text not null, program text not null,
 	exit_code integer, bytes integer not null, sha256 text not null, source_ref text not null, excerpt text not null, no_excerpt text not null,
-	repo text not null, session text not null, primary key (origin_id, run_id, seq)) without rowid;
+	repo text not null, session text not null);
 create index outputs_at on outputs (at, repo);
 create table model_calls (
-	event_id text primary key, origin_id text not null, run_id text not null, at text not null, model text not null, duration_ms real not null,
-	cost real, cache_hit integer not null, outcome text not null, repo text not null, session text not null) without rowid;
+	event_id text not null, run integer not null, at text not null, model text not null, duration_ms real not null,
+	cost real, cache_hit integer not null, outcome text not null, repo text not null, session text not null);
 create index model_calls_at on model_calls (at, repo);
 create table coverage (harness text not null, event text not null, observed integer not null, why text not null, primary key (harness, event)) without rowid;
 `
@@ -141,10 +148,7 @@ func open(homes Homes, origins map[string]bool, took *Took) *store.Store {
 		Path:    filepath.Join(homes[0], ".legion", "telemetry.db"),
 		Version: version,
 		Schema:  schema,
-		Upgrade: func(ctx context.Context, tx *sql.Tx, from int) error {
-			_, err := tx.ExecContext(ctx, schemaTwo)
-			return err
-		},
+		Upgrade: upgrade,
 		Fill: func(ctx context.Context, db *sql.DB) error {
 			*took = Took{} // a restore reads again
 			return fill(ctx, db, homes, origins, took)
@@ -152,7 +156,27 @@ func open(homes Homes, origins map[string]bool, took *Took) *store.Store {
 	}
 }
 
+// upgrade gives a database of version 1 the tables of version 2, empty, and the
+// sync that called it fills them. Nothing removes a journal file before version
+// 2, so the journal still has all that version 1 read.
+func upgrade(ctx context.Context, tx *sql.Tx, _ int) error {
+	old, err := collect(ctx, tx, func(rows *sql.Rows) (drop string, err error) { return drop, rows.Scan(&drop) },
+		"select 'drop ' || type || ' ' || name from sqlite_master where type in ('table', 'view') order by type desc")
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, strings.Join(append(old, schema), ";"))
+	return err
+}
+
 func fill(ctx context.Context, db *sql.DB, homes Homes, origins map[string]bool, took *Took) error {
+	// New rows land all over the indexes. With room for their pages, and one
+	// write-back instead of one for each 4 MB, a sync writes each page once.
+	for _, set := range []string{"cache_size = -65536", "wal_autocheckpoint = 25000"} {
+		if _, err := db.ExecContext(ctx, "pragma "+set); err != nil {
+			return err
+		}
+	}
 	files, err := homes.files()
 	if err != nil {
 		return err
@@ -165,13 +189,17 @@ func fill(ctx context.Context, db *sql.DB, homes Homes, origins map[string]bool,
 	if err != nil {
 		return err
 	}
+	work := &batch{db: db, all: all, took: took}
 	for _, file := range files {
 		if c, known := was[file.key]; known && c.Size == file.Size && c.At == file.At.UnixNano() {
 			continue
 		}
-		if err := fillFrom(ctx, db, file, was[file.key], all, took); err != nil {
-			return err
+		if err := work.read(ctx, file, was[file.key]); err != nil {
+			return errors.Join(err, work.undo())
 		}
+	}
+	if err := work.commit(); err != nil {
+		return err
 	}
 	if err := errors.Join(markInterrupted(ctx, db, origins), saveCoverage(ctx, db)); err != nil {
 		return err
@@ -201,10 +229,10 @@ func cursors(ctx context.Context, db *sql.DB) (map[string]rundb.Cursor, error) {
 // held is a start that waits for its end: its columns and the digest of its record.
 type held struct {
 	columns []any
-	digest  string
+	digest  [16]byte
 }
 
-// statements are prepared once for a file: most of a sync is these few.
+// statements are prepared once for a transaction: most of a sync is these few.
 type statements struct {
 	quarantine, whole, start, end, step, action, output, call *sql.Stmt
 
@@ -222,22 +250,22 @@ func prepare(ctx context.Context, tx *sql.Tx) (s statements, err error) {
 		{&s.quarantine, "insert into quarantine values (?, ?, ?) on conflict do nothing"},
 		{&s.whole, `insert into runs (origin_id, run_id, start_event_id, at, source, name, repo, session, agent, harness, model, tool,
 				tool_call_id, version, gate_run_id, pid, process_start, end_event_id, outcome, decision, code, duration_ms, exit_code, day)
-			values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict do nothing`},
+			values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict do nothing returning id`},
 		{&s.start, `insert into runs (origin_id, run_id, start_event_id, at, source, name, repo, session, agent, harness, model, tool,
 				tool_call_id, version, gate_run_id, pid, process_start, outcome, decision, code, day)
 			values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unknown', '', '', '')
 			on conflict do update set start_event_id = excluded.start_event_id, at = excluded.at, pid = excluded.pid,
-				process_start = excluded.process_start where start_event_id is null`},
+				process_start = excluded.process_start where start_event_id is null returning id`},
 		{&s.end, `insert into runs (origin_id, run_id, end_event_id, at, source, name, repo, session, agent, harness, model, tool,
 				tool_call_id, version, gate_run_id, pid, process_start, outcome, decision, code, duration_ms, exit_code, day)
 			values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			on conflict do update set end_event_id = excluded.end_event_id, outcome = excluded.outcome, decision = excluded.decision,
 				code = excluded.code, duration_ms = excluded.duration_ms, exit_code = excluded.exit_code,
-				gate_run_id = max(gate_run_id, excluded.gate_run_id), day = excluded.day where end_event_id is null`},
-		{&s.step, "insert into steps values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
-		{&s.action, "insert into actions values (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)"},
-		{&s.output, "insert into outputs values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
-		{&s.call, "insert into model_calls values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+				gate_run_id = max(gate_run_id, excluded.gate_run_id), day = excluded.day where end_event_id is null returning id`},
+		{&s.step, "insert into steps values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+		{&s.action, "insert into actions values (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)"},
+		{&s.output, "insert into outputs values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+		{&s.call, "insert into model_calls values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
 	} {
 		if *p.to, err = tx.PrepareContext(ctx, p.query); err != nil {
 			return s, err
@@ -246,7 +274,20 @@ func prepare(ctx context.Context, tx *sql.Tx) (s statements, err error) {
 	return s, nil
 }
 
-func fillFrom(ctx context.Context, db *sql.DB, file journalFile, c rundb.Cursor, all *faults, took *Took) error {
+// batch puts the tails of many files into one transaction, each with the cursor
+// after it: a page that they share is written once.
+type batch struct {
+	db    *sql.DB
+	all   *faults
+	took  *Took
+	tx    *sql.Tx
+	with  statements
+	lines int
+}
+
+const batchLines = 50_000
+
+func (b *batch) read(ctx context.Context, file journalFile, c rundb.Cursor) error {
 	f, err := file.in.Open(file.JournalFile)
 	if err != nil {
 		return err
@@ -257,34 +298,48 @@ func fillFrom(ctx context.Context, db *sql.DB, file journalFile, c rundb.Cursor,
 		if err != nil {
 			return err
 		}
-		tx, err := db.BeginTx(ctx, nil)
-		if err != nil {
+		if b.tx == nil {
+			if b.tx, err = b.db.BeginTx(ctx, nil); err != nil {
+				return err
+			}
+			if b.with, err = prepare(ctx, b.tx); err != nil {
+				return err
+			}
+		}
+		if err := b.with.take(ctx, b.tx, file.key, got, b.all, b.took); err != nil {
 			return err
 		}
-		if err = take(ctx, tx, file.key, got, all, took); err == nil {
-			err = tx.Commit()
-		}
-		if err != nil {
-			return errors.Join(err, rolledBack(tx))
+		if b.lines += len(got.Lines); b.lines >= batchLines {
+			if err := b.commit(); err != nil {
+				return err
+			}
 		}
 		c, more = got.Cursor, got.More
 	}
 	return nil
 }
 
-func rolledBack(tx *sql.Tx) error {
-	if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
+func (b *batch) commit() error {
+	if b.tx == nil {
+		return nil
+	}
+	err := b.tx.Commit()
+	b.tx, b.lines = nil, 0
+	return err
+}
+
+func (b *batch) undo() error {
+	if b.tx == nil {
+		return nil
+	}
+	if err := b.tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
 		return err
 	}
 	return nil
 }
 
 // take stores the records of a tail and the cursor after it.
-func take(ctx context.Context, tx *sql.Tx, path string, got rundb.Tail, all *faults, took *Took) error {
-	s, err := prepare(ctx, tx)
-	if err != nil {
-		return err
-	}
+func (s statements) take(ctx context.Context, tx *sql.Tx, path string, got rundb.Tail, all *faults, took *Took) error {
 	days := daily{}
 	var read []event
 	for _, line := range got.Lines {
@@ -302,7 +357,7 @@ func take(ctx context.Context, tx *sql.Tx, path string, got rundb.Tail, all *fau
 			}
 			continue
 		}
-		read = append(read, event{r, rundb.Digest(string(line.Text))})
+		read = append(read, event{r, short(line.Text)})
 	}
 	known, err := digests(ctx, tx, read)
 	if err != nil {
@@ -344,14 +399,20 @@ func take(ctx context.Context, tx *sql.Tx, path string, got rundb.Tail, all *fau
 // event is a record that was read, with the digest of its line.
 type event struct {
 	rundb.Record
-	digest string
+	digest [16]byte
+}
+
+// short is half a SHA-256: enough to tell records apart, and small to store.
+func short(text []byte) [16]byte {
+	sum := sha256.Sum256(text)
+	return [16]byte(sum[:])
 }
 
 const atOnce = 250 // event ids in one statement
 
 // digests gives those of the events that are already there.
-func digests(ctx context.Context, tx *sql.Tx, read []event) (map[string]string, error) {
-	known := make(map[string]string, len(read))
+func digests(ctx context.Context, tx *sql.Tx, read []event) (map[string][16]byte, error) {
+	known := make(map[string][16]byte, len(read))
 	for part := range slices.Chunk(read, atOnce) {
 		ids := make([]any, len(part))
 		for i, e := range part {
@@ -362,11 +423,12 @@ func digests(ctx context.Context, tx *sql.Tx, read []event) (map[string]string, 
 			return nil, err
 		}
 		for rows.Next() {
-			var id, digest string
+			var id string
+			var digest []byte
 			if err := rows.Scan(&id, &digest); err != nil {
 				return nil, errors.Join(err, rows.Close())
 			}
-			known[id] = digest
+			known[id] = [16]byte(digest)
 		}
 		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 			return nil, err
@@ -379,7 +441,7 @@ func keep(ctx context.Context, tx *sql.Tx, fresh []event) error {
 	for part := range slices.Chunk(fresh, atOnce) {
 		values := make([]any, 0, 2*len(part))
 		for _, e := range part {
-			values = append(values, e.EventID, e.digest)
+			values = append(values, e.EventID, e.digest[:])
 		}
 		if _, err := tx.ExecContext(ctx, "insert into events values (?, ?)"+strings.Repeat(", (?, ?)", len(part)-1), values...); err != nil {
 			return err
@@ -388,9 +450,9 @@ func keep(ctx context.Context, tx *sql.Tx, fresh []event) error {
 	return nil
 }
 
-func (s statements) refuse(ctx context.Context, id, digest, why string, took *Took) error {
+func (s statements) refuse(ctx context.Context, id string, digest [16]byte, why string, took *Took) error {
 	took.Quarantined++
-	_, err := s.quarantine.ExecContext(ctx, id, digest, why)
+	_, err := s.quarantine.ExecContext(ctx, id, hex.EncodeToString(digest[:]), why)
 	return err
 }
 
@@ -398,8 +460,8 @@ func (s statements) refuse(ctx context.Context, id, digest, why string, took *To
 func (s statements) begin(ctx context.Context, run [2]string, took *Took) error {
 	h := s.held[run]
 	delete(s.held, run)
-	fresh, err := changed(s.start.ExecContext(ctx, h.columns...))
-	if err != nil || fresh {
+	row, err := changed(s.start.QueryRowContext(ctx, h.columns...))
+	if err != nil || row > 0 {
 		return err
 	}
 	return s.refuse(ctx, h.columns[2].(string), h.digest, twice, took)
@@ -407,7 +469,7 @@ func (s statements) begin(ctx context.Context, run [2]string, took *Took) error 
 
 const twice = "its run already has one"
 
-func (s statements) record(ctx context.Context, r rundb.Record, digest string, all *faults, days daily, took *Took) error {
+func (s statements) record(ctx context.Context, r rundb.Record, digest [16]byte, all *faults, days daily, took *Took) error {
 	ended := strings.HasSuffix(r.Kind, telemetry.Finished)
 	if !ended && !strings.HasSuffix(r.Kind, telemetry.Started) || r.RunID == "" {
 		return nil // a kind that a later version reads
@@ -439,25 +501,26 @@ func (s statements) record(ctx context.Context, r rundb.Record, digest string, a
 	if r.DurationMS != nil {
 		ms = *r.DurationMS
 	}
-	written := false
+	var row int64
 	if waits {
 		if r.GateRunID != "" {
 			start.columns[14] = r.GateRunID
 		}
 		var err error
-		if written, err = changed(s.whole.ExecContext(ctx, append(slices.Clip(start.columns), r.EventID, outcome, group.Decision, d.Code, ms, d.Exit, group.Day)...)); err != nil {
+		if row, err = changed(s.whole.QueryRowContext(ctx, append(slices.Clip(start.columns), r.EventID, outcome, group.Decision, d.Code, ms, d.Exit, group.Day)...)); err != nil {
 			return err
 		}
-		if written {
+		if row > 0 {
 			delete(s.held, run)
 		} else if err := s.begin(ctx, run, took); err != nil {
 			return err
 		}
 	}
-	if !written {
-		if fresh, err := changed(s.end.ExecContext(ctx, append(columns, outcome, group.Decision, d.Code, ms, d.Exit, group.Day)...)); err != nil {
+	if row == 0 {
+		var err error
+		if row, err = changed(s.end.QueryRowContext(ctx, append(columns, outcome, group.Decision, d.Code, ms, d.Exit, group.Day)...)); err != nil {
 			return err
-		} else if !fresh {
+		} else if row == 0 {
 			return s.refuse(ctx, r.EventID, digest, twice, took)
 		}
 	}
@@ -466,13 +529,13 @@ func (s statements) record(ctx context.Context, r rundb.Record, digest string, a
 	for i, step := range d.Steps {
 		says := rundb.Excerpt(step.Says)
 		group.Name, group.Outcome, group.Decision = step.Name, rundb.OutcomeOf(step.Outcome), cmp.Or(step.Decision, telemetry.None)
-		if _, err := s.step.ExecContext(ctx, r.OriginID, r.RunID, i, step.Name, step.MS, group.Outcome, group.Decision, step.Code, says, group.Day, r.At, r.ProducerVersion, r.Repo); err != nil {
+		if _, err := s.step.ExecContext(ctx, row, i, step.Name, step.MS, group.Outcome, group.Decision, step.Code, says, group.Day, r.At, r.ProducerVersion, r.Repo); err != nil {
 			return err
 		}
 		days.add(group, step.MS)
 		all.ended(step.Name, r.Repo, r.At, step.Outcome, says)
 	}
-	if err := s.did(ctx, r, d.Ended); err != nil {
+	if err := s.did(ctx, r, row, d.Ended); err != nil {
 		return err
 	}
 	for _, name := range d.Passed {
@@ -486,7 +549,7 @@ func (s statements) record(ctx context.Context, r rundb.Record, digest string, a
 
 // did stores what a run did. An act has no record of its own: its id is the one
 // of the record that names it, and its place there.
-func (s statements) did(ctx context.Context, r rundb.Record, d telemetry.Ended) error {
+func (s statements) did(ctx context.Context, r rundb.Record, row int64, d telemetry.Ended) error {
 	for i, a := range d.Actions {
 		data := "{}"
 		if len(a.Data) > 0 {
@@ -496,29 +559,29 @@ func (s statements) did(ctx context.Context, r rundb.Record, d telemetry.Ended) 
 			}
 			data = string(raw)
 		}
-		if _, err := s.action.ExecContext(ctx, fmt.Sprint(r.EventID, ".a", i), r.OriginID, r.RunID, i, r.At, a.Kind, a.Code, a.Reason, data, r.Repo, r.SessionID, r.Harness); err != nil {
+		if _, err := s.action.ExecContext(ctx, fmt.Sprint(r.EventID, ".a", i), row, i, r.At, a.Kind, a.Code, a.Reason, data, r.Repo, r.SessionID, r.Harness); err != nil {
 			return err
 		}
 	}
 	for i, o := range d.Outputs {
-		if _, err := s.output.ExecContext(ctx, r.OriginID, r.RunID, i, r.At, o.Program, o.Exit, o.Bytes, o.SHA256, o.Ref, rundb.Excerpt(o.Excerpt), o.Without, r.Repo, r.SessionID); err != nil {
+		if _, err := s.output.ExecContext(ctx, row, i, r.At, o.Program, o.Exit, o.Bytes, o.SHA256, o.Ref, rundb.Excerpt(o.Excerpt), o.Without, r.Repo, r.SessionID); err != nil {
 			return err
 		}
 	}
 	for i, c := range d.Calls {
-		if _, err := s.call.ExecContext(ctx, fmt.Sprint(r.EventID, ".m", i), r.OriginID, r.RunID, r.At, c.Model, c.MS, c.Cost, c.Cached, rundb.OutcomeOf(c.Outcome), r.Repo, r.SessionID); err != nil {
+		if _, err := s.call.ExecContext(ctx, fmt.Sprint(r.EventID, ".m", i), row, r.At, c.Model, c.MS, c.Cost, c.Cached, rundb.OutcomeOf(c.Outcome), r.Repo, r.SessionID); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func changed(res sql.Result, err error) (bool, error) {
-	if err != nil {
-		return false, err
+// changed is the id of the run that a statement wrote, 0 when it wrote none.
+func changed(row *sql.Row) (id int64, err error) {
+	if err = row.Scan(&id); errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
 	}
-	n, err := res.RowsAffected()
-	return n > 0, err
+	return id, err
 }
 
 // markInterrupted looks for the processes of runs without an end. Only those of

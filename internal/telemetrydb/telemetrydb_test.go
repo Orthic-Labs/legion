@@ -317,6 +317,33 @@ func TestTheOrderOfRecordsDoesNotMatter(t *testing.T) {
 	}
 }
 
+// An id that is used again is a conflict, also at another time and for another
+// run, in the same file or in a later one.
+func TestAnIdThatIsUsedAgainIsAConflict(t *testing.T) {
+	at := time.Now().Add(-time.Hour)
+	home := t.TempDir()
+	for i, session := range []string{"s", "s", "later"} {
+		r := rundb.Record{Schema: rundb.RecordVersion, Producer: "legion", ProducerVersion: "1", OriginID: "here", EventID: "a", Kind: "legion.hook" + telemetry.Started,
+			RunID: fmt.Sprint("r", i), SessionID: "s", At: rundb.Stamp(at.Add(time.Duration(i) * time.Minute)), Evidence: rundb.Observed, Data: []byte(`{"name":"stop"}`)}
+		if err := rundb.Append(telemetry.Journal(home).File(session, at), r); err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			continue
+		}
+		s, _, err := open(Homes{home}, map[string]bool{"here": true}, &Took{}).Sync(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f, err := facts(t.Context(), s.DB); err != nil || f.Runs != 1 || f.Quarantined != i {
+			t.Errorf("%+v %v", f, err)
+		}
+		if err := s.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestAJournalFileThatIsGoneIsAGap(t *testing.T) {
 	home := t.TempDir()
 	hookRun(home, "one", "stop", nil)
