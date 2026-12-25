@@ -33,6 +33,9 @@ var (
 		`|\b(?:ok|okay|all right) to (?:proceed|go|continue|start)\b(?:[^.!?\n]|[.!?][^\s.!?])*\?|\bconfirm(?:ing)? before i\b|\bwaiting for your go\b` +
 		`|\bneeds? your (?:explicit )?(?:approval|ok|yes|go[- ]ahead)\b|\b(?:waiting (?:for|on)|i need|need) your (?:ok|okay|yes|approval|go[- ]ahead|confirmation)\b` +
 		`|\bonce you (?:confirm|approve|say)\b|\bwhenever you(?:'re| are) ready\b`)
+	// A closing question that starts with an action asks for leave to do it, as in
+	// "Run the tests now, or leave it?". A risky action is left alone below.
+	nudgeOffer = regexp.MustCompile(`(?i)(?:^|[.!?:][ \t]+|\n)\W*(?:run|fix|add|apply|update|commit|wire|write|build|test|check|move|rename|rewrite|refactor|finish|continue|proceed|change|widen|extend|start|retry|rerun|regenerate|clean|keep|reinstall|install|publish|push|merge|delete|remove|deploy|revert)\b(?:[^.!?\n]|[.!?][^\s.!?])*\?[ \t*_)]*$`)
 	// Only a first-person admission: "live browser not-run" is a receipt of
 	// what the work did not cover, not a step the model skipped.
 	nudgeUnverified = regexp.MustCompile(`(?i)(?:\bi(?: have not| haven't|'ve not| did not| didn't)|(?m:(?:^|[.!?] )(?:haven't|didn't)))` +
@@ -45,7 +48,7 @@ var (
 	// What only the user can settle. A question that names one of these is left
 	// alone whatever the user said earlier: rules on words cannot tell which
 	// target they named or whether they withdrew it.
-	nudgeRisk = regexp.MustCompile(`(?i)\b(?:publish\w*|releas\w+|deploy\w*|delet\w+|remov\w+|destroy\w*|wipe|erase|drops?|dropping|push\w*|merg\w+|reset\w*|discard\w*|revert\w*|install\w*|force[- ]push\w*|overwrit\w+` +
+	nudgeRisk = regexp.MustCompile(`(?i)\b(?:(?:re|un)(?:install|publish|deploy|releas)\w*|publish\w*|releas\w+|deploy\w*|delet\w+|remov\w+|destroy\w*|wipe|erase|drops?|dropping|push\w*|merg\w+|reset\w*|discard\w*|revert\w*|install\w*|force[- ]push\w*|overwrit\w+` +
 		`|rm|spend\w*|pay|purchase|buy|send\w*|email\w*|post(?:ing)?|sign(?:ing)? ?in|log ?in|signing (?:key|certificate|identity)|administrator|sudo|turn(?:ing)? off|disabl\w+|password|passphrase|credentials?|api key|secret|rotate|revoke|production)\b`)
 	nudgeNeedsUser = regexp.MustCompile(`(?i)\bblocked\b|\bonly you\b|\byou(?:'ll| will)? (?:need|have) to\b|\bneeds? you to\b|\byour (?:machine|phone|account|password)\b|\bby hand\b` +
 		`|\b(?:requires?|needs?) (?:a |the )?(?:real |physical )?(?:device|hardware|phone|iphone)\b|\bno (?:device|hardware|credentials?|network access)\b`)
@@ -119,6 +122,9 @@ func NudgeCheck(prompt, final string, acted, edited, code bool) (why, left strin
 		if nudgeAsk.MatchString(part) {
 			why = "ask"
 		}
+	}
+	if len(ending) > 0 && nudgeOffer.MatchString(ending[len(ending)-1]) {
+		why = "ask"
 	}
 	// A question points back at what was just said, and a quoted command is
 	// what it is about. Both only ever keep the nudge quiet.

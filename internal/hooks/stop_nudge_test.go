@@ -32,6 +32,12 @@ func TestNudgeCheck(t *testing.T) {
 		{"a receipt", "add the flag", "Added the flag. Live browser not-run.", "", "", true, true},
 		{"a skipped check without a subject", "add the flag", "Added the flag. Haven't run the tests.", "unverified", "", true, true},
 		{"a check that could not be made", "add the flag", "Added the flag. I couldn't test it here.", "", "", true, true},
+		{"plain choice", "add the flag", "Added the flag.\n\nRun the tests now, or leave it?", "ask", "", true, true},
+		{"plain choice after a sentence", "add the flag", "Added the flag. Widen the check too?", "ask", "", true, true},
+		{"a check of understanding", "add the flag", "Added it.\n\nMake sense?", "", "", true, true},
+		{"a question about a fact", "add the flag", "Added it.\n\nWhich file did you mean?", "", "", true, true},
+		{"plain risky choice", "add the flag", "Built.\n\nReinstall the published build on both machines?", "", "needs-yes", true, true},
+		{"plain publish choice", "add the flag", "Installed.\n\nPublish it now, or keep it local?", "", "needs-yes", true, true},
 	}
 	for _, c := range cases {
 		why, left := NudgeCheck(c.prompt, c.final, c.acted, c.edited, c.edited)
