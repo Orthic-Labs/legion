@@ -106,7 +106,7 @@ func suggested(run *telemetry.Run, output string) {
 func hookRun(host, hook string, env Envelope) telemetry.Who {
 	who := telemetry.Who{Source: "hook", Name: hook, Harness: host, Session: env.Session, Agent: env.Agent, Repo: env.ProjectRoot}
 	if env.Tool != nil {
-		who.Tool, who.ToolCallID = env.Tool.Name, env.Tool.ToolUseID
+		who.Tool, who.ToolCallID, who.GateRun = env.Tool.Name, env.Tool.ToolUseID, gateRunOf(env.Tool)
 	}
 	return who
 }

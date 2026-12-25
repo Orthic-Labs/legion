@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,6 +42,7 @@ type Problem struct {
 	LastAt      string   `json:"last_at"`
 	Count       int      `json:"count"`
 	Repos       []string `json:"repos,omitempty"`
+	Devices     []string `json:"other_devices,omitempty"`
 	State       string   `json:"state"`
 	RecoveredAt string   `json:"recovered_at,omitempty"`
 }
@@ -64,6 +66,15 @@ type Unfinished struct {
 	WithoutStart int `json:"end_without_start"`
 }
 
+// Handovers are the hook calls that an older release was to answer. None is a run.
+type Handovers struct {
+	Count      int `json:"count"`
+	NoAnswer   int `json:"no_answer"`       // this release ran in its place
+	Unknown    int `json:"answer_unknown"`  // this release ended meanwhile
+	NoRecord   int `json:"no_record"`       // answered, and the run is recorded nowhere
+	MaybeTwice int `json:"possible_double"` // no answer, and the older release may have a run of its own
+}
+
 // Broken is a state database that could not be read: what kind of fault it is,
 // and SQLite's own words. A lock or a full disk is no damage.
 type Broken struct {
@@ -84,6 +95,7 @@ type Overview struct {
 	ModelCost   float64    `json:"model_cost"`
 	Problems    []Problem  `json:"open_problems"`
 	Unfinished  Unfinished `json:"unfinished"`
+	Handovers   Handovers  `json:"handed_over"`
 	Torn        int        `json:"torn_records"`
 	Newer       int        `json:"records_of_a_newer_version"`
 	Quarantined int        `json:"quarantined"`
@@ -118,15 +130,22 @@ func collect[T any](ctx context.Context, db asker, scan func(*sql.Rows) (T, erro
 func problems(ctx context.Context, db *sql.DB, s Scope, all bool) ([]Problem, error) {
 	return collect(ctx, db, func(rows *sql.Rows) (Problem, error) {
 		var p Problem
-		var repos sql.NullString
-		err := rows.Scan(&p.Signature, &p.Module, &p.Example, &p.FirstAt, &p.LastAt, &p.Count, &repos, &p.State, &p.RecoveredAt)
-		if repos.String != "" {
-			p.Repos = strings.Split(repos.String, "\n")
-		}
+		var repos, devices sql.NullString
+		err := rows.Scan(&p.Signature, &p.Module, &p.Example, &p.FirstAt, &p.LastAt, &p.Count, &repos, &devices, &p.State, &p.RecoveredAt)
+		p.Repos, p.Devices = each(repos.String), each(devices.String)
 		return p, err
 	}, "with one as ("+eachFault+` where ? = '' or repo = ? group by signature)
-		select signature, module, example, first_at, last_at, count, repos, state, recovered_at from one
+		select signature, module, example, first_at, last_at, count, repos, devices, state, recovered_at from one
 		where last_at >= ? and (? or state = 'open') order by state, count desc, last_at desc`, s.Repo, s.Repo, s.Since, all)
+}
+
+func each(joined string) []string {
+	if joined == "" {
+		return nil
+	}
+	all := strings.Split(joined, "\n")
+	slices.Sort(all)
+	return slices.Compact(all)
 }
 
 // Look answers `legion telemetry`.
@@ -141,7 +160,7 @@ func Look(ctx context.Context, db *sql.DB, homes Homes, project string, s Scope)
 		outcomes[name] += n
 	}
 	unended, err := collect(ctx, db, func(rows *sql.Rows) (c Count, err error) { return c, rows.Scan(&c.Name, &c.Count) },
-		"select outcome, count(*) from runs where end_event_id is null and"+inScope+"group by 1", s.args()...)
+		"select outcome, count(*) from runs where end_event_id is null and replaced = 0 and"+inScope+"group by 1", s.args()...)
 	if err != nil {
 		return o, err
 	}
@@ -168,6 +187,9 @@ func Look(ctx context.Context, db *sql.DB, homes Homes, project string, s Scope)
 	if o.Unfinished, err = unfinished(ctx, db, s, homes.origins()); err != nil {
 		return o, err
 	}
+	if o.Handovers, err = handedOver(ctx, db, s); err != nil {
+		return o, err
+	}
 	err = db.QueryRowContext(ctx, `select (select count(*) from torn where why = 'torn'), (select count(*) from torn where why = 'newer'), (select count(*) from quarantine)`).
 		Scan(&o.Torn, &o.Newer, &o.Quarantined)
 	if err != nil {
@@ -189,7 +211,7 @@ func unfinished(ctx context.Context, db *sql.DB, s Scope, origins map[string]boo
 	}
 	all, err := collect(ctx, db, func(rows *sql.Rows) (o open, err error) {
 		return o, rows.Scan(&o.origin, &o.outcome, &o.pid, &o.start)
-	}, "select origin_id, outcome, pid, process_start from runs where end_event_id is null and"+inScope, s.args()...)
+	}, "select origin_id, outcome, pid, process_start from runs where end_event_id is null and replaced = 0 and"+inScope, s.args()...)
 	if err != nil {
 		return u, err
 	}
@@ -203,7 +225,7 @@ func unfinished(ctx context.Context, db *sql.DB, s Scope, origins map[string]boo
 			u.Unknown++
 		}
 	}
-	return u, db.QueryRowContext(ctx, "select count(*) from runs where start_event_id is null and"+inScope, s.args()...).Scan(&u.WithoutStart)
+	return u, db.QueryRowContext(ctx, "select count(*) from runs where start_event_id is null and replaced = 0 and"+inScope, s.args()...).Scan(&u.WithoutStart)
 }
 
 // gaps names the places where records are known to be missing. What was lost
@@ -306,17 +328,21 @@ type Did struct {
 	Decision string  `json:"decision,omitempty"`
 	Code     string  `json:"code,omitempty"`
 	Says     string  `json:"says,omitempty"`
+	GateRun  string  `json:"gate_run_id,omitempty"`
+	Replaced bool    `json:"replaced,omitempty"` // another run answered in its place
 }
 
 func session(ctx context.Context, db *sql.DB, id string) ([]Did, error) {
 	return collect(ctx, db, func(rows *sql.Rows) (d Did, err error) {
 		var run, seq int
-		return d, rows.Scan(&d.At, &run, &seq, &d.Kind, &d.Name, &d.Tool, &d.Agent, &d.MS, &d.Outcome, &d.Decision, &d.Code, &d.Says)
-	}, `select at, id, -1 as seq, source, name, tool, agent, coalesce(duration_ms, 0), outcome, decision, code, '' from runs where session = ?
-		union all select r.at, r.id, s.seq, 'check', s.name, '', '', s.duration_ms, s.outcome, s.decision, s.code, s.says
+		return d, rows.Scan(&d.At, &run, &seq, &d.Kind, &d.Name, &d.Tool, &d.Agent, &d.MS, &d.Outcome, &d.Decision, &d.Code, &d.Says, &d.GateRun, &d.Replaced)
+	}, `select at, id, -1 as seq, source, name, tool, agent, coalesce(duration_ms, 0), outcome, decision, code, '', gate_run_id, replaced from runs where session = ?
+		union all select r.at, r.id, s.seq, 'check', s.name, '', '', s.duration_ms, s.outcome, s.decision, s.code, s.says, '', 0
 		from steps s join runs r on r.id = s.run where r.session = ?
-		union all select r.at, r.id, 1000 + a.seq, 'action', a.kind, '', '', 0, '', '', a.code, a.reason
-		from actions a join runs r on r.id = a.run where r.session = ? order by 1, 2, 3`, id, id, id)
+		union all select r.at, r.id, 1000 + a.seq, 'action', a.kind, '', '', 0, '', '', a.code, a.reason, '', 0
+		from actions a join runs r on r.id = a.run where r.session = ?
+		union all select at, 0, -2, 'handover', name, '', '', 0, case answered when 'yes' then 'answered' when 'no' then 'no answer' else 'unknown' end, '', version, '', '', 0
+		from handovers where session = ? order by 1, 2, 3`, id, id, id, id)
 }
 
 // detailFrom is the first day of which single runs are kept, "" while all are.
