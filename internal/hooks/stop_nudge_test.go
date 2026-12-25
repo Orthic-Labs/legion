@@ -97,7 +97,7 @@ func TestStopNudgeOncePerMessageAndIntegrityStillReopens(t *testing.T) {
 	other, left := env, "Committed.\n\nIt is still local, not released."
 	other.Session, other.FinalMessage, other.StopReentry = "s2", &left, false
 	for _, q := range []string{
-		"INSERT INTO turns(session,turn,prompt,turn_calls,ts) VALUES('s2',1,'build and release it',1,0),('s2',2,'also fix the name',1,0)",
+		"INSERT INTO turns(session,turn,fp,prompt,turn_calls,ts) VALUES('s2',1,'','build and release it',1,0),('s2',2,'','also fix the name',1,0)",
 		"INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,descr,ts) VALUES('s2',1,'Bash','a','b','x',0)",
 	} {
 		if _, err := db.Exec(q); err != nil {
