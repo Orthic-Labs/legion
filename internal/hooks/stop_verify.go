@@ -309,6 +309,43 @@ func hgWithoutMerged(ctx context.Context, proj, base string, files []string) []s
 	return slices.DeleteFunc(files, func(f string) bool { return moved[f] && !own[f] })
 }
 
+// hgSwitched says whether HEAD was moved to another branch or commit since base.
+func hgSwitched(ctx context.Context, proj, base string) bool {
+	if base == "" {
+		return false
+	}
+	for _, entry := range strings.Split(livePromptGit(ctx, proj, "log", "-g", "--max-count=500", "--format=%H %gs", "HEAD"), "\n") {
+		commit, move, _ := strings.Cut(entry, " ")
+		if commit == base {
+			return false
+		}
+		if strings.HasPrefix(move, "checkout:") {
+			return true
+		}
+	}
+	return false
+}
+
+// hgSameBranch leaves out findings on files that only a switch of the branch
+// changed, by this session or by another one in the same folder. What was
+// committed here, or is not committed, stays, and without a switch all stay.
+func hgSameBranch(ctx context.Context, proj, base string, lists ...*[]string) {
+	pathOf := func(finding string) string { return strings.SplitN(finding, ":", 2)[0] }
+	var files []string
+	for _, list := range lists {
+		for _, finding := range *list {
+			files = append(files, pathOf(finding))
+		}
+	}
+	if len(files) == 0 || !hgSwitched(ctx, proj, base) {
+		return
+	}
+	kept := hgWithoutMerged(ctx, proj, base, files)
+	for _, list := range lists {
+		*list = slices.DeleteFunc(*list, func(finding string) bool { return !slices.Contains(kept, pathOf(finding)) })
+	}
+}
+
 func hgNames(list string) map[string]bool {
 	out := map[string]bool{}
 	for _, name := range strings.Split(list, "\x00") {
@@ -430,6 +467,7 @@ func hgAnalyze(ctx context.Context, db *sql.DB, proj, base string, touched []str
 			}
 		}
 	}
+	hgSameBranch(ctx, proj, base, &f.weakening, &f.freeze, &f.gates, &f.suppressions)
 	f.lane = hgWithoutMerged(ctx, proj, base, outside)
 	if cfgBool(cfg, "checks.complexity", true) {
 		f.complexity = hgComplexity(changes, justify, int(ladder.GInt(cfg, "checks.max_new_files", 3)), proj)

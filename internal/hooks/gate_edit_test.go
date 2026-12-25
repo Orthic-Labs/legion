@@ -93,6 +93,8 @@ func TestEditGuardDetectsWeakenedTests(t *testing.T) {
 		{"assertion removed", "pkg/a_test.go", `t.Fatal("x")`, ``},
 		{"skip added", "pkg/b_test.go", `t.Fatal("x")`, `t.Fatal("x")` + "\n" + marker},
 		{"tautology added", "tests/test_x.py", "assert x == 1", "assert True"},
+		{"expected error removed", "tests/a.rs", `read().expect_err("no file");`, `let _ = read();`},
+		{"unwrapped error removed", "tests/a.rs", `let e = read().unwrap_err();`, `let _ = read();`},
 	}
 	for _, tc := range cases {
 		got := hgGuardRun(t, nil, hgEditEnv(proj, "edit", "Edit", map[string]any{"file_path": tc.path, "old_string": tc.old, "new_string": tc.new}))
@@ -103,6 +105,12 @@ func TestEditGuardDetectsWeakenedTests(t *testing.T) {
 	got := hgGuardRun(t, nil, hgEditEnv(proj, "edit", "Edit", map[string]any{"file_path": "pkg/a_test.go", "old_string": `t.Fatal("x")`, "new_string": `t.Fatal("y"); t.Fatal("z")`}))
 	if got.Decision != "" {
 		t.Fatalf("adding assertions is not weakening: %+v", got)
+	}
+	for _, to := range []string{`read().expect_err("no file");`, `read().unwrap_err();`} {
+		got := hgGuardRun(t, nil, hgEditEnv(proj, "edit", "Edit", map[string]any{"file_path": "tests/a.rs", "old_string": `read().err().expect("no file");`, "new_string": to}))
+		if got.Decision != "" {
+			t.Errorf("another way to expect an error is not weakening: %q %+v", to, got)
+		}
 	}
 }
 
