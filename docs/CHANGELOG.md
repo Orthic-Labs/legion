@@ -2,6 +2,12 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.27] — 2026-12-25
+- Telemetry, step 2: each run also records what Legion did (nudges, refusals, hints, loop stops), each output it
+  shortened, and each question to a decision model. `legion telemetry skills` shows by harness which skills were asked
+  for, hinted at, held back and called, and says "not observed" where no hook can see it. `legion telemetry find <text>`
+  searches codes, reasons, examples and excerpts. Commands, paths of edited files and prompts are not taken over. The
+  old records are still written. A database of 1.0.24 to 1.0.26 is brought up to date by the next sync.
 ## [1.0.26] — 2026-12-25
 - Skills: a request that names the action is the yes to it. The designer, brand identity, SEO, calendar, invoice filing
   and blog skills no longer stop for a second one. They ask once before an outward or replacing step the request did not
