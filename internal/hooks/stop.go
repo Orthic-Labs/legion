@@ -118,7 +118,7 @@ func RunStop(ctx context.Context, env Envelope, disabled string, handler StopHan
 			failures = append(failures, HandlerError{Name: name, Err: errors.New("missing handler callback")})
 			continue
 		}
-		got, err := awaitHandler(checkCtx, func() ([]StopResult, error) { return handler(checkCtx, name, env) })
+		got, err := timed(checkCtx, name, func() ([]StopResult, error) { return handler(checkCtx, name, env) }, stopAnswer)
 		if err != nil {
 			failures = append(failures, HandlerError{Name: name, Err: unfinished(name, err, true)})
 			continue
@@ -138,7 +138,7 @@ func RunStop(ctx context.Context, env Envelope, disabled string, handler StopHan
 	} else {
 		// The arbiter has the reserve, not the checks' spent deadline, so a
 		// confirmed finding from a check that did finish can still reopen once.
-		result, err := awaitHandler(runCtx, func() (HookResult, error) { return arbiter(runCtx, env, results) })
+		result, err := timed(runCtx, "stop_arbiter", func() (HookResult, error) { return arbiter(runCtx, env, results) }, resultAnswer)
 		if err == nil {
 			merged = MergeResults([]HookResult{result})
 		} else {

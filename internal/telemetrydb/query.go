@@ -1,0 +1,325 @@
+package telemetrydb
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/bogusyogi/rightkit/rundb"
+	"github.com/bogusyogi/rightkit/rundb/store"
+)
+
+// Scope narrows a question: runs from a time on, and those of one repository.
+type Scope struct {
+	Since string `json:"since,omitempty"`
+	Repo  string `json:"repo,omitempty"`
+}
+
+const inScope = " at >= ? and (? = '' or repo = ?) "
+
+func (s Scope) args() []any { return []any{s.Since, s.Repo, s.Repo} }
+
+// Count is a number under a name.
+type Count struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// Problem is one fault, however often it happened.
+type Problem struct {
+	Signature   string   `json:"signature"`
+	Module      string   `json:"module"`
+	Example     string   `json:"example"`
+	FirstAt     string   `json:"first_at"`
+	LastAt      string   `json:"last_at"`
+	Count       int      `json:"count"`
+	Repos       []string `json:"repos,omitempty"`
+	State       string   `json:"state"`
+	RecoveredAt string   `json:"recovered_at,omitempty"`
+}
+
+// Slow is how long a hook, command or check takes in one release.
+type Slow struct {
+	What    string  `json:"what"` // run or check
+	Name    string  `json:"name"`
+	Version string  `json:"legion_version"`
+	Count   int     `json:"count"`
+	Middle  float64 `json:"p50_ms"`
+	P95     float64 `json:"p95_ms"`
+	Longest float64 `json:"max_ms"`
+}
+
+// Unfinished are runs of which one record is missing.
+type Unfinished struct {
+	Running      int `json:"running"`
+	Interrupted  int `json:"interrupted"`
+	Unknown      int `json:"unknown"`
+	WithoutStart int `json:"end_without_start"`
+}
+
+// Broken is a state database that could not be read: what kind of fault it is,
+// and SQLite's own words. A lock or a full disk is no damage.
+type Broken struct {
+	Path string `json:"path"`
+	Kind string `json:"kind"`
+	Says string `json:"says"`
+}
+
+// Overview is the answer of `legion telemetry`.
+type Overview struct {
+	Runs        int        `json:"runs"`
+	Outcomes    []Count    `json:"outcomes"`
+	Decisions   []Count    `json:"decisions"`
+	Slowest     []Slow     `json:"slowest"`
+	Problems    []Problem  `json:"open_problems"`
+	Unfinished  Unfinished `json:"unfinished"`
+	Torn        int        `json:"torn_records"`
+	Newer       int        `json:"records_of_a_newer_version"`
+	Quarantined int        `json:"quarantined"`
+	Gaps        []string   `json:"coverage_gaps"`
+	Broken      []Broken   `json:"databases_not_read"`
+	Journal     int64      `json:"journal_bytes"`
+	Database    int64      `json:"database_bytes"`
+}
+
+func collect[T any](ctx context.Context, db *sql.DB, scan func(*sql.Rows) (T, error), query string, args ...any) ([]T, error) {
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	all := []T{}
+	for rows.Next() {
+		one, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, one)
+	}
+	return all, rows.Err()
+}
+
+func problems(ctx context.Context, db *sql.DB, s Scope, all bool) ([]Problem, error) {
+	return collect(ctx, db, func(rows *sql.Rows) (Problem, error) {
+		var p Problem
+		var repos sql.NullString
+		err := rows.Scan(&p.Signature, &p.Module, &p.Example, &p.FirstAt, &p.LastAt, &p.Count, &repos, &p.State, &p.RecoveredAt)
+		if repos.String != "" {
+			p.Repos = strings.Split(repos.String, "\n")
+		}
+		return p, err
+	}, "with one as ("+eachFault+` where ? = '' or repo = ? group by signature)
+		select signature, module, example, first_at, last_at, count, repos, state, recovered_at from one
+		where last_at >= ? and (? or state = 'open') order by state, count desc, last_at desc`, s.Repo, s.Repo, s.Since, all)
+}
+
+// Look answers `legion telemetry`.
+func Look(ctx context.Context, db *sql.DB, homes Homes, project string, s Scope) (o Overview, err error) {
+	days, err := finished(ctx, db, s)
+	if err != nil {
+		return o, err
+	}
+	outcomes, decisions := days.counts(func(g day) string { return g.Outcome }), days.counts(func(g day) string { return g.Decision })
+	unended, err := collect(ctx, db, func(rows *sql.Rows) (c Count, err error) { return c, rows.Scan(&c.Name, &c.Count) },
+		"select outcome, count(*) from runs where end_event_id is null and"+inScope+"group by 1", s.args()...)
+	if err != nil {
+		return o, err
+	}
+	for _, c := range unended {
+		outcomes[c.Name] += c.Count
+	}
+	o.Outcomes, o.Decisions, o.Slowest = ranked(outcomes), ranked(decisions), days.slowest(5)
+	for _, c := range o.Outcomes {
+		o.Runs += c.Count
+	}
+	if o.Problems, err = problems(ctx, db, Scope{Repo: s.Repo}, false); err != nil {
+		return o, err
+	}
+	if o.Unfinished, err = unfinished(ctx, db, s, homes.origins()); err != nil {
+		return o, err
+	}
+	err = db.QueryRowContext(ctx, `select (select count(*) from torn where why = 'torn'), (select count(*) from torn where why = 'newer'), (select count(*) from quarantine)`).
+		Scan(&o.Torn, &o.Newer, &o.Quarantined)
+	if err != nil {
+		return o, err
+	}
+	if o.Gaps, err = gaps(ctx, db); err != nil {
+		return o, err
+	}
+	o.Journal, o.Database, err = sizes(homes)
+	o.Broken = broken(ctx, homes, project)
+	return o, err
+}
+
+func unfinished(ctx context.Context, db *sql.DB, s Scope, origins map[string]bool) (u Unfinished, err error) {
+	type open struct {
+		origin, outcome string
+		pid             int
+		start           int64
+	}
+	all, err := collect(ctx, db, func(rows *sql.Rows) (o open, err error) {
+		return o, rows.Scan(&o.origin, &o.outcome, &o.pid, &o.start)
+	}, "select origin_id, outcome, pid, process_start from runs where end_event_id is null and"+inScope, s.args()...)
+	if err != nil {
+		return u, err
+	}
+	for _, o := range all {
+		switch {
+		case o.outcome == rundb.Interrupted:
+			u.Interrupted++
+		case origins[o.origin] && o.pid > 0 && rundb.StateOf(o.pid, o.start) == rundb.ProcessRunning:
+			u.Running++
+		default:
+			u.Unknown++
+		}
+	}
+	return u, db.QueryRowContext(ctx, "select count(*) from runs where start_event_id is null and"+inScope, s.args()...).Scan(&u.WithoutStart)
+}
+
+// gaps names the places where records are known to be missing. What was lost
+// whole leaves no trace, so an empty list proves nothing.
+func gaps(ctx context.Context, db *sql.DB) ([]string, error) {
+	read, err := collect(ctx, db, func(rows *sql.Rows) (c Count, err error) { return c, rows.Scan(&c.Name, &c.Count) }, "select path, generation from cursor order by path")
+	if err != nil {
+		return nil, err
+	}
+	found := []string{}
+	for _, c := range read {
+		if _, err := os.Lstat(c.Name); errors.Is(err, os.ErrNotExist) {
+			found = append(found, c.Name+" is gone since it was last read")
+		} else if c.Count > 1 {
+			found = append(found, c.Name+" was replaced after it was read")
+		}
+	}
+	return found, nil
+}
+
+func sizes(homes Homes) (journal, database int64, err error) {
+	files, err := homes.files()
+	for _, f := range files {
+		journal += f.Size
+	}
+	for _, side := range []string{"", "-wal"} {
+		if info, statErr := os.Stat(Open(homes, nil).Path + side); statErr == nil {
+			database += info.Size()
+		}
+	}
+	return journal, database, err
+}
+
+// Waiting is how much of the journal no sync has read.
+func Waiting(ctx context.Context, db *sql.DB, homes Homes) (int64, error) {
+	was, err := cursors(ctx, db)
+	if err != nil {
+		return 0, err
+	}
+	files, err := homes.files()
+	var left int64
+	for _, f := range files {
+		left += max(0, f.Size-was[f.key].Size)
+	}
+	return left, err
+}
+
+// broken tries the state databases of the homes and of one project. It never
+// writes: where SQLite would make the files beside a database, it is told that
+// nobody writes, which is so when they are not there.
+func broken(ctx context.Context, homes Homes, project string) []Broken {
+	found := []Broken{}
+	paths := []string{project}
+	for _, home := range homes {
+		paths = append(paths, filepath.Join(home, ".legion", "user.db"))
+	}
+	for _, path := range paths {
+		if _, err := os.Stat(path); path == "" || err != nil {
+			continue
+		}
+		how := "?mode=ro&readonly_shm=1&_pragma=busy_timeout(2000)"
+		_, wal := os.Stat(path + "-wal")
+		_, shm := os.Stat(path + "-shm")
+		alone := wal != nil && shm != nil
+		if alone {
+			how = "?immutable=1"
+		} else if wal != nil || shm != nil {
+			found = append(found, Broken{path, "not tried", "one of the two files beside it is missing"})
+			continue
+		}
+		db, err := sql.Open("sqlite", "file:"+(&url.URL{Path: filepath.ToSlash(path)}).EscapedPath()+how)
+		if err != nil {
+			found = append(found, Broken{path, string(store.KindOf(err)), err.Error()})
+			continue
+		}
+		var n int
+		if err = db.QueryRowContext(ctx, "select count(*) from sqlite_master").Scan(&n); err != nil {
+			one := Broken{path, string(store.KindOf(err)), rundb.Excerpt(err.Error())}
+			if _, now := os.Stat(path + "-wal"); alone && now == nil {
+				one.Kind, one.Says = "not tried", "a writer began meanwhile"
+			}
+			found = append(found, one)
+		}
+		_ = db.Close()
+	}
+	return found
+}
+
+// Did is one line of a session: a run, or a check inside the run before it.
+type Did struct {
+	At       string  `json:"at,omitempty"`
+	Kind     string  `json:"kind"`
+	Name     string  `json:"name"`
+	Tool     string  `json:"tool,omitempty"`
+	Agent    string  `json:"agent,omitempty"`
+	MS       float64 `json:"duration_ms"`
+	Outcome  string  `json:"outcome"`
+	Decision string  `json:"decision,omitempty"`
+	Code     string  `json:"code,omitempty"`
+	Says     string  `json:"says,omitempty"`
+}
+
+func session(ctx context.Context, db *sql.DB, id string) ([]Did, error) {
+	return collect(ctx, db, func(rows *sql.Rows) (d Did, err error) {
+		var run string
+		var seq int
+		return d, rows.Scan(&d.At, &run, &seq, &d.Kind, &d.Name, &d.Tool, &d.Agent, &d.MS, &d.Outcome, &d.Decision, &d.Code, &d.Says)
+	}, `select at, run_id, -1 as seq, source, name, tool, agent, coalesce(duration_ms, 0), outcome, decision, code, '' from runs where session = ?
+		union all select r.at, s.run_id, s.seq, 'check', s.name, '', '', s.duration_ms, s.outcome, s.decision, s.code, s.says
+		from steps s join runs r using (origin_id, run_id) where r.session = ? order by 1, 2, 3`, id, id)
+}
+
+func lastSync(ctx context.Context, db *sql.DB) (string, error) {
+	var at string
+	err := db.QueryRowContext(ctx, "select at from synced").Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return at, err
+}
+
+// sinceOf reads --since: nothing is today, "7d" and "36h" count back, and a date
+// is that day. All are in local time.
+func sinceOf(text string, now time.Time) (string, error) {
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	if text == "" || text == "today" {
+		return rundb.Stamp(midnight), nil
+	}
+	if text == "all" {
+		return "", nil
+	}
+	var days int
+	if n, err := fmt.Sscanf(text, "%dd", &days); n == 1 && err == nil && text == fmt.Sprintf("%dd", days) && days >= 0 {
+		return rundb.Stamp(now.AddDate(0, 0, -days)), nil
+	}
+	if back, err := time.ParseDuration(text); err == nil && back >= 0 {
+		return rundb.Stamp(now.Add(-back)), nil
+	}
+	if day, err := time.ParseInLocation("2006-01-02", text, now.Location()); err == nil {
+		return rundb.Stamp(day), nil
+	}
+	return "", fmt.Errorf("--since takes today, all, a date such as 2026-12-25, or a time back such as 7d or 36h, not %q", text)
+}

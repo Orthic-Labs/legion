@@ -2,6 +2,16 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.24] — 2026-12-25
+- Telemetry: Legion now records every hook run and every `legion` command on this machine, with its time, result and
+  the checks that acted, failed or were slow. `legion telemetry` shows today, and `legion telemetry problems`,
+  `slow` and `session <id>` show each fault once, the slowest checks and one session in order. `--since`, `--repo` and
+  `--json` narrow or export an answer; `legion telemetry sync`, or `--sync` on a question, reads the newest records in.
+- Telemetry stays on the machine and is never sent. Hooks only append to a file and never open the telemetry database.
+  Error text has known kinds of secrets, command arguments and account names removed before it is stored; a secret of
+  an unknown kind can remain. `LEGION_TELEMETRY=off` stops recording.
+- Telemetry does not cover sessions that stay on an older release, or a hook that is killed before it has opened
+  Legion's state.
 ## [1.0.23] — 2026-12-25
 
 - Stop nudge: a closing question that starts with an action, such as "Run the tests now, or leave it?", now counts

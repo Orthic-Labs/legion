@@ -66,7 +66,7 @@ func runPreTool(ctx context.Context, env Envelope, disabled string, classify fun
 		if handler == nil {
 			err = errors.New("missing handler callback")
 		} else {
-			result, err = awaitHandler(runCtx, func() (HookResult, error) { return handler(runCtx, name, env) })
+			result, err = timed(runCtx, name, func() (HookResult, error) { return handler(runCtx, name, env) }, resultAnswer)
 		}
 		if err != nil {
 			// If the runner deadline fired while awaiting this handler, the

@@ -9,5 +9,5 @@ import (
 
 func main() {
 	state.FullSpeed()
-	os.Exit(legioncli.Run(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(legioncli.RunRecorded(os.Args[1:], os.Stdout, os.Stderr))
 }

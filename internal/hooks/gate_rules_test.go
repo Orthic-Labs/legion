@@ -337,7 +337,7 @@ func TestGateLooseningReasonNamesTheCommandAsSpelled(t *testing.T) {
 
 func TestLegionToolRecognitionCoversEveryTool(t *testing.T) {
 	for _, tool := range []string{"hook", "guard", "task", "verify", "ctx", "decide", "doctor", "files", "hunks", "risk", "ci", "squeeze", "stats", "orders", "handoff",
-		"council", "route", "seo", "research", "apple", "install", "host", "foundation", "conflicts", "hotspots", "mobile-build", "brand-identity", "skill-evidence", "verify-skills"} {
+		"council", "route", "seo", "research", "apple", "install", "host", "foundation", "conflicts", "hotspots", "mobile-build", "brand-identity", "skill-evidence", "verify-skills", "telemetry"} {
 		entries := ParseShellEntries("legion " + tool + " --help")
 		if len(entries) != 1 {
 			t.Fatalf("%s: entries = %+v", tool, entries)

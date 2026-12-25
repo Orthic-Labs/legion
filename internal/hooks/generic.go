@@ -38,10 +38,10 @@ func RunGeneric(ctx context.Context, env Envelope, disabled string, handler Gene
 				result HookResult
 				fresh  bool
 			}
-			out, err := awaitHandler(runCtx, func() (response, error) {
+			out, err := timed(runCtx, name, func() (response, error) {
 				result, fresh, err := handler(runCtx, name, env)
 				return response{result, fresh}, err
-			})
+			}, func(r response) (string, string, bool) { return resultAnswer(r.result) })
 			result, fresh := out.result, out.fresh
 			if name == "pre_invocation" {
 				newPrompt = fresh

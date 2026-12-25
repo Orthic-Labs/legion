@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/Orthic-Labs/legion/internal/state"
+	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
 // RuntimeStore owns the two state stores used by one dispatch. It is scoped:
@@ -181,6 +182,10 @@ func DispatchWithRuntime(ctx context.Context, req DispatchRequest, deps Dispatch
 		}
 		deps.Updated = sessionUpdated(ctx, stores.Repo.DB, env, CurrentHookIdentity())
 	}
+	// Only the program that answers records the run, so not before the pin is
+	// settled. A hook that reaches its own limit while the stores open is recorded
+	// by RunHost; one that is killed from outside until here leaves no record.
+	telemetry.From(ctx).Start(hookRun(req.Host, req.Hook, env))
 	var storeDiagnostic error
 	for _, diagnostic := range stores.diagnostics {
 		recordErr := deps.Failures.Record(ctx, env, "", HookResult{Decision: "allow"}, HandlerError{Name: "store", Err: diagnostic})

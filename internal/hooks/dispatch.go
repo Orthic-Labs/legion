@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/state"
+	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
 // OperationClassifier supplies the caller's policy classification. Dispatch
@@ -27,6 +28,7 @@ type DispatchRequest struct {
 // DB is caller-owned and scoped; Dispatch never opens or closes it.
 type DispatchDependencies struct {
 	live        bool
+	Telemetry   *telemetry.Run // The record of this run; nil records nothing.
 	DB          *sql.DB
 	Repo        *state.Store     // Repository store; nil when unavailable.
 	User        *state.Store     // User store (orders, failures); caller-owned.
