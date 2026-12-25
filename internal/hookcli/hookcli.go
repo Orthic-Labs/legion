@@ -19,6 +19,7 @@ import (
 
 	"github.com/Orthic-Labs/legion/internal/hooks"
 	"github.com/Orthic-Labs/legion/internal/state"
+	"github.com/Orthic-Labs/legion/internal/telemetry"
 	"modernc.org/sqlite"
 )
 
@@ -130,6 +131,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	deps := hooks.LiveDependencies()
 	deps.Disabled = os.Getenv("LEGION_HOOK_OFF")
 	deps.SessionPin = hooks.LiveSessionPin
+	deps.Telemetry = telemetry.New(*home, started)
 	return hooks.RunHost(ctx, fs.Args(), stdin, stdout, stderr, deps, &sqlite.Driver{}, *home, *project, *common)
 }
 

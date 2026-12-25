@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
 const maxHostInputBytes = 1 << 20
@@ -30,25 +32,39 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 		return 1
 	}
 	var raw []byte
+	recorded := func(response DispatchResponse, code int, err error) int {
+		env := response.Envelope
+		if !env.KnownHost { // it ended before its checks began
+			env, _ = DecodeEnvelope(host, hook, raw)
+			env.ProjectRoot = CheckoutRoot(project)
+		}
+		deps.Telemetry.Start(hookRun(host, hook, env))
+		deps.Telemetry.End(decisionOf(response.Result), codeOf(response.Result.Code), code, err)
+		return code
+	}
 	if stdin != nil {
 		raw, err = readHostInput(ctx, stdin)
 		if err != nil {
 			if ctx != nil && ctx.Err() != nil {
 				response := canceledHostResponse(host, hook, nil, ctx.Err(), home, project)
-				return emitHostResponse(stdout, stderr, response, ctx.Err())
+				return recorded(response, emitHostResponse(stdout, stderr, response, ctx.Err()), ctx.Err())
 			}
 			fmt.Fprintln(stderr, "hooks: cannot read request")
-			return 1
+			return recorded(DispatchResponse{}, 1, errors.New("hooks: cannot read request"))
 		}
 	}
 	if _, kind := decodeObject(raw); kind == InputMalformed || kind == InputNotObject {
 		fmt.Fprintln(stderr, "hooks: invalid request")
-		return 1
+		return recorded(DispatchResponse{}, 1, errors.New("hooks: invalid request"))
 	}
 	if sqlite == nil {
 		fmt.Fprintln(stderr, "hooks: missing SQLite driver")
 		return 1
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx = telemetry.With(ctx, deps.Telemetry)
 	response, err := DispatchWithRuntime(ctx, DispatchRequest{Host: host, Hook: hook, Input: raw}, deps, sqlite, home, project, commonDir)
 	if response.Pin != nil {
 		if code, ok := runPinnedProgram(ctx, *response.Pin, host, hook, raw, stdout, stderr, home, project, commonDir); ok {
@@ -59,10 +75,12 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	}
 	// A cancellation can happen before stores open (or while they close), so
 	// there may be no rendered result to deliver.
+	ended := err
 	if response.Output == "" && ctx != nil && ctx.Err() != nil {
 		response = canceledHostResponse(host, hook, raw, ctx.Err(), home, project)
+		ended = errors.Join(err, ctx.Err())
 	}
-	return emitHostResponse(stdout, stderr, response, err)
+	return recorded(response, emitHostResponse(stdout, stderr, response, err), ended)
 }
 
 // readHostInput bounds host payloads and observes cancellation even when a
@@ -132,7 +150,7 @@ func canceledHostResponse(host, hook string, raw []byte, cause error, home, proj
 // unguardedEdit says why an edit is refused when the edit guard did not run, or
 // "" for an ordinary edit. It opens no store and runs no program.
 func unguardedEdit(env Envelope, home, project string) string {
-	project = checkoutRoot(project)
+	project = CheckoutRoot(project)
 	op, err := ClassifyOperation(env, project, liveEditPolicy(project, LoadHookConfig(home, project)))
 	switch {
 	case err != nil:
@@ -143,9 +161,9 @@ func unguardedEdit(env Envelope, home, project string) string {
 	return ""
 }
 
-// checkoutRoot is the checkout that holds dir, found by its .git entry, or dir.
+// CheckoutRoot is the checkout that holds dir, found by its .git entry, or dir.
 // The command asks git for it, and a hook can be cut off while git runs.
-func checkoutRoot(dir string) string {
+func CheckoutRoot(dir string) string {
 	for at := dir; at != ""; {
 		if _, err := os.Lstat(filepath.Join(at, ".git")); err == nil {
 			return at
