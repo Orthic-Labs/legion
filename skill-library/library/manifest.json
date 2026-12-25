@@ -1121,7 +1121,7 @@
       "id": "calendar-work",
       "version": "1.0.1",
       "path": "library/operations/calendar-work",
-      "digest": "00041bd739c02abadde82e502293e32e470c99ce35cecc774c3fdb2001a95a3f",
+      "digest": "bf6b6f104f44bc76c092f01e30ff3b0c4f98eae20532a07d661a3178d9caa060",
       "domain": "operations",
       "tier": "domain",
       "description": "Use for calendar help: free time, conflicts, booking, moving or blocking time. Changes involving other people wait for a yes.",
@@ -1138,8 +1138,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "be5371f66c2bbc397ae8e9abcc830840660939a48cb3bada7de4133f9d1ba198",
-          "size": 3074
+          "sha256": "11b46c890f87bb230e3c7c5bf5a3af7b97f858379ae4ed8a7c62491b9b97a80c",
+          "size": 3110
         },
         {
           "path": "agents/openai.yaml",
@@ -2395,7 +2395,7 @@
       "id": "invoice-filing",
       "version": "1.0.1",
       "path": "library/operations/invoice-filing",
-      "digest": "97e8bdd88f73906076d4f8bb1218adbf51e9aa2628b9bfa15c8ae517418b3a06",
+      "digest": "20a0f3f7a7bebea98a22d5036a3c35cb2c51afa864f31387d5a2793eae23264f",
       "domain": "operations",
       "tier": "domain",
       "description": "Use when invoices or receipts need reading, naming and sorting for tax or an accountant, with a ledger. Files on a yes; never pays.",
@@ -2413,8 +2413,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "5d796baf08dc28fb77aed129d6da7c77971284259674eb97993acd783a073562",
-          "size": 3356
+          "sha256": "3ce65e8aa4c33ffc5f6aa51c3d7ce94d8c57f6c4abd651f59098c847ded395b7",
+          "size": 3386
         },
         {
           "path": "agents/openai.yaml",

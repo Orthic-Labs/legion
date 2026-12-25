@@ -18,8 +18,8 @@ Reads invoices and receipts, extracts the facts, and files copies under a consis
 ## Approval lines
 
 - Never pay, approve, dispute, submit, forward or send anything: no payments, reimbursement claims, tax filings, or emails to vendors or an accountant. Offer a ledger or draft message for the user to act on.
-- State the rename and folder plan, then copy: a request to file them is the yes to copies.
-- Keep originals: file copies by default; move originals only if the request says so.
+- Show the rename and folder plan first. A request to file them is the yes to copies: go on without a second one.
+- Keep originals: file copies by default; move originals only on the user's yes to that plan.
 - Delete nothing without an explicit yes naming the files; use the Trash, never permanent deletion. Report a duplicate; never remove it.
 
 ## Access
