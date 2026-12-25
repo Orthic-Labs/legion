@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"path/filepath"
@@ -8,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
 // The stop nudge (L11): a turn that did work is pushed once to finish it when
@@ -35,6 +38,8 @@ var (
 		`|\b(?:ok|okay|all right) to (?:proceed|go|continue|start)\b(?:[^.!?\n]|[.!?][^\s.!?])*\?|\bconfirm(?:ing)? before i\b|\bwaiting for your go\b` +
 		`|\bneeds? your (?:explicit )?(?:approval|ok|yes|go[- ]ahead)\b|\b(?:waiting (?:for|on)|i need|need) your (?:ok|okay|yes|approval|go(?:[- ]ahead)?|confirmation)\b` +
 		`|\bdo you (?:lock|approve|agree|accept|confirm)\b(?:[^.!?\n]|[.!?][^\s.!?])*\?|\bsay (?:so|\s*),? and i(?:'ll| will)\b` +
+		`|\b(?:on hold|held|holding|pending|only)\b(?:[^.!?\n]|[.!?][^\s.!?]){0,40}\byour (?:approval|ok|okay|yes|go(?:[- ]ahead)?|confirmation)\b` +
+		`|\b(?:reply|type|answer)\b(?:[^.!?\n]|[.!?][^\s.!?]){0,40}\band i(?:'ll| will)\b` +
 		`|\bonce you (?:confirm|approve|say)\b|\bwhenever you(?:'re| are) ready\b`)
 	// A closing question that starts with an action asks for leave to do it, as in
 	// "Run the tests now, or leave it?". A risky action is left alone below.
@@ -76,10 +81,12 @@ var (
 	nudgeEdits = regexp.MustCompile(`(?i)^(?:edit|multiedit|write|notebookedit|apply_patch|write_file|edit_file|str_replace)$`)
 )
 
-// NudgeTool says whether a tool call by this name ran a command or edited a
-// file, and whether it edited.
+// NudgeTool says whether a tool call by this name did work (ran a command,
+// edited a file or used a connected tool such as a browser), and whether it
+// edited. The app's own task list and sessions (ccd) are no work.
 func NudgeTool(name string) (acted, edited bool) {
-	return nudgeActs.MatchString(name), nudgeEdits.MatchString(name)
+	connected := strings.HasPrefix(name, "mcp__") && !strings.HasPrefix(name, "mcp__ccd_")
+	return connected || nudgeActs.MatchString(name), nudgeEdits.MatchString(name)
 }
 
 // nudgeParagraphs are the last n paragraphs of a text.
@@ -213,36 +220,74 @@ func liveNudgePrompts(ctx context.Context, db *sql.DB, session string) (all []st
 	return all
 }
 
-// liveStopNudge is the nudge for this stop, if one is due.
+// liveStopNudge is the nudge for this stop, if one is due. Telemetry gets the
+// reason of a stop that is let through.
 func liveStopNudge(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (StopResult, bool) {
-	if db == nil || env.Session == "" || env.FinalMessage == nil || env.StopReentry || env.StopPending || !cfgBool(cfg, "stop_nudge.enabled", true) {
+	why, left := liveNudgeWhy(ctx, db, env, cfg)
+	if why == "" {
+		telemetry.From(ctx).Act(telemetry.StopQuiet, map[string]string{"code": left})
 		return StopResult{}, false
+	}
+	return StopResult{Module: "nudge", Kind: "nudge", Reason: nudgeText, Reopen: true, Why: why}, true
+}
+
+// liveNudgeWhy says why this stop is nudged, or else what kept it quiet.
+func liveNudgeWhy(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (why, left string) {
+	switch {
+	case !cfgBool(cfg, "stop_nudge.enabled", true):
+		return "", "off"
+	case db == nil || env.Session == "" || env.FinalMessage == nil:
+		return "", "no-record"
+	case env.StopReentry:
+		return "", "second-stop"
 	}
 	var reopened, calls int64
 	err := db.QueryRowContext(ctx, "SELECT COALESCE(reopened,0), COALESCE(turn_calls,0) FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1", sanitizeSession(env.Session)).Scan(&reopened, &calls)
-	if err != nil || reopened > 0 || calls <= 0 || liveTurnNudged(ctx, db, env.Session) {
-		return StopResult{}, false
+	switch {
+	case err != nil:
+		return "", "no-record"
+	case reopened > 0 || liveTurnNudged(ctx, db, env.Session):
+		return "", "already-nudged"
+	case calls <= 0:
+		return "", "no-work"
 	}
 	rows, err := db.QueryContext(ctx, "SELECT tool, descr FROM loop_calls WHERE session=? ORDER BY seq DESC LIMIT ?", liveLoopSessionOf(env), calls)
 	if err != nil {
-		return StopResult{}, false
+		return "", "no-record"
 	}
 	defer rows.Close()
 	var acted, edited, code bool
 	for rows.Next() {
 		var tool, descr sql.NullString
 		if rows.Scan(&tool, &descr) != nil {
-			return StopResult{}, false
+			return "", "no-record"
 		}
 		a, e := NudgeTool(tool.String)
 		acted, edited = acted || a, edited || e
 		code = code || e && !NudgeProse(nudgeEdited(descr.String))
 	}
-	why, _ := NudgeCheck(liveNudgePrompt(ctx, db, env.Session), *env.FinalMessage, acted, edited, code, NudgeDelivers(liveNudgePrompts(ctx, db, env.Session)...))
-	if rows.Err() != nil || why == "" {
-		return StopResult{}, false
+	if rows.Err() != nil {
+		return "", "no-record"
 	}
-	return StopResult{Module: "nudge", Kind: "nudge", Reason: nudgeText, Reopen: true, Why: why}, true
+	prompt := liveNudgePrompt(ctx, db, env.Session)
+	why, left = NudgeCheck(prompt, *env.FinalMessage, acted, edited, code, NudgeDelivers(liveNudgePrompts(ctx, db, env.Session)...))
+	switch {
+	case why == "":
+		return "", cmp.Or(left, "no-match")
+	case env.StopPending || env.StopScheduled && why != "ask":
+		return "", "pending"
+	case env.StopScheduled && liveScheduleNudged(ctx, db, env.Session, prompt):
+		return "", "already-nudged"
+	}
+	return why, ""
+}
+
+// liveScheduleNudged says whether a turn was nudged since this prompt began to
+// repeat: a schedule asks the same thing again and is no new message of the user.
+func liveScheduleNudged(ctx context.Context, db *sql.DB, session, prompt string) bool {
+	var n int64
+	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM events WHERE kind='stop_nudge' AND session=? AND json_extract(data_json,'$.turn') > (SELECT COALESCE(MAX(turn),0) FROM turns WHERE session=? AND COALESCE(prompt,'')<>?)`, session, sanitizeSession(session), prompt).Scan(&n)
+	return err != nil || n > 0
 }
 
 // liveTurnNudged says whether this human turn already got its nudge.

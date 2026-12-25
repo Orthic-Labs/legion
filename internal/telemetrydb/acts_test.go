@@ -128,9 +128,16 @@ func TestActionsAreCountedByKind(t *testing.T) {
 		})
 		time.Sleep(time.Millisecond)
 	}
+	hookRun(home, "one", "stop", func(r *telemetry.Run) {
+		r.Act(telemetry.StopQuiet, map[string]string{"code": "needs-yes"})
+		r.End(telemetry.Allow, "", 0, nil)
+	})
 	ask1(t, home, 0, "sync")
 	ask1(t, home, 0, "sync")
 	if got := ask1(t, home, 0); !strings.Contains(got, "They did: 3 stop_nudge.") {
 		t.Error(got)
+	}
+	if got := ask1(t, home, 0, "find", "stop_quiet"); !strings.Contains(got, "needs-yes") {
+		t.Errorf("the reason of a quiet stop is not found: %s", got)
 	}
 }
