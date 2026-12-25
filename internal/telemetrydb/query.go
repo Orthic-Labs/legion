@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Orthic-Labs/legion/internal/telemetry"
 	"github.com/bogusyogi/rightkit/rundb"
 	"github.com/bogusyogi/rightkit/rundb/store"
 )
@@ -152,7 +153,7 @@ func Look(ctx context.Context, db *sql.DB, homes Homes, project string, s Scope)
 		o.Runs += c.Count
 	}
 	if o.Actions, err = collect(ctx, db, func(rows *sql.Rows) (c Count, err error) { return c, rows.Scan(&c.Name, &c.Count) },
-		"select kind, count(*) from actions where"+inScope+"group by kind order by 2 desc, 1", s.args()...); err != nil {
+		"select kind, count(*) from actions where"+inScope+"and kind <> '"+telemetry.StopQuiet+"' group by kind order by 2 desc, 1", s.args()...); err != nil {
 		return o, err
 	}
 	if err = db.QueryRowContext(ctx, "select count(*) from outputs where"+inScope, s.args()...).Scan(&o.Shortened); err != nil {

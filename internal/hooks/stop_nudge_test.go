@@ -47,6 +47,10 @@ func TestNudgeCheck(t *testing.T) {
 		{"nobody asked to deliver", "add the flag", "Added it.\n\nThe commit is local, not pushed.", "", "", true, true},
 		{"told not to deliver", "fix it but don't push", "Fixed.\n\nThe commit isn't pushed.", "", "", true, true},
 		{"delivered", "fix it and push", "Fixed, pushed and installed.", "", "", true, true},
+		{"held for a yes", "check the release", "It passes on all three systems, and the release is on hold only for your approval.", "ask", "", true, false},
+		{"reply and I will", "check the release", "It passes.\n\nReply \"release 0.6.39\" and I'll start.", "ask", "", true, false},
+		{"a held deletion", "check the branch", "Deleting the branch is on hold for your approval.", "", "needs-yes", true, false},
+		{"a yes that was given", "release it", "Released with your approval.", "", "", true, true},
 		{"plain publish choice", "add the flag", "Installed.\n\nPublish it now, or keep it local?", "ask", "", true, true},
 	}
 	for _, c := range cases {
@@ -135,6 +139,51 @@ func TestNudgeCheckNeverInfersApproval(t *testing.T) {
 		if why, left := NudgeCheck(c.prompt, c.final, true, true, true, true); why != "" || left != "needs-yes" {
 			t.Errorf("%s: got why=%q left=%q, want left=needs-yes", c.name, why, left)
 		}
+	}
+}
+
+// A chat that a schedule wakes used the browser, asked for a yes and was let
+// through each time. It is nudged once, and again after the user's next message.
+func TestScheduledChatIsNudgedOnceForItsQuestion(t *testing.T) {
+	ctx, db, cfg := context.Background(), installDB(t), DefaultHookConfig()
+	final := "It passes, and the release is on hold only for your approval."
+	env := Envelope{Host: HostClaude, Event: "stop", Session: "s3", FinalMessage: &final, StopScheduled: true}
+	turn := 0
+	stop := func(prompt, tool string) (why, left string) {
+		t.Helper()
+		turn++
+		if _, err := db.Exec("INSERT INTO turns(session,turn,fp,prompt,turn_calls,ts) VALUES('s3',?,'',?,1,0)", turn, prompt); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec("INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,descr,ts) VALUES('s3',?,?,'a','b','x',0)", turn, tool); err != nil {
+			t.Fatal(err)
+		}
+		why, left = liveNudgeWhy(ctx, db, env, cfg)
+		if why != "" && !liveRecordNudge(ctx, db, env, why) {
+			t.Fatal("the nudge was not kept")
+		}
+		return why, left
+	}
+	const browser = "mcp__Claude_Browser__javascript_tool"
+	for i, c := range []struct{ prompt, tool, why, left string }{
+		{"check for news", "mcp__ccd_turn__update_plan", "", "no-work"},
+		{"check for news", browser, "ask", ""},
+		{"check for news", browser, "", "already-nudged"},
+		{"also fix the name", browser, "ask", ""},
+		{"check for news", browser, "ask", ""},
+		{"check for news", browser, "", "already-nudged"},
+	} {
+		if why, left := stop(c.prompt, c.tool); why != c.why || left != c.left {
+			t.Errorf("turn %d: got why=%q left=%q, want why=%q left=%q", i+1, why, left, c.why, c.left)
+		}
+	}
+	final = "The commit is still local, not pushed."
+	if why, left := stop("push it", "Bash"); why != "" || left != "pending" {
+		t.Errorf("a schedule may still push: why=%q left=%q", why, left)
+	}
+	env.StopScheduled, env.StopPending, final = false, true, "Done. Should I push it?"
+	if why, left := stop("push it now", "Bash"); why != "" || left != "pending" {
+		t.Errorf("work is still running: why=%q left=%q", why, left)
 	}
 }
 

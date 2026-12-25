@@ -91,7 +91,8 @@ type Envelope struct {
 	Cwd            string
 	ProjectRoot    string // Resolved by the host, never taken from the input payload.
 	StopReentry    bool
-	StopPending    bool // Background work or a scheduled wake-up is still to come.
+	StopPending    bool // Background work is still running.
+	StopScheduled  bool // A scheduled prompt is still to come.
 	Tool           *Tool
 	Calls          []Call
 	Prompt         *string
@@ -329,7 +330,7 @@ func decodeGeneric(env *Envelope, m map[string]json.RawMessage) {
 	}
 	env.StopReentry = truthy(m["stop_hook_active"])
 	if event == "stop" {
-		env.StopPending = stopPending(m)
+		env.StopPending, env.StopScheduled = stopPending(m)
 	}
 	if t := orString(m, "trigger"); t == "manual" || t == "auto" {
 		env.Trigger = t
@@ -711,17 +712,17 @@ func writePyString(b *strings.Builder, s string) {
 
 // stopPending says whether the host reports work that will bring the session
 // back by itself: a background task still running, or a scheduled prompt.
-func stopPending(m map[string]json.RawMessage) bool {
+func stopPending(m map[string]json.RawMessage) (running, scheduled bool) {
 	var tasks []struct {
 		Status string `json:"status"`
 	}
 	if json.Unmarshal(m["background_tasks"], &tasks) == nil {
 		for _, task := range tasks {
 			if task.Status == "" || task.Status == "running" || task.Status == "pending" {
-				return true
+				running = true
 			}
 		}
 	}
 	var crons []json.RawMessage
-	return json.Unmarshal(m["session_crons"], &crons) == nil && len(crons) > 0
+	return running, json.Unmarshal(m["session_crons"], &crons) == nil && len(crons) > 0
 }

@@ -2,6 +2,12 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.29] — 2026-12-25
+- Stop nudge: a chat that a schedule wakes is no longer let through when it ends on a question. It is nudged once, and
+  again only after your next message. Work done in a connected tool such as the browser now counts as work, and
+  "on hold only for your approval" and "Reply ... and I'll start" count as asking for leave.
+- Telemetry: a stop that was not nudged now says why. `legion telemetry session <id>` shows it beside the stop, and
+  `legion telemetry find stop_quiet` counts the reasons.
 ## [1.0.28] — 2026-12-25
 - Telemetry, step 3: once a day `legion telemetry sync` removes journal files, single runs, actions, outputs and model
   calls older than 14 days, and problems that have been recovered for 14 days. It removes a journal file only when two

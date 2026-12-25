@@ -19,6 +19,10 @@ const (
 	SkillLoaded     = "skill.loaded"
 )
 
+// StopQuiet is a stop that the nudge let through, with its reason. It is
+// something Legion did not do, so the overview leaves it out.
+const StopQuiet = "stop_quiet"
+
 // Action is one thing that Legion did or held back.
 type Action struct {
 	Kind   string         `json:"kind"`
