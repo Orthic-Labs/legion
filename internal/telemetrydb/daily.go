@@ -64,8 +64,18 @@ func finished(ctx context.Context, db *sql.DB, s Scope) (daily, error) {
 	if len(s.Since) > 10 {
 		first = s.Since[:10]
 	}
+	detail, err := detailFrom(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	from := first
+	if first < detail {
+		first = "" // its single runs are gone: the whole day counts
+	} else if first != "" {
+		from += "~" // after that day
+	}
 	rows, err := db.QueryContext(ctx, `select what, name, version, outcome, decision, bucket, sum(count), max(longest) from daily
-		where day > ? and (? = '' or repo = ?) group by 1, 2, 3, 4, 5, 6`, first, s.Repo, s.Repo)
+		where day >= ? and (? = '' or repo = ?) group by 1, 2, 3, 4, 5, 6`, from, s.Repo, s.Repo)
 	if err != nil {
 		return nil, err
 	}
@@ -99,11 +109,11 @@ func finished(ctx context.Context, db *sql.DB, s Scope) (daily, error) {
 	return all, single.Err()
 }
 
-// counts gives the finished runs by one of their fields.
-func (d daily) counts(field func(day) string) map[string]int {
+// counts gives the finished runs by one of their fields, or the "unended" ones.
+func (d daily) counts(what string, field func(day) string) map[string]int {
 	by := map[string]int{}
 	for g, t := range d {
-		if g.What == "run" {
+		if g.What == what {
 			by[field(g)] += t.count
 		}
 	}
@@ -124,6 +134,9 @@ func (d daily) slowest(most int) []Slow {
 	type key struct{ what, name, version string }
 	buckets, longest := map[key]map[int]int{}, map[key]float64{}
 	for g, t := range d {
+		if g.What == "unended" {
+			continue
+		}
 		k := key{g.What, g.Name, g.Version}
 		if buckets[k] == nil {
 			buckets[k] = map[int]int{}

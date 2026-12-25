@@ -12,6 +12,34 @@ import (
 	"github.com/Orthic-Labs/legion/internal/telemetrydb"
 )
 
+// runTrace reads transcripts from the folders of the harnesses that Legion is
+// installed for, and from those that this shell names.
+func runTrace(args []string, out, errOut io.Writer) int {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		fmt.Fprintln(errOut, "legion trace:", err)
+		return 1
+	}
+	root := ""
+	if exe, err := os.Executable(); err == nil {
+		root = updateRootOfProgram(exe)
+	}
+	where := telemetrydb.Harnesses{Claude: []string{filepath.Join(home, ".claude")}, Codex: []string{filepath.Join(home, ".codex")}}
+	if who, err := user.Current(); err == nil {
+		where.Claude = append(where.Claude, filepath.Join(who.HomeDir, ".claude"))
+		where.Codex = append(where.Codex, filepath.Join(who.HomeDir, ".codex"))
+	}
+	for _, dir := range append(updateProfilesRead(root), os.Getenv("CLAUDE_CONFIG_DIR")) {
+		if dir != "" {
+			where.Claude = append(where.Claude, dir)
+		}
+	}
+	if dir := os.Getenv("CODEX_HOME"); dir != "" {
+		where.Codex = append(where.Codex, dir)
+	}
+	return telemetrydb.RunTrace(context.Background(), home, where, args, out, errOut)
+}
+
 func runTelemetry(args []string, out, errOut io.Writer) int {
 	home, err := os.UserHomeDir()
 	if err != nil {

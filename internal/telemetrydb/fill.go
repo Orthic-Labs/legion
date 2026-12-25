@@ -22,7 +22,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
-const version = 2
+const version = 3
 
 // eachFault puts the rows that a fault has in several repositories together.
 const eachFault = `select signature, max(module) as module, max(example) as example, min(first_at) as first_at,
@@ -53,7 +53,7 @@ create table steps (
 	day text not null, at text not null, version text not null, repo text not null);
 create index steps_run on steps (run);
 create index steps_day on steps (day, at, name, version, repo, outcome, decision, duration_ms);
-create table events (event_id text primary key, digest blob not null) without rowid;
+create table events (event_id text primary key, digest blob not null, day integer not null) without rowid;
 `
 
 const schemaSums = `
@@ -70,7 +70,7 @@ create view problems as ` + eachFault + ` group by signature;
 create table quarantine (event_id text not null, digest text not null, why text not null, primary key (event_id, digest)) without rowid;
 create table torn (path text not null, generation integer not null, offset integer not null, why text not null, primary key (path, generation, offset)) without rowid;
 create table cursor (path text primary key, generation integer not null, at integer not null, size integer not null, head text not null, before text not null) without rowid;
-create table synced (one integer primary key check (one = 1), at text not null);
+create table synced (one integer primary key check (one = 1), at text not null, detail text not null default ''); -- the first day of single runs
 `
 
 // schemaActs is what a run did, and what cannot be observed.
@@ -111,6 +111,23 @@ type journalFile struct {
 	rundb.JournalFile
 	in  rundb.Journal
 	key string
+
+	// history reads the lines of another kind of file, nil for a journal. What a
+	// line means depends on those before it, so the file is read from its start.
+	history func(rundb.Line) ([]rundb.Record, error)
+}
+
+func (f journalFile) decode(line rundb.Line) ([]rundb.Record, error) {
+	if f.history != nil {
+		return f.history(line)
+	}
+	r, err := rundb.Decode(line.Text)
+	return []rundb.Record{r}, err
+}
+
+// sources are the files that a database is filled from.
+type sources interface {
+	files() ([]journalFile, error)
 }
 
 func (h Homes) files() ([]journalFile, error) {
@@ -122,7 +139,7 @@ func (h Homes) files() ([]journalFile, error) {
 			return nil, err
 		}
 		for _, f := range files {
-			all = append(all, journalFile{f, journal, filepath.Join(journal.Dir, filepath.FromSlash(f.Path))})
+			all = append(all, journalFile{JournalFile: f, in: journal, key: filepath.Join(journal.Dir, filepath.FromSlash(f.Path))})
 		}
 	}
 	return all, nil
@@ -156,9 +173,10 @@ func open(homes Homes, origins map[string]bool, took *Took) *store.Store {
 	}
 }
 
-// upgrade gives a database of version 1 the tables of version 2, empty, and the
-// sync that called it fills them. Nothing removes a journal file before version
-// 2, so the journal still has all that version 1 read.
+// upgrade gives a database of version 1 or 2 the tables of version 3, empty, and
+// the sync that called it fills them: nothing removed a journal file before
+// version 3, so the journal still has all that they read. A later upgrade must
+// keep the rows, for from version 3 on the journal is shorter than the totals.
 func upgrade(ctx context.Context, tx *sql.Tx, _ int) error {
 	old, err := collect(ctx, tx, func(rows *sql.Rows) (drop string, err error) { return drop, rows.Scan(&drop) },
 		"select 'drop ' || type || ' ' || name from sqlite_master where type in ('table', 'view') order by type desc")
@@ -169,7 +187,7 @@ func upgrade(ctx context.Context, tx *sql.Tx, _ int) error {
 	return err
 }
 
-func fill(ctx context.Context, db *sql.DB, homes Homes, origins map[string]bool, took *Took) error {
+func fill(ctx context.Context, db *sql.DB, from sources, origins map[string]bool, took *Took) error {
 	// New rows land all over the indexes. With room for their pages, and one
 	// write-back instead of one for each 4 MB, a sync writes each page once.
 	for _, set := range []string{"cache_size = -65536", "wal_autocheckpoint = 25000"} {
@@ -177,7 +195,7 @@ func fill(ctx context.Context, db *sql.DB, homes Homes, origins map[string]bool,
 			return err
 		}
 	}
-	files, err := homes.files()
+	files, err := from.files()
 	if err != nil {
 		return err
 	}
@@ -194,7 +212,11 @@ func fill(ctx context.Context, db *sql.DB, homes Homes, origins map[string]bool,
 		if c, known := was[file.key]; known && c.Size == file.Size && c.At == file.At.UnixNano() {
 			continue
 		}
-		if err := work.read(ctx, file, was[file.key]); err != nil {
+		at := was[file.key]
+		if file.history != nil {
+			at = rundb.Cursor{}
+		}
+		if err := work.read(ctx, file, at); err != nil {
 			return errors.Join(err, work.undo())
 		}
 	}
@@ -204,7 +226,7 @@ func fill(ctx context.Context, db *sql.DB, homes Homes, origins map[string]bool,
 	if err := errors.Join(markInterrupted(ctx, db, origins), saveCoverage(ctx, db)); err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, "insert into synced values (1, ?) on conflict do update set at = excluded.at", rundb.Stamp(time.Now()))
+	_, err = db.ExecContext(ctx, "insert into synced (one, at) values (1, ?) on conflict do update set at = excluded.at", rundb.Stamp(time.Now()))
 	return err
 }
 
@@ -306,7 +328,7 @@ func (b *batch) read(ctx context.Context, file journalFile, c rundb.Cursor) erro
 				return err
 			}
 		}
-		if err := b.with.take(ctx, b.tx, file.key, got, b.all, b.took); err != nil {
+		if err := b.with.take(ctx, b.tx, file, got, b.all, b.took); err != nil {
 			return err
 		}
 		if b.lines += len(got.Lines); b.lines >= batchLines {
@@ -339,11 +361,11 @@ func (b *batch) undo() error {
 }
 
 // take stores the records of a tail and the cursor after it.
-func (s statements) take(ctx context.Context, tx *sql.Tx, path string, got rundb.Tail, all *faults, took *Took) error {
+func (s statements) take(ctx context.Context, tx *sql.Tx, file journalFile, got rundb.Tail, all *faults, took *Took) error {
 	days := daily{}
 	var read []event
 	for _, line := range got.Lines {
-		r, err := rundb.Decode(line.Text)
+		records, err := file.decode(line)
 		if err != nil {
 			why := "torn"
 			if errors.Is(err, rundb.ErrNewerRecord) {
@@ -352,12 +374,14 @@ func (s statements) take(ctx context.Context, tx *sql.Tx, path string, got rundb
 			} else {
 				took.Torn++
 			}
-			if _, err := tx.ExecContext(ctx, "insert into torn values (?, ?, ?, ?) on conflict do nothing", path, got.Cursor.Generation, line.Offset, why); err != nil {
+			if _, err := tx.ExecContext(ctx, "insert into torn values (?, ?, ?, ?) on conflict do nothing", file.key, got.Cursor.Generation, line.Offset, why); err != nil {
 				return err
 			}
 			continue
 		}
-		read = append(read, event{r, short(line.Text)})
+		for _, r := range records {
+			read = append(read, event{r, short(line.Text)})
+		}
 	}
 	known, err := digests(ctx, tx, read)
 	if err != nil {
@@ -392,7 +416,7 @@ func (s statements) take(ctx context.Context, tx *sql.Tx, path string, got rundb
 		return err
 	}
 	c := got.Cursor
-	_, err = tx.ExecContext(ctx, "replace into cursor values (?, ?, ?, ?, ?, ?)", path, c.Generation, c.At, c.Size, c.Head, c.Before)
+	_, err = tx.ExecContext(ctx, "replace into cursor values (?, ?, ?, ?, ?, ?)", file.key, c.Generation, c.At, c.Size, c.Head, c.Before)
 	return err
 }
 
@@ -439,11 +463,11 @@ func digests(ctx context.Context, tx *sql.Tx, read []event) (map[string][16]byte
 
 func keep(ctx context.Context, tx *sql.Tx, fresh []event) error {
 	for part := range slices.Chunk(fresh, atOnce) {
-		values := make([]any, 0, 2*len(part))
+		values := make([]any, 0, 3*len(part))
 		for _, e := range part {
-			values = append(values, e.EventID, e.digest[:])
+			values = append(values, e.EventID, e.digest[:], dayNumber(e.At))
 		}
-		if _, err := tx.ExecContext(ctx, "insert into events values (?, ?)"+strings.Repeat(", (?, ?)", len(part)-1), values...); err != nil {
+		if _, err := tx.ExecContext(ctx, "insert into events values (?, ?, ?)"+strings.Repeat(", (?, ?, ?)", len(part)-1), values...); err != nil {
 			return err
 		}
 	}

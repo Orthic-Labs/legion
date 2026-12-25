@@ -538,7 +538,8 @@ no lost updates, no persistent process.
 | --- | --- |
 | `<git-common-dir>/legion/state.db` (shared by every agent working in the repository) | tasks and lifecycle, evidence, failure history, after-failure records, approvals, review findings, events |
 | `~/.legion/user.db` | standing orders, prompt records, hook error counts |
-| `~/.legion/telemetry/journal/`, `~/.legion/telemetry.db` | what every hook and command did: hooks append to the journal, and only `legion telemetry sync` fills the database from it |
+| `~/.legion/telemetry/journal/`, `~/.legion/telemetry.db` | what every hook and command did: hooks append to the journal, and only `legion telemetry sync` fills the database from it. Once a day, and only when two snapshots hold them, a sync removes journal files and single runs older than 14 days; daily totals and open problems stay |
+| `~/.legion/trace.db` | the tool calls of past sessions that `legion trace` was asked to read; none of their words |
 
 State lives under `~/.legion/` on every platform, including Windows. Skills stay Markdown, configuration stays JSON,
 logs stay files. The telemetry journal is a file too, and its database can be filled again from it.
