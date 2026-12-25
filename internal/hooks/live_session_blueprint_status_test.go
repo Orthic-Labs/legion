@@ -86,6 +86,9 @@ func TestBlueprintStatusFailuresAreNamedNotSilent(t *testing.T) {
 	if !strings.Contains(got.Context, "Blueprint unavailable: exit-nonzero") {
 		t.Errorf("missing binary: %+v", got)
 	}
+	if _, reason := blueprintRun(context.Background(), []string{"no-such-blueprint-binary-xyz"}, nil, 0); reason != "exit-nonzero" {
+		t.Errorf("a missing binary found late is reported as %q", reason)
+	}
 }
 
 func TestBlueprintStatusKillSwitch(t *testing.T) {

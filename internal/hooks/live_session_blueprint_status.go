@@ -174,6 +174,9 @@ func blueprintRun(ctx context.Context, command []string, payload map[string]any,
 	cctx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMS)*time.Millisecond)
 	defer cancel()
 	cmd := exec.CommandContext(cctx, command[0], command[1:]...)
+	if cmd.Err != nil { // the program was not found; a slow search is not its timeout
+		return nil, "exit-nonzero"
+	}
 	cmd.WaitDelay = 300 * time.Millisecond
 	body, _ := json.Marshal(payload)
 	cmd.Stdin = strings.NewReader(string(body) + "\n")
