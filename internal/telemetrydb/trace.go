@@ -86,6 +86,7 @@ func (t transcripts) files() ([]journalFile, error) {
 func openTrace(home string, from transcripts, took *Took) *store.Store {
 	s := open(Homes{home}, nil, took)
 	s.Path = filepath.Join(home, ".legion", "trace.db")
+	s.Upgrade = startAgain // the named sessions are read again
 	s.Fill = func(ctx context.Context, db *sql.DB) error {
 		*took = Took{}
 		return fill(ctx, db, from, nil, took)

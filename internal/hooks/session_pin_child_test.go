@@ -28,6 +28,8 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stdout, "stdin=%s args=%s pinned=%s plugin=%s", raw, strings.Join(os.Args[1:], " "), os.Getenv(PinnedEnv), os.Getenv(PluginRootEnv))
 		fmt.Fprint(os.Stderr, "child refused")
 		os.Exit(2)
+	case "records", "records-and-hangs", "ends-and-hangs":
+		recordingChild(os.Getenv(pinnedChildEnv))
 	case "sleep":
 		time.Sleep(time.Minute)
 		os.Exit(0)

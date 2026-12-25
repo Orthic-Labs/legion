@@ -91,7 +91,7 @@ func finished(ctx context.Context, db *sql.DB, s Scope) (daily, error) {
 	if err := rows.Err(); err != nil || first == "" {
 		return all, err
 	}
-	single, err := db.QueryContext(ctx, `select 'run', name, version, outcome, decision, duration_ms from runs where day = ? and at >= ? and (? = '' or repo = ?)
+	single, err := db.QueryContext(ctx, `select 'run', name, version, outcome, decision, duration_ms from runs where replaced = 0 and day = ? and at >= ? and (? = '' or repo = ?)
 		union all select 'check', name, version, outcome, decision, duration_ms from steps where day = ? and at >= ? and (? = '' or repo = ?)`,
 		first, s.Since, s.Repo, s.Repo, first, s.Since, s.Repo, s.Repo)
 	if err != nil {

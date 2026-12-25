@@ -93,11 +93,11 @@ func cleanUp(ctx context.Context, db *sql.DB, s *store.Store, homes Homes, now t
 	}
 	// A finished run was added to its day when it was read, one without an end not.
 	if _, err := remove(`insert into daily select substr(at, 1, 10), 'unended', name, version, repo, outcome, '', 0, count(*), 0
-			from runs where end_event_id is null and at < ? group by 1, 3, 4, 5, 6
+			from runs where end_event_id is null and replaced = 0 and at < ? group by 1, 3, 4, 5, 6
 		on conflict do update set count = count + excluded.count`, c.Before); err != nil {
 		return c, err
 	}
-	for _, table := range []string{"actions", "outputs", "model_calls"} {
+	for _, table := range []string{"actions", "outputs", "model_calls", "handovers"} {
 		if _, err := remove("delete from "+table+" where at < ?", c.Before); err != nil {
 			return c, err
 		}

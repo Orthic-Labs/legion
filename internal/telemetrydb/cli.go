@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -16,11 +15,10 @@ import (
 	"github.com/bogusyogi/rightkit/rundb"
 	"github.com/bogusyogi/rightkit/rundb/store"
 
-	"github.com/Orthic-Labs/legion/internal/hooks"
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
-const usage = `usage: legion telemetry [problems|slow|session <id>|skills|find <text>|export <new folder>|sync] [--since today|7d|36h|2026-12-25|all] [--repo PATH] [--sync] [--json]
+const usage = `usage: legion telemetry [problems|slow|session <id>|skills|find <text>|export <new folder>|sync] [--since today|7d|36h|2026-12-25|all] [--repo PATH|NAME] [--sync] [--json]
 
   legion telemetry            what happened: runs, failures, slowest checks, open problems, missing records
   legion telemetry problems   each fault once, with its count and an example (--all: recovered ones too)
@@ -103,11 +101,10 @@ func Run(ctx context.Context, homes Homes, args []string, out, errOut io.Writer)
 		return 2
 	}
 	if *repo != "" {
-		if scope.Repo, err = filepath.Abs(*repo); err != nil {
+		if scope.Repo, err = repoAsked(*repo); err != nil {
 			fmt.Fprintln(errOut, "legion telemetry:", err)
 			return 2
 		}
-		scope.Repo = hooks.CheckoutRoot(scope.Repo)
 	}
 	a, err := ask(ctx, homes, what, id, scope, *first || what == "sync", *all)
 	if err != nil {
@@ -195,6 +192,18 @@ func ask(ctx context.Context, homes Homes, what, id string, scope Scope, first, 
 	return a, err
 }
 
+// repoAsked is the name of the repository that a folder is in. What is no folder
+// here is taken for a name, or for the path of one that is gone.
+func repoAsked(given string) (string, error) {
+	if info, err := os.Stat(given); err != nil || !info.IsDir() {
+		return given, nil
+	}
+	if name := rundb.RepoOf(given); name != "" {
+		return name, nil
+	}
+	return "", fmt.Errorf("%s is in no Git repository of which Legion recorded a run", given)
+}
+
 // projectState is the state database of the checkout this runs in, "" for none.
 func projectState(home string) string {
 	dir, err := os.Getwd()
@@ -278,7 +287,14 @@ func (a answer) print(out io.Writer, what string) error {
 				say("\t\t  %s\t\t%.0f\t%s\t%s\t%s", d.Name, d.MS, d.Outcome, strings.TrimSpace(d.Decision+" "+d.Code), rundb.Cut(strings.ReplaceAll(d.Says, "\n", " "), 120))
 				continue
 			}
-			say("%s\t%s\t%s\t%s\t%.0f\t%s\t%s\t", local(d.At), d.Kind, d.Name, d.Tool, d.MS, d.Outcome, strings.TrimSpace(d.Decision+" "+d.Code))
+			more := ""
+			if d.GateRun != "" {
+				more = "Gate run " + d.GateRun
+			}
+			if d.Replaced {
+				more = strings.TrimSpace(more + " not counted: another run answered")
+			}
+			say("%s\t%s\t%s\t%s\t%.0f\t%s\t%s\t%s", local(d.At), d.Kind, d.Name, d.Tool, d.MS, d.Outcome, strings.TrimSpace(d.Decision+" "+d.Code), more)
 		}
 	}
 	switch {
@@ -330,6 +346,9 @@ func (a answer) overview(say func(string, ...any)) {
 	}
 	say("Missing records: %d running, %d interrupted, %d with no known end, %d without a start, %d torn, %d of a newer version, %d quarantined.",
 		o.Unfinished.Running, o.Unfinished.Interrupted, o.Unfinished.Unknown, o.Unfinished.WithoutStart, o.Torn, o.Newer, o.Quarantined)
+	if h := o.Handovers; h.Count > 0 {
+		say("Handed to an older release: %d. It gave no answer to %d, so this release ran; %d are recorded nowhere, %d may be counted twice, and of %d nothing more is known.", h.Count, h.NoAnswer, h.NoRecord, h.MaybeTwice, h.Unknown)
+	}
 	for _, g := range o.Gaps {
 		say("Coverage gap: %s.", g)
 	}
@@ -354,7 +373,8 @@ func (a answer) overview(say func(string, ...any)) {
 
 func showProblems(say func(string, ...any), all []Problem) {
 	for _, p := range all {
-		say("%d x %s, %s, last %s%s", p.Count, p.Module, p.State, local(p.LastAt), map[bool]string{true: ", in " + strings.Join(p.Repos, " and ")}[len(p.Repos) > 0])
+		say("%d x %s, %s, last %s%s", p.Count, p.Module, p.State, local(p.LastAt), map[bool]string{true: ", in " + strings.Join(p.Repos, " and ")}[len(p.Repos) > 0]+
+			map[bool]string{true: ", on other devices: " + strings.Join(p.Devices, " and ")}[len(p.Devices) > 0])
 		say("    %s", strings.ReplaceAll(strings.TrimSpace(p.Example), "\n", "\n    "))
 	}
 }

@@ -31,7 +31,7 @@ func facts(ctx context.Context, db *sql.DB) (f storetest.Facts, err error) {
 
 func dump(ctx context.Context, db *sql.DB) (string, error) {
 	var out strings.Builder
-	for _, table := range []string{"runs", "steps", "actions", "outputs", "model_calls", "faults", "passes", "problems", "events", "quarantine", "torn", "daily"} {
+	for _, table := range []string{"runs", "steps", "actions", "outputs", "model_calls", "faults", "passes", "problems", "events", "quarantine", "torn", "daily", "handovers"} {
 		rows, err := db.QueryContext(ctx, "select * from "+table)
 		if err != nil {
 			return "", err
@@ -199,8 +199,8 @@ func TestTotalsSayWhatTheSingleRunsSay(t *testing.T) {
 			t.Errorf("since %s: %+v, not a middle of %v and a longest of %v", since, got, middle, longest)
 		}
 	}
-	if got := ask1(t, home, 0, "--since", "all", "--repo", "r1"); !strings.Contains(got, "No runs") {
-		t.Fatalf("a relative --repo is not taken from the working directory: %s", got)
+	if got := ask1(t, home, 0, "--since", "all", "--repo", "r1"); !strings.Contains(got, "45 runs in all") {
+		t.Fatalf("a repository is not found by its name: %s", got)
 	}
 }
 
@@ -243,6 +243,11 @@ func TestALockedDatabaseIsNotCalledDamaged(t *testing.T) {
 
 func TestAProblemIsJudgedInTheRepositoryAskedFor(t *testing.T) {
 	home, one, two := t.TempDir(), t.TempDir(), t.TempDir()
+	for _, dir := range []string{one, two} {
+		if err := os.Mkdir(filepath.Join(dir, ".git"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
 	in := func(repo string, err error) {
 		r := telemetry.New(home, time.Now())
 		r.Start(telemetry.Who{Source: "hook", Name: "stop", Session: "s", Repo: repo})
@@ -259,10 +264,13 @@ func TestAProblemIsJudgedInTheRepositoryAskedFor(t *testing.T) {
 	if got := ask1(t, home, 0, "problems", "--repo", one); !strings.Contains(got, "No open problems") {
 		t.Error(got)
 	}
-	if got := ask1(t, home, 0, "problems", "--repo", two); !strings.Contains(got, "2 x gate, open") || strings.Contains(got, one) {
+	if got := ask1(t, home, 0, "problems", "--repo", two); !strings.Contains(got, "2 x gate, open") || strings.Contains(got, rundb.RepoOf(one)) {
 		t.Error(got)
 	}
 	if got := ask1(t, home, 0, "problems"); !strings.Contains(got, "3 x gate, open") {
+		t.Error(got)
+	}
+	if got := ask1(t, home, 2, "problems", "--repo", home); !strings.Contains(got, "no Git repository") {
 		t.Error(got)
 	}
 }

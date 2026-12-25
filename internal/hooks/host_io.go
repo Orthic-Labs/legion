@@ -70,7 +70,10 @@ func RunHost(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	ctx = telemetry.With(ctx, deps.Telemetry)
 	response, err := DispatchWithRuntime(ctx, DispatchRequest{Host: host, Hook: hook, Input: raw}, deps, sqlite, home, project, commonDir)
 	if response.Pin != nil {
-		if code, ok := runPinnedProgram(ctx, *response.Pin, host, hook, raw, stdout, stderr, home, project, commonDir); ok {
+		deps.Telemetry.Hand(hookRun(host, hook, response.Envelope), response.Pin.Version)
+		code, ok := runPinnedProgram(ctx, *response.Pin, host, hook, raw, stdout, stderr, home, project, commonDir)
+		deps.Telemetry.HandBack(response.Pin.Version, ok)
+		if ok {
 			return code
 		}
 		deps.SessionPin = nil

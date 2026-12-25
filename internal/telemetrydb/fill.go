@@ -22,11 +22,13 @@ import (
 	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
-const version = 3
+const version = 4
 
-// eachFault puts the rows that a fault has in several repositories together.
+// eachFault puts the rows that a fault has in several repositories and on several
+// devices together. It is open while it is open in one of them.
 const eachFault = `select signature, max(module) as module, max(example) as example, min(first_at) as first_at,
 	max(last_at) as last_at, sum(count) as count, group_concat(nullif(repo, ''), char(10)) as repos,
+	group_concat(nullif(device, ''), char(10)) as devices,
 	case when min(recovered_at) = '' then 'open' else 'recovered' end as state,
 	case when min(recovered_at) = '' then '' else max(recovered_at) end as recovered_at from faults`
 
@@ -42,12 +44,13 @@ create table runs (
 	tool text not null, tool_call_id text not null, outcome text not null, decision text not null,
 	code text not null, exit_code integer, version text not null, gate_run_id text not null,
 	pid integer not null, process_start integer not null, day text not null,
+	parent text not null default '', replaced integer not null default 0,
 	unique (run_id, origin_id));
 create index runs_day on runs (day, at, name, version, repo, outcome, decision, duration_ms);
 create index runs_session on runs (session, at);
 create index runs_unended on runs (at) where end_event_id is null;
 create index runs_unstarted on runs (at) where start_event_id is null;
-create table steps (
+` + schemaHandovers + `create table steps (
 	run integer not null, seq integer not null, name text not null,
 	duration_ms real not null, outcome text not null, decision text not null, code text not null, says text not null,
 	day text not null, at text not null, version text not null, repo text not null);
@@ -56,21 +59,35 @@ create index steps_day on steps (day, at, name, version, repo, outcome, decision
 create table events (event_id text primary key, digest blob not null, day integer not null) without rowid;
 `
 
-const schemaSums = `
-create table daily (
-	day text not null, what text not null, name text not null, version text not null, repo text not null,
-	outcome text not null, decision text not null, bucket integer not null, count integer not null, longest real not null,
-	primary key (day, what, name, version, repo, outcome, decision, bucket)) without rowid;
-create table faults (
-	signature text not null, repo text not null, module text not null, example text not null,
-	first_at text not null, last_at text not null, count integer not null, recovered_at text not null,
-	primary key (signature, repo)) without rowid;
-create table passes (module text not null, repo text not null, last_at text not null, primary key (module, repo)) without rowid;
+// A run is replaced when the release that was handed its call gave no answer and
+// the current one ran in its place: the call counts once, as the current one's.
+const schemaHandovers = `create index runs_parent on runs (parent) where parent <> '';
+create table handovers (
+	run_id text not null, origin_id text not null, at text not null, name text not null, version text not null,
+	answered text not null, keeps text not null, repo text not null, session text not null,
+	primary key (run_id, origin_id)) without rowid;
+create index handovers_at on handovers (at, repo);
+`
+
+const schemaSums = schemaTotals + `
 create view problems as ` + eachFault + ` group by signature;
 create table quarantine (event_id text not null, digest text not null, why text not null, primary key (event_id, digest)) without rowid;
 create table torn (path text not null, generation integer not null, offset integer not null, why text not null, primary key (path, generation, offset)) without rowid;
 create table cursor (path text primary key, generation integer not null, at integer not null, size integer not null, head text not null, before text not null) without rowid;
 create table synced (one integer primary key check (one = 1), at text not null, detail text not null default ''); -- the first day of single runs
+`
+
+// device is ” for this machine, else the id of the one whose record it was.
+const schemaTotals = `
+create table daily (
+	day text not null, what text not null, name text not null, version text not null, repo text not null,
+	outcome text not null, decision text not null, bucket integer not null, count integer not null, longest real not null,
+	primary key (day, what, name, version, repo, outcome, decision, bucket)) without rowid;
+create table faults (
+	signature text not null, repo text not null, device text not null, module text not null, example text not null,
+	first_at text not null, last_at text not null, count integer not null, recovered_at text not null,
+	primary key (signature, repo, device)) without rowid;
+create table passes (module text not null, repo text not null, device text not null, last_at text not null, primary key (module, repo, device)) without rowid;
 `
 
 // schemaActs is what a run did, and what cannot be observed.
@@ -173,11 +190,18 @@ func open(homes Homes, origins map[string]bool, took *Took) *store.Store {
 	}
 }
 
-// upgrade gives a database of version 1 or 2 the tables of version 3, empty, and
-// the sync that called it fills them: nothing removed a journal file before
-// version 3, so the journal still has all that they read. A later upgrade must
-// keep the rows, for from version 3 on the journal is shorter than the totals.
-func upgrade(ctx context.Context, tx *sql.Tx, _ int) error {
+// upgrade keeps the rows of version 3 and later, for from then on the journal is
+// shorter than the totals.
+func upgrade(ctx context.Context, tx *sql.Tx, from int) error {
+	if from < 3 {
+		return startAgain(ctx, tx, from)
+	}
+	return nameAll(ctx, tx)
+}
+
+// startAgain empties a database, and the sync that called it fills it from files
+// that are all still there.
+func startAgain(ctx context.Context, tx *sql.Tx, _ int) error {
 	old, err := collect(ctx, tx, func(rows *sql.Rows) (drop string, err error) { return drop, rows.Scan(&drop) },
 		"select 'drop ' || type || ' ' || name from sqlite_master where type in ('table', 'view') order by type desc")
 	if err != nil {
@@ -187,6 +211,7 @@ func upgrade(ctx context.Context, tx *sql.Tx, _ int) error {
 	return err
 }
 
+// fill reads what is new. origins are the ids of this machine.
 func fill(ctx context.Context, db *sql.DB, from sources, origins map[string]bool, took *Took) error {
 	// New rows land all over the indexes. With room for their pages, and one
 	// write-back instead of one for each 4 MB, a sync writes each page once.
@@ -203,11 +228,11 @@ func fill(ctx context.Context, db *sql.DB, from sources, origins map[string]bool
 	if err != nil {
 		return err
 	}
-	all, err := loadFaults(ctx, db)
+	all, err := loadFaults(ctx, db, origins)
 	if err != nil {
 		return err
 	}
-	work := &batch{db: db, all: all, took: took}
+	work := &batch{db: db, all: all, took: took, names: map[string]string{}}
 	for _, file := range files {
 		if c, known := was[file.key]; known && c.Size == file.Size && c.At == file.At.UnixNano() {
 			continue
@@ -223,7 +248,7 @@ func fill(ctx context.Context, db *sql.DB, from sources, origins map[string]bool
 	if err := work.commit(); err != nil {
 		return err
 	}
-	if err := errors.Join(markInterrupted(ctx, db, origins), saveCoverage(ctx, db)); err != nil {
+	if err := errors.Join(countOnce(ctx, db), markInterrupted(ctx, db, origins), saveCoverage(ctx, db)); err != nil {
 		return err
 	}
 	_, err = db.ExecContext(ctx, "insert into synced (one, at) values (1, ?) on conflict do update set at = excluded.at", rundb.Stamp(time.Now()))
@@ -256,11 +281,12 @@ type held struct {
 
 // statements are prepared once for a transaction: most of a sync is these few.
 type statements struct {
-	quarantine, whole, start, end, step, action, output, call *sql.Stmt
+	quarantine, whole, start, end, step, action, output, call, handover *sql.Stmt
 
 	// held are the starts of this tail whose end was not read yet. Most runs are
 	// whole in one tail and are written once.
-	held map[[2]string]held
+	held  map[[2]string]held
+	names map[string]string // of the repositories that older records name by path
 }
 
 func prepare(ctx context.Context, tx *sql.Tx) (s statements, err error) {
@@ -271,23 +297,25 @@ func prepare(ctx context.Context, tx *sql.Tx) (s statements, err error) {
 	}{
 		{&s.quarantine, "insert into quarantine values (?, ?, ?) on conflict do nothing"},
 		{&s.whole, `insert into runs (origin_id, run_id, start_event_id, at, source, name, repo, session, agent, harness, model, tool,
-				tool_call_id, version, gate_run_id, pid, process_start, end_event_id, outcome, decision, code, duration_ms, exit_code, day)
-			values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict do nothing returning id`},
+				tool_call_id, version, gate_run_id, pid, process_start, parent, end_event_id, outcome, decision, code, duration_ms, exit_code, day)
+			values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict do nothing returning id`},
 		{&s.start, `insert into runs (origin_id, run_id, start_event_id, at, source, name, repo, session, agent, harness, model, tool,
-				tool_call_id, version, gate_run_id, pid, process_start, outcome, decision, code, day)
-			values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unknown', '', '', '')
+				tool_call_id, version, gate_run_id, pid, process_start, parent, outcome, decision, code, day)
+			values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unknown', '', '', '')
 			on conflict do update set start_event_id = excluded.start_event_id, at = excluded.at, pid = excluded.pid,
-				process_start = excluded.process_start where start_event_id is null returning id`},
+				` + oneGateRun + `, process_start = excluded.process_start where start_event_id is null returning id`},
 		{&s.end, `insert into runs (origin_id, run_id, end_event_id, at, source, name, repo, session, agent, harness, model, tool,
-				tool_call_id, version, gate_run_id, pid, process_start, outcome, decision, code, duration_ms, exit_code, day)
-			values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				tool_call_id, version, gate_run_id, pid, process_start, parent, outcome, decision, code, duration_ms, exit_code, day)
+			values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			on conflict do update set end_event_id = excluded.end_event_id, outcome = excluded.outcome, decision = excluded.decision,
 				code = excluded.code, duration_ms = excluded.duration_ms, exit_code = excluded.exit_code,
-				gate_run_id = max(gate_run_id, excluded.gate_run_id), day = excluded.day where end_event_id is null returning id`},
+				` + oneGateRun + `, day = excluded.day where end_event_id is null returning id`},
 		{&s.step, "insert into steps values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
 		{&s.action, "insert into actions values (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)"},
 		{&s.output, "insert into outputs values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
 		{&s.call, "insert into model_calls values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+		{&s.handover, `insert into handovers values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			on conflict do update set at = min(at, excluded.at), answered = max(answered, excluded.answered)`},
 	} {
 		if *p.to, err = tx.PrepareContext(ctx, p.query); err != nil {
 			return s, err
@@ -295,6 +323,11 @@ func prepare(ctx context.Context, tx *sql.Tx) (s statements, err error) {
 	}
 	return s, nil
 }
+
+// oneGateRun keeps the id that one of a run's two records has. Two ids tie it to
+// no run of Gate.
+const oneGateRun = `gate_run_id = case when gate_run_id in ('', excluded.gate_run_id) then excluded.gate_run_id
+				when excluded.gate_run_id = '' then gate_run_id else '' end`
 
 // batch puts the tails of many files into one transaction, each with the cursor
 // after it: a page that they share is written once.
@@ -304,6 +337,7 @@ type batch struct {
 	took  *Took
 	tx    *sql.Tx
 	with  statements
+	names map[string]string
 	lines int
 }
 
@@ -327,6 +361,7 @@ func (b *batch) read(ctx context.Context, file journalFile, c rundb.Cursor) erro
 			if b.with, err = prepare(ctx, b.tx); err != nil {
 				return err
 			}
+			b.with.names = b.names
 		}
 		if err := b.with.take(ctx, b.tx, file, got, b.all, b.took); err != nil {
 			return err
@@ -403,6 +438,9 @@ func (s statements) take(ctx context.Context, tx *sql.Tx, file journalFile, got 
 		return err
 	}
 	for _, e := range fresh {
+		if file.history == nil && all.device(e.OriginID) == "" {
+			e.Repo = s.repoName(e.Repo)
+		}
 		if err := s.record(ctx, e.Record, e.digest, all, days, took); err != nil {
 			return err
 		}
@@ -494,6 +532,9 @@ func (s statements) begin(ctx context.Context, run [2]string, took *Took) error 
 const twice = "its run already has one"
 
 func (s statements) record(ctx context.Context, r rundb.Record, digest [16]byte, all *faults, days daily, took *Took) error {
+	if strings.HasSuffix(r.Kind, telemetry.Handed) || strings.HasSuffix(r.Kind, telemetry.HandedBack) {
+		return s.handedOver(ctx, r, digest, took)
+	}
 	ended := strings.HasSuffix(r.Kind, telemetry.Finished)
 	if !ended && !strings.HasSuffix(r.Kind, telemetry.Started) || r.RunID == "" {
 		return nil // a kind that a later version reads
@@ -510,7 +551,7 @@ func (s statements) record(ctx context.Context, r rundb.Record, digest [16]byte,
 	}
 	run := [2]string{r.OriginID, r.RunID}
 	columns := []any{r.OriginID, r.RunID, r.EventID, r.At, d.Source, d.Name, r.Repo, r.SessionID, d.Agent, r.Harness, r.Model, d.Tool,
-		r.ToolCallID, r.ProducerVersion, r.GateRunID, d.PID, d.Process}
+		r.ToolCallID, r.ProducerVersion, r.GateRunID, d.PID, d.Process, r.ParentRunID}
 	start, waits := s.held[run]
 	if !ended {
 		if waits {
@@ -527,8 +568,13 @@ func (s statements) record(ctx context.Context, r rundb.Record, digest [16]byte,
 	}
 	var row int64
 	if waits {
-		if r.GateRunID != "" {
+		switch start.columns[14] {
+		case "", r.GateRunID:
 			start.columns[14] = r.GateRunID
+		default:
+			if r.GateRunID != "" {
+				start.columns[14] = ""
+			}
 		}
 		var err error
 		if row, err = changed(s.whole.QueryRowContext(ctx, append(slices.Clip(start.columns), r.EventID, outcome, group.Decision, d.Code, ms, d.Exit, group.Day)...)); err != nil {
@@ -557,16 +603,16 @@ func (s statements) record(ctx context.Context, r rundb.Record, digest [16]byte,
 			return err
 		}
 		days.add(group, step.MS)
-		all.ended(step.Name, r.Repo, r.At, step.Outcome, says)
+		all.ended(step.Name, r.Repo, r.OriginID, r.At, step.Outcome, says)
 	}
 	if err := s.did(ctx, r, row, d.Ended); err != nil {
 		return err
 	}
 	for _, name := range d.Passed {
-		all.ended(name, r.Repo, r.At, rundb.Pass, "")
+		all.ended(name, r.Repo, r.OriginID, r.At, rundb.Pass, "")
 	}
 	if outcome == rundb.Pass || d.Says != "" {
-		all.ended(d.Name, r.Repo, r.At, outcome, rundb.Excerpt(d.Says))
+		all.ended(d.Name, r.Repo, r.OriginID, r.At, outcome, rundb.Excerpt(d.Says))
 	}
 	return nil
 }

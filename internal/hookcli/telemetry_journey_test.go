@@ -207,7 +207,7 @@ func TestAHookThatFailsEarlyIsRecorded(t *testing.T) {
 		}
 		sessions[records[0].SessionID] = records[0].Repo
 	}
-	if len(runs) != 2 || sessions["early"] != project {
+	if len(runs) != 2 || sessions["early"] == "" || sessions["early"] != rundb.RepoOf(project) {
 		t.Fatalf("%d runs, %v", len(runs), sessions)
 	}
 }

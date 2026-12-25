@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +28,17 @@ const (
 	Started  = ".started"
 	Finished = ".finished"
 )
+
+// Kinds of the two records of a hand-over: a hook call that an older release
+// answers, because its session began under that one. The call is that release's
+// run. This release records only that it was handed over and whether an answer came.
+const (
+	Handed     = ".handed"
+	HandedBack = ".handed-back"
+)
+
+// ParentEnv tells the program that a call is handed to which run hands it over.
+const ParentEnv = "LEGION_PARENT_RUN"
 
 // What a run answered. It never says whether the run itself went well.
 const (
@@ -54,6 +66,14 @@ type Who struct {
 	Session, Agent   string
 	Repo             string
 	Tool, ToolCallID string
+	GateRun          string // the id that Gate gave its run, never a guess
+}
+
+// Handover is the Data of the records of a hand-over.
+type Handover struct {
+	Name     string `json:"name"`
+	To       string `json:"to_version"`
+	Answered *bool  `json:"answered,omitempty"` // only of the second record
 }
 
 // Step is one check of a run that acted, failed or was slow.
@@ -96,12 +116,13 @@ type Ended struct {
 // Run is one run of Legion. A nil Run records nothing. Start, Step and End are
 // called from one goroutine; what a check did may come from another.
 type Run struct {
-	home, file, origin, id string
-	began                  time.Time
-	who                    Who
-	started, ended         bool
-	steps                  []Step
-	passed                 []string
+	home, file, origin string
+	id, parent         string
+	began              time.Time
+	who                Who
+	started, ended     bool
+	steps              []Step
+	passed             []string
 
 	mu  sync.Mutex
 	did acts
@@ -112,7 +133,22 @@ func New(home string, began time.Time) *Run {
 	if home == "" || strings.EqualFold(os.Getenv(Off), "off") {
 		return nil
 	}
-	return &Run{home: home, id: rundb.NewID(), began: began}
+	r := &Run{home: home, id: rundb.NewID(), began: began}
+	if parent := os.Getenv(ParentEnv); isID.MatchString(parent) {
+		r.parent = parent
+	}
+	_ = os.Unsetenv(ParentEnv) // it is of this run, not of what this run starts
+	return r
+}
+
+var isID = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// ID is the id of a run, "" when none is recorded.
+func (r *Run) ID() string {
+	if r == nil {
+		return ""
+	}
+	return r.id
 }
 
 type key struct{}
@@ -131,11 +167,37 @@ func (r *Run) Start(who Who) {
 	if r == nil || r.started {
 		return
 	}
-	r.started, r.who = true, who
-	r.origin = origin(Folder(r.home))
-	r.file = Journal(r.home).File(who.Session, r.began)
+	r.started = true
+	r.of(who)
 	pid := os.Getpid()
 	r.write(r.record(Started, r.began, Begun{who.Name, who.Source, who.Agent, who.Tool, pid, rundb.ProcessStart(pid)}))
+}
+
+// of says whose run it is. Its repository is named as every machine names it.
+func (r *Run) of(who Who) {
+	r.who = who
+	r.who.Repo = rundb.NameRepo(who.Repo)
+	r.origin = origin(Folder(r.home))
+	r.file = Journal(r.home).File(who.Session, r.began)
+}
+
+// Hand records that the work goes to the program of another release. It is no
+// run: that program records its own, and Start follows here only when it gives
+// no answer.
+func (r *Run) Hand(who Who, to string) {
+	if r == nil {
+		return
+	}
+	r.of(who)
+	r.write(r.record(Handed, time.Now(), Handover{Name: who.Name, To: to}))
+}
+
+// HandBack records whether that program answered.
+func (r *Run) HandBack(to string, answered bool) {
+	if r == nil {
+		return
+	}
+	r.write(r.record(HandedBack, time.Now(), Handover{r.who.Name, to, &answered}))
 }
 
 // Step keeps how a check ended. acted says that it answered with something.
@@ -215,9 +277,9 @@ func (r *Run) record(what string, at time.Time, data any) rundb.Record {
 	raw, _ := json.Marshal(data)
 	return rundb.Record{
 		Schema: rundb.RecordVersion, Producer: "legion", ProducerVersion: productstatus.Version, OriginID: r.origin,
-		EventID: rundb.NewID(), Kind: "legion." + r.who.Source + what, RunID: r.id, SessionID: r.who.Session,
+		EventID: rundb.NewID(), Kind: "legion." + r.who.Source + what, RunID: r.id, ParentRunID: r.parent, SessionID: r.who.Session,
 		At: rundb.Stamp(at), Evidence: rundb.Observed, Repo: r.who.Repo, Harness: r.who.Harness, Model: r.who.Model,
-		ToolCallID: r.who.ToolCallID, Data: raw,
+		ToolCallID: r.who.ToolCallID, GateRunID: r.who.GateRun, Data: raw,
 	}
 }
 

@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
 const PinnedEnv = "LEGION_HOOK_PINNED"
@@ -219,12 +221,15 @@ func runPinnedProgram(ctx context.Context, pin SessionPin, host, hook string, ra
 	cmd := exec.CommandContext(ctx, pin.Program, append(append([]string{}, pin.Lead...), args...)...)
 	cmd.Dir = project
 	for _, item := range os.Environ() {
-		if strings.HasPrefix(item, PluginRootEnv+"=") || strings.HasPrefix(item, PinnedEnv+"=") {
+		if strings.HasPrefix(item, PluginRootEnv+"=") || strings.HasPrefix(item, PinnedEnv+"=") || strings.HasPrefix(item, telemetry.ParentEnv+"=") {
 			continue
 		}
 		cmd.Env = append(cmd.Env, item)
 	}
 	cmd.Env = append(cmd.Env, PluginRootEnv+"="+pin.PluginRoot, PinnedEnv+"="+pin.Current)
+	if id := telemetry.From(ctx).ID(); id != "" {
+		cmd.Env = append(cmd.Env, telemetry.ParentEnv+"="+id)
+	}
 	cmd.Stdin = bytes.NewReader(raw)
 	var out, errs bytes.Buffer
 	cmd.Stdout = &out
