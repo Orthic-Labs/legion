@@ -2,7 +2,7 @@
 
 All notable changes to Legion are recorded here.
 
-## [Unreleased]
+## [1.0.23] — 2026-12-25
 
 - Stop nudge: a closing question that starts with an action, such as "Run the tests now, or leave it?", now counts
   as asking for leave. "Reinstall", "uninstall" and "republish" count as risky, so those questions stay with you.
