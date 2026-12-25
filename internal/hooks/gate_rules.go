@@ -3,7 +3,6 @@ package hooks
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -896,9 +895,6 @@ func hgGuardValue(ctx context.Context, db *sql.DB, key string) string {
 
 // hgGateLog is bash_gate._log: one "gate" event per decision. It is fail-soft.
 func hgGateLog(ctx context.Context, db *sql.DB, env Envelope, decision, code string) {
-	if db == nil {
-		return
-	}
 	cmd := ""
 	if env.Tool != nil && env.Tool.Command != nil {
 		cmd = *env.Tool.Command
@@ -906,11 +902,7 @@ func hgGateLog(ctx context.Context, db *sql.DB, env Envelope, decision, code str
 	if r := []rune(cmd); len(r) > 200 {
 		cmd = string(r[:200])
 	}
-	payload, err := json.Marshal(map[string]string{"decision": decision, "code": code, "cmd": cmd})
-	if err != nil {
-		return
-	}
-	_, _ = db.ExecContext(ctx, "INSERT INTO events (ts, kind, session, harness, task_id, data_json) VALUES (?, 'gate', ?, ?, NULL, ?)", time.Now().Unix(), env.Session, env.Host, string(payload))
+	_ = logEvent(ctx, db, time.Now().Unix(), "gate", env.Session, env.Host, map[string]string{"decision": decision, "code": code, "cmd": cmd})
 }
 
 func hgGateDeny(ctx context.Context, db *sql.DB, env Envelope, reason, code string) HookResult {

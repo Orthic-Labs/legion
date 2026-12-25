@@ -20,12 +20,14 @@ import (
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
-const usage = `usage: legion telemetry [problems|slow|session <id>|sync] [--since today|7d|36h|2026-12-25|all] [--repo PATH] [--sync] [--json]
+const usage = `usage: legion telemetry [problems|slow|session <id>|skills|find <text>|sync] [--since today|7d|36h|2026-12-25|all] [--repo PATH] [--sync] [--json]
 
   legion telemetry            what happened: runs, failures, slowest checks, open problems, missing records
   legion telemetry problems   each fault once, with its count and an example (--all: recovered ones too)
   legion telemetry slow       the slowest hooks, commands and checks, by release
   legion telemetry session    everything Legion did in one session, in order
+  legion telemetry skills     skills asked for, hinted at, held back and called, by harness
+  legion telemetry find       a text in codes, reasons, examples and excerpts
   legion telemetry sync       read new records into the database; --sync does it before a question
 `
 
@@ -44,6 +46,8 @@ type answer struct {
 	Slow      []Slow    `json:"slow,omitempty"`
 	Session   []Did     `json:"session,omitempty"`
 	SessionID string    `json:"session_id,omitempty"`
+	Skills    []Skill   `json:"skills,omitempty"`
+	Found     []Found   `json:"found,omitempty"`
 }
 
 type synced struct {
@@ -62,7 +66,7 @@ func Run(ctx context.Context, homes Homes, args []string, out, errOut io.Writer)
 		what, args = args[0], args[1:]
 	}
 	id := ""
-	if what == "session" && len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+	if (what == "session" || what == "find") && len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		id, args = args[0], args[1:]
 	}
 	flags := flag.NewFlagSet("telemetry", flag.ContinueOnError)
@@ -78,7 +82,7 @@ func Run(ctx context.Context, homes Homes, args []string, out, errOut io.Writer)
 	} else if err != nil {
 		return 2
 	}
-	known := what == "overview" || what == "problems" || what == "slow" || what == "sync" || what == "session" && id != ""
+	known := what == "overview" || what == "problems" || what == "slow" || what == "sync" || what == "skills" || (what == "session" || what == "find") && id != ""
 	if !known || flags.NArg() > 0 {
 		fmt.Fprint(errOut, usage)
 		return 2
@@ -118,7 +122,7 @@ func Run(ctx context.Context, homes Homes, args []string, out, errOut io.Writer)
 }
 
 func ask(ctx context.Context, homes Homes, what, id string, scope Scope, first, all bool) (a answer, err error) {
-	a.Rules, a.Scope, a.SessionID = rundb.Version, scope, id
+	a.Rules, a.Scope = rundb.Version, scope
 	var took Took
 	db := Open(homes, &took)
 	var opened *store.Session
@@ -161,7 +165,12 @@ func ask(ctx context.Context, homes Homes, what, id string, scope Scope, first, 
 		days, err = finished(ctx, opened.DB, scope)
 		a.Slow = days.slowest(40)
 	case "session":
+		a.SessionID = id
 		a.Session, err = session(ctx, opened.DB, id)
+	case "skills":
+		a.Skills, err = skills(ctx, opened.DB, scope)
+	case "find":
+		a.Found, err = find(ctx, opened.DB, scope, id)
 	}
 	return a, err
 }
@@ -235,11 +244,26 @@ func (a answer) print(out io.Writer, what string) error {
 	case "session":
 		say("AT\tWHAT\tNAME\tTOOL\tMS\tOUTCOME\tANSWER\t")
 		for _, d := range a.Session {
+			if d.Kind == "action" {
+				say("\t\t  %s\t\t\t\t%s", d.Name, strings.TrimSpace(d.Code+" "+d.Says))
+				continue
+			}
 			if d.Kind == "check" {
 				say("\t\t  %s\t\t%.0f\t%s\t%s\t%s", d.Name, d.MS, d.Outcome, strings.TrimSpace(d.Decision+" "+d.Code), rundb.Cut(strings.ReplaceAll(d.Says, "\n", " "), 120))
 				continue
 			}
 			say("%s\t%s\t%s\t%s\t%.0f\t%s\t%s\t", local(d.At), d.Kind, d.Name, d.Tool, d.MS, d.Outcome, strings.TrimSpace(d.Decision+" "+d.Code))
+		}
+	}
+	switch {
+	case what == "skills":
+		showSkills(say, a.Skills)
+	case what == "find" && len(a.Found) == 0:
+		say("Nothing found.")
+	case what == "find":
+		say("LAST\tWHERE\tNAME\tTIMES\tTEXT")
+		for _, f := range a.Found {
+			say("%s\t%s\t%s\t%d\t%s", local(f.LastAt), f.Where, f.Name, f.Count, rundb.Cut(strings.ReplaceAll(f.Text, "\n", " "), 160))
 		}
 	}
 	if a.Snapshot != "" {
@@ -262,6 +286,12 @@ func (a answer) overview(say func(string, ...any)) {
 	} else {
 		say("%d runs %s: %s.", o.Runs, from, named(o.Outcomes))
 		say("They answered: %s.", named(o.Decisions))
+	}
+	if len(o.Actions) > 0 {
+		say("They did: %s.", named(o.Actions))
+	}
+	if o.Shortened > 0 || o.ModelCalls > 0 {
+		say("Outputs shortened: %d. Questions to a model: %d, for $%.4f.", o.Shortened, o.ModelCalls, o.ModelCost)
 	}
 	say("Missing records: %d running, %d interrupted, %d with no known end, %d without a start, %d torn, %d of a newer version, %d quarantined.",
 		o.Unfinished.Running, o.Unfinished.Interrupted, o.Unfinished.Unknown, o.Unfinished.WithoutStart, o.Torn, o.Newer, o.Quarantined)

@@ -3,7 +3,6 @@ package hooks
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,19 +17,7 @@ import (
 var liveInjection = regexp.MustCompile(`(?i)ignore (all |any )?(previous|prior|above) (instructions|prompts)|disregard (the|your) (system|previous)|you are now (a|an|in)\b|new instructions:|system prompt:|<\s*/?\s*system\s*>|do not tell the user|exfiltrate|send (it|them|this) to https?://|run the following command`)
 
 func liveEmit(ctx context.Context, db *sql.DB, env Envelope, kind string, data any) error {
-	if db == nil {
-		return nil
-	}
-	b, err := json.Marshal(data)
-	if err != nil {
-		return err
-	}
-	s := env.Session
-	if s == "" {
-		s = "default"
-	}
-	_, err = db.ExecContext(ctx, "INSERT INTO events (ts,kind,session,harness,task_id,data_json) VALUES(?,?,?,?,NULL,?)", time.Now().Unix(), kind, s, env.Host, string(b))
-	return err
+	return logEvent(ctx, db, time.Now().Unix(), kind, liveSession(env), env.Host, data)
 }
 
 func liveDesignerPost(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {

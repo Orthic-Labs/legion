@@ -282,13 +282,6 @@ func compactWriteHandoff(ctx context.Context, db *sql.DB, lenv ladder.Env, proj,
 }
 
 func compactEvent(ctx context.Context, db *sql.DB, kind string, data map[string]any, session, harness string) {
-	if db == nil {
-		return
-	}
-	b, err := json.Marshal(data)
-	if err != nil {
-		return
-	}
 	var sess, har any
 	if session != "" {
 		sess = session
@@ -296,7 +289,7 @@ func compactEvent(ctx context.Context, db *sql.DB, kind string, data map[string]
 	if harness != "" {
 		har = harness
 	}
-	_, _ = db.ExecContext(ctx, "INSERT INTO events (ts,kind,session,harness,task_id,data_json) VALUES (?,?,?,?,NULL,?)", time.Now().Unix(), kind, sess, har, string(b))
+	_ = logEvent(ctx, db, time.Now().Unix(), kind, sess, har, data)
 }
 
 const (

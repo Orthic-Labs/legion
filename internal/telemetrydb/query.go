@@ -77,6 +77,10 @@ type Overview struct {
 	Outcomes    []Count    `json:"outcomes"`
 	Decisions   []Count    `json:"decisions"`
 	Slowest     []Slow     `json:"slowest"`
+	Actions     []Count    `json:"actions"`
+	Shortened   int        `json:"outputs_shortened"`
+	ModelCalls  int        `json:"model_calls"`
+	ModelCost   float64    `json:"model_cost"`
 	Problems    []Problem  `json:"open_problems"`
 	Unfinished  Unfinished `json:"unfinished"`
 	Torn        int        `json:"torn_records"`
@@ -137,6 +141,16 @@ func Look(ctx context.Context, db *sql.DB, homes Homes, project string, s Scope)
 	o.Outcomes, o.Decisions, o.Slowest = ranked(outcomes), ranked(decisions), days.slowest(5)
 	for _, c := range o.Outcomes {
 		o.Runs += c.Count
+	}
+	if o.Actions, err = collect(ctx, db, func(rows *sql.Rows) (c Count, err error) { return c, rows.Scan(&c.Name, &c.Count) },
+		"select kind, count(*) from actions where"+inScope+"group by kind order by 2 desc, 1", s.args()...); err != nil {
+		return o, err
+	}
+	if err = db.QueryRowContext(ctx, "select count(*) from outputs where"+inScope, s.args()...).Scan(&o.Shortened); err != nil {
+		return o, err
+	}
+	if err = db.QueryRowContext(ctx, "select count(*), coalesce(sum(cost), 0) from model_calls where"+inScope, s.args()...).Scan(&o.ModelCalls, &o.ModelCost); err != nil {
+		return o, err
 	}
 	if o.Problems, err = problems(ctx, db, Scope{Repo: s.Repo}, false); err != nil {
 		return o, err
@@ -289,7 +303,9 @@ func session(ctx context.Context, db *sql.DB, id string) ([]Did, error) {
 		return d, rows.Scan(&d.At, &run, &seq, &d.Kind, &d.Name, &d.Tool, &d.Agent, &d.MS, &d.Outcome, &d.Decision, &d.Code, &d.Says)
 	}, `select at, run_id, -1 as seq, source, name, tool, agent, coalesce(duration_ms, 0), outcome, decision, code, '' from runs where session = ?
 		union all select r.at, s.run_id, s.seq, 'check', s.name, '', '', s.duration_ms, s.outcome, s.decision, s.code, s.says
-		from steps s join runs r using (origin_id, run_id) where r.session = ? order by 1, 2, 3`, id, id)
+		from steps s join runs r using (origin_id, run_id) where r.session = ?
+		union all select r.at, a.run_id, 1000 + a.seq, 'action', a.kind, '', '', 0, '', '', a.code, a.reason
+		from actions a join runs r using (origin_id, run_id) where a.session = ? order by 1, 2, 3`, id, id, id)
 }
 
 func lastSync(ctx context.Context, db *sql.DB) (string, error) {

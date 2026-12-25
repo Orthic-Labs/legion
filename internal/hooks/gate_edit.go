@@ -355,17 +355,10 @@ func artifactResolvesInside(env Envelope, p string) bool {
 }
 
 func hgEditLog(ctx context.Context, db *sql.DB, env Envelope, code, path string) {
-	if db == nil {
-		return
-	}
 	if r := []rune(path); len(r) > 200 {
 		path = string(r[:200])
 	}
-	payload, err := json.Marshal(map[string]string{"decision": "deny", "code": code, "path": path})
-	if err != nil {
-		return
-	}
-	_, _ = db.ExecContext(ctx, "INSERT INTO events (ts, kind, session, harness, task_id, data_json) VALUES (?, 'edit', ?, ?, NULL, ?)", time.Now().Unix(), env.Session, env.Host, string(payload))
+	_ = logEvent(ctx, db, time.Now().Unix(), "edit", env.Session, env.Host, map[string]string{"decision": "deny", "code": code, "path": path})
 }
 
 func hgEditDeny(reason, code string) HookResult {

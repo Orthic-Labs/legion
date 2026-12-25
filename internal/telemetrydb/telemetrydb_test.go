@@ -31,7 +31,7 @@ func facts(ctx context.Context, db *sql.DB) (f storetest.Facts, err error) {
 
 func dump(ctx context.Context, db *sql.DB) (string, error) {
 	var out strings.Builder
-	for _, table := range []string{"runs", "steps", "faults", "passes", "problems", "events", "quarantine", "torn", "daily"} {
+	for _, table := range []string{"runs", "steps", "actions", "outputs", "model_calls", "faults", "passes", "problems", "events", "quarantine", "torn", "daily"} {
 		rows, err := db.QueryContext(ctx, "select * from "+table)
 		if err != nil {
 			return "", err

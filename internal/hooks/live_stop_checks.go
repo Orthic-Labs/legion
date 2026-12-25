@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // arbitrateLiveStop applies the stop re-entry and blocked-condition rules. A
@@ -36,8 +37,7 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 				}
 			}
 			if len(reasons) > 0 {
-				payload, _ := json.Marshal(map[string]any{"reasons": reasons})
-				_, _ = db.ExecContext(ctx, "INSERT INTO events (ts, kind, session, harness, task_id, data_json) VALUES (strftime('%s','now'), 'stop_unverified', ?, ?, NULL, ?)", env.Session, env.Host, string(payload))
+				_ = logEvent(ctx, db, time.Now().Unix(), "stop_unverified", env.Session, env.Host, map[string]any{"reasons": reasons, "count": len(reasons)})
 			}
 		}
 		return HookResult{Decision: "allow", UserMessage: warning}, nil

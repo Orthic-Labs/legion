@@ -379,12 +379,10 @@ func ledgerResult(ctx context.Context, tx loopTx, env Envelope, cfg map[string]a
 	} else if _, err := tx.ExecContext(ctx, "UPDATE turns SET halted = 1 WHERE session = ? AND turn = ?", session, turn); err != nil {
 		return HookResult{}, err
 	}
-	loop, _ := json.Marshal(map[string]any{"reason": "task-ledger", "signature": entry.sig, "count": row.n, "sessions": len(row.sessions), "halt": stop})
-	cognition, _ := json.Marshal(map[string]any{"handler": "loop_guard", "type": "correct", "trigger": "task_ledger", "signature": entry.sig})
-	for kind, data := range map[string][]byte{"loop": loop, "cognition": cognition} {
-		if _, err := tx.ExecContext(ctx, "INSERT INTO events(ts,kind,session,harness,data_json) VALUES(?,?,?,?,?)", now, kind, session, env.Host, string(data)); err != nil {
-			return HookResult{}, err
-		}
+	loop := map[string]any{"reason": "task-ledger", "signature": entry.sig, "count": row.n, "sessions": len(row.sessions), "halt": stop}
+	cognition := map[string]any{"handler": "loop_guard", "type": "correct", "trigger": "task_ledger", "signature": entry.sig}
+	if err := errors.Join(logEvent(ctx, tx, now, "loop", session, env.Host, loop), logEvent(ctx, tx, now, "cognition", session, env.Host, cognition)); err != nil {
+		return HookResult{}, err
 	}
 	if stop {
 		return HookResult{Decision: "halt", Reason: "legion stopped this run: " + facts + " Do not retry it as it is. Name the assumption those attempts share, test it with one cheap experiment, and tell the user what it showed. The count clears when one of those commands passes, or when the owner runs `legion guard reset-failures`."}, nil

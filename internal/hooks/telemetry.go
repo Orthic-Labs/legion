@@ -2,7 +2,10 @@ package hooks
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/telemetry"
@@ -57,6 +60,46 @@ func codeOf(code any) string {
 		return ""
 	}
 	return fmt.Sprint(code)
+}
+
+// execer is a database, a connection or a transaction.
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// logEvent keeps an event in the repository's store and as an action in
+// telemetry. Without a store only telemetry has it.
+func logEvent(ctx context.Context, db execer, at int64, kind string, session, harness, data any) error {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	if d, ok := db.(*sql.DB); !ok || d != nil {
+		if _, err := db.ExecContext(ctx, "INSERT INTO events (ts, kind, session, harness, task_id, data_json) VALUES (?, ?, ?, ?, NULL, ?)", at, kind, session, harness, string(raw)); err != nil {
+			return err
+		}
+	}
+	switch kind {
+	case "debug_nudged", "commit_nudged": // the hint itself is recorded once it was sent
+	case "skill_call":
+		telemetry.From(ctx).Act(telemetry.SkillCalled, data)
+	default:
+		telemetry.From(ctx).Act(kind, data)
+	}
+	return nil
+}
+
+func skillAct(ctx context.Context, kind, skill, reason string) {
+	telemetry.From(ctx).Act(kind, map[string]string{"skill": skill, "reason": reason})
+}
+
+// suggested records the skill hints that are in an answer the harness got.
+func suggested(run *telemetry.Run, output string) {
+	for skill, hint := range map[string]string{"legion:debug": liveDebuggerNudge, "legion:commit": liveCommitNudge} {
+		if strings.Contains(output, hint) {
+			run.Act(telemetry.SkillSuggested, map[string]string{"skill": skill})
+		}
+	}
 }
 
 // hookRun says which run a hook call is.

@@ -1,12 +1,16 @@
 package decide
 
 import (
+	"context"
 	"errors"
 	"math"
 	"os"
 	"path/filepath"
 
+	"github.com/bogusyogi/rightkit/rundb"
+
 	"github.com/Orthic-Labs/legion/internal/decide/pyjson"
+	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
 // newRec builds an ordered record from key and value pairs.
@@ -121,7 +125,18 @@ func (c *Client) writeCache(path string, answers *pyjson.Object) {
 
 // usage is _usage: one JSON line appended to decide-usage.jsonl, and the same
 // record to the event sink. Failures are ignored.
-func (c *Client) usage(cache string, rec *pyjson.Object) {
+func (c *Client) usage(ctx context.Context, cache string, rec *pyjson.Object) {
+	if !rec.Has("shadow") { // the call it belongs to has its own record
+		call := telemetry.Call{Model: pyjson.Str(rec.Value("model")), Cached: rec.Has("cache"), Outcome: rundb.Pass}
+		call.MS, _ = pyjson.Float(rec.Value("ms"))
+		if cost, ok := pyjson.Float(rec.Value("cost")); ok {
+			call.Cost = &cost
+		}
+		if rec.Has("error") {
+			call.Outcome = rundb.Fail
+		}
+		telemetry.From(ctx).Asked(call)
+	}
 	rec.Set("ts", math.Round(c.epoch()*1000)/1000)
 	if c.deps.Events != nil {
 		c.deps.Events.Event("decide_usage", plain(rec).(map[string]any))

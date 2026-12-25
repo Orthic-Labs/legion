@@ -3,11 +3,11 @@ package hooks
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 // The stop nudge (L11): a turn that did work is pushed once to finish it when
@@ -265,7 +265,5 @@ func liveRecordNudge(ctx context.Context, db *sql.DB, env Envelope, why string) 
 	if db.QueryRowContext(ctx, `SELECT turn FROM turns WHERE session = ? ORDER BY turn DESC LIMIT 1`, sanitizeSession(env.Session)).Scan(&turn) != nil {
 		return false
 	}
-	payload, _ := json.Marshal(map[string]any{"turn": turn, "why": why})
-	_, err := db.ExecContext(ctx, "INSERT INTO events (ts, kind, session, harness, task_id, data_json) VALUES (strftime('%s','now'), 'stop_nudge', ?, ?, NULL, ?)", env.Session, env.Host, string(payload))
-	return err == nil
+	return logEvent(ctx, db, time.Now().Unix(), "stop_nudge", env.Session, env.Host, map[string]any{"turn": turn, "why": why}) == nil
 }

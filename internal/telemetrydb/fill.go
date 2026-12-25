@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,7 +20,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
-const version = 1
+const version = 2
 
 // eachFault puts the rows that a fault has in several repositories together.
 const eachFault = `select signature, max(module) as module, max(example) as example, min(first_at) as first_at,
@@ -27,7 +28,9 @@ const eachFault = `select signature, max(module) as module, max(example) as exam
 	case when min(recovered_at) = '' then 'open' else 'recovered' end as state,
 	case when min(recovered_at) = '' then '' else max(recovered_at) end as recovered_at from faults`
 
-const schema = `
+const schema = schemaOne + schemaTwo
+
+const schemaOne = `
 create table runs (
 	origin_id text not null, run_id text not null, start_event_id text, end_event_id text,
 	at text not null, duration_ms real, source text not null, name text not null, repo text not null,
@@ -61,6 +64,26 @@ create table quarantine (event_id text not null, digest text not null, why text 
 create table torn (path text not null, generation integer not null, offset integer not null, why text not null, primary key (path, generation, offset)) without rowid;
 create table cursor (path text primary key, generation integer not null, at integer not null, size integer not null, head text not null, before text not null) without rowid;
 create table synced (one integer primary key check (one = 1), at text not null);
+`
+
+// schemaTwo is what version 2 adds: what a run did, and what cannot be observed.
+const schemaTwo = `
+create table actions (
+	event_id text primary key, origin_id text not null, run_id text not null, seq integer not null, at text not null,
+	kind text not null, code text not null, reason text not null, parent text not null, data_json text not null,
+	repo text not null, session text not null, harness text not null) without rowid;
+create index actions_kind on actions (kind, at, repo, harness, code, reason);
+create index actions_session on actions (session, at);
+create table outputs (
+	origin_id text not null, run_id text not null, seq integer not null, at text not null, program text not null,
+	exit_code integer, bytes integer not null, sha256 text not null, source_ref text not null, excerpt text not null, no_excerpt text not null,
+	repo text not null, session text not null, primary key (origin_id, run_id, seq)) without rowid;
+create index outputs_at on outputs (at, repo);
+create table model_calls (
+	event_id text primary key, origin_id text not null, run_id text not null, at text not null, model text not null, duration_ms real not null,
+	cost real, cache_hit integer not null, outcome text not null, repo text not null, session text not null) without rowid;
+create index model_calls_at on model_calls (at, repo);
+create table coverage (harness text not null, event text not null, observed integer not null, why text not null, primary key (harness, event)) without rowid;
 `
 
 // Took counts what one sync read from the journal.
@@ -118,6 +141,10 @@ func open(homes Homes, origins map[string]bool, took *Took) *store.Store {
 		Path:    filepath.Join(homes[0], ".legion", "telemetry.db"),
 		Version: version,
 		Schema:  schema,
+		Upgrade: func(ctx context.Context, tx *sql.Tx, from int) error {
+			_, err := tx.ExecContext(ctx, schemaTwo)
+			return err
+		},
 		Fill: func(ctx context.Context, db *sql.DB) error {
 			*took = Took{} // a restore reads again
 			return fill(ctx, db, homes, origins, took)
@@ -146,7 +173,7 @@ func fill(ctx context.Context, db *sql.DB, homes Homes, origins map[string]bool,
 			return err
 		}
 	}
-	if err := markInterrupted(ctx, db, origins); err != nil {
+	if err := errors.Join(markInterrupted(ctx, db, origins), saveCoverage(ctx, db)); err != nil {
 		return err
 	}
 	_, err = db.ExecContext(ctx, "insert into synced values (1, ?) on conflict do update set at = excluded.at", rundb.Stamp(time.Now()))
@@ -179,7 +206,7 @@ type held struct {
 
 // statements are prepared once for a file: most of a sync is these few.
 type statements struct {
-	quarantine, whole, start, end, step *sql.Stmt
+	quarantine, whole, start, end, step, action, output, call *sql.Stmt
 
 	// held are the starts of this tail whose end was not read yet. Most runs are
 	// whole in one tail and are written once.
@@ -208,6 +235,9 @@ func prepare(ctx context.Context, tx *sql.Tx) (s statements, err error) {
 				code = excluded.code, duration_ms = excluded.duration_ms, exit_code = excluded.exit_code,
 				gate_run_id = max(gate_run_id, excluded.gate_run_id), day = excluded.day where end_event_id is null`},
 		{&s.step, "insert into steps values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+		{&s.action, "insert into actions values (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)"},
+		{&s.output, "insert into outputs values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
+		{&s.call, "insert into model_calls values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"},
 	} {
 		if *p.to, err = tx.PrepareContext(ctx, p.query); err != nil {
 			return s, err
@@ -442,11 +472,43 @@ func (s statements) record(ctx context.Context, r rundb.Record, digest string, a
 		days.add(group, step.MS)
 		all.ended(step.Name, r.Repo, r.At, step.Outcome, says)
 	}
+	if err := s.did(ctx, r, d.Ended); err != nil {
+		return err
+	}
 	for _, name := range d.Passed {
 		all.ended(name, r.Repo, r.At, rundb.Pass, "")
 	}
 	if outcome == rundb.Pass || d.Says != "" {
 		all.ended(d.Name, r.Repo, r.At, outcome, rundb.Excerpt(d.Says))
+	}
+	return nil
+}
+
+// did stores what a run did. An act has no record of its own: its id is the one
+// of the record that names it, and its place there.
+func (s statements) did(ctx context.Context, r rundb.Record, d telemetry.Ended) error {
+	for i, a := range d.Actions {
+		data := "{}"
+		if len(a.Data) > 0 {
+			raw, err := json.Marshal(a.Data)
+			if err != nil {
+				return err
+			}
+			data = string(raw)
+		}
+		if _, err := s.action.ExecContext(ctx, fmt.Sprint(r.EventID, ".a", i), r.OriginID, r.RunID, i, r.At, a.Kind, a.Code, a.Reason, data, r.Repo, r.SessionID, r.Harness); err != nil {
+			return err
+		}
+	}
+	for i, o := range d.Outputs {
+		if _, err := s.output.ExecContext(ctx, r.OriginID, r.RunID, i, r.At, o.Program, o.Exit, o.Bytes, o.SHA256, o.Ref, rundb.Excerpt(o.Excerpt), o.Without, r.Repo, r.SessionID); err != nil {
+			return err
+		}
+	}
+	for i, c := range d.Calls {
+		if _, err := s.call.ExecContext(ctx, fmt.Sprint(r.EventID, ".m", i), r.OriginID, r.RunID, r.At, c.Model, c.MS, c.Cost, c.Cached, rundb.OutcomeOf(c.Outcome), r.Repo, r.SessionID); err != nil {
+			return err
+		}
 	}
 	return nil
 }

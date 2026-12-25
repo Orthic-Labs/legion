@@ -335,16 +335,14 @@ func liveLoopRecord(ctx context.Context, tx loopTx, session, harness string, now
 			return HookResult{}, err
 		}
 	}
-	payload, _ := json.Marshal(map[string]any{"reason": note.reason, "nudge": nudges, "halt": halted})
-	if _, err := tx.ExecContext(ctx, "INSERT INTO events(ts,kind,session,harness,data_json) VALUES(?,'loop',?,?,?)", now, session, harness, string(payload)); err != nil {
+	if err := logEvent(ctx, tx, now, "loop", session, harness, map[string]any{"reason": note.reason, "nudge": nudges, "halt": halted}); err != nil {
 		return HookResult{}, err
 	}
 	cognition := map[string]any{"handler": "loop_guard", "type": "correct", "trigger": note.trigger}
 	if note.signature != "" {
 		cognition["signature"] = note.signature
 	}
-	cognitionPayload, _ := json.Marshal(cognition)
-	if _, err := tx.ExecContext(ctx, "INSERT INTO events(ts,kind,session,harness,data_json) VALUES(?,'cognition',?,?,?)", now, session, harness, string(cognitionPayload)); err != nil {
+	if err := logEvent(ctx, tx, now, "cognition", session, harness, cognition); err != nil {
 		return HookResult{}, err
 	}
 	if halted {
