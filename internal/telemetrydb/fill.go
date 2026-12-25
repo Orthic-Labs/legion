@@ -22,7 +22,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
-const version = 2
+const version = 3
 
 // eachFault puts the rows that a fault has in several repositories together.
 const eachFault = `select signature, max(module) as module, max(example) as example, min(first_at) as first_at,
@@ -53,7 +53,7 @@ create table steps (
 	day text not null, at text not null, version text not null, repo text not null);
 create index steps_run on steps (run);
 create index steps_day on steps (day, at, name, version, repo, outcome, decision, duration_ms);
-create table events (event_id text primary key, digest blob not null) without rowid;
+create table events (event_id text primary key, digest blob not null, day integer not null) without rowid;
 `
 
 const schemaSums = `
@@ -70,7 +70,7 @@ create view problems as ` + eachFault + ` group by signature;
 create table quarantine (event_id text not null, digest text not null, why text not null, primary key (event_id, digest)) without rowid;
 create table torn (path text not null, generation integer not null, offset integer not null, why text not null, primary key (path, generation, offset)) without rowid;
 create table cursor (path text primary key, generation integer not null, at integer not null, size integer not null, head text not null, before text not null) without rowid;
-create table synced (one integer primary key check (one = 1), at text not null);
+create table synced (one integer primary key check (one = 1), at text not null, detail text not null default ''); -- the first day of single runs
 `
 
 // schemaActs is what a run did, and what cannot be observed.
@@ -156,9 +156,10 @@ func open(homes Homes, origins map[string]bool, took *Took) *store.Store {
 	}
 }
 
-// upgrade gives a database of version 1 the tables of version 2, empty, and the
-// sync that called it fills them. Nothing removes a journal file before version
-// 2, so the journal still has all that version 1 read.
+// upgrade gives a database of version 1 or 2 the tables of version 3, empty, and
+// the sync that called it fills them: nothing removed a journal file before
+// version 3, so the journal still has all that they read. A later upgrade must
+// keep the rows, for from version 3 on the journal is shorter than the totals.
 func upgrade(ctx context.Context, tx *sql.Tx, _ int) error {
 	old, err := collect(ctx, tx, func(rows *sql.Rows) (drop string, err error) { return drop, rows.Scan(&drop) },
 		"select 'drop ' || type || ' ' || name from sqlite_master where type in ('table', 'view') order by type desc")
@@ -204,7 +205,7 @@ func fill(ctx context.Context, db *sql.DB, homes Homes, origins map[string]bool,
 	if err := errors.Join(markInterrupted(ctx, db, origins), saveCoverage(ctx, db)); err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, "insert into synced values (1, ?) on conflict do update set at = excluded.at", rundb.Stamp(time.Now()))
+	_, err = db.ExecContext(ctx, "insert into synced (one, at) values (1, ?) on conflict do update set at = excluded.at", rundb.Stamp(time.Now()))
 	return err
 }
 
@@ -439,11 +440,11 @@ func digests(ctx context.Context, tx *sql.Tx, read []event) (map[string][16]byte
 
 func keep(ctx context.Context, tx *sql.Tx, fresh []event) error {
 	for part := range slices.Chunk(fresh, atOnce) {
-		values := make([]any, 0, 2*len(part))
+		values := make([]any, 0, 3*len(part))
 		for _, e := range part {
-			values = append(values, e.EventID, e.digest[:])
+			values = append(values, e.EventID, e.digest[:], dayNumber(e.At))
 		}
-		if _, err := tx.ExecContext(ctx, "insert into events values (?, ?)"+strings.Repeat(", (?, ?)", len(part)-1), values...); err != nil {
+		if _, err := tx.ExecContext(ctx, "insert into events values (?, ?, ?)"+strings.Repeat(", (?, ?, ?)", len(part)-1), values...); err != nil {
 			return err
 		}
 	}

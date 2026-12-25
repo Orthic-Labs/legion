@@ -134,7 +134,11 @@ func Look(ctx context.Context, db *sql.DB, homes Homes, project string, s Scope)
 	if err != nil {
 		return o, err
 	}
-	outcomes, decisions := days.counts(func(g day) string { return g.Outcome }), days.counts(func(g day) string { return g.Decision })
+	outcome := func(g day) string { return g.Outcome }
+	outcomes, decisions := days.counts("run", outcome), days.counts("run", func(g day) string { return g.Decision })
+	for name, n := range days.counts("unended", outcome) {
+		outcomes[name] += n
+	}
 	unended, err := collect(ctx, db, func(rows *sql.Rows) (c Count, err error) { return c, rows.Scan(&c.Name, &c.Count) },
 		"select outcome, count(*) from runs where end_event_id is null and"+inScope+"group by 1", s.args()...)
 	if err != nil {
@@ -208,9 +212,11 @@ func gaps(ctx context.Context, db *sql.DB) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	found := []string{}
+	found, kept := []string{}, firstKept(time.Now())
 	for _, c := range read {
-		if _, err := os.Lstat(c.Name); errors.Is(err, os.ErrNotExist) {
+		if left(c.Name, kept) {
+			continue
+		} else if _, err := os.Lstat(c.Name); errors.Is(err, os.ErrNotExist) {
 			found = append(found, c.Name+" is gone since it was last read")
 		} else if c.Count > 1 {
 			found = append(found, c.Name+" was replaced after it was read")
@@ -310,6 +316,16 @@ func session(ctx context.Context, db *sql.DB, id string) ([]Did, error) {
 		from steps s join runs r on r.id = s.run where r.session = ?
 		union all select r.at, r.id, 1000 + a.seq, 'action', a.kind, '', '', 0, '', '', a.code, a.reason
 		from actions a join runs r on r.id = a.run where r.session = ? order by 1, 2, 3`, id, id, id)
+}
+
+// detailFrom is the first day of which single runs are kept, "" while all are.
+func detailFrom(ctx context.Context, db *sql.DB) (string, error) {
+	var day string
+	err := db.QueryRowContext(ctx, "select detail from synced").Scan(&day)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return day, err
 }
 
 func lastSync(ctx context.Context, db *sql.DB) (string, error) {

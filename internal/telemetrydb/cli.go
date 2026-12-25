@@ -20,7 +20,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/state"
 )
 
-const usage = `usage: legion telemetry [problems|slow|session <id>|skills|find <text>|sync] [--since today|7d|36h|2026-12-25|all] [--repo PATH] [--sync] [--json]
+const usage = `usage: legion telemetry [problems|slow|session <id>|skills|find <text>|export <new folder>|sync] [--since today|7d|36h|2026-12-25|all] [--repo PATH] [--sync] [--json]
 
   legion telemetry            what happened: runs, failures, slowest checks, open problems, missing records
   legion telemetry problems   each fault once, with its count and an example (--all: recovered ones too)
@@ -28,6 +28,7 @@ const usage = `usage: legion telemetry [problems|slow|session <id>|skills|find <
   legion telemetry session    everything Legion did in one session, in order
   legion telemetry skills     skills asked for, hinted at, held back and called, by harness
   legion telemetry find       a text in codes, reasons, examples and excerpts
+  legion telemetry export     the records themselves, with a manifest and without absolute paths
   legion telemetry sync       read new records into the database; --sync does it before a question
 `
 
@@ -35,19 +36,21 @@ const large = 1 << 30 // bytes of journal or database that are worth a warning
 
 // answer is what every question returns, in JSON as it is.
 type answer struct {
-	Rules     string    `json:"rundb_version"`
-	Scope     Scope     `json:"scope"`
-	SyncedAt  string    `json:"synced_at"`
-	Snapshot  string    `json:"snapshot_at,omitempty"`
-	Waiting   int64     `json:"journal_bytes_waiting"`
-	Synced    *synced   `json:"sync,omitempty"`
-	Overview  *Overview `json:"overview,omitempty"`
-	Problems  []Problem `json:"problems,omitempty"`
-	Slow      []Slow    `json:"slow,omitempty"`
-	Session   []Did     `json:"session,omitempty"`
-	SessionID string    `json:"session_id,omitempty"`
-	Skills    []Skill   `json:"skills,omitempty"`
-	Found     []Found   `json:"found,omitempty"`
+	Rules     string          `json:"rundb_version"`
+	Scope     Scope           `json:"scope"`
+	SyncedAt  string          `json:"synced_at"`
+	Snapshot  string          `json:"snapshot_at,omitempty"`
+	Waiting   int64           `json:"journal_bytes_waiting"`
+	Synced    *synced         `json:"sync,omitempty"`
+	Overview  *Overview       `json:"overview,omitempty"`
+	Problems  []Problem       `json:"problems,omitempty"`
+	Slow      []Slow          `json:"slow,omitempty"`
+	Session   []Did           `json:"session,omitempty"`
+	SessionID string          `json:"session_id,omitempty"`
+	Skills    []Skill         `json:"skills,omitempty"`
+	Found     []Found         `json:"found,omitempty"`
+	Detail    string          `json:"single_runs_from,omitempty"`
+	Export    *rundb.Manifest `json:"export,omitempty"`
 }
 
 type synced struct {
@@ -57,6 +60,8 @@ type synced struct {
 	FirstAt         string         `json:"first_at,omitempty"` // the oldest run, after a restore
 	SnapshotMade    bool           `json:"snapshot_made"`
 	SnapshotProblem string         `json:"snapshot_problem,omitempty"`
+	Cleaned         *Cleaned       `json:"cleaned,omitempty"`
+	CleanupProblem  string         `json:"cleanup_problem,omitempty"`
 }
 
 // Run is `legion telemetry` for the homes of this machine.
@@ -66,7 +71,8 @@ func Run(ctx context.Context, homes Homes, args []string, out, errOut io.Writer)
 		what, args = args[0], args[1:]
 	}
 	id := ""
-	if (what == "session" || what == "find") && len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+	named := what == "session" || what == "find" || what == "export"
+	if named && len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		id, args = args[0], args[1:]
 	}
 	flags := flag.NewFlagSet("telemetry", flag.ContinueOnError)
@@ -82,12 +88,12 @@ func Run(ctx context.Context, homes Homes, args []string, out, errOut io.Writer)
 	} else if err != nil {
 		return 2
 	}
-	known := what == "overview" || what == "problems" || what == "slow" || what == "sync" || what == "skills" || (what == "session" || what == "find") && id != ""
+	known := what == "overview" || what == "problems" || what == "slow" || what == "sync" || what == "skills" || named && id != ""
 	if !known || flags.NArg() > 0 {
 		fmt.Fprint(errOut, usage)
 		return 2
 	}
-	if what == "problems" && *since == "" {
+	if (what == "problems" || what == "export") && *since == "" {
 		*since = "all" // a problem stays one until it is gone
 	}
 	scope := Scope{}
@@ -135,6 +141,13 @@ func ask(ctx context.Context, homes Homes, what, id string, scope Scope, first, 
 		if report.SnapshotProblem != nil {
 			a.Synced.SnapshotProblem = report.SnapshotProblem.Error()
 		}
+		if report.SnapshotMade { // once a day
+			cleaned, err := cleanUp(ctx, opened.DB, db, homes, time.Now())
+			if err != nil {
+				a.Synced.CleanupProblem = err.Error()
+			}
+			a.Synced.Cleaned = &cleaned
+		}
 	} else if opened, err = db.Read(ctx); err != nil {
 		return a, err
 	}
@@ -143,6 +156,9 @@ func ask(ctx context.Context, homes Homes, what, id string, scope Scope, first, 
 		a.Snapshot = rundb.Stamp(opened.At)
 	}
 	if a.SyncedAt, err = lastSync(ctx, opened.DB); err != nil {
+		return a, err
+	}
+	if a.Detail, err = detailFrom(ctx, opened.DB); err != nil {
 		return a, err
 	}
 	if a.Waiting, err = Waiting(ctx, opened.DB, homes); err != nil {
@@ -171,6 +187,10 @@ func ask(ctx context.Context, homes Homes, what, id string, scope Scope, first, 
 		a.Skills, err = skills(ctx, opened.DB, scope)
 	case "find":
 		a.Found, err = find(ctx, opened.DB, scope, id)
+	case "export":
+		var m rundb.Manifest
+		m, err = export(ctx, opened.DB, homes, scope, id)
+		a.Export = &m
 	}
 	return a, err
 }
@@ -230,6 +250,12 @@ func (a answer) print(out io.Writer, what string) error {
 		if s.SnapshotProblem != "" {
 			say("No snapshot could be made: %s", s.SnapshotProblem)
 		}
+		if s.CleanupProblem != "" {
+			say("Old records could not be removed: %s", s.CleanupProblem)
+		}
+		if c := s.Cleaned; c != nil && (c.Runs > 0 || c.Files > 0 || c.Problems > 0) {
+			say("Removed what is older than %d days: %d runs, %d recovered problems and %d journal files (%s). Their daily totals stay.", keptDays, c.Runs, c.Problems, c.Files, size(c.Bytes))
+		}
 	}
 	switch what {
 	case "overview":
@@ -265,6 +291,15 @@ func (a answer) print(out io.Writer, what string) error {
 		for _, f := range a.Found {
 			say("%s\t%s\t%s\t%d\t%s", local(f.LastAt), f.Where, f.Name, f.Count, rundb.Cut(strings.ReplaceAll(f.Text, "\n", " "), 160))
 		}
+	}
+	if m := a.Export; m != nil {
+		say("%d records are in the new folder, with a manifest. Absolute paths are replaced.", m.Records)
+		for _, what := range m.Missing {
+			say("Missing: %s.", what)
+		}
+	}
+	if a.Detail != "" && a.Scope.Since < a.Detail && what != "problems" && what != "slow" && what != "sync" && what != "export" {
+		say("\nSingle runs, actions and outputs are kept from %s on; before that there are only daily totals.", a.Detail)
 	}
 	if a.Snapshot != "" {
 		say("\nThis is the snapshot of %s: the live database cannot be read without a sync.", local(a.Snapshot))
