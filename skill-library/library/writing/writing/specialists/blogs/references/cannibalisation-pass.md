@@ -30,4 +30,4 @@ A cluster table: the pages, shared queries with per-URL impressions and position
 
 ## Needs the user's yes
 
-Any redirect, merge, canonical or noindex change, URL deletion, publishing the edited owner page, and any paid API spend. This pass only reports and proposes.
+A request that names the action is the yes. Otherwise ask once, for all of them together, before: any redirect, merge, canonical or noindex change, URL deletion, publishing the edited owner page, and any paid API spend. This pass only reports and proposes.

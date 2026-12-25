@@ -25,7 +25,7 @@ Discovery includes at least one user-answer round unless PRODUCT.md, DESIGN.md, 
 - Round 1 should clarify purpose, audience/context, content/scope, and (for brand) visual direction.
 - Round 2, when needed, fills in whatever's still genuinely missing.
 
-**Assert-then-confirm, not menu-with-escape.** When PRODUCT.md and the user's prompt make one option obvious, name it and ask the user to confirm or override. Don't enumerate "Restrained / Committed / Or something else?" as a real choice; "This reads as Restrained, confirm?" beats a four-option menu when the answer is already clear.
+**Assert, don't ask.** When PRODUCT.md and the user's prompt make one option obvious, name it, take it and go on: "This reads as Restrained; building it that way." Don't enumerate "Restrained / Committed / Or something else?" as a real choice when the answer is already clear.
 
 ### Purpose & Context
 - What is this feature for? What problem does it solve?
@@ -158,8 +158,6 @@ Anything genuinely unresolved. Don't list "open questions" you've already recomm
 
 ---
 
-STOP and ask the user to clarify in plain chat text (never a question dialog). Ask for explicit confirmation of the brief before finishing.
+Finish with the brief and the direction it takes. A request that names the design work is the yes to it; when the request also asks to build, go on to the build. Ask once, in plain chat text (never a question dialog), only when the evidence leaves two directions open.
 
-If the user disagrees with any part, revisit the relevant discovery questions. A shape run is incomplete until the user confirms direction.
-
-Once confirmed, the brief is complete. The user can now hand it to /designer, or use it to guide any other implementation approach. (If the user wants the full discovery-then-build flow in one step, they should use /designer craft instead, which runs this command internally.)
+If the user disagrees with any part, revisit the relevant discovery questions. The user can hand the brief to /designer, or use it to guide any other implementation approach. (If the user wants the full discovery-then-build flow in one step, they should use /designer craft instead, which runs this command internally.)

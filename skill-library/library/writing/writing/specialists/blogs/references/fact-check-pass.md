@@ -32,4 +32,4 @@ A table: number, claim, source URL, date opened, matching passage, grade, note. 
 
 ## Needs the user's yes
 
-Applying any edit to the post, replacing a source, publishing, and removing a quoted statement attributed to a named person. This pass edits nothing by itself.
+A request that names the action is the yes. Otherwise ask once, for all of them together, before: applying an edit to the post, replacing a source, publishing, and removing a quoted statement attributed to a named person. This pass edits nothing by itself.

@@ -2,6 +2,11 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.26] — 2026-12-25
+- Skills: a request that names the action is the yes to it. The designer, brand identity, SEO, calendar, invoice filing
+  and blog skills no longer stop for a second one. They ask once before an outward or replacing step the request did not
+  name. Designer's shape, craft and overdrive take the direction the request and the project make obvious, say which one,
+  and build; they ask only when two directions are open and the wrong one would be thrown away.
 ## [1.0.25] — 2026-12-25
 - What you ask for is approved with every step it needs. Every session start says so, and a handoff no longer tells the
   next session that your approvals are void: it says to check your words at their source and go on without asking again.

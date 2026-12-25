@@ -268,7 +268,7 @@ After publish, hand indexing and monitoring to `seo`. This guide owns the conten
 
 ## Maintenance Passes
 
-Run these on request, inside Audit Mode, or at the trigger shown. Each reports and proposes; none publishes, redirects, or deletes without the user's yes.
+Run these on request, inside Audit Mode, or at the trigger shown. Each reports and proposes. A request that names the change is the yes to it; otherwise none publishes, redirects, or deletes without one.
 
 | Pass | Run when | Reference |
 |---|---|---|

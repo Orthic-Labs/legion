@@ -33,5 +33,5 @@ TERMINAL: Identity decisions, assets, restrictions, & QA evidence exist.
 
 ## Approval and access
 
-- **Approval:** Proposals need no approval. Replacing a brand's approved assets, rules or files, or publishing them, needs the user's yes.
+- **Approval:** Proposals need no approval. A request that names the action is the yes. Ask once before replacing approved assets, rules or files, or publishing them, when the request did not name that.
 - **Access:** Name the account or connection for each step. Credentials stay in the host's vault, password manager or secret store; never ask for them in chat, print them, or put them in files or URLs. If a connection is missing, say which and continue with what does not need it.
