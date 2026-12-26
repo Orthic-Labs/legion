@@ -147,6 +147,9 @@ type sources interface {
 	files() ([]journalFile, error)
 }
 
+// deviced are sources that know which device an origin is of.
+type deviced interface{ deviceOf(origin string) string }
+
 func (h Homes) files() ([]journalFile, error) {
 	var all []journalFile
 	for _, home := range h {
@@ -178,14 +181,18 @@ func Open(homes Homes, took *Took) *store.Store {
 }
 
 func open(homes Homes, origins map[string]bool, took *Took) *store.Store {
+	return openFrom(filepath.Join(homes[0], ".legion", "telemetry.db"), homes, origins, took)
+}
+
+func openFrom(path string, from sources, origins map[string]bool, took *Took) *store.Store {
 	return &store.Store{
-		Path:    filepath.Join(homes[0], ".legion", "telemetry.db"),
+		Path:    path,
 		Version: version,
 		Schema:  schema,
 		Upgrade: upgrade,
 		Fill: func(ctx context.Context, db *sql.DB) error {
 			*took = Took{} // a restore reads again
-			return fill(ctx, db, homes, origins, took)
+			return fill(ctx, db, from, origins, took)
 		},
 	}
 }
@@ -231,6 +238,9 @@ func fill(ctx context.Context, db *sql.DB, from sources, origins map[string]bool
 	all, err := loadFaults(ctx, db, origins)
 	if err != nil {
 		return err
+	}
+	if from, ok := from.(deviced); ok {
+		all.name = from.deviceOf
 	}
 	work := &batch{db: db, all: all, took: took, names: map[string]string{}}
 	for _, file := range files {
@@ -634,7 +644,7 @@ func (s statements) did(ctx context.Context, r rundb.Record, row int64, d teleme
 		}
 	}
 	for i, o := range d.Outputs {
-		if _, err := s.output.ExecContext(ctx, row, i, r.At, o.Program, o.Exit, o.Bytes, o.SHA256, o.Ref, rundb.Excerpt(o.Excerpt), o.Without, r.Repo, r.SessionID); err != nil {
+		if _, err := s.output.ExecContext(ctx, row, i, r.At, o.Program, o.Exit, o.Bytes, o.SHA256, o.Ref, "", "", r.Repo, r.SessionID); err != nil {
 			return err
 		}
 	}

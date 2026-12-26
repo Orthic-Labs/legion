@@ -96,6 +96,9 @@ func TestTelemetryHasEveryEventOfTheStoreAndNoWords(t *testing.T) {
 		if err = errors.Join(err, f.Close()); err != nil {
 			t.Fatal(err)
 		}
+		if bytes.Contains(raw, []byte("excerpt")) {
+			t.Error("the text of an output is in the journal")
+		}
 		for _, line := range bytes.Split(raw, []byte("\n")) {
 			if len(bytes.TrimSpace(line)) == 0 {
 				continue
@@ -138,7 +141,7 @@ func TestTelemetryHasEveryEventOfTheStoreAndNoWords(t *testing.T) {
 		t.Fatalf("%d outputs were shortened, %d recorded", stored["squeeze"], len(outputs))
 	}
 	for _, o := range outputs {
-		if o.Program == "" || strings.Contains(o.Program, "zebra") || o.Bytes < len(long) || len(o.SHA256) != 64 || o.Ref == "" || (o.Excerpt == "") == (o.Without == "") {
+		if o.Program == "" || strings.Contains(o.Program, "zebra") || o.Bytes < len(long) || len(o.SHA256) != 64 || o.Ref == "" {
 			t.Errorf("%+v", o)
 		}
 	}

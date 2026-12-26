@@ -2,6 +2,17 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.31] — 2026-12-26
+
+- Telemetry: no journal file is removed any more. The 14-day clean-up of single runs in the database stays, but the
+  journal is kept whole until Membrane confirms that it holds it. A journal file that is missing always shows as a gap.
+- Telemetry keeps no text of a tool's output. Since 1.0.27 it kept a redacted excerpt of some failed builds and tests;
+  now it keeps the program, exit code, size, checksum and the place of the full output. Excerpts in older records are ignored.
+- With no run recorded, the report no longer says "No open problems" as if all were well.
+- `legion telemetry export` shows the name of a repository again. 1.0.30 replaced it as if it were a folder on your disk.
+- For development: `legion-dev telemetry-rows` and `telemetry-compare` compare what two readers hold, row by row. The
+  cases that Membrane's reader must pass too are in RightKit's `rundb/parity`.
+
 ## [1.0.30] — 2026-12-25
 
 - Telemetry is meant to reach every device in your Prana circle. This replaces "Telemetry stays on the machine" of

@@ -164,17 +164,9 @@ func liveSqueezePostCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[s
 	return HookResult{ReplaceOutput: text}, nil
 }
 
-// shortened describes an output for telemetry. The text of a failure is kept only
-// where a build or test that Legion can read printed it.
+// shortened describes an output for telemetry, without its text.
 func shortened(tool *Tool, full, path string) telemetry.Output {
-	o := telemetry.Output{Program: ProgramOf(*tool.Command), Exit: tool.ExitCode, Bytes: len(full), SHA256: rundb.Digest(full), Ref: path, Without: "it did not fail"}
-	if tool.ExitCode == nil || *tool.ExitCode != 0 {
-		o.Without = "no build or test that Legion can read"
-		if found := ledgerEvidence(full); found.certain {
-			o.Excerpt, o.Without = strings.Join(found.lines, "\n"), ""
-		}
-	}
-	return o
+	return telemetry.Output{Program: ProgramOf(*tool.Command), Exit: tool.ExitCode, Bytes: len(full), SHA256: rundb.Digest(full), Ref: path}
 }
 
 // ProgramOf names what a command line runs: its check, else its first program
