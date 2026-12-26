@@ -75,7 +75,7 @@ func syncAndClean(t *testing.T, home string) Cleaned {
 	return c
 }
 
-func TestTheCleanUpRemovesOnlyOldRecordsOfTelemetry(t *testing.T) {
+func TestTheCleanUpRemovesOnlyOldRowsOfTheDatabase(t *testing.T) {
 	home, now := t.TempDir(), time.Now().UTC()
 	old, older := now.AddDate(0, 0, -20), now.AddDate(0, 0, -30)
 	past(t, home, "old", old, rundb.Fail)
@@ -95,25 +95,17 @@ func TestTheCleanUpRemovesOnlyOldRecordsOfTelemetry(t *testing.T) {
 		}
 	}
 	before := tree(t, home)
-	if c := syncAndClean(t, home); c.Files != 0 || c.Runs != 0 {
+	if c := syncAndClean(t, home); c.Runs != 0 {
 		t.Fatalf("with one snapshot it removed %+v", c)
 	}
 	said := ask1(t, home, 0, "--since", "all")
 	time.Sleep(5 * time.Millisecond) // a snapshot is named by its time
-	if c := syncAndClean(t, home); c.Files != 2 || c.Runs != 4 || c.Problems != 0 {
+	if c := syncAndClean(t, home); c.Runs != 4 || c.Problems != 0 {
 		t.Fatalf("%+v", c)
 	}
 	after := tree(t, home)
-	for name := range before {
-		if gone := strings.HasSuffix(name, "/old.ndjson") || strings.HasSuffix(name, "/older.ndjson"); gone == (after[name] == before[name]) {
-			t.Errorf("%s: gone %v", name, after[name] == "")
-		}
-	}
-	if len(after) != len(before)-2 {
-		t.Errorf("%v", slices.Sorted(maps.Keys(after)))
-	}
-	if _, err := os.Stat(filepath.Dir(telemetry.Journal(home).File("older", older))); !os.IsNotExist(err) {
-		t.Errorf("the empty folder of a day stays: %v", err)
+	if !maps.Equal(before, after) { // the journal too: nothing has confirmed that it is kept elsewhere
+		t.Errorf("a file that is not the database's changed: %v", slices.Sorted(maps.Keys(after)))
 	}
 	got := ask1(t, home, 0, "--sync", "--since", "all")
 	line := func(text, with string) string {
@@ -138,31 +130,30 @@ func TestTheCleanUpRemovesOnlyOldRecordsOfTelemetry(t *testing.T) {
 	}
 }
 
-func TestTheCleanUpKeepsAFileThatNoSnapshotHolds(t *testing.T) {
+// What is cleaned up stays known: its file is still there and is read again.
+func TestRecordsAfterACleanUpAreCountedOnce(t *testing.T) {
 	home, old := t.TempDir(), time.Now().UTC().AddDate(0, 0, -20)
 	past(t, home, "a", old, rundb.Pass)
 	past(t, home, "b", old, rundb.Pass)
 	syncAndClean(t, home)
 	time.Sleep(5 * time.Millisecond)
-	db := Open(Homes{home}, &Took{})
-	db.SnapshotEvery = time.Nanosecond
-	s, _, err := db.Sync(t.Context())
-	if err != nil {
-		t.Fatal(err)
+	if c := syncAndClean(t, home); c.Runs != 2 {
+		t.Fatalf("%+v", c)
 	}
-	defer s.Close()
-	past(t, home, "b", old.Add(time.Second), rundb.Pass) // after the last sync
+	past(t, home, "b", old.Add(time.Second), rundb.Pass) // after the clean-up
 	past(t, home, "c", old, rundb.Pass)
-	c, err := cleanUp(t.Context(), s.DB, db, Homes{home}, time.Now())
-	if err != nil || c.Files != 1 {
-		t.Fatalf("%+v %v", c, err)
-	}
 	files, err := Homes{home}.files()
-	if err != nil || len(files) != 2 {
+	if err != nil || len(files) != 3 {
 		t.Fatalf("%v %v", files, err)
 	}
 	if got := ask1(t, home, 0, "--sync", "--since", "all"); !strings.Contains(got, "Read 4 new records; 0 were known") || !strings.Contains(got, "4 runs in all") || !strings.Contains(got, " 0 quarantined") {
 		t.Error(got)
+	}
+	if err := os.Remove(filepath.Join(telemetry.Journal(home).Dir, filepath.FromSlash(files[0].Path))); err != nil {
+		t.Fatal(err)
+	}
+	if got := ask1(t, home, 0); !strings.Contains(got, "is gone since it was last read") {
+		t.Errorf("an old file that went is no gap: %s", got)
 	}
 }
 

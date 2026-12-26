@@ -31,16 +31,14 @@ type Action struct {
 	Data   map[string]any `json:"data,omitempty"`
 }
 
-// Output is a tool output that Legion shortened. Excerpt is kept only of a
-// failure that a known build or test printed; else Without says why there is none.
+// Output is a tool output that Legion shortened, without a word of it. Releases
+// from 1.0.27 to 1.0.30 kept an excerpt of some failures; it is not read.
 type Output struct {
 	Program string `json:"program"`
 	Exit    *int   `json:"exit_code,omitempty"`
 	Bytes   int    `json:"bytes"`
 	SHA256  string `json:"sha256"`
 	Ref     string `json:"source_ref"`
-	Excerpt string `json:"excerpt,omitempty"`
-	Without string `json:"no_excerpt,omitempty"`
 }
 
 // Call is one question to a decision model.
@@ -113,7 +111,7 @@ func (r *Run) Shortened(o Output) {
 	if r == nil {
 		return
 	}
-	o.Ref, o.Excerpt = rundb.Cut(o.Ref, 500), rundb.Excerpt(o.Excerpt)
+	o.Ref = rundb.Cut(o.Ref, 500)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.did.Outputs = append(r.did.Outputs, o)
@@ -137,18 +135,9 @@ func (r *Run) done() acts {
 	return acts{append([]Action(nil), r.did.Actions...), append([]Output(nil), r.did.Outputs...), append([]Call(nil), r.did.Calls...)}
 }
 
-// drop makes the acts smaller, the excerpts first, and gives how many it left
-// out. more is false when there is nothing left to drop.
+// drop leaves out half of the acts and gives how many. more is false when there
+// is nothing left to drop.
 func (a *acts) drop() (left int, more bool) {
-	for i := range a.Outputs {
-		if a.Outputs[i].Excerpt != "" {
-			a.Outputs[i].Excerpt, a.Outputs[i].Without = "", "the record was full"
-			more = true
-		}
-	}
-	if more {
-		return 0, true
-	}
 	left = len(a.Actions) - len(a.Actions)/2 + len(a.Outputs) - len(a.Outputs)/2 + len(a.Calls) - len(a.Calls)/2
 	a.Actions, a.Outputs, a.Calls = a.Actions[:len(a.Actions)/2], a.Outputs[:len(a.Outputs)/2], a.Calls[:len(a.Calls)/2]
 	return left, left > 0

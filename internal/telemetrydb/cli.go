@@ -25,7 +25,7 @@ const usage = `usage: legion telemetry [problems|slow|session <id>|skills|find <
   legion telemetry slow       the slowest hooks, commands and checks, by release
   legion telemetry session    everything Legion did in one session, in order
   legion telemetry skills     skills asked for, hinted at, held back and called, by harness
-  legion telemetry find       a text in codes, reasons, examples and excerpts
+  legion telemetry find       a text in codes, reasons, examples and programs
   legion telemetry export     the records themselves, with a manifest and without absolute paths
   legion telemetry sync       read new records into the database; --sync does it before a question
 `
@@ -262,8 +262,8 @@ func (a answer) print(out io.Writer, what string) error {
 		if s.CleanupProblem != "" {
 			say("Old records could not be removed: %s", s.CleanupProblem)
 		}
-		if c := s.Cleaned; c != nil && (c.Runs > 0 || c.Files > 0 || c.Problems > 0) {
-			say("Removed what is older than %d days: %d runs, %d recovered problems and %d journal files (%s). Their daily totals stay.", keptDays, c.Runs, c.Problems, c.Files, size(c.Bytes))
+		if c := s.Cleaned; c != nil && (c.Runs > 0 || c.Problems > 0) {
+			say("Removed what is older than %d days: %d single runs and %d recovered problems. Their daily totals and the journal stay.", keptDays, c.Runs, c.Problems)
 		}
 	}
 	switch what {
@@ -363,11 +363,11 @@ func (a answer) overview(say func(string, ...any)) {
 		say("\nOpen problems: %d", len(o.Problems))
 		showProblems(say, o.Problems[:min(len(o.Problems), 10)])
 	} else {
-		say("\nNo open problems.")
+		say("\nNo open problems%s.", map[bool]string{true: " are known, and without a run nothing is"}[o.Runs == 0])
 	}
 	say("\nJournal %s, database %s.", size(o.Journal), size(o.Database))
 	if o.Journal > large || o.Database > large {
-		say("Telemetry takes over 1 GB.")
+		say("Telemetry takes over 1 GB. The journal is kept whole until Membrane confirms that it holds it.")
 	}
 }
 

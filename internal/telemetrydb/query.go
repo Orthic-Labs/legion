@@ -235,11 +235,9 @@ func gaps(ctx context.Context, db *sql.DB) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	found, kept := []string{}, firstKept(time.Now())
+	found := []string{}
 	for _, c := range read {
-		if left(c.Name, kept) {
-			continue
-		} else if _, err := os.Lstat(c.Name); errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Lstat(c.Name); errors.Is(err, os.ErrNotExist) {
 			found = append(found, c.Name+" is gone since it was last read")
 		} else if c.Count > 1 {
 			found = append(found, c.Name+" was replaced after it was read")

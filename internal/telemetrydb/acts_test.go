@@ -23,7 +23,7 @@ func TestWhatARunDidIsKeptWithoutItsWords(t *testing.T) {
 		r.Act("loop", map[string]any{"reason": "the command zebra failed again", "nudge": 2, "halt": false})
 		r.Act(telemetry.SkillCalled, map[string]string{"skill": "legion:debug"})
 		r.Act(telemetry.SkillSuppressed, map[string]string{"skill": "legion:commit", "reason": "called-before"})
-		r.Shortened(telemetry.Output{Program: "go test", Exit: &exit, Bytes: 9000, SHA256: "abc", Ref: ".legion/logs/bash-1.log", Excerpt: "--- FAIL: TestGiraffe"})
+		r.Shortened(telemetry.Output{Program: "go test", Exit: &exit, Bytes: 9000, SHA256: "abc", Ref: ".legion/logs/bash-1.log"})
 		r.Asked(telemetry.Call{Model: "small", MS: 40, Cost: &cost, Outcome: rundb.Pass})
 		r.End(telemetry.None, "", 0, nil)
 	})
@@ -41,7 +41,7 @@ func TestWhatARunDidIsKeptWithoutItsWords(t *testing.T) {
 	if err != nil || strings.Contains(string(raw), "zebra") {
 		t.Errorf("a command, a path or a text is in the journal: %v\n%s", err, raw)
 	}
-	for text, want := range map[string]string{"giraffe": "output  go test", "force-push": "action  gate", "called-before": "skill.suppressed", "100%": "Nothing found."} {
+	for text, want := range map[string]string{"bash-1.log": "output  go test 1 .legion/logs/bash-1.log", "force-push": "action  gate", "called-before": "skill.suppressed", "100%": "Nothing found."} {
 		if got := strings.Join(strings.Fields(ask1(t, home, 0, "find", text)), " "); !strings.Contains(got, strings.Join(strings.Fields(want), " ")) {
 			t.Errorf("find %s: %s", text, got)
 		}
@@ -62,7 +62,9 @@ func TestARecordThatIsTooLongKeepsItsEnd(t *testing.T) {
 		for range 400 {
 			r.Act("gate", map[string]string{"code": "a-code-that-is-not-short", "decision": "allow"})
 		}
-		r.Shortened(telemetry.Output{Program: "go test", Excerpt: strings.Repeat("no such thing\n", 200)})
+		for range 100 {
+			r.Shortened(telemetry.Output{Program: "go test", Ref: strings.Repeat("a long name ", 40)})
+		}
 		r.End(telemetry.None, "", 0, nil)
 	})
 	if got := ask1(t, home, 0, "--sync"); !strings.Contains(got, "1 runs since") || !strings.Contains(got, "1 pass") || !strings.Contains(got, " gate") {

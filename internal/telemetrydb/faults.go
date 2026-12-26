@@ -1,6 +1,7 @@
 package telemetrydb
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 
@@ -26,18 +27,23 @@ type faults struct {
 	passes      map[place]string
 	newer       map[place]bool // passes to save
 	here        map[string]bool
+	name        func(origin string) string // of another device
 }
 
 // device is "" for this machine: each of its home folders has an id of its own.
+// An origin of which no device is known is one by itself.
 func (all *faults) device(origin string) string {
 	if all.here[origin] {
 		return ""
+	}
+	if all.name != nil {
+		return cmp.Or(all.name(origin), origin)
 	}
 	return origin
 }
 
 func loadFaults(ctx context.Context, db *sql.DB, here map[string]bool) (*faults, error) {
-	all := &faults{map[place]*fault{}, map[place][]*fault{}, map[place]string{}, map[place]bool{}, here}
+	all := &faults{map[place]*fault{}, map[place][]*fault{}, map[place]string{}, map[place]bool{}, here, nil}
 	rows, err := db.QueryContext(ctx, "select signature, repo, device, module, example, first_at, last_at, count, recovered_at from faults")
 	if err != nil {
 		return nil, err

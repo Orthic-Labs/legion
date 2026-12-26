@@ -154,7 +154,7 @@ func find(ctx context.Context, db *sql.DB, s Scope, text string) ([]Found, error
 	},
 		`select max(at), 'check', name, count(*), trim(code || ' ' || says) from steps where`+inScope+`and (code like ? escape '\' or says like ? escape '\' or name like ? escape '\') group by name, code, says
 		union all select max(at), 'action', kind, count(*), trim(code || ' ' || reason) from actions where`+inScope+`and (code like ? escape '\' or reason like ? escape '\' or kind like ? escape '\') group by kind, code, reason
-		union all select max(at), 'output', program, count(*), excerpt from outputs where`+inScope+`and (excerpt like ? escape '\' or program like ? escape '\' or source_ref like ? escape '\') group by program, excerpt
+		union all select max(at), 'output', program, count(*), source_ref from outputs where`+inScope+`and (sha256 like ? escape '\' or program like ? escape '\' or source_ref like ? escape '\') group by program, source_ref
 		union all select max(last_at), 'problem', module, sum(count), example from (select last_at as at, * from faults) where`+inScope+`and (example like ? escape '\' or module like ? escape '\' or signature like ? escape '\') group by module, example
 		order by 1 desc limit 50`, args...)
 }

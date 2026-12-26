@@ -24,6 +24,9 @@ func Run(args []string, out, errOut io.Writer) int {
 	if code, handled := RunGateTool(args, out, errOut); handled {
 		return code
 	}
+	if args[0] == "telemetry-rows" || args[0] == "telemetry-compare" {
+		return telemetryParity(args, out, errOut)
+	}
 	root := "."
 	// Accept optional repo root anywhere after command, while preserving flags
 	// and consuming --observations' value as its value rather than as root.
@@ -88,7 +91,7 @@ func Run(args []string, out, errOut io.Writer) int {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: legion-dev <check-canonical-names|check-portability|check-version-parity|check-retirements|check-skill-evals|run-skill-evals|generate-skill-catalog|export-skills|check-export|check-dependency-closure|replay-stop-nudge> [repo-root] [flags]")
+	fmt.Fprintln(w, "Usage: legion-dev <check-canonical-names|check-portability|check-version-parity|check-retirements|check-skill-evals|run-skill-evals|generate-skill-catalog|export-skills|check-export|check-dependency-closure|replay-stop-nudge> [repo-root] [flags]\n       legion-dev telemetry-rows <--live HOME | EXPORT...>\n       legion-dev telemetry-compare FIRST SECOND")
 }
 
 func exportSkills(root string, args []string, out, errOut io.Writer) int {
