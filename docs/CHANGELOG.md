@@ -4,10 +4,15 @@ All notable changes to Legion are recorded here.
 
 ## [1.0.33] — 2026-12-27
 
-- The stop nudge acts on any closing question that asks the user to choose or approve, however it is worded. It used to
-  match a list of phrases, and stayed quiet while a background task ran, for the rest of a message once it had fired, and
-  in a chat outside a repository. It fires again in the same message only for a new question that new work led to.
-- "Nothing is waiting on you" and similar statements no longer set it off.
+- A small trained model now decides when the stop nudge fires, in place of a list of phrases. It was taught on 2,963
+  labelled endings of real chats and judges whether a reply hands back something the agent should do or settle itself.
+  It is a 262 KB file inside the program: no server, no network, and the same ending always gets the same answer.
+- `legion-dev train-stop-nudge LABELS.jsonl --out internal/hooks/stop_nudge_model.bin` teaches it again from new labels.
+- The nudge no longer stays quiet for a question while a background task runs, for the rest of a message once it had
+  fired, after a message that was itself a question, or in a chat outside a repository. It fires again in the same
+  message only for a new question that new work led to.
+- The nudge may now follow a question about deleting or publishing. It grants nothing: its text still says to do nothing
+  destructive, outward-facing or costly that the user's words do not cover.
 - It works in Antigravity, whose stop hook sends a transcript instead of the final message.
 - `legion doctor` says when Codex skips Legion's hooks because their definition changed since the user trusted it.
 

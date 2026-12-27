@@ -65,18 +65,16 @@ func transcriptNudgeTurn(env Envelope) (turn nudgeTurn, ok bool) {
 				if turn.nudged == nil {
 					turn.nudged = map[string]int64{}
 				}
-				turn.nudged[nudgeKey(said)] = turn.calls
+				key, _ := nudgeKey(said)
+				turn.nudged[key] = turn.calls
 			case text != "" && livePromptTyped(text):
 				turn = nudgeTurn{prompts: append(turn.prompts, text)}
 			}
 		case "assistant":
 			var blocks []struct {
-				Type  string `json:"type"`
-				Text  string `json:"text"`
-				Name  string `json:"name"`
-				Input struct {
-					FilePath string `json:"file_path"`
-				} `json:"input"`
+				Type string `json:"type"`
+				Text string `json:"text"`
+				Name string `json:"name"`
 			}
 			_ = json.Unmarshal(line.Message.Content, &blocks)
 			for _, block := range blocks {
@@ -85,7 +83,7 @@ func transcriptNudgeTurn(env Envelope) (turn nudgeTurn, ok bool) {
 					said = block.Text
 				case "tool_use":
 					turn.calls++
-					turn.call(block.Name, []string{block.Input.FilePath})
+					turn.acted = turn.acted || NudgeTool(block.Name)
 				}
 			}
 		}

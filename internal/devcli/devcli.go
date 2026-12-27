@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -53,6 +54,12 @@ func Run(args []string, out, errOut io.Writer) int {
 	switch args[0] {
 	case "replay-stop-nudge":
 		return replayStopNudge(root, out, errOut)
+	case "train-stop-nudge":
+		target := ""
+		if at := slices.Index(args, "--out"); at >= 0 && at+1 < len(args) {
+			target = args[at+1]
+		}
+		return trainStopNudge(root, target, out, errOut)
 	case "check-canonical-names", "check-portability", "check-version-parity":
 		if len(args) != 1 {
 			usage(errOut)
@@ -91,7 +98,7 @@ func Run(args []string, out, errOut io.Writer) int {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: legion-dev <check-canonical-names|check-portability|check-version-parity|check-retirements|check-skill-evals|run-skill-evals|generate-skill-catalog|export-skills|check-export|check-dependency-closure|replay-stop-nudge> [repo-root] [flags]\n       legion-dev telemetry-rows <--live HOME | EXPORT...>\n       legion-dev telemetry-compare FIRST SECOND")
+	fmt.Fprintln(w, "Usage: legion-dev <check-canonical-names|check-portability|check-version-parity|check-retirements|check-skill-evals|run-skill-evals|generate-skill-catalog|export-skills|check-export|check-dependency-closure|replay-stop-nudge> [repo-root] [flags]\n       legion-dev train-stop-nudge LABELS.jsonl [--out FILE]\n       legion-dev telemetry-rows <--live HOME | EXPORT...>\n       legion-dev telemetry-compare FIRST SECOND")
 }
 
 func exportSkills(root string, args []string, out, errOut io.Writer) int {
