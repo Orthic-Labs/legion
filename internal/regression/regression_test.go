@@ -259,6 +259,9 @@ func TestGateBuildsAreRecordedNotReplayed(t *testing.T) {
 		if code, out := p.run("record", "--case", "R1", "--run", run[0], "--exit", run[1], "--log", log); code != 0 {
 			t.Fatalf("%v: %d %s", run, code, out)
 		}
+		if run[0] == "broken" {
+			p.wantRejected("fixed: not run")
+		}
 	}
 	if r := p.report(); r.Direct != 1 {
 		t.Fatalf("%+v", r.Rows)

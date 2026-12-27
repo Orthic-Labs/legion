@@ -2,6 +2,13 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.32] — 2026-12-27
+
+- New skill `regression` and command `legion regression`: measure how many of a project's known past failures its checks
+  would catch today. A register of failures is frozen first, then each check runs on the broken, fixed and current
+  revisions in throwaway copies. A case counts only when its log shows the recorded failure on the broken revision and a
+  real pass on the other two; version pins, partial, blocked and untested cases are listed beside the number (#288).
+
 ## [1.0.31] — 2026-12-26
 
 - Telemetry: no journal file is removed any more. The 14-day clean-up of single runs in the database stays, but the
