@@ -31,24 +31,24 @@ func TestNudgeCheckOnRealEndings(t *testing.T) {
 		{"tidy the branches", "Committed. Deleting the branches needs your explicit approval.", ""},
 	} {
 		if why := NudgeCheck(c.prompt, c.final); why != c.why {
-			t.Errorf("%q: got why=%q, want %q (score %.2f)", c.final, why, c.why, NudgeScore(c.prompt, c.final))
+			t.Errorf("%q: got why=%q, want %q (%+.2v)", c.final, why, c.why, NudgeScore(c.prompt, c.final))
 		}
 	}
 }
 
 func TestNudgeModelFile(t *testing.T) {
-	if len(nudgeModel) != nudgeHeader+1<<nudgeBits || !strings.HasPrefix(nudgeModel, nudgeMagic) {
+	if len(nudgeModel) != nudgeSize || !strings.HasPrefix(nudgeModel, nudgeMagic) {
 		t.Fatalf("the built-in model has %d bytes", len(nudgeModel))
 	}
 	const asks = "Built.\n\nShould I push it?"
-	if got := NudgeScoreWith("", "push it", asks); got != 0 {
+	if got := NudgeScoreWith("", "push it", asks); got != (NudgeOdds{}) {
 		t.Errorf("a missing model scored %v", got)
 	}
 	if NudgeScore("push it", asks) != NudgeScore("push it", asks) {
 		t.Error("the same ending got two scores")
 	}
 	for _, final := range []string{"", "?", "\r\n\r\n", "héé ’ 日本語？"} {
-		if got := NudgeScore("", final); got < 0 || got > 1 {
+		if got := NudgeScore("", final); !(got.Push >= 0 && got.User >= 0 && got.Push+got.User <= 1.000001) {
 			t.Errorf("%q scored %v", final, got)
 		}
 	}
@@ -58,18 +58,18 @@ func TestTrainNudgeLearnsFromLabels(t *testing.T) {
 	var labels []NudgeExample
 	for _, thing := range []string{"parser", "gate", "icon", "installer", "report", "schema"} {
 		labels = append(labels,
-			NudgeExample{Chat: thing, User: "do it", Final: "Changed the " + thing + ".\n\nZorble the " + thing + " now?", Push: true},
-			NudgeExample{Chat: thing, User: "do it", Final: "Changed the " + thing + ".\n\nThe " + thing + " is finished."})
+			NudgeExample{Chat: thing, User: "do it", Final: "Changed the " + thing + ".\n\nZorble the " + thing + " now?", Label: "P"},
+			NudgeExample{Chat: thing, User: "do it", Final: "Changed the " + thing + ".\n\nThe " + thing + " is finished.", Label: "D"})
 	}
 	model, err := TrainNudge(labels)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := NudgeScoreWith(string(model), "do it", "Done.\n\nZorble the menu now?"); got < .6 {
-		t.Errorf("a taught wording scored %.2f", got)
+	if got := NudgeScoreWith(string(model), "do it", "Done.\n\nZorble the menu now?"); !got.Pushes() {
+		t.Errorf("a taught wording scored %+v", got)
 	}
-	if got := NudgeScoreWith(string(model), "do it", "Done.\n\nThe menu is finished."); got > .4 {
-		t.Errorf("a finished report scored %.2f", got)
+	if got := NudgeScoreWith(string(model), "do it", "Done.\n\nThe menu is finished."); got.Pushes() || got.Push > .4 {
+		t.Errorf("a finished report scored %+v", got)
 	}
 	again, err := TrainNudge(labels)
 	if err != nil || string(again) != string(model) {
@@ -77,6 +77,9 @@ func TestTrainNudgeLearnsFromLabels(t *testing.T) {
 	}
 	if _, err := TrainNudge(labels[:1]); err == nil {
 		t.Error("one kind of ending was enough")
+	}
+	if _, err := TrainNudge(append(labels, NudgeExample{Label: "maybe"})); err == nil {
+		t.Error("an unknown label was taken")
 	}
 }
 

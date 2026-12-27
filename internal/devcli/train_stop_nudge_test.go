@@ -14,8 +14,8 @@ func TestTrainStopNudgeWritesAModel(t *testing.T) {
 	labels, target := filepath.Join(dir, "labels.jsonl"), filepath.Join(dir, "model.bin")
 	var lines strings.Builder
 	for i := range 20 {
-		fmt.Fprintf(&lines, `{"chat":"c%d","user":"do it","final":"Built part %d.\n\nPush it now?","push":true}`+"\n", i, i)
-		fmt.Fprintf(&lines, `{"chat":"c%d","user":"do it","final":"Built and pushed part %d.","push":false}`+"\n", i, i)
+		fmt.Fprintf(&lines, `{"chat":"c%d","user":"do it","final":"Built part %d.\n\nPush it now?","label":"P"}`+"\n", i, i)
+		fmt.Fprintf(&lines, `{"chat":"c%d","user":"do it","final":"Built and pushed part %d.","label":"D"}`+"\n", i, i)
 	}
 	if err := os.WriteFile(labels, []byte(lines.String()), 0o600); err != nil {
 		t.Fatal(err)
@@ -24,7 +24,7 @@ func TestTrainStopNudgeWritesAModel(t *testing.T) {
 	if code := Run([]string{"train-stop-nudge", labels, "--out", target}, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d err=%q", code, errOut.String())
 	}
-	if info, err := os.Stat(target); err != nil || info.Size() < 1<<18 {
+	if info, err := os.Stat(target); err != nil || info.Size() < 3<<16 {
 		t.Errorf("model file: %v %v", info, err)
 	}
 	if got := out.String(); !strings.Contains(got, "40 labelled endings") || !strings.Contains(got, "100% of its pushes are right, and it catches 100%") {

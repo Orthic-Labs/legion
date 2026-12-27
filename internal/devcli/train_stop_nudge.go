@@ -15,7 +15,7 @@ import (
 const nudgeFolds = 5
 
 // trainStopNudge teaches the stop nudge's model on a file of labelled endings,
-// one JSON object a line (chat, user, final, push). It first says how well the
+// one JSON object a line (chat, user, final, label, weight). It first says how well the
 // method judges chats it was not taught on, and next to it the installed model;
 // with --out it writes the new model file. It reads local files, sends nothing.
 func trainStopNudge(labels, target string, out, errOut io.Writer) int {
@@ -43,8 +43,8 @@ func trainStopNudge(labels, target string, out, errOut io.Writer) int {
 			return fail(err)
 		}
 		for _, e := range test {
-			held.add(hooks.NudgeScoreWith(string(model), e.User, e.Final), e.Push)
-			installed.add(hooks.NudgeScore(e.User, e.Final), e.Push)
+			held.add(hooks.NudgeScoreWith(string(model), e.User, e.Final), e.Label)
+			installed.add(hooks.NudgeScore(e.User, e.Final), e.Label)
 		}
 	}
 	fmt.Fprintln(out, "new model, on chats it was not taught on:", held)
@@ -97,20 +97,23 @@ func nudgeFold(chat string) int {
 }
 
 // nudgeTallyOf counts pushes against the labels.
-type nudgeTallyOf struct{ right, wrong, missed int }
+type nudgeTallyOf struct{ right, wrong, missed, theirs int }
 
-func (t *nudgeTallyOf) add(score float64, push bool) {
-	switch pushed := score >= hooks.NudgePush; {
+func (t *nudgeTallyOf) add(odds hooks.NudgeOdds, label string) {
+	switch pushed, push := odds.Pushes(), label == "P"; {
 	case pushed && push:
 		t.right++
 	case pushed:
 		t.wrong++
+		if label == "U" {
+			t.theirs++
+		}
 	case push:
 		t.missed++
 	}
 }
 
 func (t nudgeTallyOf) String() string {
-	return fmt.Sprintf("%.0f%% of its pushes are right, and it catches %.0f%%",
-		100*float64(t.right)/float64(max(1, t.right+t.wrong)), 100*float64(t.right)/float64(max(1, t.right+t.missed)))
+	return fmt.Sprintf("%.0f%% of its pushes are right, and it catches %.0f%% (%d right, %d missed, %d wrong, %d of those the user's)",
+		100*float64(t.right)/float64(max(1, t.right+t.wrong)), 100*float64(t.right)/float64(max(1, t.right+t.missed)), t.right, t.missed, t.wrong, t.theirs)
 }
