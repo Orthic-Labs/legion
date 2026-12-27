@@ -27,12 +27,9 @@ type replayLine struct {
 }
 
 type replayBlock struct {
-	Type  string `json:"type"`
-	Text  string `json:"text"`
-	Name  string `json:"name"`
-	Input struct {
-		FilePath string `json:"file_path"`
-	} `json:"input"`
+	Type string `json:"type"`
+	Text string `json:"text"`
+	Name string `json:"name"`
 }
 
 type replayTally struct {
@@ -42,7 +39,7 @@ type replayTally struct {
 	samples []string
 }
 
-// replayStopNudge runs the stop nudge's rules over the turns of the last 14
+// replayStopNudge runs the stop nudge's model over the turns of the last 14
 // days of Claude Code transcripts. It reads local files and sends nothing.
 func replayStopNudge(dir string, out, errOut io.Writer) int {
 	if dir == "" || dir == "." {
@@ -92,9 +89,8 @@ func replayStopNudge(dir string, out, errOut io.Writer) int {
 }
 
 func (t *replayTally) session(r *bufio.Reader) {
-	var final string
-	var prompts []string // newest first
-	var acted, edited, code bool
+	var final, prompt string
+	var acted bool
 	for {
 		raw, readErr := r.ReadBytes('\n')
 		var line replayLine
@@ -111,9 +107,7 @@ func (t *replayTally) session(r *bufio.Reader) {
 				case "text":
 					parts = append(parts, block.Text)
 				case "tool_use":
-					a, e := hooks.NudgeTool(block.Name)
-					acted, edited = acted || a, edited || e
-					code = code || e && !hooks.NudgeProse([]string{block.Input.FilePath})
+					acted = acted || hooks.NudgeTool(block.Name)
 				case "tool_result":
 					result = true
 				}
@@ -126,9 +120,8 @@ func (t *replayTally) session(r *bufio.Reader) {
 			case line.Type == "assistant" && text != "":
 				final = text
 			case line.Type == "user" && !result && text != "" && hooks.HumanPrompt(text):
-				t.count(prompts, final, text, acted, edited, code)
-				prompts = append([]string{text}, prompts...)
-				prompts, final, acted, edited, code = prompts[:min(40, len(prompts))], "", false, false, false
+				t.count(prompt, final, text, acted)
+				prompt, final, acted = text, "", false
 			}
 		}
 		if readErr != nil {
@@ -137,19 +130,17 @@ func (t *replayTally) session(r *bufio.Reader) {
 	}
 }
 
-func (t *replayTally) count(prompts []string, final, next string, acted, edited, code bool) {
-	if len(prompts) == 0 || final == "" {
+func (t *replayTally) count(prompt, final, next string, acted bool) {
+	if prompt == "" || final == "" {
 		return
 	}
 	t.turns++
-	why, left := hooks.NudgeCheck(prompts[0], final, acted, edited, code, hooks.NudgeDelivers(prompts...))
-	key := "nudge: " + why
+	why, key := hooks.NudgeCheck(prompt, final), "left alone"
 	switch {
-	case left != "":
-		key = "left alone: " + left
-	case why == "":
-		key = "finished"
-	default:
+	case !acted:
+		key = "left alone: no-work"
+	case why != "":
+		key = "nudge: " + why
 		tail := []rune(final)
 		if len(tail) > 260 {
 			tail = tail[len(tail)-260:]
