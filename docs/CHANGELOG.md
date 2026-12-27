@@ -4,7 +4,7 @@ All notable changes to Legion are recorded here.
 
 ## [1.0.33] — 2026-12-27
 
-- A small trained model now decides when the stop nudge fires, in place of a list of phrases. It was taught on 2,963
+- A small trained model now decides when the stop nudge fires, in place of a list of phrases. It was taught on 3,004
   labelled endings of real chats and judges whether a reply hands back something the agent should do or settle itself.
   It is a 262 KB file inside the program: no server, no network, and the same ending always gets the same answer.
 - `legion-dev train-stop-nudge LABELS.jsonl --out internal/hooks/stop_nudge_model.bin` teaches it again from new labels.
