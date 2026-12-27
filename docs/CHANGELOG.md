@@ -2,6 +2,15 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.34] — 2026-12-28
+
+- The stop nudge has a better model. It now weighs three outcomes (push on, the user's to answer, finished) and holds
+  back when an ending looks like the user's. On 2,887 labelled endings, each judged by a model that had not seen its
+  chat, 77% of its pushes are right and it catches 77% of the endings it should (before: 77% and 75%). Of 75 hard
+  questions that are the user's, such as deleting or publishing, it wrongly pushes on 29 (before: 36).
+- The model file is 197 KB (before: 262 KB). It still needs no server or network.
+- `legion-dev train-stop-nudge` reads `label` (P, U or D) and an optional `weight` in place of `push`.
+
 ## [1.0.33] — 2026-12-27
 
 - A small trained model now decides when the stop nudge fires, in place of a list of phrases. It was taught on 3,004

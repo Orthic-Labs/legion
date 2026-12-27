@@ -46,6 +46,24 @@ func nudgeParagraphs(text string, n int) []string {
 	return parts[max(0, len(parts)-n):]
 }
 
+func nudgeSentences(text string) (out []string) {
+	start := 0
+	add := func(end int) {
+		if s := strings.TrimSpace(text[start:end]); s != "" {
+			out = append(out, s)
+		}
+		start = end
+	}
+	for i := range len(text) {
+		c := text[i]
+		if c == '\n' || strings.IndexByte(".!?:", c) >= 0 && i+1 < len(text) && (text[i+1] == ' ' || text[i+1] == '\n') {
+			add(i + 1)
+		}
+	}
+	add(len(text))
+	return out
+}
+
 // nudgeKey names what a reply asks, or else its last paragraph, so the same
 // ending is not nudged twice.
 func nudgeKey(final string) (key string, asks bool) {
@@ -65,7 +83,7 @@ func nudgeKey(final string) (key string, asks bool) {
 // question, else "stopped"), or is empty for one that may stand. prompt is the
 // user's latest message.
 func NudgeCheck(prompt, final string) string {
-	if NudgeScore(prompt, final) < NudgePush {
+	if !NudgeScore(prompt, final).Pushes() {
 		return ""
 	}
 	if _, asks := nudgeKey(final); asks {
