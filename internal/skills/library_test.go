@@ -133,8 +133,8 @@ func TestVerifyLibraryRealSkillLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyLibrary: %v", err)
 	}
-	if report.Skills != 45 {
-		t.Fatalf("skills = %d, want 45", report.Skills)
+	if report.Skills != 46 {
+		t.Fatalf("skills = %d, want 46", report.Skills)
 	}
 	if report.Files < report.Skills || report.Bytes <= 0 {
 		t.Fatalf("implausible report %+v", report)

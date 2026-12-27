@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"errors"
+	"os"
 	"time"
 )
 
@@ -29,11 +30,16 @@ func checkWorker(deadline time.Time, cancelled func() bool) error {
 // RunOwned runs argv in cwd and returns its exit status. The whole process
 // tree is killed when the call returns, whatever the reason.
 func RunOwned(argv []string, cwd string, deadline time.Time, cancelled func() bool) (int, error) {
+	return RunOwnedLogged(argv, cwd, nil, deadline, cancelled)
+}
+
+// RunOwnedLogged is RunOwned with standard output and error written to log.
+func RunOwnedLogged(argv []string, cwd string, log *os.File, deadline time.Time, cancelled func() bool) (int, error) {
 	if len(argv) == 0 {
 		return 0, errors.New("empty worker command")
 	}
 	if err := checkWorker(deadline, cancelled); err != nil {
 		return 0, err
 	}
-	return runOwned(argv, cwd, deadline, cancelled)
+	return runOwned(argv, cwd, log, deadline, cancelled)
 }

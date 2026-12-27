@@ -19,6 +19,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/install"
 	"github.com/Orthic-Labs/legion/internal/lgtask"
 	"github.com/Orthic-Labs/legion/internal/lgtools"
+	"github.com/Orthic-Labs/legion/internal/regression"
 	"github.com/Orthic-Labs/legion/internal/research"
 	"github.com/Orthic-Labs/legion/internal/route"
 	"github.com/Orthic-Labs/legion/internal/skillevidence"
@@ -45,6 +46,16 @@ func task(run func(*lgtask.Env, []string) int) tool {
 // plain wraps a command that takes no standard input.
 func plain(run func([]string, io.Writer, io.Writer) int) tool {
 	return func(args []string, _ io.Reader, out, errOut io.Writer) int { return run(args, out, errOut) }
+}
+
+func runRegression(args []string, out, errOut io.Writer) int {
+	return regression.RunCLI(args, out, errOut, func(path string) (func(), error) {
+		lock, err := acquireLifecycleFileLock(path)
+		if err != nil {
+			return nil, err
+		}
+		return lock.release, nil
+	})
 }
 
 // tools maps each subcommand to the program it replaced: `legion guard` is the
@@ -76,6 +87,7 @@ var tools = map[string]tool{
 	"council":        runCouncilTool,
 	"designer":       runDesignerTool,
 	"foundation":     plain(foundation.Run),
+	"regression":     plain(runRegression),
 	"research":       plain(research.RunCLI),
 	"apple":          plain(apple.RunCLI),
 	"install":        plain(install.RunCLI),

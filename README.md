@@ -72,11 +72,11 @@ Roles attach by events and router rules, not because a skill mentions them.
 
 ## Skill library
 
-Edit the 45 shared skills under `skill-library/library/` and the ten command entries in `skills/`.
+Edit the 46 shared skills under `skill-library/library/` and the ten command entries in `skills/`.
 
 Keep development separate from the installed release. `adapters/plugin/library.lock.json` pins the released version & manifest digest. Never use the plugin's generated `library/` projection as source.
 
-An installed release carries the library inside it: the assembler writes the 45 library skills beside the ten commands
+An installed release carries the library inside it: the assembler writes the 46 library skills beside the ten commands
 into `plugin/skills`, checks each against the Agent Skills frontmatter rules and stops on a name collision. There is
 nothing to install separately.
 

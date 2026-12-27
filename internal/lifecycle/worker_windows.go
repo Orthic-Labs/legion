@@ -4,6 +4,7 @@ package lifecycle
 
 import (
 	"errors"
+	"os"
 	"time"
 	"unsafe"
 
@@ -33,7 +34,7 @@ func terminateJob(job windows.Handle) error {
 	}
 }
 
-func runOwned(argv []string, cwd string, deadline time.Time, cancelled func() bool) (code int, err error) {
+func runOwned(argv []string, cwd string, log *os.File, deadline time.Time, cancelled func() bool) (code int, err error) {
 	job, err := windows.CreateJobObject(nil, nil)
 	if err != nil {
 		return 0, err
@@ -59,6 +60,14 @@ func runOwned(argv []string, cwd string, deadline time.Time, cancelled func() bo
 	}
 	defer windows.CloseHandle(nul)
 
+	output := nul
+	if log != nil {
+		output = windows.Handle(log.Fd())
+		if err = windows.SetHandleInformation(output, windows.HANDLE_FLAG_INHERIT, windows.HANDLE_FLAG_INHERIT); err != nil {
+			return 0, err
+		}
+	}
+
 	app, err := windows.UTF16PtrFromString(argv[0])
 	if err != nil {
 		return 0, err
@@ -71,7 +80,7 @@ func runOwned(argv []string, cwd string, deadline time.Time, cancelled func() bo
 	if err != nil {
 		return 0, err
 	}
-	si := windows.StartupInfo{Flags: windows.STARTF_USESTDHANDLES, StdInput: nul, StdOutput: nul, StdErr: nul}
+	si := windows.StartupInfo{Flags: windows.STARTF_USESTDHANDLES, StdInput: nul, StdOutput: output, StdErr: output}
 	si.Cb = uint32(unsafe.Sizeof(si))
 	var pi windows.ProcessInformation
 	// Created suspended so the process joins the job before it can spawn

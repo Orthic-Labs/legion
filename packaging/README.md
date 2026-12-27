@@ -15,7 +15,7 @@ One tree per platform, the same one a harness loads and the commands run from:
 |---|---|
 | `bin/` | The one Go program, `legion`; every tool is a `legion` subcommand |
 | `share/legion/` | The runtime identity (`release.json`) and the assets the commands read |
-| `plugin/` | The generated plugin: every harness manifest, the hooks, the ten agent commands and the 45 library skills. No MCP server and no top-level `bin/` |
+| `plugin/` | The generated plugin: every harness manifest, the hooks, the ten agent commands and the 46 library skills. No MCP server and no top-level `bin/` |
 
 `release/version.json` is the only hand-edited version; the assembler writes it into every manifest.
 

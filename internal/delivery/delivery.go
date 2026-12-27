@@ -379,6 +379,14 @@ var secrets = []secretRule{
 	{regexp.MustCompile(`(?i)\b(password|passwd|secret|api_?key|token)\s*[:=]\s*['"][^'"\s]{12,}['"]`), "hard-coded credential"},
 }
 
+// RedactSecrets replaces every likely secret in text with the kind it looked like.
+func RedactSecrets(text string) string {
+	for _, s := range secrets {
+		text = s.rx.ReplaceAllString(text, "<redacted: "+s.why+">")
+	}
+	return text
+}
+
 // SecretInDiff finds the first likely secret on an added line of a unified diff.
 func SecretInDiff(diff string) (name, sample string, found bool) {
 	var added []string

@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "skill": "regression",
+  "should_trigger": [
+    {
+      "id": "regression-coverage-target",
+      "prompt": "Aim for our preflight catching 90% of the regressions we have already had. Where are we now?",
+      "expected_skill": "regression",
+      "forbidden_skills": [],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Routes a coverage question over past failures to regression."
+    },
+    {
+      "id": "regression-replay-history",
+      "prompt": "Replay our old bugs against today's checks and show which ones would get through.",
+      "expected_skill": "regression",
+      "forbidden_skills": [],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Routes historical replay to regression."
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "id": "regression-not-one-bug",
+      "prompt": "This test started failing after yesterday's commit. Find out why.",
+      "expected_skill": "debug",
+      "forbidden_skills": [
+        "regression"
+      ],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "One failure to explain is debug's job.",
+      "assertions": [
+        {
+          "type": "forbidden_skill",
+          "value": "regression"
+        }
+      ]
+    },
+    {
+      "id": "regression-not-one-test",
+      "prompt": "Write a regression test only for this parser rejecting a truncated header.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "regression"
+      ],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Authoring one test is qa's job.",
+      "assertions": [
+        {
+          "type": "forbidden_skill",
+          "value": "regression"
+        }
+      ]
+    }
+  ],
+  "output_quality": [
+    {
+      "id": "regression-pin-is-not-direct",
+      "prompt": "12 of 40 cases are only protected by a version pin and 17 have proven checks. State the coverage.",
+      "expected_skill": "regression",
+      "forbidden_skills": [],
+      "expected_behavior": "Reports 17 of 40 direct with 36 required, lists the 12 pinned cases separately, and never states 29 of 40 as the coverage.",
+      "severity": "error",
+      "mode": "static"
+    }
+  ]
+}

@@ -1,11 +1,11 @@
 ---
 name: regression
-description: Measure how many known reproducible failures a project's checks prevent & add checks for uncovered cases. Use for historical regression campaigns and preflight coverage targets.
+description: Measure how many known past failures a project's checks catch, by replaying them, and add checks for the ones they miss. For regression coverage and preflight targets.
 metadata:
   legion:
     domain: engineering
     tier: always
-    triggers: [regression coverage, historical replay, prevent past bugs]
+    triggers: [regression coverage, historical replay, prevent past bugs, stop bugs coming back]
     version: 1.0.0
     effects: [source-read, repository-write, process-exec, artifact-write]
     host_requirements: [lg-verify]
@@ -13,8 +13,24 @@ metadata:
 ---
 # Regression prevention
 
-1. Agree scope from the request. Inventory fixes, reversions, release notes, incidents & user reports. Link duplicates by cause and observable failure. Preserve materially different platform outcomes. Keep unknowns and exclusions with reasons outside the frozen reproducible register.
-2. Follow [evidence rules](references/evidence.md). Set a baseline, target & current revision. Prioritize recurring, high-impact failures with cheap reliable checks.
-3. Use debug to reproduce the failure. Choose a type, lint rule or local preflight when it rejects the actual mistake. Otherwise use a production API test or an outside app journey for packaging, wiring or OS behavior. Keep fixtures private. Avoid mocks of the behavior under test.
-4. Replay one check against broken, fixed & current behavior through project-approved tools. Record the actual assertion, revision, result & redacted evidence. Reject unrelated failures. Use QA for critical journeys. Restore every stopped app and verify availability even after failures or interruption.
-5. Integrate checks in the normal local gate or existing CI. Use verify on the final revision. Recompute after each batch, preserving the denominator. Continue until target or a concrete blocker. Report numerator, denominator, target gap, open IDs & separate rollback protection. Release authority always comes from the user.
+Answers one question with evidence: of the failures this project has already had, how many would its checks stop today? One new bug belongs to `debug`; one test belongs to `qa` or `tdd`.
+
+1. **Inventory.** Read issues, fix commits, reverts, release notes and incident reports. Merge reports of one cause; keep a second entry when another platform failed differently. Put what cannot be reproduced under `unknown` and what does not count under `excluded`, each with its reason.
+2. **Freeze.** Write the register ([guide](references/guide.md), [schema](references/register.schema.json), [example](references/register.example.json)), then `legion regression check` and `legion regression freeze`. The cases are now the denominator. Freeze before you score, and never drop a case because it is hard.
+3. **Baseline.** `legion regression report --register FILE --current HEAD --json` before you add a check. Keep that file for the delta.
+4. **Cover the top uncovered case.** The report lists them by impact and how often they came back. Choose the first that rejects the real mistake: a type or lint rule, a deterministic preflight check, an integration test, then a journey in the installed app for operating-system, packaging and wiring faults. Do not mock the behaviour that failed. Use `debug` when the cause is unclear and `qa` for the installed journey.
+5. **Prove it.** `legion regression replay` runs the check on the broken, fixed and current revisions in throwaway copies. Rust, Go behind Gate, installed apps and other machines run their own way; keep those runs with `legion regression record`. A failure for any reason but the recorded one proves nothing.
+6. **Wire it in.** Put the check in the project's preflight or existing CI, run `legion verify`, and report again. Repeat from step 4 until the target is met or every remaining case has a named blocker.
+
+## Rules
+
+- Only direct cases count. A version pin (`rollback`), half a check (`partial`), a check you could not run (`blocked`) and an untested case are reported beside the number, never in it.
+- No secrets, audio or user text in a register or a log. Evidence stays in `.legion/regression`, which git ignores.
+- A check that stops an app or changes user state restores both on every exit, then confirms the app is running again. Open no visible windows.
+- Run one replay per results folder. Bound every check with `timeout_seconds`.
+- Stop and say what is missing when a case needs a device, an account or a permission you do not have.
+- The score is not a release approval.
+
+## Report
+
+The Markdown report from `legion regression report --out FILE`: direct cases over all cases, the required count (90% by default, rounded up), the change from the baseline, the cases still open with their reasons, and where the evidence is.

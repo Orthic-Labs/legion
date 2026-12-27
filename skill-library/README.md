@@ -4,7 +4,7 @@ Edit the shared skill library here during the [Go port](../docs/architecture/GO-
 
 ## What is here
 
-- `library/<domain>/<skill>/`: 45 skills in seven domains. Each is a `SKILL.md` with optional `references/`, `evals/` and assets. `library/_shared/` holds references several skills use.
+- `library/<domain>/<skill>/`: 46 skills in seven domains. Each is a `SKILL.md` with optional `references/`, `evals/` and assets. `library/_shared/` holds references several skills use.
 - `library/manifest.json`: generated. One entry per skill with its id, version, digest, effects, host requirements, whether it can run on a phone, and every file with its SHA-256.
 - `package.json`: the package version and its visibility.
 - `legion-dev skill-manifest`: checks every skill against the format rules and writes the manifest (the Python `tools/manifest.py` was retired on 18 December 2026).
