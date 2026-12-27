@@ -4928,6 +4928,45 @@
       ]
     },
     {
+      "id": "regression",
+      "version": "1.0.0",
+      "path": "library/engineering/regression",
+      "digest": "6aedf6d920c98999a7679e7726d70c2aa9861f67eb8e8cf34d966bc4a565fdec",
+      "domain": "engineering",
+      "tier": "always",
+      "description": "Measure how many known reproducible failures a project's checks prevent & add checks for uncovered cases. Use for historical regression campaigns and preflight coverage targets.",
+      "paths": [],
+      "triggers": [
+        "regression coverage",
+        "historical replay",
+        "prevent past bugs"
+      ],
+      "roles": [],
+      "disable_model_invocation": false,
+      "effects": [
+        "source-read",
+        "repository-write",
+        "process-exec",
+        "artifact-write"
+      ],
+      "host_requirements": [
+        "lg-verify"
+      ],
+      "phone_capable": false,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "0116b99fbe27dd1d29eab154b538401b7e0c0a4c133c3700b10034338b79d065",
+          "size": 1893
+        },
+        {
+          "path": "references/evidence.md",
+          "sha256": "5f5be75271fa0f4a326197c729f598369fcfd5ddd0fa7c64fa92527399401324",
+          "size": 1374
+        }
+      ]
+    },
+    {
       "id": "research",
       "version": "1.0.1",
       "path": "library/research/research",
