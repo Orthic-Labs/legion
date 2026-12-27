@@ -2,6 +2,9 @@ package hooks
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -54,7 +57,7 @@ func TestNudgeCheck(t *testing.T) {
 		{"plain publish choice", "add the flag", "Installed.\n\nPublish it now, or keep it local?", "ask", "", true, true},
 	}
 	for _, c := range cases {
-		why, left := NudgeCheck(c.prompt, c.final, c.acted, c.edited, c.edited, NudgeDelivers(c.prompt))
+		why, left := NudgeCheck(c.prompt, c.final, c.acted, c.edited, c.edited)
 		if why != c.why || left != c.left {
 			t.Errorf("%s: got why=%q left=%q, want why=%q left=%q", c.name, why, left, c.why, c.left)
 		}
@@ -136,7 +139,7 @@ func TestNudgeCheckNeverInfersApproval(t *testing.T) {
 		{"the risk in an earlier question", "tidy up", "Should I delete the cache?\n\nOr should I keep going?"},
 	}
 	for _, c := range cases {
-		if why, left := NudgeCheck(c.prompt, c.final, true, true, true, true); why != "" || left != "needs-yes" {
+		if why, left := NudgeCheck(c.prompt, c.final, true, true, true, "release it"); why != "" || left != "needs-yes" {
 			t.Errorf("%s: got why=%q left=%q, want left=needs-yes", c.name, why, left)
 		}
 	}
@@ -182,7 +185,11 @@ func TestScheduledChatIsNudgedOnceForItsQuestion(t *testing.T) {
 		t.Errorf("a schedule may still push: why=%q left=%q", why, left)
 	}
 	env.StopScheduled, env.StopPending, final = false, true, "Done. Should I push it?"
-	if why, left := stop("push it now", "Bash"); why != "" || left != "pending" {
+	if why, left := stop("push it now", "Bash"); why != "ask" || left != "" {
+		t.Errorf("a question while work is still running: why=%q left=%q", why, left)
+	}
+	final = "Done. I haven't run the tests."
+	if why, left := stop("fix the name", "Edit"); why != "" || left != "pending" {
 		t.Errorf("work is still running: why=%q left=%q", why, left)
 	}
 }
@@ -202,7 +209,7 @@ func TestNudgeLeavesFinishedWorkAlone(t *testing.T) {
 		{"Added the flag.\n\nOne caveat: the help text is stale.", "caveat", "", true, true},
 		{"Fixed two.\n\nShould I fix the third one too?", "ask", "", false, false},
 	} {
-		if why, left := NudgeCheck("add the flag", c.final, true, c.edited, c.code, false); why != c.why || left != c.left {
+		if why, left := NudgeCheck("add the flag", c.final, true, c.edited, c.code); why != c.why || left != c.left {
 			t.Errorf("%q: got why=%q left=%q, want why=%q left=%q", c.final, why, left, c.why, c.left)
 		}
 	}
@@ -214,5 +221,117 @@ func TestNudgeLeavesFinishedWorkAlone(t *testing.T) {
 		if got := NudgeProse(nudgeEdited(descr)); got != prose {
 			t.Errorf("%q: prose=%v, want %v", descr, got, prose)
 		}
+	}
+}
+
+// Endings of real chats, 25 to 27 December, that the nudge let through, and the
+// ones it interrupted for nothing.
+func TestNudgeCheckOnRealEndings(t *testing.T) {
+	const order = "build, publish and install it"
+	for _, c := range []struct{ prompt, final, why, left string }{
+		{"Yes, fix it", "It's building now.\n\n**Shall I merge 3520, 3521 and 3522?**", "ask", ""},
+		{"one of you take local, one CI", "Nothing is merged. Merge #3445 now?", "ask", ""},
+		{"let it process", "Both pass.\n\nShould HeardRight's 40 past failures be moved into the new skill next?", "ask", ""},
+		{"do it", "The pass is old.\n\nRenew the test pass on this PC?", "ask", ""},
+		{"do it", "It is ready.\n\nOK to reinstall the signing helper on your Mac?", "ask", ""},
+		{"do it", "Found it.\n\nLet the gate's end-to-end tests use their own compile queue, against its current rule?", "ask", ""},
+		{"do it", "Two chats have it.\n\nWho should combine the work?", "ask", ""},
+		{"do it", "You can answer \"Yes, upload it\" or \"Not yet\". Upload HeardRight Mac 0.1.281 to R2 now?", "ask", ""},
+		{"go on", "Frozen.\n\nMay I build all of RightKit once on this Mac now? **Yes, build it**, or **no, GitHub only**.", "ask", ""},
+		{"go on", "Both pass.\n\n**What should I do with the two fixes?**\n1. **Push and test:** start one run.\n2. **Keep it local:** no push.", "ask", ""},
+		{"and have you merged it in with your work?", "Merged.\n\nMay I prepare and start round 3?", "ask", ""},
+		{"go on", "The first run was blocked, so you need to know this.\n\nShould a desktop release need only the desktop parts to pass?", "ask", ""},
+		{"go on", "Fixed.\n\nIs HeardRight's History blank when you scroll to the bottom on this Mac?", "", ""},
+		{"go on", "Fixed.\n\nDoes SoundCloud sign in on the Mac now?", "", ""},
+		{"go on", "Ready.\n\nHave you stored the R2 token on the Mac again?", "", ""},
+		{"clean it up", "It is all old.\n\nDelete the leftover build cache and temp files (about 75 GB, permanent)?", "", "needs-yes"},
+		{"go on", "Gate 0.6.39 is out and installed on both machines, and nothing is waiting on you.", "", ""},
+		{"go on", "**I have no question waiting on you**, and I didn't edit any settings.", "", ""},
+		{"go on", "If you want an early look at the design, the 0.1.166 installer has the new layout.", "", ""},
+		{"go on", "Floof's report will appear in its own chat, so tell me when it's there.", "", ""},
+		{"go on", "Why did it fail? The fixture was stale, and it is fixed.", "", ""},
+	} {
+		if why, left := NudgeCheck(c.prompt, c.final, true, false, false, order); why != c.why || left != c.left {
+			t.Errorf("%q: got why=%q left=%q, want why=%q left=%q", c.final, why, left, c.why, c.left)
+		}
+	}
+}
+
+// One message of the user can wake a chat for hours. Each new question that new
+// work led to is nudged; the same question, or one with no work behind it, is not.
+func TestNudgeAgainOnlyForANewQuestionAfterNewWork(t *testing.T) {
+	ctx, db, cfg := context.Background(), installDB(t), DefaultHookConfig()
+	final := ""
+	env := Envelope{Host: HostClaude, Event: "stop", Session: "s4", FinalMessage: &final, StopPending: true}
+	if _, err := db.Exec("INSERT INTO turns(session,turn,fp,prompt,turn_calls,reopened,ts) VALUES('s4',1,'','release it',0,1,0)"); err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range []struct {
+		final, decision string
+		work            bool
+	}{
+		{"Merge #3445 now?", "deny", true},
+		{"Merge #3446 now?", "allow", false},
+		{"Nothing is merged. Merge #3445 now?", "allow", true},
+		{"Merge #3446 now?", "deny", true},
+	} {
+		final = c.final
+		if c.work {
+			for _, q := range []string{"UPDATE turns SET turn_calls=turn_calls+1 WHERE session='s4'",
+				"INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,descr,ts) SELECT 's4',COUNT(*)+1,'Bash','a','b','x',0 FROM loop_calls WHERE session='s4'"} {
+				if _, err := db.Exec(q); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		var results []StopResult
+		if nudge, ok := liveStopNudge(ctx, db, env, cfg); ok {
+			results = append(results, nudge)
+		}
+		if got, err := arbitrateConfiguredStop(ctx, db, env, results); err != nil || got.Decision != c.decision {
+			t.Errorf("stop %d %q: %+v %v, want %s", i+1, c.final, got, err, c.decision)
+		}
+	}
+}
+
+func TestNudgeWithoutAStoreReadsTheTranscript(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	write := func(lines ...string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const (
+		user  = `{"type":"user","message":{"content":"release it"}}`
+		tool  = `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{}}]}}`
+		reply = `{"type":"assistant","message":{"content":[{"type":"text","text":"Built.\n\nPublish it now?"}]}}`
+		fed   = `{"type":"user","message":{"content":"Stop hook feedback:\nlegion nudge: before you end the turn"}}`
+	)
+	final := "Built.\n\nPublish it now?"
+	env := Envelope{Host: HostClaude, Event: "stop", Session: "s5", FinalMessage: &final, TranscriptPath: path}
+	for _, c := range []struct {
+		name, why, left string
+		lines           []string
+	}{
+		{"asked", "ask", "", []string{user, tool, reply}},
+		{"asked again", "", "already-nudged", []string{user, tool, reply, fed, tool, reply}},
+		{"after the user's next message", "ask", "", []string{user, tool, reply, fed, user, tool, reply}},
+		{"no work", "", "no-work", []string{user, reply}},
+		{"nothing typed", "", "no-record", []string{tool, reply}},
+	} {
+		write(c.lines...)
+		if why, left := liveNudgeWhy(context.Background(), nil, env, DefaultHookConfig()); why != c.why || left != c.left {
+			t.Errorf("%s: got why=%q left=%q", c.name, why, left)
+		}
+	}
+
+	const calls = `{"source":"MODEL","type":"PLANNER_RESPONSE","content":"Checking.","tool_calls":[{"name":"run_command"}]}`
+	write(calls, `{"source":"MODEL","type":"PLANNER_RESPONSE","content":"Built. Publish it now?"}`, `{"source":"SYSTEM","type":"SYSTEM_MESSAGE","content":"x"}`)
+	if got := agyFinalMessage(path); got == nil || *got != "Built. Publish it now?" {
+		t.Errorf("Antigravity's last reply: %v", got)
+	}
+	if write(calls); agyFinalMessage(path) != nil {
+		t.Error("a turn that ends on a tool call has no final message")
 	}
 }

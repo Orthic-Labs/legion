@@ -85,6 +85,7 @@ func RunDoctor(env *Env, args []string) int {
 	}
 	env.doctorErrors(rep)
 	doctorTools(rep)
+	doctorCodexHooks(rep)
 	doctorGate(rep, proj)
 	if asJSON {
 		checks := make([]any, 0, len(rep.rows))

@@ -28,6 +28,14 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 	reopened := liveTurnReopened(ctx, db, env.Session)
 	// The stop that follows a nudge may still reopen for a finding.
 	reentry := env.StopReentry && !(reopened == 0 && liveTurnNudged(ctx, db, env.Session))
+	if !reentry && reopened >= 1 {
+		// A nudge is not a finding: work done since may end in a new question.
+		for _, result := range results {
+			if result.Reopen && result.Kind == "nudge" && liveRecordNudge(ctx, db, env, result.Why) {
+				return HookResult{Decision: "deny", Reason: result.Reason}, nil
+			}
+		}
+	}
 	if reentry || reopened >= 1 {
 		if reopened >= 1 && db != nil {
 			var reasons []string

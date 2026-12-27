@@ -2,6 +2,15 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.33] — 2026-12-27
+
+- The stop nudge acts on any closing question that asks the user to choose or approve, however it is worded. It used to
+  match a list of phrases, and stayed quiet while a background task ran, for the rest of a message once it had fired, and
+  in a chat outside a repository. It fires again in the same message only for a new question that new work led to.
+- "Nothing is waiting on you" and similar statements no longer set it off.
+- It works in Antigravity, whose stop hook sends a transcript instead of the final message.
+- `legion doctor` says when Codex skips Legion's hooks because their definition changed since the user trusted it.
+
 ## [1.0.32] — 2026-12-27
 
 - New skill `regression` and command `legion regression`: measure how many of a project's known past failures its checks

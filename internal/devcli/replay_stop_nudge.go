@@ -142,7 +142,7 @@ func (t *replayTally) count(prompts []string, final, next string, acted, edited,
 		return
 	}
 	t.turns++
-	why, left := hooks.NudgeCheck(prompts[0], final, acted, edited, code, hooks.NudgeDelivers(prompts...))
+	why, left := hooks.NudgeCheck(prompts[0], final, acted, edited, code, prompts[1:]...)
 	key := "nudge: " + why
 	switch {
 	case left != "":
