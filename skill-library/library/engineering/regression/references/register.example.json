@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "project": "example-app",
+  "version": "1",
+  "frozen": "",
+  "cases": [
+    {
+      "id": "R1",
+      "cause": "The optional shortcut replaced the primary one when both were busy",
+      "platform": "windows",
+      "trigger": "Start the app while another program owns the optional shortcut",
+      "expected": "The primary shortcut stays active",
+      "observed": "No shortcut works until the app restarts",
+      "entry": "registerShortcuts at startup",
+      "broken": "1111111111111111111111111111111111111111",
+      "fixed": "2222222222222222222222222222222222222222",
+      "impact": "high",
+      "recurrence": 2,
+      "sources": ["issue 41", "commit 2222222"],
+      "check": {
+        "command": ["node", "--test", "tests/shortcuts.test.mjs"],
+        "files": ["tests/shortcuts.test.mjs"],
+        "failure": "primary shortcut was dropped",
+        "passed": "pass 1",
+        "timeout_seconds": 60
+      }
+    }
+  ],
+  "excluded": [{ "id": "X1", "reason": "Fault of a third-party driver, not of this code" }],
+  "unknown": [{ "id": "U1", "reason": "Seen once, never reproduced: silent recording after sleep" }]
+}

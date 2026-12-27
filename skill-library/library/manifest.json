@@ -4928,6 +4928,61 @@
       ]
     },
     {
+      "id": "regression",
+      "version": "1.0.0",
+      "path": "library/engineering/regression",
+      "digest": "2bf47bdbd7a1927abedc3b8cbeee14de050ba604b7f5966a7406808855bb8019",
+      "domain": "engineering",
+      "tier": "always",
+      "description": "Measure how many known past failures a project's checks catch, by replaying them, and add checks for the ones they miss. For regression coverage and preflight targets.",
+      "paths": [],
+      "triggers": [
+        "regression coverage",
+        "historical replay",
+        "prevent past bugs",
+        "stop bugs coming back"
+      ],
+      "roles": [],
+      "disable_model_invocation": false,
+      "effects": [
+        "source-read",
+        "repository-write",
+        "process-exec",
+        "artifact-write"
+      ],
+      "host_requirements": [
+        "lg-verify"
+      ],
+      "phone_capable": false,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "8ad8f075d9bc348aeca38383dfec65799497938019722310e76faa70bf60ed33",
+          "size": 3338
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "871967b9327c93c6866407e0680e1307979c1a581e05cd0b5befb7b6300a7824",
+          "size": 2241
+        },
+        {
+          "path": "references/guide.md",
+          "sha256": "4c98e4146d55152bc6137dc6d6e3768b18e852513176f78ff3db77c9ac4c0fb6",
+          "size": 3359
+        },
+        {
+          "path": "references/register.example.json",
+          "sha256": "c7ead8ff851518420533580502da80ade1ab5429d09a0b040e4cc15b8ba1adeb",
+          "size": 1147
+        },
+        {
+          "path": "references/register.schema.json",
+          "sha256": "fd8bc5168f0358623498d3edd56e45b949310ead4315e68e8f01ccd86fd2cce9",
+          "size": 5654
+        }
+      ]
+    },
+    {
       "id": "research",
       "version": "1.0.1",
       "path": "library/research/research",

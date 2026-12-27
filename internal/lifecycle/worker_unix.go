@@ -4,15 +4,19 @@ package lifecycle
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 	"syscall"
 	"time"
 )
 
-func runOwned(argv []string, cwd string, deadline time.Time, cancelled func() bool) (int, error) {
+func runOwned(argv []string, cwd string, log *os.File, deadline time.Time, cancelled func() bool) (int, error) {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = cwd
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if log != nil {
+		cmd.Stdout, cmd.Stderr = log, log
+	}
 	if err := cmd.Start(); err != nil {
 		return 0, err
 	}

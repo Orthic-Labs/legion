@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Legion regression register",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "project",
+    "version",
+    "cases"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "project": {
+      "type": "string",
+      "description": "The repository's name",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "description": "Change it whenever the cases change",
+      "minLength": 1
+    },
+    "frozen": {
+      "type": "string",
+      "description": "Written by legion regression freeze"
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "cause",
+          "platform",
+          "trigger",
+          "expected",
+          "observed",
+          "entry",
+          "broken",
+          "fixed",
+          "impact",
+          "recurrence",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique, stable",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "cause": {
+            "type": "string",
+            "description": "The mistake, unique per platform",
+            "minLength": 1
+          },
+          "platform": {
+            "enum": [
+              "any",
+              "windows",
+              "macos",
+              "linux"
+            ]
+          },
+          "trigger": {
+            "type": "string",
+            "description": "What makes it happen",
+            "minLength": 1
+          },
+          "expected": {
+            "type": "string",
+            "description": "The right outcome",
+            "minLength": 1
+          },
+          "observed": {
+            "type": "string",
+            "description": "The wrong outcome",
+            "minLength": 1
+          },
+          "entry": {
+            "type": "string",
+            "description": "The production entry point it reached",
+            "minLength": 1
+          },
+          "broken": {
+            "type": "string",
+            "description": "Full commit ID that shows the failure",
+            "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+          },
+          "fixed": {
+            "type": "string",
+            "description": "Full commit ID that does not",
+            "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+          },
+          "impact": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "recurrence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "description": "Issues, commits, release notes or reports"
+          },
+          "check": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "failure",
+              "passed"
+            ],
+            "properties": {
+              "command": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Program and arguments, run from the root of the copy"
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The check's own files, taken from the current revision"
+              },
+              "setup": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Preparation before the command"
+              },
+              "cleanup": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Runs on every exit"
+              },
+              "failure": {
+                "type": "string",
+                "description": "Text printed only for this failure",
+                "minLength": 1
+              },
+              "passed": {
+                "type": "string",
+                "description": "Text printed when the check ran and passed",
+                "minLength": 1
+              },
+              "timeout_seconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3600,
+                "description": "0 or absent is 300"
+              }
+            }
+          }
+        }
+      }
+    },
+    "excluded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique across the register"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why it is not counted"
+          }
+        }
+      }
+    },
+    "unknown": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique across the register"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why it is not counted"
+          }
+        }
+      }
+    }
+  }
+}
