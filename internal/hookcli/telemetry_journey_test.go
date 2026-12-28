@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -124,17 +125,89 @@ func TestEveryHookRunHasOneStartAndOneEnd(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, git), body, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	c, out := start([]string{"PATH=" + bin, "LEGION_TEST_AS_HUNG_GIT=1"}, payload("killed", map[string]any{"source": "startup"}),
+	children := filepath.Join(home, "hung-git")
+	if err := os.Mkdir(children, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	c, out := start([]string{"PATH=" + bin, "LEGION_TEST_AS_HUNG_GIT=1", "LEGION_TEST_HUNG_GIT_DIR=" + children}, payload("killed", map[string]any{"source": "startup"}),
 		"hook", "--project", project, "--common-dir", filepath.Join(project, ".git"), "claude", "session_start")
-	for until := time.Now().Add(20 * time.Second); len(recorded(t, home)) == fired; time.Sleep(2 * time.Millisecond) {
+	// Stop the hook first, then release every git it launched. On Windows
+	// wait for those processes before TempDir removes the copied executable.
+	stopped := false
+	stop := func() {
+		if stopped {
+			return
+		}
+		stopped = true
+		if c.ProcessState == nil {
+			_ = c.Process.Kill()
+			_ = c.Wait()
+		}
+		var processes []*os.Process
+		var entries []os.DirEntry
+		entries, err := os.ReadDir(children)
+		if err != nil {
+			t.Error(err)
+		}
+		if runtime.GOOS == "windows" {
+			for _, entry := range entries {
+				pid, err := strconv.Atoi(entry.Name())
+				if err != nil {
+					t.Error(err)
+					continue
+				}
+				process, err := os.FindProcess(pid)
+				if err != nil {
+					t.Error(err)
+					continue
+				}
+				processes = append(processes, process)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(children, "release"), nil, 0o600); err != nil {
+			t.Error(err)
+		}
+		for _, process := range processes {
+			if _, err := process.Wait(); err != nil {
+				t.Errorf("wait for fake git: %v", err)
+			}
+		}
+		if runtime.GOOS != "windows" {
+			until := time.Now().Add(5 * time.Second)
+			for _, entry := range entries {
+				for {
+					if _, err := os.Stat(filepath.Join(children, entry.Name()+".done")); err == nil {
+						break
+					}
+					if time.Now().After(until) {
+						t.Errorf("fake git %s did not exit", entry.Name())
+						break
+					}
+					time.Sleep(10 * time.Millisecond)
+				}
+			}
+		}
+	}
+	defer stop()
+	var pids []os.DirEntry
+	for until := time.Now().Add(20 * time.Second); ; time.Sleep(2 * time.Millisecond) {
+		var err error
+		pids, err = os.ReadDir(children)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(recorded(t, home)) > fired && len(pids) > 0 {
+			break
+		}
 		if time.Now().After(until) {
-			t.Fatalf("no start was written: %s", out)
+			t.Fatalf("no start or hung git was observed: %s", out)
 		}
 	}
 	if err := c.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
 	_ = c.Wait()
+	stop()
 
 	query := func(args ...string) string {
 		t.Helper()

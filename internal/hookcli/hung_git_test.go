@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -15,6 +16,21 @@ import (
 
 func init() {
 	if os.Getenv("LEGION_TEST_AS_HUNG_GIT") != "" {
+		// A killed hook can leave its git child alive on Windows. Let the
+		// journey release that child & wait for its executable to close.
+		if dir := os.Getenv("LEGION_TEST_HUNG_GIT_DIR"); dir != "" {
+			pid := strconv.Itoa(os.Getpid())
+			if os.WriteFile(filepath.Join(dir, pid), nil, 0o600) != nil {
+				os.Exit(2)
+			}
+			for until := time.Now().Add(time.Minute); time.Now().Before(until); time.Sleep(10 * time.Millisecond) {
+				if _, err := os.Stat(filepath.Join(dir, "release")); err == nil {
+					_ = os.WriteFile(filepath.Join(dir, pid+".done"), nil, 0o600)
+					os.Exit(1)
+				}
+			}
+			os.Exit(1)
+		}
 		time.Sleep(time.Minute)
 		os.Exit(1)
 	}
