@@ -903,13 +903,9 @@ jobs:
           path: ${{ runner.temp }}
       - name: Unpack the programs the Linux job built
         run: cd "$RUNNER_TEMP" && mkdir -p signed && tar -C signed -xf unsigned-windows-amd64.tar
-      - name: Install pnpm and the pinned RightKit Release
-        run: |
-          set -euo pipefail
-          node --version
-          npm install --global pnpm@12.29.0
-          pnpm --version
-          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build RightKit's Windows signer
+        shell: bash
+        run: GOBIN="$(cygpath "$RUNNER_TEMP")/signer" go install github.com/bogusyogi/rightkit/r2-upload/cmd/right-package@3d254714dec9f3710fdc3a72bffc50d3fc969de2
       - name: The pinned Artifact Signing tools
         shell: pwsh
         run: |
@@ -944,6 +940,8 @@ jobs:
       - name: Sign the programs
         shell: pwsh
         env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
           AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
           AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
@@ -951,11 +949,13 @@ jobs:
           $ErrorActionPreference = "Stop"
           $programs = @(Join-Path $env:RUNNER_TEMP "signed\bin\legion.exe")
           if (-not (Test-Path -LiteralPath $programs[0])) { throw "legion.exe is missing from the signed bin" }
-          node --input-type=module -e "import { main } from '@rightkit/release/sign-windows.mjs'; process.exit(main(process.argv.slice(1)))" -- @programs
-          if ($LASTEXITCODE -ne 0) { throw "sign-windows.mjs failed on the programs" }
+          & (Join-Path $env:RUNNER_TEMP "signer\right-package.exe") sign $programs[0]
+          if ($LASTEXITCODE -ne 0) { throw "right-package failed on the programs" }
       - name: Sign the catalog of a stand-in manifest
         shell: pwsh
         env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
           AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
           AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
@@ -968,8 +968,8 @@ jobs:
           $catalog = $manifest -replace '\.json$', '.cat'
           New-FileCatalog -Path $manifest -CatalogFilePath $catalog -CatalogVersion 2.0 | Out-Null
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "$catalog does not hold the hash of $manifest" }
-          node --input-type=module -e "import { main } from '@rightkit/release/sign-windows.mjs'; process.exit(main(process.argv.slice(1)))" -- $catalog
-          if ($LASTEXITCODE -ne 0) { throw "sign-windows.mjs failed on the catalog of the stand-in manifest" }
+          & (Join-Path $env:RUNNER_TEMP "signer\right-package.exe") sign $catalog
+          if ($LASTEXITCODE -ne 0) { throw "right-package failed on the catalog of the stand-in manifest" }
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog no longer holds the hash of $manifest" }
       - name: Pack the signed programs
         run: |
@@ -1113,14 +1113,9 @@ jobs:
         with:
           name: release-manifest
           path: ${{ runner.temp }}/manifest
-      - name: Install pnpm and the pinned RightKit Release
+      - name: Build RightKit's Windows signer
         shell: bash
-        run: |
-          set -euo pipefail
-          node --version
-          npm install --global pnpm@12.29.0
-          pnpm --version
-          pnpm install --frozen-lockfile --ignore-scripts
+        run: GOBIN="$(cygpath "$RUNNER_TEMP")/signer" go install github.com/bogusyogi/rightkit/r2-upload/cmd/right-package@3d254714dec9f3710fdc3a72bffc50d3fc969de2
       - name: The pinned Artifact Signing tools
         shell: pwsh
         run: |
@@ -1155,6 +1150,8 @@ jobs:
       - name: Sign the catalog of the release manifest
         shell: pwsh
         env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
           AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
           AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
@@ -1167,8 +1164,8 @@ jobs:
           if (Test-Path -LiteralPath $catalog) { Remove-Item -Force -LiteralPath $catalog }
           New-FileCatalog -Path $manifest -CatalogFilePath $catalog -CatalogVersion 2.0 | Out-Null
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "$catalog does not hold the hash of $manifest" }
-          node --input-type=module -e "import { main } from '@rightkit/release/sign-windows.mjs'; process.exit(main(process.argv.slice(1)))" -- $catalog
-          if ($LASTEXITCODE -ne 0) { throw "sign-windows.mjs failed on the catalog of the release manifest" }
+          & (Join-Path $env:RUNNER_TEMP "signer\right-package.exe") sign $catalog
+          if ($LASTEXITCODE -ne 0) { throw "right-package failed on the catalog of the release manifest" }
           if ((Test-FileCatalog -Path $manifest -CatalogFilePath $catalog) -ne "Valid") { throw "the signed catalog no longer holds the hash of $manifest" }
           $signed = $found[0].FullName -replace '\.json$', '.cat'
           $read = (go run ./cmd/xtask signature-status --catalog $signed --manifest $found[0].FullName | ConvertFrom-Json).files[0]

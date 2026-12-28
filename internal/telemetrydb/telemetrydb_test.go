@@ -106,7 +106,7 @@ func TestTheCommandsAnswerWhatHappened(t *testing.T) {
 		t.Fatalf("a query without a database does not say what to do: %s", got)
 	}
 	failed := func(r *telemetry.Run) {
-		r.Step("gate", 80*time.Millisecond, telemetry.None, "", false, errors.New("no such table: turns"))
+		r.Step("gate", time.Minute, telemetry.None, "", false, errors.New("no such table: turns"))
 		r.Step("quick", time.Millisecond, telemetry.None, "", false, nil)
 		r.End(telemetry.None, "", 0, errors.New("gate: no such table: turns"))
 	}

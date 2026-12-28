@@ -188,27 +188,11 @@ importers:
       '@rightkit/lint':
         specifier: 0.2.3
         version: 0.2.3
-      '@rightkit/release':
-        specifier: 0.6.115
-        version: 0.6.115
 
 packages:
 
-  '@rightkit/ci@0.3.7':
-    resolution: {integrity: sha512-or8Fr/aZfCrumHGWjR4k2KHl4QBan+/wWiTKek0tkyyx/zq7w3wgnQOLok3HnRHADjYUi/qCXrlatj0tioLUpQ==}
-    hasBin: true
-
   '@rightkit/lint@0.2.3':
     resolution: {integrity: sha512-o8ACTJ0szyULqGX6ahT70yxjPHaWJ8cLA+UXMdwgzsXk1oNpgUr9XN3MfRa90laDBV9NUWK1vfF1UHlsyh/Uww==}
-    hasBin: true
-
-  '@rightkit/outdated@0.3.0':
-    resolution: {integrity: sha512-qg70+PBYR+sXuIaEaTmd6ddUaEGQbpMs0lqgG5Bqg/U42NW7b/4gEd9cVg+bDkLFIxeMBu85p3eF2WcqQuKK/g==}
-    engines: {node: '>=26.8.0'}
-    hasBin: true
-
-  '@rightkit/release@0.6.115':
-    resolution: {integrity: sha512-xHJICoxZTev9ROsqTuGDn6dhUyZAH2toWQjXHT8gqA77YdQ3EKHAIPi3s+OjoOMipNm40319OPfgzR8zEVBvAA==}
     hasBin: true
 
   smol-toml@1.9.1:
@@ -217,20 +201,8 @@ packages:
 
 snapshots:
 
-  '@rightkit/ci@0.3.7': {}
-
   '@rightkit/lint@0.2.3':
     dependencies:
-      smol-toml: 1.9.1
-
-  '@rightkit/outdated@0.3.0':
-    dependencies:
-      '@rightkit/ci': 0.3.7
-      smol-toml: 1.9.1
-
-  '@rightkit/release@0.6.115':
-    dependencies:
-      '@rightkit/outdated': 0.3.0
       smol-toml: 1.9.1
 
   smol-toml@1.9.1: {}

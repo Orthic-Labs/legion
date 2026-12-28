@@ -17,37 +17,25 @@ portable ZIP. A receipt is valid only when it records exactly three files with
 `Authenticode: Valid`, subject `CN=Damned Ventures LLC`, a trusted timestamp,
 and each final SHA-256.
 
-Windows signing lives in `@rightkit/release` only: this repository keeps no
-signing script and never calls `signtool` itself. The one signer is the
-module `node_modules/@rightkit/release/sign-windows.mjs`, run with `node`; it
-signs each file with Microsoft Artifact Signing (`signtool` and the
-Azure.CodeSigning dlib, RFC 3161 timestamp), then verifies it with
-`signtool verify /pa /v`, and exits non-zero on any failure. It is not run
-through the `right-release` command, whose guards are for app repositories
-(contract C10, 15R-37).
+Windows signing lives in RightKit's `right-package` only: this repository keeps
+no signing script and never calls `signtool` itself (contract C10, 28D-1).
+`right-package sign FILE` signs one file with Microsoft Artifact Signing
+(`signtool` and the Azure.CodeSigning dlib, RFC 3161 timestamp), then checks it
+with `signtool verify /pa /v`, and exits non-zero on any failure.
 
-Signing inputs use canonical `sign-windows.mjs` environment names:
-`AZURE_CODESIGN_DLIB_PATH` (or `AZURE_ARTIFACT_SIGNING_DLIB_PATH`),
-`AZURE_SIGNTOOL_PATH`, `AZURE_ARTIFACT_SIGNING_METADATA` (or the three of
+Its inputs are `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
 `AZURE_ARTIFACT_SIGNING_ENDPOINT`, `AZURE_ARTIFACT_SIGNING_ACCOUNT` and
-`AZURE_ARTIFACT_SIGNING_PROFILE`). Credentials come from the environment,
-workload identity or the Azure CLI.
-
-Over SSH there is no desktop logon session and the Azure CLI's token cache
-cannot be read, so `sign-windows.mjs` runs `signtool` and `az` inside the
-signed-in desktop session through a scheduled task: two tasks per file, headless
-since 0.6.115. Node must be on `PATH` of the SSH session. `packaging/README.md`
-has the commands.
+`AZURE_ARTIFACT_SIGNING_PROFILE`; `AZURE_SIGNTOOL_PATH` and
+`AZURE_CODESIGN_DLIB_PATH` name the tools when they are not in their usual
+folder. It signs in with the certificate in `AZURE_CLIENT_CERTIFICATE_PATH`, or
+in CI with the job's own `azure/login`. `packaging/README.md` has the commands.
 
 name: Legion Windows signing
 
 steps:
   - name: Sign and verify
-    run: node node_modules/@rightkit/release/sign-windows.mjs --receipt ".right-release\receipts\windows-x86_64-raw-exe.json" "dist\native\windows-x86_64\legion-<version>\bin\legion.exe"
-  - name: Verify again
-    run: node node_modules/@rightkit/release/sign-windows.mjs --verify-only "dist\native\windows-x86_64\legion-<version>\bin\legion.exe"
-
-For ARM64, run same two steps against
+    run: go run github.com/bogusyogi/rightkit/r2-upload/cmd/right-package@3d254714dec9f3710fdc3a72bffc50d3fc969de2 sign "dist\native\windows-x86_64\legion-<version>\bin\legion.exe"
+For ARM64, run the same step against
 `dist\native\windows-arm64\legion-<version>\bin\legion.exe` & select the
 `aarch64-pc-windows-msvc` target at assembly time.
 
