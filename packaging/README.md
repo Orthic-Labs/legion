@@ -70,7 +70,7 @@ says whether the folder is a release: it exits 1 for a build whose programs are 
 programs Apple has not accepted, or that carries no qualification report.
 
 The manifest's signature, `legion-<version>.manifest.cat`, is a Windows catalog of the manifest signed
-with Microsoft Artifact Signing by `@rightkit/release`'s `sign-windows.mjs`. It is made in the release run only. On Windows,
+with Microsoft Artifact Signing by RightKit's `right-package sign`. It is made in the release run only. On Windows,
 `Test-FileCatalog -Path <manifest> -CatalogFilePath <catalog>` says whether the manifest is the one
 that was signed, and `Get-AuthenticodeSignature <catalog>` shows who signed it. The SBOM and the
 provenance are not signed by themselves: the signed manifest holds their SHA-256.
@@ -89,44 +89,26 @@ runs the macOS and Windows tests.
 
 ### Sign a local build on Windows, over SSH
 
-Windows signing lives in `@rightkit/release` only (contract C10, 15R-37): the repository has no signing
-script. The signer is the module `sign-windows.mjs` of the `@rightkit/release` pinned in `package.json`,
-run with `node`, not through the `right-release` command (C10, 15R-37). Over SSH a process has no
-desktop logon session and the Azure CLI's token cache cannot be read, so the module runs `signtool` and
-`az` inside the signed-in desktop session through a scheduled task. The cost is two desktop-session tasks
-per file (one to sign, one to verify), plus one token check and a few lookups of unset user environment
-variables. Since 0.6.115 each task starts through `conhost.exe --headless`, so no console window opens on
-the desktop.
+Windows signing lives in RightKit's `right-package` only (contract C10, 28D-1): the repository has no signing script.
 
 Needs on the Windows machine:
 
-- The signing user is signed in at the Windows desktop, and has run an interactive `az login` there.
-- Node is on the `PATH` of the SSH session, because the signer and the desktop-session task both run
-  with it. Check with `node --version` in that session; `package.json` `engines` asks for Node 26.15 or newer.
-- pnpm 12.29.0 and Go (`go.mod`), to install the pinned `@rightkit/release` and to build.
-- `signtool.exe` and `Azure.CodeSigning.Dlib.dll`: under `%LOCALAPPDATA%\AzureArtifactSigningTools`, or
-  named by `AZURE_SIGNTOOL_PATH` and `AZURE_CODESIGN_DLIB_PATH`.
-- The signing account, set for the user: `AZURE_ARTIFACT_SIGNING_ENDPOINT`, `AZURE_ARTIFACT_SIGNING_ACCOUNT`
-  and `AZURE_ARTIFACT_SIGNING_PROFILE` (or `AZURE_ARTIFACT_SIGNING_METADATA`, a metadata file).
+- Go (`go.mod`).
+- `signtool.exe` and `Azure.CodeSigning.Dlib.dll`: under `%LOCALAPPDATA%\AzureArtifactSigningTools`, or named by
+  `AZURE_SIGNTOOL_PATH` and `AZURE_CODESIGN_DLIB_PATH`.
+- The signing account, set for the user: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_CLIENT_CERTIFICATE_PATH`,
+  `AZURE_ARTIFACT_SIGNING_ENDPOINT`, `AZURE_ARTIFACT_SIGNING_ACCOUNT` and `AZURE_ARTIFACT_SIGNING_PROFILE`. The service
+  account signs with its certificate, so nobody needs to be signed in at the desktop.
 
 The commands, in PowerShell over SSH, from a clean checkout of the commit being released:
 
-    node --version
-    pnpm install --frozen-lockfile --ignore-scripts
     go run ./cmd/xtask build-binaries --static --release --goos windows --goarch amd64 --out dist\local-sign\bin
-    $programs = @("dist\local-sign\bin\legion.exe")
-    node node_modules/@rightkit/release/sign-windows.mjs --dry-run @programs
-    node node_modules/@rightkit/release/sign-windows.mjs --receipt dist\local-sign\receipt.json @programs
-    node node_modules/@rightkit/release/sign-windows.mjs --verify-only @programs
-    go run ./cmd/xtask signature-status --goos windows @programs
+    go run github.com/bogusyogi/rightkit/r2-upload/cmd/right-package@3d254714dec9f3710fdc3a72bffc50d3fc969de2 sign dist\local-sign\bin\legion.exe
+    go run ./cmd/xtask signature-status --goos windows dist\local-sign\bin\legion.exe
 
-`--dry-run` signs nothing and prints what it would sign. The signer signs each file, verifies it with
-`signtool verify /pa /v`, fails with a non-zero exit unless the signer is `Damned Ventures LLC` and a
-timestamp is present, and stops at the first failure. `--receipt` writes the before and after SHA-256 of
-each file. `signature-status` must read each program as `signed`. If a call ends with `SIGN_WINDOWS_TOKEN_UNAVAILABLE`, nobody is signed in at the desktop or the
-`az` sign-in has expired: sign in there and run it again. `package-release` runs on Linux or macOS, so copy
-`dist\local-sign\bin` to that machine and package with `--signed windows/amd64=<folder>`, as the release run
-does.
+It signs one file a call, checks it with `signtool verify /pa /v`, and fails unless the signer is `Damned Ventures LLC` and
+a timestamp is present. `signature-status` must read the program as `signed`. `package-release` runs on Linux or macOS, so
+copy `dist\local-sign\bin` to that machine and package with `--signed windows/amd64=<folder>`, as the release run does.
 
 ## Publish a release
 
@@ -152,10 +134,10 @@ from the primary checkout: the assembler reads the working tree, and a stale unt
 |---|---|---|
 | 1. Build the two programs that are signed | Mac | `xtask build-binaries --static --release --goos darwin --goarch arm64 --out $R/darwin/bin`, then the same with `--goos windows --goarch amd64 --out $R/windows/bin` |
 | 2. Sign and notarize the macOS program | Mac | `sh scripts/ci/sign_macos.sh $R/darwin/bin` |
-| 3. Sign the Windows program | Dell | Copy `legion.exe` to `D:\scratch\rel-$V\bin` with `scp`, run `sign-windows.mjs --receipt <file> legion.exe` and then `--verify-only` over `ssh win`, and copy the signed file back to `$R/windows-signed/bin`. `xtask signature-status --goos windows` must read it as `signed` |
+| 3. Sign the Windows program | Dell | Copy `legion.exe` to `D:\scratch\rel-$V\bin` with `scp`, run `right-package sign legion.exe` over `ssh win`, and copy the signed file back to `$R/windows-signed/bin`. `xtask signature-status --goos windows` must read it as `signed` |
 | 4. Qualify the Mac | Mac | `xtask qualify-machine --work $R/qm --report $R/qualification/macos-15.md --wait 3m` |
 | 5. Package | Mac | `xtask package-release --out $R/release --signed "darwin/arm64=$R/darwin/bin,windows/amd64=$R/windows-signed/bin" --notarization "darwin/arm64=$R/darwin/notarization.json" --qualification $R/qualification/macos-15.md --compact`, then `xtask package-release --check --out $R/release` |
-| 6. Sign the manifest | Dell | Make `legion-$V.manifest.cat` from `legion-$V.manifest.json` with `New-FileCatalog -CatalogVersion 2.0`, sign the catalog with `sign-windows.mjs`, and copy it back beside the manifest |
+| 6. Sign the manifest | Dell | Make `legion-$V.manifest.cat` from `legion-$V.manifest.json` with `New-FileCatalog -CatalogVersion 2.0`, sign the catalog with `right-package sign`, and copy it back beside the manifest |
 | 7. Verify | Mac | `xtask verify-release --manifest $R/release/legion-$V.manifest.json` exits 0 |
 | 8. Stage | Mac | `sh scripts/ci/publish_release.sh v$V $R/release $R/stage` lists what would be published and publishes nothing |
 | 9. Try the staged release | Mac | Copy `$R/stage` to `$R/smoke-site/download/v$V`, serve `$R/smoke-site` with `python3 -m http.server 8733 --bind 127.0.0.1`, then `mkdir -p $R/smoke-mac/home` and `HOME=$R/smoke-mac/home LEGION_RELEASE_BASE=http://127.0.0.1:8733 sh $R/stage/install.sh --root $R/smoke-mac/root --no-hosts --non-interactive`. `spctl -a -vv -t install` on the installed `legion` must answer "Notarized Developer ID". The scratch `HOME` matters: without it the installer points the real `~/.local/bin/legion` at the scratch copy |
@@ -167,10 +149,9 @@ in the login keychain (team `6KLGD3LLKF`). `APPLE_API_KEY` is the id of the nota
 `APPLE_API_ISSUER` is already exported in the Mac's shell. Never print the issuer or the key file. The
 script writes Apple's answer to `$R/darwin/notarization.json`.
 
-Steps 3 and 6 use the signer in the Dell's RightKit checkout,
-`D:\Claude\rightkit\packages\release\sign-windows.mjs`, brought to `origin/main` first. Node is not on
-the `PATH` of an SSH session there: put the newest folder under `%LOCALAPPDATA%\nvm` first on `PATH`, as
-`rustright/tools/release-dell.ps1` does. The signer runs `signtool` in the desktop session by itself.
+Steps 3 and 6 run
+`go run github.com/bogusyogi/rightkit/r2-upload/cmd/right-package@3d254714dec9f3710fdc3a72bffc50d3fc969de2 sign FILE`
+in an SSH session on the Dell. It needs no Node and no desktop session.
 
 Step 10 makes the tag at the commit it is given and refuses a tag that exists. It publishes nothing
 unless `release/publication-policy.json` and `release/distribution-contract.json` allow it and the

@@ -74,7 +74,6 @@
     "test": "gate build . --workspace root"
   },
   "devDependencies": {
-    "@rightkit/lint": "0.2.3",
-    "@rightkit/release": "0.6.115"
+    "@rightkit/lint": "0.2.3"
   }
 }
