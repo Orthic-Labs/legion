@@ -12,12 +12,11 @@ import (
 )
 
 // The stop nudge (L11): an agent that stops after a long job, or on a question,
-// is asked whether it is done. The agent judges; the hook reads the fixed word
-// its answer starts with, and sends one that says it is not done back to work.
+// is asked whether it is done. The agent judges, and the hook does not read its
+// answer: of 537 real replies to a stop hook, 2 said the agent had stopped early.
 
 const (
-	nudgeLong  = 10 // Tool calls since the user's message or the last nudge.
-	nudgeEarly = 3  // Times one message of the user gets nudgeKeep.
+	nudgeLong = 10 // Tool calls since the user's message or the last nudge.
 
 	nudgeCovers = "What they asked for is approved with every step it needs, merging, pushing, building, releasing and installing included. "
 	nudgeLimits = " This changes no approval rule: do nothing destructive, outward-facing or costly that their words do not cover, and do not widen the scope."
@@ -28,14 +27,12 @@ const (
 	nudgeAgain = "legion nudge: you already asked the user this and they have not written since. Do not ask it again. " +
 		nudgeCovers + "If their words cover it, do it now. If they do not, carry on with everything that does not need it, " +
 		"and then start your reply with `Done.` or `Waiting:`, without the question." + nudgeLimits
-	nudgeKeep = "legion nudge: you say you are not done. Keep going until you are, or until you can start your reply with `Waiting:` and what it waits on." + nudgeLimits
 )
 
 var (
-	nudgeAsks    = regexp.MustCompile(`[?？]["'”’)\]*_]*(?:\s|$)`)
-	nudgeStart   = regexp.MustCompile(`[.!?:]\s|\n`)
-	nudgeNotDone = regexp.MustCompile(`(?i)^[\s*_"'` + "`" + `]*(?:not (?:yet )?done|no|nope|not yet)\b`)
-	nudgeWord    = regexp.MustCompile(`[\p{L}\p{N}_]+`)
+	nudgeAsks  = regexp.MustCompile(`[?？]["'”’)\]*_]*(?:\s|$)`)
+	nudgeStart = regexp.MustCompile(`[.!?:]\s|\n`)
+	nudgeWord  = regexp.MustCompile(`[\p{L}\p{N}_]+`)
 )
 
 // nudgeAsk is the last question in the last two paragraphs of a reply.
@@ -98,8 +95,6 @@ func liveStopNudge(ctx context.Context, db *sql.DB, env Envelope, cfg map[string
 	nudge := StopResult{Module: "nudge", Kind: "nudge", Reopen: true}
 	ask := nudgeAsk(*env.FinalMessage)
 	switch {
-	case env.StopReentry && past.sent > 0 && past.early < nudgeEarly && nudgeNotDone.MatchString(*env.FinalMessage):
-		nudge.Reason, nudge.Why = nudgeKeep, "early"
 	case env.StopReentry:
 		return quiet("second-stop")
 	case ask != "" && slices.ContainsFunc(past.asked, func(old string) bool { return sameAsk(old, ask) }):
@@ -116,9 +111,9 @@ func liveStopNudge(ctx context.Context, db *sql.DB, env Envelope, cfg map[string
 
 // nudges is what a stop knows since the user's latest message.
 type nudges struct {
-	sent, early int
-	calls       int64    // Tool calls since the last nudge.
-	asked       []string // The question of each nudged reply that had one.
+	sent  int
+	calls int64    // Tool calls since the last nudge.
+	asked []string // The question of each nudged reply that had one.
 }
 
 // liveNudges reads them from the store. It is not ok where the store holds no
@@ -128,27 +123,24 @@ func liveNudges(ctx context.Context, db *sql.DB, session string) (past nudges, o
 	if db == nil || session == "" || db.QueryRowContext(ctx, `SELECT turn, COALESCE(turn_calls,0) FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1`, sanitizeSession(session)).Scan(&turn, &calls) != nil {
 		return past, false
 	}
-	rows, err := db.QueryContext(ctx, `SELECT COALESCE(json_extract(data_json,'$.ask'),''), COALESCE(json_extract(data_json,'$.why'),''), COALESCE(json_extract(data_json,'$.calls'),0) FROM events WHERE kind='stop_nudge' AND session=? AND json_extract(data_json,'$.turn')=? ORDER BY id`, session, turn)
+	rows, err := db.QueryContext(ctx, `SELECT COALESCE(json_extract(data_json,'$.ask'),''), COALESCE(json_extract(data_json,'$.calls'),0) FROM events WHERE kind='stop_nudge' AND session=? AND json_extract(data_json,'$.turn')=? ORDER BY id`, session, turn)
 	if err != nil {
 		return past, false
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var ask, why string
-		if rows.Scan(&ask, &why, &at) != nil {
+		var ask string
+		if rows.Scan(&ask, &at) != nil {
 			return past, false
 		}
-		past.add(ask, why == "early")
+		past.add(ask)
 	}
 	past.calls = calls - at
 	return past, rows.Err() == nil
 }
 
-func (n *nudges) add(ask string, early bool) {
+func (n *nudges) add(ask string) {
 	n.sent++
-	if early {
-		n.early++
-	}
 	if ask != "" {
 		n.asked = append(n.asked, ask)
 	}

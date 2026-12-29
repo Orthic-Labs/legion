@@ -2,6 +2,14 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.37] — 2026-12-29
+
+- The stop nudge no longer reads the agent's answer. Before, a reply that began with "No" or "Not done" got a second
+  message, "you say you are not done, keep going", up to three times. Of 537 real replies to a stop hook, 2 came from
+  an agent that had stopped early; the others were waiting on someone ("No change; waiting on …") or done, and the
+  old rule pushed 119 of those. The first message is unchanged: it still asks "are you done?" and still tells an
+  agent that stopped early to keep going.
+
 ## [1.0.36] — 2026-12-29
 
 - The stop nudge no longer guesses what an ending means. An agent that stops after ten or more tool calls, or on a
