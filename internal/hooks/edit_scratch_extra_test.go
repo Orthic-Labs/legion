@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"runtime"
 	"testing"
 )
@@ -46,7 +47,7 @@ func TestNormalizedEditPathsSkipsOnlyScratchPaths(t *testing.T) {
 	if scratchOnlyEdit(mixed) {
 		t.Fatal("a mixed patch is not scratch-only")
 	}
-	outside := hgEditEnv(root, "write", "Write", map[string]any{"file_path": filepathSibling(root)})
+	outside := hgEditEnv(root, "write", "Write", map[string]any{"file_path": outsideSample(root)})
 	if _, err := NormalizedEditPaths(outside, root); err == nil {
 		t.Fatal("a non-scratch outside path must still be an error")
 	}
@@ -55,11 +56,10 @@ func TestNormalizedEditPathsSkipsOnlyScratchPaths(t *testing.T) {
 	}
 }
 
-func filepathSibling(root string) string {
-	if runtime.GOOS == "windows" {
-		return root + `-sibling\x.txt`
-	}
-	return root + "-sibling/x.txt"
+// A sibling of t.TempDir can itself be an approved scratch path. Supply
+// a path outside both roots without touching anything there.
+func outsideSample(root string) string {
+	return filepath.Join(filepath.VolumeName(root)+string(filepath.Separator), "legion-outside-test", "x.txt")
 }
 
 func TestScratchOnlyEditRejectsMalformedInput(t *testing.T) {

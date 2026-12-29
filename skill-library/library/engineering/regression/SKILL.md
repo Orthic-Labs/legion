@@ -19,8 +19,8 @@ Answers one question with evidence: of the failures this project has already had
 2. **Freeze.** Write the register ([guide](references/guide.md), [schema](references/register.schema.json), [example](references/register.example.json)), then `legion regression check` and `legion regression freeze`. The cases are now the denominator. Freeze before you score, and never drop a case because it is hard.
 3. **Baseline.** `legion regression report --register FILE --current HEAD --json` before you add a check. Keep that file for the delta.
 4. **Cover the top uncovered case.** The report lists them by impact and how often they came back. Choose the first that rejects the real mistake: a type or lint rule, a deterministic preflight check, an integration test, then a journey in the installed app for operating-system, packaging and wiring faults. Do not mock the behaviour that failed. Use `debug` when the cause is unclear and `qa` for the installed journey.
-5. **Prove it.** `legion regression replay` runs the check on the broken, fixed and current revisions in throwaway copies. Rust, Go behind Gate, installed apps and other machines run their own way; keep those runs with `legion regression record`. A failure for any reason but the recorded one proves nothing.
-6. **Wire it in.** Put the check in the project's preflight or existing CI, run `legion verify`, and report again. Repeat from step 4 until the target is met or every remaining case has a named blocker.
+5. **Prove it.** Run `legion regression replay` on the clean current checkout. Require a named failure on the broken revision & matching passes on the fixed and current revisions. See [the result contract](references/guide.md). Use Gate for Rust & Go. Keep manual, installed-app & imported Gate logs as unverified history with `legion regression record`.
+6. **Wire it in.** Break the named case & show the ordinary required command fails for it. Report this enforcement count separately. Put the check in the project's preflight or existing CI, run `legion verify`, and report again. Repeat from step 4 until the target is met or every remaining case has a named blocker.
 
 ## Rules
 

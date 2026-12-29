@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -49,8 +48,25 @@ func (r replayer) blocked(c Case) string {
 			}
 			tool := strings.TrimSuffix(strings.ToLower(filepath.Base(argv[0])), ".exe")
 			if slices.Contains(gateOwned, tool) {
-				return tool + " runs through Gate in this repository: run Gate at each revision and use `legion regression record`"
+				return tool + " runs through Gate in this repository. Imported logs stay unverified."
 			}
+		}
+	}
+	if strings.TrimSpace(c.Check.Test) == "" {
+		return "the register has no named test"
+	}
+	if c.Check.Passed == c.Check.Failure {
+		return "failure and pass reasons must differ"
+	}
+	for _, key := range []string{"{case}", "{test}", "{result}"} {
+		n := 0
+		for _, v := range c.Check.Command[1:] {
+			if v == key {
+				n++
+			}
+		}
+		if n != 1 {
+			return "the check needs one " + key + " argument"
 		}
 	}
 	return ""
@@ -76,7 +92,7 @@ func (r replayer) replay(c Case, results Results) error {
 		if r.ctx.Err() != nil {
 			return errors.New("interrupted")
 		}
-		why := judge(r.dir, c, name, run, run.Revision)
+		why := judge(r.dir, c, name, run, r.current)
 		if why != "" {
 			fmt.Fprintf(r.out, "%s rejected: %s\n", c.ID, why)
 			return nil
@@ -104,6 +120,10 @@ func (r replayer) run(c Case, name string) (run Run, err error) {
 	if err := r.copyRevision(work, tree, revision); err != nil {
 		return run, err
 	}
+	original, e := measureFiles(tree)
+	if e != nil {
+		return run, errors.New("could not measure the source checkout")
+	}
 	// The check is usually younger than the failure, so every run uses the
 	// current version of its files.
 	if len(c.Check.Files) > 0 {
@@ -111,41 +131,41 @@ func (r replayer) run(c Case, name string) (run Run, err error) {
 			return run, err
 		}
 	}
-	log, err := os.OpenFile(filepath.Join(work, "log"), os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return run, err
+	inputs, e := measureFiles(tree)
+	if e != nil {
+		return run, errors.New("could not measure the checked files")
 	}
-	defer log.Close()
 	limit := defaultTimeout
 	if c.Check.Timeout > 0 {
 		limit = time.Duration(c.Check.Timeout) * time.Second
 	}
 	started := time.Now()
-	run = Run{Revision: revision, Check: digest(c.Check), At: started.UTC().Format(time.RFC3339)}
+	m := &Measurement{Case: c.ID, Test: c.Check.Test, Member: name, Definition: digest(c), Current: r.current, Host: hostID(), Source: digest(original), Checked: digest(inputs)}
+	run = Run{Revision: revision, Check: digest(c.Check), At: started.UTC().Format(time.RFC3339Nano), Measured: m}
 	deadline := started.Add(limit)
 	if len(c.Check.Setup) > 0 {
-		if code, e := r.command(c.Check.Setup, tree, log, deadline); e != nil || code != 0 {
-			run.Stopped = stopped("the setup", code, e)
+		phase, e := r.phase(c, name, "setup", tree, "", c.Check.Setup, deadline)
+		m.Phases = append(m.Phases, phase)
+		if e != nil || phase.Exit != 0 {
+			run.Stopped = stopped("the setup", phase.Exit, e)
 		}
 	}
 	if run.Stopped == "" {
-		code, e := r.command(c.Check.Command, tree, log, deadline)
-		if run.Exit = code; e != nil {
-			run.Stopped = stopped("the check", code, e)
-		}
+		r.observeCheck(c, name, work, tree, inputs, deadline, &run)
 	}
 	if len(c.Check.Cleanup) > 0 {
-		// The cleanup runs on every exit, also after an interruption.
 		clean := r
 		clean.ctx = context.Background()
-		if code, e := clean.command(c.Check.Cleanup, tree, log, time.Now().Add(limit)); e != nil || code != 0 {
-			run.Stopped = stopped("the cleanup", code, e)
-			fmt.Fprintf(r.out, "%s %s: the cleanup failed; restore what the check changed by hand\n", c.ID, name)
+		phase, e := clean.phase(c, name, "cleanup", tree, "", c.Check.Cleanup, time.Now().Add(limit))
+		m.Phases = append(m.Phases, phase)
+		if e != nil || phase.Exit != 0 {
+			run.Stopped = stopped("the cleanup", phase.Exit, e)
+			fmt.Fprintf(r.out, "%s %s cleanup failed\n", c.ID, name)
 		}
 	}
 	run.Seconds = time.Since(started).Seconds()
-	run.Evidence, run.SHA256, err = keepLog(r.dir, c.ID, name, log)
-	return run, err
+	run.Receipt = run.fingerprint()
+	return run, nil
 }
 
 func stopped(what string, code int, err error) string {
@@ -158,18 +178,6 @@ func stopped(what string, code int, err error) string {
 		return what + " did not run: " + err.Error()
 	}
 	return fmt.Sprintf("%s failed (exit %d)", what, code)
-}
-
-func (r replayer) command(argv []string, tree string, log *os.File, deadline time.Time) (int, error) {
-	program := argv[0]
-	if strings.ContainsAny(program, `/\`) && !filepath.IsAbs(program) {
-		program = filepath.Join(tree, filepath.FromSlash(program))
-	}
-	program, err := exec.LookPath(program)
-	if err != nil {
-		return 0, err
-	}
-	return lifecycle.RunOwnedLogged(append([]string{program}, argv[1:]...), tree, log, deadline, func() bool { return r.ctx.Err() != nil })
 }
 
 // copyRevision writes a revision's files, or only the named ones, into tree

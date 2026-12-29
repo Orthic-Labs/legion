@@ -15,12 +15,13 @@ One JSON file for one repository, kept in that repository. `register.schema.json
 
 | Field | Meaning |
 |---|---|
-| `command` | Program and arguments, run from the root of the copy |
+| `test` | Stable test ID. A historical entry without one cannot earn direct credit |
+| `command` | Argument array. Include `{case}`, `{test}` & `{result}` once each as separate arguments to the check |
 | `files` | The check's own files. The current version of each is put into every copy, because the check is usually younger than the failure |
 | `setup` | Optional preparation. If it fails, the run proves nothing |
 | `cleanup` | Optional. Runs on every exit, also after a timeout or Ctrl+C |
-| `failure` | Text the check prints only for this failure: the assertion, not the test's name |
-| `passed` | Text it prints when it ran and passed, so that "no tests found" is not a pass |
+| `failure` | Exact reason for the named failure |
+| `passed` | Exact reason for the named pass |
 | `timeout_seconds` | 300 when absent, at most 3600. Covers setup and command |
 
 The copies hold the files of the revision, not `.git` and not installed dependencies. A check that needs either, or that Gate has to build, runs its own way.
@@ -36,18 +37,18 @@ legion regression mark --register regressions.json --case R3 --state blocked --n
 legion regression report --register regressions.json --current HEAD --baseline before.json --out coverage.md
 ```
 
-`record` needs all three runs (`broken`, `fixed`, `current`) of the same check. `replay` in a repository with a `.gate.toml` refuses to run `go` or `cargo` itself.
+`record` retains redacted history. It cannot earn direct credit. Use Gate for Rust & Go checks. Preserve earlier reports as historical evidence.
 
 ## What makes a case direct
 
-The log of the broken run contains `failure` and the check failed. The logs of the fixed and current runs contain `passed`, not `failure`, and the check exited 0. All three used the check as it is now, and the current run is of the revision the report is for. Any other result is shown as `rejected` with the reason:
+Run from a clean checkout with `--current HEAD`. The runner resolves each commit, copies its files, overlays the current check files & measures the result. Setup may add dependencies. It may not replace an input. Replay records the host, resolved tools, arguments, timings & evidence hashes. Each phase has its own log. Cleanup runs even on interruption.
 
-| Reason | What to do |
-|---|---|
-| It failed for another reason | Read the log. A missing dependency or a compile error is not the failure |
-| The check passed on the broken revision | It does not catch the failure. Change the check |
-| The run is of another revision | The code moved on. Replay it |
-| The check changed after this run | Replay all three |
-| The evidence is missing or changed | Replay it. Logs are never edited |
+Only the check receives a fresh `{result}` path. After running the named test, the checker writes exactly one JSON object there before it exits. The failure object for case R1 in the example looks like this.
 
-The command compares text. You still read each broken log once and confirm that the assertion is about the recorded trigger.
+```json
+{"schema":1,"case":"R1","test":"preserve-primary-shortcut","status":"fail","reason":"primary shortcut was dropped"}
+```
+
+The broken revision must exit 1 with the registered failure reason. The fixed & current revisions must exit 0 with `status` set to `pass` & the registered pass reason. Use only stable, nonprivate reasons. Logs never decide the outcome. A missing, duplicate or different result, changed input, timeout or failed cleanup invalidates the attempt. Replay after a source, host, tool or check change.
+
+Report detection & enforcement separately. To count enforcement, break the observed behavior & confirm that the ordinary required route fails for that test. Restore the code & verify the same route passes. Keep every blocked incident in the denominator.

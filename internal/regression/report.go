@@ -98,7 +98,7 @@ func (r Report) markdown() string {
 		line("- Baseline: %d direct; change %+d", *r.Baseline, r.Direct-*r.Baseline)
 	}
 	line("- Outside the count: %d excluded, %d unknown\n", len(r.Excluded), len(r.Unknown))
-	line("Only direct cases count: the check failed on the broken revision for the recorded reason and passed on the fixed and current ones.\n")
+	line("Direct credit requires the named failure on the broken revision and measured passes on the fixed and current revisions. Imported history receives no credit. Required-path enforcement needs separate evidence.\n")
 	line("| Group | Cases |\n|---|---|")
 	for _, state := range states {
 		line("| %s | %d |", state, r.Counts[state])

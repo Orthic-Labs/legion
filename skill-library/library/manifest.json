@@ -4931,7 +4931,7 @@
       "id": "regression",
       "version": "1.0.0",
       "path": "library/engineering/regression",
-      "digest": "2bf47bdbd7a1927abedc3b8cbeee14de050ba604b7f5966a7406808855bb8019",
+      "digest": "e21104058110315e71ae730b0e4a2952c1f5ca034344441b2b2661099f9af267",
       "domain": "engineering",
       "tier": "always",
       "description": "Measure how many known past failures a project's checks catch, by replaying them, and add checks for the ones they miss. For regression coverage and preflight targets.",
@@ -4957,8 +4957,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "8ad8f075d9bc348aeca38383dfec65799497938019722310e76faa70bf60ed33",
-          "size": 3338
+          "sha256": "ca7d742dded2cea379fe9629997fb981a16f0fc06bd3cf3d64aef6dd18fdfcc3",
+          "size": 3498
         },
         {
           "path": "evals/evals.json",
@@ -4967,18 +4967,18 @@
         },
         {
           "path": "references/guide.md",
-          "sha256": "4c98e4146d55152bc6137dc6d6e3768b18e852513176f78ff3db77c9ac4c0fb6",
-          "size": 3359
+          "sha256": "deb7eace10e4abcd99cae7fc9a4d1454b8d0884a2bc37872eab9ab573934ce24",
+          "size": 3851
         },
         {
           "path": "references/register.example.json",
-          "sha256": "c7ead8ff851518420533580502da80ade1ab5429d09a0b040e4cc15b8ba1adeb",
-          "size": 1147
+          "sha256": "600b0673ae7f1f8bf0f7faf194643db4af984a0051b22c228f80942a593c0251",
+          "size": 1234
         },
         {
           "path": "references/register.schema.json",
-          "sha256": "fd8bc5168f0358623498d3edd56e45b949310ead4315e68e8f01ccd86fd2cce9",
-          "size": 5654
+          "sha256": "01e1f5ff0448ca03383f3d026f52c6f30de0e546a1d6a9a21657d2c101d82355",
+          "size": 5829
         }
       ]
     },

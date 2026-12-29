@@ -16,7 +16,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/delivery"
 )
 
-// maxLog is how much of a run's output is kept as evidence: its end.
+// maxLog bounds evidence for one phase.
 const maxLog = 4 << 20
 
 var (
@@ -26,21 +26,33 @@ var (
 
 // Run is one execution of a check at one revision.
 type Run struct {
-	Revision string  `json:"revision"`
-	Check    string  `json:"check"`
-	Exit     int     `json:"exit"`
-	Stopped  string  `json:"stopped,omitempty"`
-	Evidence string  `json:"evidence"`
-	SHA256   string  `json:"sha256"`
-	Seconds  float64 `json:"seconds,omitempty"`
-	At       string  `json:"at"`
+	Measured *Measurement `json:"measured,omitempty"`
+	Receipt  string       `json:"receipt,omitempty"`
+	Revision string       `json:"revision"`
+	Check    string       `json:"check"`
+	Exit     int          `json:"exit"`
+	Stopped  string       `json:"stopped,omitempty"`
+	Evidence string       `json:"evidence"`
+	SHA256   string       `json:"sha256"`
+	Seconds  float64      `json:"seconds,omitempty"`
+	At       string       `json:"at"`
+}
+
+// Import is unverified history. Neither the version nor execution is observed.
+type Import struct {
+	Member   string `json:"member"`
+	Exit     int    `json:"exit"`
+	Evidence string `json:"evidence"`
+	SHA256   string `json:"sha256"`
+	At       string `json:"at"`
 }
 
 // Result is what is known about one case.
 type Result struct {
-	State string         `json:"state,omitempty"`
-	Note  string         `json:"note,omitempty"`
-	Runs  map[string]Run `json:"runs,omitempty"`
+	History []Import       `json:"history,omitempty"`
+	State   string         `json:"state,omitempty"`
+	Note    string         `json:"note,omitempty"`
+	Runs    map[string]Run `json:"runs,omitempty"`
 }
 
 // Results is the local evidence for one register.
@@ -94,13 +106,21 @@ func (r Results) setRun(dir, id, name string, run Run) error {
 	return r.save(dir)
 }
 
-// keepLog stores the end of a log without the secrets it may hold.
+func bytesHash(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// keepLog stores redacted historical output without crediting the case.
 func keepLog(dir, id, name string, log *os.File) (rel, sum string, err error) {
 	size, err := log.Seek(0, io.SeekEnd)
 	if err != nil {
 		return "", "", err
 	}
-	if _, err = log.Seek(max(0, size-maxLog), io.SeekStart); err != nil {
+	if size > maxLog {
+		return "", "", errors.New("manual log exceeds the evidence limit")
+	}
+	if _, err = log.Seek(0, io.SeekStart); err != nil {
 		return "", "", err
 	}
 	raw, err := io.ReadAll(io.LimitReader(log, maxLog))
@@ -115,40 +135,45 @@ func keepLog(dir, id, name string, log *os.File) (rel, sum string, err error) {
 
 // judge reads a run's evidence and says why it does not prove what it should,
 // or returns "".
-func judge(dir string, c Case, name string, run Run, revision string) string {
+func judge(dir string, c Case, name string, run Run, current string) string {
 	if c.Check == nil {
 		return "the register has no check for it"
+	}
+	m := run.Measured
+	if m == nil {
+		return name + ": unverified historical evidence"
 	}
 	if run.Check != digest(c.Check) {
 		return name + ": the check changed after this run"
 	}
-	if run.Revision != revision {
+	if run.Revision != revisionOf(c, name, current) || m.Current != current {
 		return name + ": the run is of another revision"
+	}
+	if run.Receipt != run.fingerprint() {
+		return name + ": the execution receipt changed after the run"
+	}
+	if m.Case != c.ID || m.Test == "" || m.Test != c.Check.Test || m.Member != name || m.Definition != digest(c) {
+		return name + ": wrong case, check or member"
 	}
 	if run.Stopped != "" {
 		return name + ": " + run.Stopped
 	}
-	rel := filepath.FromSlash(run.Evidence)
-	if !filepath.IsLocal(rel) {
-		return name + ": the evidence is outside the results folder"
+	if m.Host == "" || m.Host != hostID() {
+		return name + ": different or unknown host"
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, rel))
-	if err != nil || len(raw) == 0 {
-		return name + ": the evidence is missing"
+	if m.Source == "" || m.Checked == "" || m.Closure == "" {
+		return name + ": incomplete source observation"
 	}
-	if sum := sha256.Sum256(raw); hex.EncodeToString(sum[:]) != run.SHA256 {
-		return name + ": the evidence changed after the run"
+	if err := checkPhases(dir, c, name, run); err != "" {
+		return name + ": " + err
 	}
-	failed := strings.Contains(string(raw), c.Check.Failure)
 	switch {
 	case name == "broken" && run.Exit == 0:
 		return "broken: the check passed, so it does not catch this failure"
-	case name == "broken" && !failed:
+	case name == "broken" && (run.Exit != 1 || m.Status != "fail" || m.Reason != digest(c.Check.Failure)):
 		return "broken: it failed for another reason"
-	case name != "broken" && (run.Exit != 0 || failed):
-		return fmt.Sprintf("%s: the check failed (exit %d)", name, run.Exit)
-	case name != "broken" && !strings.Contains(string(raw), c.Check.Passed):
-		return name + ": exit 0, but the log does not show that the check ran"
+	case name != "broken" && (run.Exit != 0 || m.Status != "pass" || m.Reason != digest(c.Check.Passed)):
+		return fmt.Sprintf("%s: no matching pass (exit %d)", name, run.Exit)
 	}
 	return ""
 }
@@ -174,7 +199,7 @@ func classify(dir string, c Case, result Result, current string) (state, why str
 			if !ok {
 				why = name + ": not run"
 			} else {
-				why = judge(dir, c, name, run, revisionOf(c, name, current))
+				why = judge(dir, c, name, run, current)
 			}
 			if why != "" {
 				break
@@ -183,6 +208,9 @@ func classify(dir string, c Case, result Result, current string) (state, why str
 		if why == "" {
 			return "direct", ""
 		}
+	}
+	if len(result.Runs) == 0 && len(result.History) > 0 {
+		why = "unverified imported history"
 	}
 	if slices.Contains(markStates, result.State) {
 		if why != "" {

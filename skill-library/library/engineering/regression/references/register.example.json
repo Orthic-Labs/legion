@@ -18,10 +18,11 @@
       "recurrence": 2,
       "sources": ["issue 41", "commit 2222222"],
       "check": {
-        "command": ["node", "--test", "tests/shortcuts.test.mjs"],
+        "test": "preserve-primary-shortcut",
+        "command": ["node", "tests/shortcuts.test.mjs", "{case}", "{test}", "{result}"],
         "files": ["tests/shortcuts.test.mjs"],
         "failure": "primary shortcut was dropped",
-        "passed": "pass 1",
+        "passed": "primary shortcut preserved",
         "timeout_seconds": 60
       }
     }
