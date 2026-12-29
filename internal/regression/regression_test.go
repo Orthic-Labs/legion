@@ -22,14 +22,37 @@ func TestMain(m *testing.M) {
 	case "":
 		os.Exit(m.Run())
 	case "check":
+		mode := os.Getenv("REGRESSION_VARIANT")
+		if slices.Contains(os.Args, "setup") {
+			if mode == "wrong-phase" {
+				fmt.Println("the primary key was lost")
+			}
+			os.Exit(0)
+		}
 		if slices.Contains(os.Args, "cleanup") {
+			if mode == "bad-cleanup" {
+				os.Exit(2)
+			}
 			_ = os.WriteFile(os.Getenv("REGRESSION_CLEANED"), []byte("yes"), 0o600)
 			os.Exit(0)
 		}
 		raw, _ := os.ReadFile("app.txt")
 		extra, _ := os.ReadFile("check.txt")
 		fmt.Printf("check file: %s\ntoken = 'abcdefghijklmnop1234'\n", extra)
-		switch strings.TrimSpace(string(raw)) {
+		state := strings.TrimSpace(string(raw))
+		if mode == "source-change" {
+			_ = os.WriteFile("app.txt", []byte("something else"), 0600)
+		}
+		if mode == "rewrite-check" {
+			_ = os.WriteFile("check.txt", []byte("old"), 0600)
+		}
+		if state != "hang" {
+			writeObservation(state, mode)
+		}
+		if mode == "wrong-phase" && state == "bug" {
+			os.Exit(1)
+		}
+		switch state {
 		case "bug":
 			fmt.Println("the primary key was lost")
 			os.Exit(1)
@@ -71,7 +94,7 @@ func testCase(id, broken, fixed string) Case {
 	self, _ := os.Executable()
 	return Case{ID: id, Cause: "cause of " + id, Platform: "any", Trigger: "press the key", Expected: "it stays", Observed: "it goes",
 		Entry: "main", Broken: broken, Fixed: fixed, Impact: "high", Recurrence: 1, Sources: []string{"issue 1"},
-		Check: &Check{Command: []string{self}, Files: []string{"check.txt"}, Failure: "the primary key was lost", Passed: "1 check passed", Timeout: 60}}
+		Check: &Check{Test: "shortcut-preserved", Command: []string{self, "{case}", "{test}", "{result}"}, Files: []string{"check.txt"}, Failure: "the primary key was lost", Passed: "1 check passed", Timeout: 60}}
 }
 
 type project struct {
@@ -260,10 +283,12 @@ func TestGateBuildsAreRecordedNotReplayed(t *testing.T) {
 			t.Fatalf("%v: %d %s", run, code, out)
 		}
 		if run[0] == "broken" {
-			p.wantRejected("fixed: not run")
+			if report := p.report(); report.Direct != 0 || !strings.Contains(report.Rows[0].Why, "unverified") {
+				t.Fatal("import was attributed to a run")
+			}
 		}
 	}
-	if r := p.report(); r.Direct != 1 {
+	if r := p.report(); r.Direct != 0 {
 		t.Fatalf("%+v", r.Rows)
 	}
 }
@@ -280,16 +305,12 @@ func TestTheTargetCountsDirectCasesOnly(t *testing.T) {
 		register.Cases = append(register.Cases, c)
 	}
 	p.write(register)
-	p.run("replay", "--case", "R1")
-	results, err := loadResults(p.dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	var selected []string
 	for i := range 35 {
-		results.Cases[fmt.Sprintf("R%d", i+1)] = results.Cases["R1"]
+		selected = append(selected, "--case", fmt.Sprintf("R%d", i+1))
 	}
-	if err := results.save(p.dir); err != nil {
-		t.Fatal(err)
+	if code, out := p.run("replay", selected...); code != 0 {
+		t.Fatal(out)
 	}
 	for i, state := range []string{"rollback", "partial", "blocked"} {
 		if code, out := p.run("mark", "--case", fmt.Sprintf("R%d", 36+i), "--state", state, "--note", "why"); code != 0 {
@@ -305,10 +326,16 @@ func TestTheTargetCountsDirectCasesOnly(t *testing.T) {
 	if err := writeJSON(base, r); err != nil {
 		t.Fatal(err)
 	}
-	results, _ = loadResults(p.dir)
+	results, _ := loadResults(p.dir)
 	results.Cases["R40"] = results.Cases["R1"]
 	if err := results.save(p.dir); err != nil {
 		t.Fatal(err)
+	}
+	if r := p.report(); r.Direct != 35 || r.Counts["rejected"] != 1 {
+		t.Fatal("receipt from another case counted")
+	}
+	if code, out := p.run("replay", "--case", "R40"); code != 0 {
+		t.Fatal(out)
 	}
 	if code, out := p.run("report", "--baseline", base); code != 0 || !strings.Contains(out, "36 of 40") || !strings.Contains(out, "change +1") {
 		t.Fatalf("%d\n%s", code, out)

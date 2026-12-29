@@ -11,15 +11,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // Check is the command that has to catch one case.
 type Check struct {
+	Test    string   `json:"test,omitempty"`
 	Command []string `json:"command,omitempty"`
 	Files   []string `json:"files,omitempty"`
 	Setup   []string `json:"setup,omitempty"`
@@ -71,18 +74,67 @@ var (
 	platforms  = map[string]string{"any": "", "windows": "windows", "macos": "darwin", "linux": "linux"}
 )
 
+// encoding/json accepts repeated keys, including differently cased aliases of
+// a tagged field. A receipt with two answers cannot identify one observation.
+func uniqueFields(d *json.Decoder) error {
+	token, err := d.Token()
+	if err != nil {
+		return err
+	}
+	switch token {
+	case json.Delim('{'):
+		names := map[string]bool{}
+		for d.More() {
+			tok, err := d.Token()
+			if err != nil {
+				return err
+			}
+			key, ok := tok.(string)
+			if !ok {
+				return errors.New("invalid JSON field")
+			}
+			key = strings.ToLower(key)
+			if names[key] {
+				return errors.New("duplicate JSON field")
+			}
+			names[key] = true
+			if err := uniqueFields(d); err != nil {
+				return err
+			}
+		}
+	case json.Delim('['):
+		for d.More() {
+			if err := uniqueFields(d); err != nil {
+				return err
+			}
+		}
+	default:
+		return nil
+	}
+	_, err = d.Token()
+	return err
+}
+
 func decodeStrict(path string, into any) error {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
+	if !utf8.Valid(raw) {
+		return fmt.Errorf("%s: invalid UTF-8", path)
+	}
+	doc := json.NewDecoder(bytes.NewReader(raw))
+	doc.UseNumber()
+	if err := uniqueFields(doc); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if _, err := doc.Token(); err != io.EOF {
+		return fmt.Errorf("%s: trailing content", path)
+	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(into); err != nil {
 		return fmt.Errorf("%s: %w", path, err)
-	}
-	if dec.More() {
-		return fmt.Errorf("%s: more than one JSON value", path)
 	}
 	return nil
 }
@@ -201,7 +253,7 @@ func (r Register) problems() []string {
 func (c Check) problems(id string) []string {
 	var out []string
 	if strings.TrimSpace(c.Failure) == "" || strings.TrimSpace(c.Passed) == "" {
-		out = append(out, id+": the check needs the text it prints for this failure and the text it prints on a pass")
+		out = append(out, id+": the check needs exact failure and pass reason codes")
 	}
 	if c.Timeout < 0 || c.Timeout > 3600 {
 		out = append(out, id+": timeout_seconds is 1 to 3600")

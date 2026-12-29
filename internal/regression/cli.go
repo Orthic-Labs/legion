@@ -23,7 +23,7 @@ const cliUsage = `Usage: legion regression <subcommand> --register FILE [flags]
   freeze                                fix the cases under the register's version
   replay --current REV [--case ID]...   run each case's check on the broken, fixed and current revisions
   record --current REV --case ID --run broken|fixed|current --exit N --log FILE
-                                        keep a run made elsewhere: Gate, an installed app, another machine
+                                        keep unverified history. Manual imports never prove a case
   mark   --case ID --state rollback|partial|blocked|none --note TEXT
   report --current REV [--target 90] [--baseline REPORT.json] [--out FILE.md] [--json]
                                         exit 0 target met, 1 below the target or nothing to measure
@@ -206,16 +206,42 @@ func runFreeze(o options, out io.Writer) (int, error) {
 	return 0, nil
 }
 
+// A commit supplied as --current is not by itself evidence of the checkout
+// being evaluated. The results folder has its own ignore rule.
+func (o options) currentSource() string {
+	head, err := resolveRevision(o.repo, "HEAD")
+	if err != nil || head != o.current {
+		return "the working copy is at another revision"
+	}
+	raw, code, err := state.GitRun(o.repo, gitTimeout, nil, nil, "status", "--porcelain=v1", "-z", "--untracked-files=normal")
+	if err != nil || code != 0 || len(raw) > 0 {
+		return "the current checkout is not clean"
+	}
+	return ""
+}
+
 func runReplay(o options, register Register, results Results, out io.Writer) (int, error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	r := replayer{ctx: ctx, repo: o.repo, dir: o.results, current: o.current, out: out}
 	code := 0
+	sourceProblem := o.currentSource()
 	for _, c := range register.Cases {
 		if len(o.cases) > 0 && !slices.Contains(o.cases, c.ID) {
 			continue
 		}
-		if why := r.blocked(c); why != "" {
+		why := r.blocked(c)
+		if why == "" {
+			why = sourceProblem
+		}
+		if why != "" {
+			result := results.Cases[c.ID]
+			result.Runs = nil
+			result.State, result.Note = "blocked", why
+			results.Cases[c.ID] = result
+			if err := results.save(r.dir); err != nil {
+				return 2, err
+			}
 			fmt.Fprintf(out, "%s not run: %s\n", c.ID, why)
 			code = 1
 			continue
@@ -243,18 +269,18 @@ func runRecord(o options, register Register, results Results, out io.Writer) (in
 		return 2, err
 	}
 	defer log.Close()
-	run := Run{Revision: revisionOf(c, o.run, o.current), Check: digest(c.Check), Exit: o.exit, At: time.Now().UTC().Format(time.RFC3339)}
-	if run.Evidence, run.SHA256, err = keepLog(o.results, c.ID, o.run, log); err != nil {
+	now := time.Now().UTC()
+	evidence, sum, err := keepLog(o.results, c.ID, fmt.Sprintf("history-%s-%d", o.run, now.UnixNano()), log)
+	if err != nil {
 		return 2, err
 	}
-	if err := results.setRun(o.results, c.ID, o.run, run); err != nil {
+	result := results.Cases[c.ID]
+	result.History = append(result.History, Import{Member: o.run, Exit: o.exit, Evidence: evidence, SHA256: sum, At: now.Format(time.RFC3339Nano)})
+	results.Cases[c.ID] = result
+	if err := results.save(o.results); err != nil {
 		return 2, err
 	}
-	if why := judge(o.results, c, o.run, run, run.Revision); why != "" {
-		fmt.Fprintf(out, "%s rejected: %s\n", c.ID, why)
-		return 1, nil
-	}
-	fmt.Fprintf(out, "%s %s as expected\n", c.ID, o.run)
+	fmt.Fprintf(out, "%s %s retained as unverified history\n", c.ID, o.run)
 	return 0, nil
 }
 
@@ -283,6 +309,15 @@ func runReport(o options, register Register, out io.Writer) (int, error) {
 	results, err := loadResults(o.results)
 	if err != nil {
 		return 2, err
+	}
+	if why := o.currentSource(); why != "" {
+		for id, result := range results.Cases {
+			if len(result.Runs) > 0 {
+				result.Runs = nil
+				result.State, result.Note = "blocked", why
+				results.Cases[id] = result
+			}
+		}
 	}
 	report := measure(o.results, register, results, o.current, o.target)
 	if o.baseline != "" {

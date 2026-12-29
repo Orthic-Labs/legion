@@ -122,6 +122,11 @@
               "passed"
             ],
             "properties": {
+              "test": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Stable test ID required for a measured replay"
+              },
               "command": {
                 "type": "array",
                 "items": {
@@ -152,12 +157,12 @@
               },
               "failure": {
                 "type": "string",
-                "description": "Text printed only for this failure",
+                "description": "Exact reason for the named failure",
                 "minLength": 1
               },
               "passed": {
                 "type": "string",
-                "description": "Text printed when the check ran and passed",
+                "description": "Exact reason for the named pass",
                 "minLength": 1
               },
               "timeout_seconds": {
