@@ -73,7 +73,7 @@ func transcriptNudges(env Envelope) (past nudges, ok bool) {
 			}
 		case line.Type != "user" || text == "":
 		case strings.HasPrefix(text, "Stop hook feedback") && strings.Contains(text, "legion nudge:"):
-			past.add(nudgeAsk(said), strings.Contains(text, "you say you are not done"))
+			past.add(nudgeAsk(said))
 			past.calls = 0
 		case livePromptTyped(text):
 			past, ok = nudges{}, true

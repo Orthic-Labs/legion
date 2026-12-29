@@ -29,7 +29,7 @@ func TestNudgeAskIsTheQuestionAReplyEndsOn(t *testing.T) {
 // The nudge grants nothing: destructive, outward-facing and costly steps stay
 // with the user.
 func TestNudgeTextGrantsNothing(t *testing.T) {
-	for _, text := range []string{nudgeText, nudgeAgain, nudgeKeep} {
+	for _, text := range []string{nudgeText, nudgeAgain} {
 		for _, want := range []string{"legion nudge:", "changes no approval rule", "do nothing destructive, outward-facing or costly", "do not widen the scope"} {
 			if !strings.Contains(text, want) {
 				t.Errorf("the nudge no longer says %q", want)
@@ -67,9 +67,10 @@ func TestStopNudgeAsksWhetherTheAgentIsDone(t *testing.T) {
 		{"Nothing new.", "", false},
 		{"Merged.\n\nWhich of the two logos do you like better?", nudgeText, false},
 		{"Merged.\n\nCan HeardRight use your 99 saved dictations as its final polish test?", nudgeAgain, false},
-		{"No, I stopped early. I should have run the tests.", nudgeKeep, true},
-		{"**Not done:** the Mac is left.", nudgeKeep, true},
-		{"Not yet.", nudgeKeep, true},
+		// The hook does not read the answer: a reply after a nudge is let through whatever it says.
+		{"No, I stopped early. I should have run the tests.", "", true},
+		{"**Not done:** the Mac is left.", "", true},
+		{"No change; waiting on RightKit's publications.", "", true},
 		{"Not done.", "", true},
 		{"No failures; both pass.", "", false},
 		{"Done.", "", true},
