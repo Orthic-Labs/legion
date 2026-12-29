@@ -8,7 +8,7 @@ The capture methodology is ours. The format is open. We use it natively.
 
 ## Per-site capture pipeline
 
-1. **Visit URL, capture at 5 breakpoints** via the `qa` skill: run a RightKit QA visual scenario (`kind = "visual"`) against `<url>` at each width in 375, 414, 768, 1024, 1440, saving `<dir>/screenshots/<w>.png`
+1. **Visit URL, capture at 5 breakpoints** via the `qa` skill: use the declared Go browser journey through `right-ctl` against `<url>` at each width in 375, 414, 768, 1024, 1440, saving `<dir>/screenshots/<w>.png`
 2. **Extract tokens** by inspecting the live DOM (computed styles via DevTools or Playwright). Output to `<dir>/design.md`.
 3. **Extract copy samples** by curling the rendered HTML, or via the host's transcription capability if one is available. 5-10 real blocks. Output to `<dir>/copy-samples.md`.
 4. **Map sitemap** by crawling or reading navigation. Output to `<dir>/sitemap.md`.
@@ -17,7 +17,7 @@ The capture methodology is ours. The format is open. We use it natively.
    - `avoid.md` — 2-3 specific things NOT to take, each with reason
 6. **Document URLs and reasoning** — what's the 1-line takeaway from this site for our brand?
 
-**Per-site effort:** 30-45 min via the qa-engine + curl/playwright + judgment notes.
+**Per-site effort:** 30-45 min via the declared Go browser journey, HTTP inspection and judgment notes.
 
 **Refresh:** per brand, refresh when the brand's project changes. Quarterly check that captured sites haven't themselves redesigned.
 

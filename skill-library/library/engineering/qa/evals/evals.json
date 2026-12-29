@@ -215,10 +215,10 @@
   "output_quality": [
     {
       "id": "qa-contract-and-runners",
-      "expected_behavior": "Project owns loopback qa:browser contract; shared raw-CDP runners own interaction/capture; no Playwright/Puppeteer.",
+      "expected_behavior": "Use declared Go journeys and right-ctl for browser interaction; judge observed state and verify cleanup.",
       "severity": "error",
       "mode": "static",
-      "prompt": "Project owns loopback qa:browser contract; shared raw-CDP runners own interaction/capture; no Playwright/Puppeteer."
+      "prompt": "Use declared Go journeys and right-ctl for browser interaction; judge observed state and verify cleanup."
     },
     {
       "id": "qa-report-shape",
@@ -235,11 +235,11 @@
       "prompt": "Tests behavior before capturing supporting screenshot evidence."
     },
     {
-      "id": "qa-deterministic-mocks",
-      "expected_behavior": "Uses deterministic boundary mocks only in QA mode.",
+      "id": "qa-isolated-real-boundary",
+      "expected_behavior": "Uses disposable isolated data, verifies the real boundary and checks owner-state cleanup.",
       "severity": "error",
       "mode": "static",
-      "prompt": "Uses deterministic boundary mocks only in QA mode."
+      "prompt": "Uses disposable isolated data, verifies the real boundary and checks owner-state cleanup."
     },
     {
       "id": "qa-focused-native-check",

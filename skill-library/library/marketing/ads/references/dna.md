@@ -49,21 +49,15 @@ Pomelli uses to anchor ad images to the actual brand aesthetic.
 Capture the following:
 
 1. **Homepage hero section** (above the fold):
-```bash
-RightKit QA visual scenario (`kind = "visual"`): viewport of [url], save to ./brand-screenshots/
-```
+Use the declared Go browser journey through `right-ctl` to capture the viewport of `[url]`.
 Saves: `./brand-screenshots/{domain}_homepage.png`
 
 2. **Product or services page**:
-```bash
-RightKit QA visual scenario (`kind = "visual"`): viewport of [url]/products, save to ./brand-screenshots/
-```
+Use the declared Go browser journey through `right-ctl` to capture the viewport of `[url]/products`.
 Saves: `./brand-screenshots/{domain}_product.png`
 
 3. **About page** (brand personality):
-```bash
-RightKit QA visual scenario (`kind = "visual"`): viewport of [url]/about, save to ./brand-screenshots/
-```
+Use the declared Go browser journey through `right-ctl` to capture the viewport of `[url]/about`.
 Saves: `./brand-screenshots/{domain}_about.png`
 
 If a page is not found or returns an error, skip it gracefully and continue

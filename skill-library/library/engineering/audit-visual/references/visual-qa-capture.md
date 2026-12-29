@@ -4,19 +4,12 @@ Use an app surface only. Exclude unrelated windows, desktop, terminal & private 
 
 ## Web
 
-Use an authorized, already available page representing the exact state. Capture one viewport per invocation.
-
-```sh
-legion audit visual fetch
-legion audit visual capture --url <page> --viewport 1440x900 --out <local-folder>/current.png
-```
-
-Fetch is optional. The command checks Legion's pinned Chrome for Testing download, launches it headlessly over a pipe with a temporary profile & closes its process tree on exit. It uses no installed browser, path override or shared browser cache. Record an unavailable download, unsupported platform, timeout, missing page or failed capture as GAP. Never substitute a different browser.
+Use the repository’s declared Go browser journey through `right-ctl` on the authorized page representing the exact state. Capture each requested viewport, record the observed state and verify owned browser cleanup. Record missing coverage, unsupported platforms, timeouts and failed captures as GAP.
 
 Inspect the result against the requested state. Page load alone cannot prove a click, hover, focus, settled animation or data transition. Where a required interaction cannot be demonstrated, keep that case open. Web captures establish web evidence only.
 
 ## Desktop, Tauri & native
 
-Only use actual installed builds through the application's headless RightKit QA procedure for `kind = "visual"`. Respect its version, identity, test-data isolation & restoration rules. Use artifacts produced by that procedure. Desktop evidence needs the actual app viewport, correct OS, version, state & observed interaction. A functional scenario with no screenshot cannot close the case.
+Use the application’s declared external Go journey through `right-ctl` and its private dev entry. Respect identity, isolated test data and restoration rules. Desktop evidence needs the actual app viewport, correct OS, version, state and observed interaction. An unqualified route or missing screenshot leaves the case open.
 
 Keep blank, stale or unavailable captures as GAP. A dev server, browser mock, design reference or screenshot of an unrelated build cannot substitute for installed UI. Do not bring a window to the foreground, change user state or start native control tooling inside the audit. See [the manual](manual.md) for pairing with approved baselines.

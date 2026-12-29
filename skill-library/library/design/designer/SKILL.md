@@ -7,7 +7,7 @@ metadata:
     domain: design
     tier: domain
     triggers: ["make it look good", "redesign this", "polish the UI", "critique this page"]
-    version: 1.1.0
+    version: 1.1.1
     effects: [source-read, artifact-write]
     host_requirements: [banana-image, web-search, legion, lg-designer]
     phone_capable: false

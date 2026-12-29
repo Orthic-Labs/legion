@@ -2,6 +2,7 @@ package skills
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,6 +32,50 @@ func TestQAGuidanceRejectsStaleBundle(t *testing.T) {
 	_, err = VerifyLibrary(root)
 	if err == nil || !strings.Contains(err.Error(), "skill qa: SKILL.md: sha256 mismatch") {
 		t.Fatalf("stale QA skill must fail integrity verification: %v", err)
+	}
+}
+
+func TestBundledSkillsDoNotSelectRetiredQARunners(t *testing.T) {
+	root := "../../skill-library/library"
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		switch filepath.Ext(path) {
+		case ".md", ".json", ".yaml":
+		default:
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		text := strings.ToLower(string(data))
+		for _, retired := range []string{"qa:browser", "rightkit-qa", "rightkit qa", "qa-engine"} {
+			if strings.Contains(text, retired) {
+				t.Errorf("%s selects retired QA route %q", path, retired)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTestAuthorAliasTargetsCanonicalQA(t *testing.T) {
+	raw, err := os.ReadFile("../../src/config/capability-aliases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catalog struct {
+		Aliases map[string]string `json:"aliases"`
+	}
+	if err := json.Unmarshal(raw, &catalog); err != nil {
+		t.Fatal(err)
+	}
+	if target := catalog.Aliases["/test-author"]; target != "/qa test-author" {
+		t.Fatalf("test-author must resolve to canonical QA test-only mode, got %q", target)
 	}
 }
 

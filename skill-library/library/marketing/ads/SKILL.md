@@ -5,7 +5,7 @@ metadata:
   legion:
     domain: marketing
     tier: domain
-    version: 1.0.1
+    version: 1.0.2
     effects: [source-read, network-request]
     host_requirements: [banana-image, web-search, legion]
     phone_capable: false

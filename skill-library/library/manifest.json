@@ -15,9 +15,9 @@
   "skills": [
     {
       "id": "ads",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "path": "library/marketing/ads",
-      "digest": "a5a4d071d75e36ccdff91f874aed7ebfdcdb2e4bac5211272e04bd298d2eb3a8",
+      "digest": "57092dd6963b8ca12af202b3dac203ffef6806490d3ebf317b86458e5dc6ff64",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use for paid ads: a weak campaign, a budget or bid decision, a launch or test, tracking that disagrees, or an account audit.",
@@ -38,7 +38,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "feff1ba06326fdb4b3e96800ae47bfa99a28f70d5d8a1048be8bebd358577c92",
+          "sha256": "c069efb0b03809ad7b4121af9ad024b42639902f20f56abfd558f044c82b8c76",
           "size": 3357
         },
         {
@@ -183,8 +183,8 @@
         },
         {
           "path": "references/dna.md",
-          "sha256": "bea8970469e0df21f976db079c398768748b47d514f306acdb81fc765971e55f",
-          "size": 9034
+          "sha256": "384a8a8b0c9552b37908cd63fede5be8a57fa1fd3f08d81ff223a6869eed8653",
+          "size": 8983
         },
         {
           "path": "references/gaql-notes.md",
@@ -587,9 +587,9 @@
     },
     {
       "id": "audit",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "path": "library/engineering/audit",
-      "digest": "e0d14ade3da906724359942745ccf6b161a94e5f8258d3d9864e4ec937fff89b",
+      "digest": "b8d270854e3e4be2312f339276531b122dbef709ad41f0f3272e6b6d1f23581c",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository or subsystem read-only through Legion's frozen Audit plan. Use for /audit or repo-wide health and security; never for diffs, PRs, or commits.",
@@ -614,7 +614,7 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "7d8125c59662a73de446af21d69259f52a9333db0341c2f3da062e3233b9b1bc",
+          "sha256": "ce52c51dd95cc83f9b37a91cb4829f43b5d242c16036c7ba410bffac20c23dbc",
           "size": 4831
         },
         {
@@ -664,8 +664,8 @@
         },
         {
           "path": "references/execution-contract.md",
-          "sha256": "5063ef4ce405c94c5dbcdc8e6260a38d237568d7d8a51af90365b109b44ee9c5",
-          "size": 7149
+          "sha256": "1255f49502f06a9ea7e8a567c6eb8cf80a80c4feb2c505362a3c7095d7ac3456",
+          "size": 7155
         },
         {
           "path": "references/lens-cues.md",
@@ -840,9 +840,9 @@
     },
     {
       "id": "audit-visual",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "path": "library/engineering/audit-visual",
-      "digest": "bc160e8711c489ddcce9fe7ae2d4fb39f949a8013868446795baba76b258d6a1",
+      "digest": "8c5b6a5dcb312adf0835edb9851d1c93f8d7f2f9e136d5301c15c8170972c87b",
       "domain": "engineering",
       "tier": "always",
       "description": "Enumerate, capture, and reconcile rendered UI evidence through Legion's shared Audit visual provider. Use for /audit-visual or rendered-state coverage.",
@@ -867,8 +867,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "f01bb1df41bf86ae99056528078d429a017b8d18d896e6a60f5c3809795f9a4a",
-          "size": 2518
+          "sha256": "25ecf1f7eb23035a31f99e36951585c24fe1ede2866ba80a5f9e3c0df8bbf0dd",
+          "size": 2374
         },
         {
           "path": "agents/openai.yaml",
@@ -902,8 +902,8 @@
         },
         {
           "path": "references/visual-qa-capture.md",
-          "sha256": "6aee7a6bbe1c7f8acc752af6f1bd77304618077b8832eefa09d4f80cccf6aebc",
-          "size": 1950
+          "sha256": "bf2e40f384c55e3e5a9d859e277c49428cfba42a5a26b888aeabe62e458310b9",
+          "size": 1560
         }
       ]
     },
@@ -1390,9 +1390,9 @@
     },
     {
       "id": "designer",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "path": "library/design/designer",
-      "digest": "05138ab987cdd1e1d9c90794a32f31afe1439358f0eac08ab20f93a8f07874cb",
+      "digest": "6e7bcdd6b60858153afc8f376ebe851ff6e918a850932fbdb89717c996c2dd19",
       "domain": "design",
       "tier": "domain",
       "description": "Design, build, restyle or critique a screen, page, component, dashboard, slide, ad, print piece or motion, checked rendered at real sizes.",
@@ -1419,7 +1419,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "d5fed32f79205548ea1530aac9a3ee98e632ddd1c102d56a2270955792b15e9f",
+          "sha256": "d2b82f44b5671edb68027079f623491644169c378b3561afb0a3b37bce32d3f0",
           "size": 6166
         },
         {
@@ -1754,8 +1754,8 @@
         },
         {
           "path": "references/app.md",
-          "sha256": "8d77fcb6ccaadf15cf81addb9af5e2027aa642bbb672e05a00b42a31d04dec01",
-          "size": 6854
+          "sha256": "fca0f87ebdf8431de43a9632d78c99b0af8ab7162b4de92f662b7418b2e446d9",
+          "size": 6811
         },
         {
           "path": "references/banned-words.md",
@@ -1854,8 +1854,8 @@
         },
         {
           "path": "references/reference-capture-template.md",
-          "sha256": "3a8c300484c3bc1459e38e644e87694f6bb6277578cc1e11154d48fe8bcd9d08",
-          "size": 4802
+          "sha256": "d8162bb3e40e1391b91d5d66316e9ae708cc979bc60335f78dcaf6c4e16969d9",
+          "size": 4823
         },
         {
           "path": "references/specialist-lenses.md",
@@ -1914,8 +1914,8 @@
         },
         {
           "path": "specialists/motion/GUIDE.md",
-          "sha256": "da6f90c408c9c17f20ce8abd730dec106161eb6f22c64e2e0d387f1e3cd436c1",
-          "size": 12415
+          "sha256": "08318d29c52369ddd6a3167005b4e5c2e90043bb451edea02a8bcad3f217a9db",
+          "size": 12451
         },
         {
           "path": "specialists/motion/README.md",
@@ -2039,8 +2039,8 @@
         },
         {
           "path": "specialists/surface-design/GUIDE.md",
-          "sha256": "4307fcf7a118fc97f06fc86a978dacca4478163afd8a32c67f1f6f1e92b82534",
-          "size": 18307
+          "sha256": "a2108a3332a48f6872d91eef6cb04be91c3c8e6d7ece77d16314ae2da9897465",
+          "size": 18338
         }
       ]
     },
@@ -4197,9 +4197,9 @@
     },
     {
       "id": "marketing",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "path": "library/marketing/marketing",
-      "digest": "65e3c74cc0b481c4ca891527e402f3b70baae0a4d42a06ca86f64e0e5a53a7bf",
+      "digest": "6860847e47be67966452a6e7b1774c8d15d7693bac61cf967c9cdb4c4c186cd2",
       "domain": "marketing",
       "tier": "domain",
       "description": "Use to decide positioning, pricing, launch or growth, or to lift signup or checkout conversion. Routes paid, SEO, social and copy work out.",
@@ -4223,7 +4223,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "aefa25fad02b78ef7fc958ad3367d9ddc4787c4a8d3ac688d96d093de971a1e5",
+          "sha256": "02ee3ada66eddd2289eaa88ccbbb18fff0bd1ae4b7e5368cb8e0daa123aebcfd",
           "size": 3108
         },
         {
@@ -4318,13 +4318,13 @@
         },
         {
           "path": "specialists/cro/GUIDE.md",
-          "sha256": "867d14e985663cfbeb02d57ee1d0175f66b1c92bc7f2329252251e4237efa350",
-          "size": 3482
+          "sha256": "2abc1ffc8b1903cde9df6cb45bad5d79d93e9817c51b6458f0c88d0f45cf5f59",
+          "size": 3411
         },
         {
           "path": "specialists/cro/evals/evals.json",
-          "sha256": "36b6cf3ab7eafcd4be6b1fa3b11d10f74f469d9a20a4c51d0a67f601aee92720",
-          "size": 6350
+          "sha256": "d7b4edb8ec55e8d12cbc9a8c225984f7a13324937566a972cee7b13d802a9329",
+          "size": 6356
         },
         {
           "path": "specialists/cro/references/form.md",
@@ -4393,8 +4393,8 @@
         },
         {
           "path": "specialists/daily-mvp/GUIDE.md",
-          "sha256": "2c6705130db05598addce885618a46cd06261bebc057370b1c800ef9f43e8aca",
-          "size": 2450
+          "sha256": "323523b34aded3712fb142a7b3e1f50de9ae262f5505a69fd8a43a413be92594",
+          "size": 2369
         },
         {
           "path": "specialists/daily-mvp/evals/evals.json",
@@ -4867,7 +4867,7 @@
       "id": "qa",
       "version": "1.0.2",
       "path": "library/engineering/qa",
-      "digest": "5349a36f95f9431164e7c1f9c996b2ca098b1a4e26e8cc7b1440be5a79e27b13",
+      "digest": "0dab495ff6d7f4ec70199aa65879289a89e33639947b44584cd1d113cbb1d394",
       "domain": "engineering",
       "tier": "always",
       "description": "Run declared Go QA journeys through right-ctl, verify web and package behavior, or author focused native, backend and web tests.",
@@ -4902,8 +4902,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "586821ea0e19470ba0471e6ca21da9b084a5967be7b33d5d6b2c2dc0119e25e3",
-          "size": 12257
+          "sha256": "95f46ee8a7af1fdd7866312ebb483fb7ffba775fa33d79ac7495a6b864e2c208",
+          "size": 12316
         },
         {
           "path": "references/browser-automation.md",
