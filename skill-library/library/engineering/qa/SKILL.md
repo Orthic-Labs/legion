@@ -52,6 +52,6 @@ Desktop QA and release are independent. Keep private QA entry points out of ship
 
 ## Boundaries
 - QA produces evidence for the agent or owner to judge. Audit Visual owns rendered-state enumeration and comparison. Designer owns qualitative design judgment.
-- Run only the declared surface and cases. Never substitute a dev server, browser mock or retired QA runner for an installed desktop app.
+- Run only the declared surface and cases. Drive desktop UI journeys through right-ctl on the private dev entry. If unavailable, mark blocked. Keep installed smoke separate.
 - Use headless interaction by default. Physical interaction is limited to an authorized OS-specific surface, such as a file dialog, device, hotkey, installer or tray. Never capture unrelated windows or desktop contents.
 - Package checks verify artifact exclusions without authorizing publication. QA results never authorize or block release.

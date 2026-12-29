@@ -113,8 +113,9 @@ copy `dist\local-sign\bin` to that machine and package with `--signed windows/am
 ## Publish a release
 
 A release is built, signed and published from the Mac, with the Dell signing the Windows program over
-`ssh win`. That is the default. The `legion-go` workflow publishes the same release in CI and runs only
-when Adrian asks for a CI release; see "Release in CI".
+`ssh win`, when both machines are free. When the gate on either machine is busy, or its tests fail on
+timing under load, do not wait and do not rerun it: build in the cloud and sign through CI, by "Release
+in CI" (Adrian, 29 December 2026, L18). Legion is public, so its cloud build is the `legion-go` workflow.
 
 Read `docs/rules/release-signing.md` in the workspace first. It names where the signing sign-ins live and
 what to do when one looks missing.
@@ -184,7 +185,7 @@ with the two PowerShell scripts it ran on the Dell (`dell-sign.ps1`, `dell-catal
 
 ### Release in CI
 
-Only when Adrian asks for a CI release:
+When the local gate is busy, or when Adrian asks for a CI release:
 
     gh workflow run go.yml --ref <branch> -f release_tag=v<version>
 
