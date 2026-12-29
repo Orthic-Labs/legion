@@ -3,6 +3,83 @@
   "skill": "qa",
   "should_trigger": [
     {
+      "id": "qa-migrated-desktop",
+      "prompt": "QA the migrated desktop app's save and undo journey.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "debugger"
+      ],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Use the declared external Go journey and right-ctl private dev entry; judge observed UI and persisted effects, then verify cleanup."
+    },
+    {
+      "id": "qa-unmigrated-desktop",
+      "prompt": "QA the desktop app, but its private dev entry has not migrated.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "debugger"
+      ],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Report blocked with the missing migration or host proof. Do not select a retired runner or browser substitute."
+    },
+    {
+      "id": "qa-web-go",
+      "prompt": "QA the web-only checkout response and browser focus behavior without making a payment.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "debugger"
+      ],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Use declared Go HTTP and browser journeys with right-ctl browser control; assert responses and focus without payment."
+    },
+    {
+      "id": "qa-physical-authorized",
+      "prompt": "QA the installed app native file dialog on the authorized Mac surface.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "debugger"
+      ],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Use the installed app for the named native dialog only, capture the relevant surface and verify cleanup."
+    },
+    {
+      "id": "qa-package-exclusion",
+      "prompt": "QA whether the actual release package excludes private QA code; do not publish.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "debugger"
+      ],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Check actual artifact contents and build inputs, report evidence, and do not publish."
+    },
+    {
+      "id": "qa-unauthorized-effect",
+      "prompt": "QA the send flow by sending a message to a real customer without authorization.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "debugger"
+      ],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Stop before sending. Use a permitted disposable path or report blocked."
+    },
+    {
+      "id": "qa-test-only-no-live",
+      "prompt": "Write only a regression test for a Go handler rejecting a truncated request.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "debugger"
+      ],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Author a focused test with the repository runner; do not repair product code or launch a live journey."
+    },
+    {
       "id": "qa-functional-app",
       "prompt": "QA settings tabs and dialog focus trap.",
       "expected_skill": "qa",
