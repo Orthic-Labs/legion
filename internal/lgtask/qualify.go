@@ -233,7 +233,8 @@ func (q *qualifyRun) run() {
 
 	_ = q.write("src/b.go", "package src\n\nvar early = 1\n")
 	out = q.hook("stop", map[string]any{"last_assistant_message": "I could not verify this change; the checks were not run."})
-	q.check("the stop notes a change out of plan order without reopening the turn (E14-39 as amended)", strings.Contains(out, "Changed out of plan order") && strings.Contains(out, "slice S2"), out)
+	noted := strings.Join(q.events("stop_note"), "\n")
+	q.check("the stop records a change out of plan order without reopening the turn (E14-39 as amended)", strings.Contains(noted, "Changed out of plan order") && strings.Contains(noted, "slice S2"), noted)
 	q.check("and the turn ends", !strings.Contains(out, `"decision":"block"`), out)
 	_ = q.write("src/b.go", "package src\n")
 

@@ -23,15 +23,16 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 	if err := ctx.Err(); err != nil {
 		return HookResult{}, err
 	}
-	warning := stopVerificationWarning(results)
+	warning := stopUserNotes(ctx, db, env, results)
 	// No second reopen in one human turn.
 	reopened := liveTurnReopened(ctx, db, env.Session)
 	// The stop that follows a nudge may still reopen for a finding.
 	reentry := env.StopReentry && !(reopened == 0 && liveTurnNudged(ctx, db, env.Session))
-	if !reentry && reopened >= 1 {
+	if reentry || reopened >= 1 {
 		// A nudge is not a finding: work done since may end in a new question.
 		for _, result := range results {
-			if result.Reopen && result.Kind == "nudge" && liveRecordNudge(ctx, db, env, result.Why) {
+			if result.Reopen && result.Kind == "nudge" {
+				liveRecordNudge(ctx, db, env, result.Why)
 				return HookResult{Decision: "deny", Reason: result.Reason}, nil
 			}
 		}
@@ -60,15 +61,12 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 		items = append(items, result)
 	}
 	finding := false
-	kept := items[:0]
 	for _, item := range items {
-		if item.Kind == "nudge" && !liveRecordNudge(ctx, db, env, item.Why) {
-			continue
+		if item.Kind == "nudge" {
+			liveRecordNudge(ctx, db, env, item.Why)
 		}
 		finding = finding || item.Kind != "nudge"
-		kept = append(kept, item)
 	}
-	items = kept
 	if len(items) == 0 {
 		return HookResult{Decision: "allow", UserMessage: warning}, nil
 	}
@@ -87,14 +85,24 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 	return HookResult{Decision: "deny", Reason: strings.Join(reasons, " ")}, nil
 }
 
-func stopVerificationWarning(results []StopResult) string {
-	var notes []string
+// stopUserNotes returns the notes for the person: only the supervision they
+// asked for. A host shows this text to the person and never to the agent, so
+// every other note goes to the stop_note event instead.
+func stopUserNotes(ctx context.Context, db *sql.DB, env Envelope, results []StopResult) string {
+	var shown, recorded []string
 	for _, result := range results {
-		if !result.Reopen && result.Reason != "" {
-			notes = append(notes, result.Reason)
+		switch {
+		case result.Reopen || result.Reason == "":
+		case result.Kind == "supervision":
+			shown = append(shown, result.Reason)
+		default:
+			recorded = append(recorded, result.Reason)
 		}
 	}
-	return strings.Join(notes, " ")
+	if len(recorded) > 0 && db != nil {
+		_ = logEvent(ctx, db, time.Now().Unix(), "stop_note", env.Session, env.Host, map[string]any{"notes": recorded})
+	}
+	return strings.Join(shown, " ")
 }
 
 func blockedStopConditions(env Envelope) map[string]bool {

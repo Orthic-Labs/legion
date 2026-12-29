@@ -47,6 +47,8 @@ var (
 		`\brescue\b[^\n]*;\s*end\b|\.catch\(\s*\(\s*\w*\s*\)\s*=>\s*\{\s*\}\s*\)`)
 	hgCatchOpen = hgRx(`(\bcatch\s*(\([^)]*\))?\s*\{\s*$|\bexcept(\s+[\w.,() ]+?)?(\s+as\s+\w+)?\s*:\s*(#.*)?$|` +
 		`\bif\s+err\s*!=\s*nil\s*\{\s*$)`)
+	hgAnyExcept      = hgRx(`\bexcept\s*(:|[^:]*\b(Exception|BaseException)\b)`)
+	hgNamedExcept    = hgRx(`^\s*except\s+[^:]+:`)
 	hgCatchBodyEmpty = hgRx(`^\s*(\}|pass|\.\.\.)\s*(#.*)?$`)
 	hgPlaceholder    = hgRx(`(?i)raise\s+NotImplementedError|throw\s+new\s+Error\(\s*["'` + "`" + `](not implemented|todo|tbd)|` +
 		`\btodo!\(|\bunimplemented!\(|panic\(\s*"(todo|not implemented)|` +
@@ -70,6 +72,11 @@ var (
 		`os\.environ(?:\.get)?\s*[\[(]\s*['"]([A-Z_][A-Z0-9_]*)|os\.getenv\(\s*['"]([A-Z_][A-Z0-9_]*)|` +
 		`env::var\(\s*"([A-Z_][A-Z0-9_]*)|os\.Getenv\(\s*"([A-Z_][A-Z0-9_]*)|` +
 		`System\.getenv\(\s*"([A-Z_][A-Z0-9_]*)|\bENV\[['"]([A-Z_][A-Z0-9_]*)|import\.meta\.env\.([A-Z_][A-Z0-9_]*)`)
+
+	// hgSystemEnv names what the operating system sets, not a knob of the project.
+	hgSystemEnv = hgRx(`^(HOME|HOMEDRIVE|HOMEPATH|USER|USERNAME|USERPROFILE|LOGNAME|APPDATA|LOCALAPPDATA|PROGRAMDATA|` +
+		`PROGRAMFILES|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|PATH|PATHEXT|TEMP|TMP|TMPDIR|SHELL|PWD|LANG|TERM|` +
+		`HOSTNAME|COMPUTERNAME|XDG_[A-Z_]+)$`)
 
 	hgTomlSection      = hgRx(`^\[+([^\]]+)\]+`)
 	hgTomlDepArray     = hgRx(`^(dependencies|requires|optional-dependencies|dev-dependencies)\s*=\s*\[`)
@@ -118,9 +125,9 @@ func hgCleanup(path string, added []stopLine, ch hgChange) []string {
 	var prev *stopLine
 	for i := range added {
 		l := added[i]
-		if hgEmptyCatch1.MatchString(l.text) {
+		if hgEmptyCatch1.MatchString(l.text) && !hgExpectedError(l.text) {
 			out = append(out, fmt.Sprintf("%s:%d: empty catch/except swallows the error", path, l.no))
-		} else if prev != nil && prev.no == l.no-1 && hgCatchOpen.MatchString(prev.text) && hgCatchBodyEmpty.MatchString(l.text) {
+		} else if prev != nil && prev.no == l.no-1 && hgCatchOpen.MatchString(prev.text) && !hgExpectedError(prev.text) && hgCatchBodyEmpty.MatchString(l.text) {
 			out = append(out, fmt.Sprintf("%s:%d: empty catch/except swallows the error", path, prev.no))
 		}
 		if hgPlaceholder.MatchString(l.text) {
@@ -148,6 +155,12 @@ func hgCleanup(path string, added []stopLine, ch hgChange) []string {
 		out = append(out, path+": whitespace/formatting-only change (unrelated churn?)")
 	}
 	return out
+}
+
+// hgExpectedError reports a Python except line that names the error it expects;
+// skipping that one is a choice, unlike a bare except or except Exception.
+func hgExpectedError(line string) bool {
+	return hgNamedExcept.MatchString(line) && !hgAnyExcept.MatchString(line)
 }
 
 // hgCommentLead is t.lstrip().startswith(("//", "#", "*")).
@@ -321,7 +334,7 @@ func hgComplexity(changes []hgPathChange, justify string, maxNewFiles int, proj 
 		for _, l := range ch.added {
 			for _, m := range hgEnvRx.FindAllStringSubmatch(l.text, -1) {
 				name := hgFirstGroup(m)
-				if !strings.Contains(removed, name) && !hgIn(envs, name) {
+				if !hgSystemEnv.MatchString(name) && !strings.Contains(removed, name) && !hgIn(envs, name) {
 					envs = append(envs, name)
 				}
 			}

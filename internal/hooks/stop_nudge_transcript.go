@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"os"
-	"slices"
 	"strings"
 )
 
@@ -40,10 +39,10 @@ func transcriptTail(path string) [][]byte {
 	return lines
 }
 
-// transcriptNudgeTurn reads the turn from a Claude Code transcript.
-func transcriptNudgeTurn(env Envelope) (turn nudgeTurn, ok bool) {
+// transcriptNudges reads them from a Claude Code transcript.
+func transcriptNudges(env Envelope) (past nudges, ok bool) {
 	if env.Host != HostClaude || env.TranscriptPath == "" {
-		return turn, false
+		return past, false
 	}
 	said := ""
 	for _, raw := range transcriptTail(env.TranscriptPath) {
@@ -57,39 +56,30 @@ func transcriptNudgeTurn(env Envelope) (turn nudgeTurn, ok bool) {
 		if json.Unmarshal(raw, &line) != nil || line.Side {
 			continue
 		}
-		switch line.Type {
-		case "user":
-			text := strings.TrimSpace(compactMessageText(line.Message.Content))
-			switch {
-			case strings.HasPrefix(text, "Stop hook feedback") && strings.Contains(text, "legion nudge:"):
-				if turn.nudged == nil {
-					turn.nudged = map[string]int64{}
-				}
-				key, _ := nudgeKey(said)
-				turn.nudged[key] = turn.calls
-			case text != "" && livePromptTyped(text):
-				turn = nudgeTurn{prompts: append(turn.prompts, text)}
-			}
-		case "assistant":
+		text := strings.TrimSpace(compactMessageText(line.Message.Content))
+		switch {
+		case line.Type == "assistant":
 			var blocks []struct {
 				Type string `json:"type"`
-				Text string `json:"text"`
-				Name string `json:"name"`
 			}
 			_ = json.Unmarshal(line.Message.Content, &blocks)
 			for _, block := range blocks {
-				switch block.Type {
-				case "text":
-					said = block.Text
-				case "tool_use":
-					turn.calls++
-					turn.acted = turn.acted || NudgeTool(block.Name)
+				if block.Type == "tool_use" {
+					past.calls++
 				}
 			}
+			if text != "" {
+				said = text
+			}
+		case line.Type != "user" || text == "":
+		case strings.HasPrefix(text, "Stop hook feedback") && strings.Contains(text, "legion nudge:"):
+			past.add(nudgeAsk(said), strings.Contains(text, "you say you are not done"))
+			past.calls = 0
+		case livePromptTyped(text):
+			past, ok = nudges{}, true
 		}
 	}
-	slices.Reverse(turn.prompts)
-	return turn, len(turn.prompts) > 0
+	return past, ok
 }
 
 // agyFinalMessage is the reply that ends an Antigravity turn. Its stop hook

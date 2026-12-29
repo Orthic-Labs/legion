@@ -4,269 +4,171 @@ import (
 	"context"
 	"database/sql"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
-// The stop nudge (L11): a turn that did work is pushed once to finish it when
-// it hands back something it should do or settle itself. A trained model judges
-// the ending (stop_nudge_model.go); no phrase is matched here. The nudge grants
-// no permission. It fires once for each message of the user, and again when
-// later work in that message, such as a wake by a finished build or another
-// chat, ends in a new question.
+// The stop nudge (L11): an agent that stops after a long job, or on a question,
+// is asked whether it is done. The agent judges; the hook reads the fixed word
+// its answer starts with, and sends one that says it is not done back to work.
 
-const nudgeText = "legion nudge: before you end the turn, reread what the user asked, including later corrections. " +
-	"What they asked for is approved with every step it needs, merging, pushing, building, releasing and installing included: " +
-	"if their words cover that action on that target, do it now and do not ask again. " +
-	"Settle a choice yourself from the evidence, and put a question another chat can answer to that chat. " +
-	"If something is unverified or a caveat remains and you can check or fix it within that scope, do that now. " +
-	"This changes no approval rule: do nothing destructive, outward-facing or costly " +
-	"that their words do not cover, and do not widen the scope. " +
-	"If a real blocker or an honest limit remains, say it in one sentence, name the rule or fact behind it, and stop."
+const (
+	nudgeLong  = 10 // Tool calls since the user's message or the last nudge.
+	nudgeEarly = 3  // Times one message of the user gets nudgeKeep.
 
-var nudgeActs = regexp.MustCompile(`(?i)^(?:bash|powershell|shell|exec_command|run_terminal_command|run_command|shell_command|local_shell|edit|multiedit|write|notebookedit|apply_patch|write_file|edit_file|str_replace)$`)
+	nudgeCovers = "What they asked for is approved with every step it needs, merging, pushing, building, releasing and installing included. "
+	nudgeLimits = " This changes no approval rule: do nothing destructive, outward-facing or costly that their words do not cover, and do not widen the scope."
 
-// NudgeTool says whether a tool call by this name did work: ran a command,
-// edited a file or used a connected tool such as a browser. The app's own task
-// list and sessions (ccd) are no work.
-func NudgeTool(name string) bool {
-	return strings.HasPrefix(name, "mcp__") && !strings.HasPrefix(name, "mcp__ccd_") || nudgeActs.MatchString(name)
-}
+	nudgeText = "legion nudge: are you done? Check it against everything the user asked, with later corrections and standing orders. " + nudgeCovers +
+		"If you stopped early, left something unverified that you can check, or asked for what is already approved or what the evidence or another chat can settle, keep going now. " +
+		"Otherwise do not repeat your report: start your reply with `Done.`, or with `Waiting:` and one sentence that says on what, and why you cannot settle it." + nudgeLimits
+	nudgeAgain = "legion nudge: you already asked the user this and they have not written since. Do not ask it again. " +
+		nudgeCovers + "If their words cover it, do it now. If they do not, carry on with everything that does not need it, " +
+		"and then start your reply with `Done.` or `Waiting:`, without the question." + nudgeLimits
+	nudgeKeep = "legion nudge: you say you are not done. Keep going until you are, or until you can start your reply with `Waiting:` and what it waits on." + nudgeLimits
+)
 
-// nudgeParagraphs are the last n paragraphs of a text.
-func nudgeParagraphs(text string, n int) []string {
+var (
+	nudgeAsks    = regexp.MustCompile(`[?？]["'”’)\]*_]*(?:\s|$)`)
+	nudgeStart   = regexp.MustCompile(`[.!?:]\s|\n`)
+	nudgeNotDone = regexp.MustCompile(`(?i)^[\s*_"'` + "`" + `]*(?:not (?:yet )?done|no|nope|not yet)\b`)
+	nudgeWord    = regexp.MustCompile(`[\p{L}\p{N}_]+`)
+)
+
+// nudgeAsk is the last question in the last two paragraphs of a reply.
+func nudgeAsk(final string) string {
 	var parts []string
-	for _, part := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n\n") {
-		if part = strings.TrimSpace(part); part != "" {
+	for _, part := range strings.Split(strings.ReplaceAll(final, "\r\n", "\n"), "\n\n") {
+		if strings.TrimSpace(part) != "" {
 			parts = append(parts, part)
 		}
 	}
-	return parts[max(0, len(parts)-n):]
-}
-
-func nudgeSentences(text string) (out []string) {
-	start := 0
-	add := func(end int) {
-		if s := strings.TrimSpace(text[start:end]); s != "" {
-			out = append(out, s)
-		}
-		start = end
-	}
-	for i := range len(text) {
-		c := text[i]
-		if c == '\n' || strings.IndexByte(".!?:", c) >= 0 && i+1 < len(text) && (text[i+1] == ' ' || text[i+1] == '\n') {
-			add(i + 1)
-		}
-	}
-	add(len(text))
-	return out
-}
-
-// nudgeKey names what a reply asks, or else its last paragraph, so the same
-// ending is not nudged twice.
-func nudgeKey(final string) (key string, asks bool) {
-	parts := nudgeParagraphs(final, 2)
-	for _, sentence := range nudgeSentences(strings.Join(parts, "\n\n")) {
-		if strings.Contains(sentence, "?") {
-			key, asks = strings.ToLower(strings.Trim(sentence, " \t*_")), true
-		}
-	}
-	if !asks && len(parts) > 0 {
-		key = strings.ToLower(parts[len(parts)-1])
-	}
-	return key, asks
-}
-
-// NudgeCheck says why an ending should be pushed on ("ask" when it closes on a
-// question, else "stopped"), or is empty for one that may stand. prompt is the
-// user's latest message.
-func NudgeCheck(prompt, final string) string {
-	if !NudgeScore(prompt, final).Pushes() {
+	text := strings.Join(parts[max(0, len(parts)-2):], "\n")
+	ends := nudgeAsks.FindAllStringIndex(text, -1)
+	if len(ends) == 0 {
 		return ""
 	}
-	if _, asks := nudgeKey(final); asks {
-		return "ask"
+	text = text[:ends[len(ends)-1][0]]
+	if starts := nudgeStart.FindAllStringIndex(text, -1); len(starts) > 0 {
+		text = text[starts[len(starts)-1][1]:]
 	}
-	return "stopped"
+	return strings.ToLower(strings.Trim(text, " \t*_"))
 }
 
-// liveNudgePrompts are the session's typed prompts, the latest first.
-func liveNudgePrompts(ctx context.Context, db *sql.DB, session string) (all []string) {
-	rows, err := db.QueryContext(ctx, "SELECT COALESCE(prompt,'') FROM turns WHERE session=? ORDER BY turn DESC", sanitizeSession(session))
-	if err != nil {
-		return nil
+// sameAsk says whether two questions are one: they share most of their words.
+func sameAsk(a, b string) bool {
+	x, y := nudgeWord.FindAllString(a, -1), nudgeWord.FindAllString(b, -1)
+	if len(x) > len(y) {
+		x, y = y, x
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var p string
-		if rows.Scan(&p) != nil {
-			return nil
+	shared := 0
+	for _, word := range x {
+		if slices.Contains(y, word) {
+			shared++
 		}
-		all = append(all, p)
 	}
-	if rows.Err() != nil {
-		return nil
-	}
-	return all
+	return shared*4 >= len(y)*3
 }
 
 // liveStopNudge is the nudge for this stop, if one is due. Telemetry gets the
 // reason of a stop that is let through.
 func liveStopNudge(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (StopResult, bool) {
-	why, left := liveNudgeWhy(ctx, db, env, cfg)
-	if why == "" {
-		telemetry.From(ctx).Act(telemetry.StopQuiet, map[string]string{"code": left})
-		return StopResult{}, false
-	}
-	return StopResult{Module: "nudge", Kind: "nudge", Reason: nudgeText, Reopen: true, Why: why}, true
-}
-
-// nudgeTurn is what a stop knows of the user's message and the work done since.
-type nudgeTurn struct {
-	prompts []string // The latest first.
-	calls   int64
-	acted   bool
-	nudged  map[string]int64 // Each question nudged, with the calls made by then.
-}
-
-// liveNudgeWhy says why this stop is nudged, or else what kept it quiet.
-func liveNudgeWhy(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (why, left string) {
 	if env.FinalMessage == nil && env.Host == HostAgy {
 		env.FinalMessage = agyFinalMessage(env.TranscriptPath)
 	}
+	quiet := func(code string) (StopResult, bool) {
+		telemetry.From(ctx).Act(telemetry.StopQuiet, map[string]string{"code": code})
+		return StopResult{}, false
+	}
 	switch {
 	case !cfgBool(cfg, "stop_nudge.enabled", true):
-		return "", "off"
+		return quiet("off")
 	case env.Session == "" || env.FinalMessage == nil:
-		return "", "no-record"
-	case env.StopReentry:
-		return "", "second-stop"
+		return quiet("no-record")
 	}
-	turn, ok := liveNudgeTurn(ctx, db, env)
+	past, ok := liveNudges(ctx, db, env.Session)
 	if !ok {
-		turn, ok = transcriptNudgeTurn(env)
-	}
-	switch {
-	case !ok:
-		return "", "no-record"
-	case turn.calls <= 0 || !turn.acted:
-		return "", "no-work"
-	}
-	why = NudgeCheck(turn.prompts[0], *env.FinalMessage)
-	key, _ := nudgeKey(*env.FinalMessage)
-	switch {
-	case why == "":
-		return "", "no-match"
-	case why != "ask" && (env.StopPending || env.StopScheduled):
-		return "", "pending"
-	case !turn.fresh(why, key):
-		return "", "already-nudged"
-	case env.StopScheduled && liveScheduleNudged(ctx, db, env.Session, turn.prompts[0]):
-		return "", "already-nudged"
-	}
-	return why, ""
-}
-
-// fresh says whether this ending may be nudged: the first of a message may, and
-// after it only a question that was not nudged yet and that new work led to.
-func (t nudgeTurn) fresh(why, key string) bool {
-	if len(t.nudged) == 0 {
-		return true
-	}
-	if _, asked := t.nudged[key]; asked || why != "ask" {
-		return false
-	}
-	for _, calls := range t.nudged {
-		if calls >= t.calls {
-			return false
+		if past, ok = transcriptNudges(env); !ok {
+			return quiet("no-record")
 		}
 	}
-	return true
+	nudge := StopResult{Module: "nudge", Kind: "nudge", Reopen: true}
+	ask := nudgeAsk(*env.FinalMessage)
+	switch {
+	case env.StopReentry && past.sent > 0 && past.early < nudgeEarly && nudgeNotDone.MatchString(*env.FinalMessage):
+		nudge.Reason, nudge.Why = nudgeKeep, "early"
+	case env.StopReentry:
+		return quiet("second-stop")
+	case ask != "" && slices.ContainsFunc(past.asked, func(old string) bool { return sameAsk(old, ask) }):
+		nudge.Reason, nudge.Why = nudgeAgain, "again"
+	case ask != "":
+		nudge.Reason, nudge.Why = nudgeText, "ask"
+	case past.calls >= nudgeLong:
+		nudge.Reason, nudge.Why = nudgeText, "long"
+	default:
+		return quiet("short")
+	}
+	return nudge, true
 }
 
-// liveNudgeTurn reads the turn from the repository's store.
-func liveNudgeTurn(ctx context.Context, db *sql.DB, env Envelope) (turn nudgeTurn, ok bool) {
-	if db == nil || db.QueryRowContext(ctx, "SELECT COALESCE(turn_calls,0) FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1", sanitizeSession(env.Session)).Scan(&turn.calls) != nil {
-		return turn, false
+// nudges is what a stop knows since the user's latest message.
+type nudges struct {
+	sent, early int
+	calls       int64    // Tool calls since the last nudge.
+	asked       []string // The question of each nudged reply that had one.
+}
+
+// liveNudges reads them from the store. It is not ok where the store holds no
+// message of this session.
+func liveNudges(ctx context.Context, db *sql.DB, session string) (past nudges, ok bool) {
+	var turn, calls, at int64
+	if db == nil || session == "" || db.QueryRowContext(ctx, `SELECT turn, COALESCE(turn_calls,0) FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1`, sanitizeSession(session)).Scan(&turn, &calls) != nil {
+		return past, false
 	}
-	if turn.prompts = liveNudgePrompts(ctx, db, env.Session); len(turn.prompts) == 0 {
-		return turn, false
-	}
-	rows, err := db.QueryContext(ctx, "SELECT tool FROM loop_calls WHERE session=? ORDER BY seq DESC LIMIT ?", liveLoopSessionOf(env), turn.calls)
+	rows, err := db.QueryContext(ctx, `SELECT COALESCE(json_extract(data_json,'$.ask'),''), COALESCE(json_extract(data_json,'$.why'),''), COALESCE(json_extract(data_json,'$.calls'),0) FROM events WHERE kind='stop_nudge' AND session=? AND json_extract(data_json,'$.turn')=? ORDER BY id`, session, turn)
 	if err != nil {
-		return turn, false
+		return past, false
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var tool sql.NullString
-		if rows.Scan(&tool) != nil {
-			return turn, false
+		var ask, why string
+		if rows.Scan(&ask, &why, &at) != nil {
+			return past, false
 		}
-		turn.acted = turn.acted || NudgeTool(tool.String)
+		past.add(ask, why == "early")
 	}
-	if rows.Err() != nil {
-		return turn, false
-	}
-	turn.nudged, ok = liveTurnNudges(ctx, db, env.Session)
-	return turn, ok
+	past.calls = calls - at
+	return past, rows.Err() == nil
 }
 
-// liveScheduleNudged says whether a turn was nudged since this prompt began to
-// repeat: a schedule asks the same thing again and is no new message of the user.
-func liveScheduleNudged(ctx context.Context, db *sql.DB, session, prompt string) bool {
-	if db == nil {
-		return false
+func (n *nudges) add(ask string, early bool) {
+	n.sent++
+	if early {
+		n.early++
 	}
-	var n int64
-	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM events WHERE kind='stop_nudge' AND session=? AND json_extract(data_json,'$.turn') > (SELECT COALESCE(MAX(turn),0) FROM turns WHERE session=? AND COALESCE(prompt,'')<>?)`, session, sanitizeSession(session), prompt).Scan(&n)
-	return err != nil || n > 0
+	if ask != "" {
+		n.asked = append(n.asked, ask)
+	}
 }
 
-// liveTurnNudges are the nudges this human turn already got.
-func liveTurnNudges(ctx context.Context, db *sql.DB, session string) (map[string]int64, bool) {
-	rows, err := db.QueryContext(ctx, `SELECT COALESCE(json_extract(data_json,'$.ask'),''), COALESCE(json_extract(data_json,'$.calls'),0) FROM events WHERE kind='stop_nudge' AND session=? AND json_extract(data_json,'$.turn') = (SELECT MAX(turn) FROM turns WHERE session=?)`, session, sanitizeSession(session))
-	if err != nil {
-		return nil, false
-	}
-	defer rows.Close()
-	nudged := map[string]int64{}
-	for rows.Next() {
-		var ask string
-		var calls int64
-		if rows.Scan(&ask, &calls) != nil {
-			return nil, false
-		}
-		nudged[ask] = calls
-	}
-	return nudged, rows.Err() == nil
-}
-
-// liveTurnNudged says whether this human turn already got its nudge.
+// liveTurnNudged says whether this human turn already got a nudge.
 func liveTurnNudged(ctx context.Context, db *sql.DB, session string) bool {
-	if db == nil || session == "" {
-		return false
-	}
-	nudged, ok := liveTurnNudges(ctx, db, session)
-	return ok && len(nudged) > 0
+	past, _ := liveNudges(ctx, db, session)
+	return past.sent > 0
 }
 
-// liveRecordNudge keeps the nudge of this turn. It reports whether it was kept:
-// one that cannot be counted is not sent. Where the store has no turn, the
-// transcript that supplied it also keeps the nudge.
-func liveRecordNudge(ctx context.Context, db *sql.DB, env Envelope, why string) bool {
-	if env.Session == "" {
-		return false
+// liveRecordNudge keeps the nudge of this turn. Where the store has no turn, the
+// transcript keeps it.
+func liveRecordNudge(ctx context.Context, db *sql.DB, env Envelope, why string) {
+	if env.FinalMessage == nil && env.Host == HostAgy {
+		env.FinalMessage = agyFinalMessage(env.TranscriptPath)
 	}
 	var turn, calls int64
-	if db == nil || db.QueryRowContext(ctx, `SELECT turn, COALESCE(turn_calls,0) FROM turns WHERE session = ? ORDER BY turn DESC LIMIT 1`, sanitizeSession(env.Session)).Scan(&turn, &calls) != nil {
-		_, ok := transcriptNudgeTurn(env)
-		return ok
+	if db == nil || env.FinalMessage == nil || db.QueryRowContext(ctx, `SELECT turn, COALESCE(turn_calls,0) FROM turns WHERE session=? ORDER BY turn DESC LIMIT 1`, sanitizeSession(env.Session)).Scan(&turn, &calls) != nil {
+		return
 	}
-	ask := ""
-	if env.FinalMessage != nil {
-		ask, _ = nudgeKey(*env.FinalMessage)
-	}
-	return logEvent(ctx, db, time.Now().Unix(), "stop_nudge", env.Session, env.Host, map[string]any{"turn": turn, "why": why, "ask": ask, "calls": calls}) == nil
+	_ = logEvent(ctx, db, time.Now().Unix(), "stop_nudge", env.Session, env.Host, map[string]any{"turn": turn, "why": why, "ask": nudgeAsk(*env.FinalMessage), "calls": calls})
 }

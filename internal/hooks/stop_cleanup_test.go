@@ -71,8 +71,12 @@ func TestCleanupMatchesTheDiffChecksOfChecksPy(t *testing.T) {
 			`a.js:4: empty catch/except swallows the error`,
 			`a.js:5: empty catch/except swallows the error`,
 		}},
-		{"empty except on one line", "a.py", []stopLine{{1, "try:"}, {2, "    y = 1"}, {3, "except ValueError: pass"}}, false, []string{
+		{"empty except on one line", "a.py", []stopLine{{1, "try:"}, {2, "    y = 1"}, {3, "except Exception: pass"}}, false, []string{
 			`a.py:3: empty catch/except swallows the error`,
+		}},
+		{"a skipped error that the code names", "a.py", []stopLine{{1, "except w.error:"}, {2, "    pass"}, {3, "except (OSError, ValueError) as e: pass"}, {4, "except:"}, {5, "    pass"}, {6, "except (OSError, Exception): pass"}}, false, []string{
+			`a.py:4: empty catch/except swallows the error`,
+			`a.py:6: empty catch/except swallows the error`,
 		}},
 		{"empty except across two lines", "a.py", []stopLine{{7, "    except Exception:"}, {8, "        pass"}}, false, []string{
 			`a.py:7: empty catch/except swallows the error`,
@@ -187,7 +191,7 @@ func TestComplexityReadsNewDependenciesFromEveryManifest(t *testing.T) {
 func TestComplexityReportsAbstractionsKnobsAndNewFiles(t *testing.T) {
 	code := []hgPathChange{
 		{"src/a.ts", complexityChange([]stopLine{{1, "const x = process.env.API_URL + process.env['TOKEN_X']"}, {2, "export abstract class BaseThing {"}, {3, "export default interface Shape {"}, {4, "class FooAdapter extends Bar {"}, {5, "interface FooProps {}"}, {6, "class Repo(ABC):"}, {7, "class Impl(Base, Protocol):"}, {8, "type Store interface {"}, {9, "struct EventFactoryData {"}, {10, "  object WidgetRegistry"}}, nil, "const y = process.env.OLD_KNOB\n", true, false)},
-		{"py/b.py", complexityChange([]stopLine{{1, "os.environ['PY_KNOB']"}, {2, `os.environ.get("PY_TWO", 1)`}, {3, "os.getenv('PY_THREE')"}, {4, "import.meta.env.VITE_X"}}, []string{"os.getenv('PY_THREE')"}, "", false, false)},
+		{"py/b.py", complexityChange([]stopLine{{1, "os.environ['PY_KNOB'] + os.environ['LOCALAPPDATA']"}, {2, `os.environ.get("PY_TWO", 1)`}, {3, "os.getenv('PY_THREE')"}, {4, "import.meta.env.VITE_X"}}, []string{"os.getenv('PY_THREE')"}, "", false, false)},
 		{"r.rs", complexityChange([]stopLine{{1, `let a = env::var("RS_KNOB");`}}, nil, "", true, false)},
 		{"g.go", complexityChange([]stopLine{{1, `x := os.Getenv("GO_KNOB")`}}, nil, "", true, false)},
 		{"j.java", complexityChange([]stopLine{{1, `System.getenv("JAVA_KNOB")`}}, nil, "", true, false)},
@@ -300,7 +304,7 @@ func TestAnalyzeFindsCleanupAndComplexityLikeChecksPy(t *testing.T) {
 	write("package.json", "{\n  \"name\": \"a\",\n  \"dependencies\": {\"left\": \"1\", \"lodash\": \"4\"},\n  \"devDependencies\": {\"vitest\": \"2\"}\n}\n")
 	write("pyproject.toml", "[project]\nname = \"a\"\ndependencies = [\n  \"requests\",\n  \"httpx>=0.2\",\n]\n")
 	write("old.go", "package a\n\nvar k = os.Getenv(\"KEPT_KNOB\")\nvar j = os.Getenv(\"KEPT_KNOB\")\nvar z = os.Getenv(\"FRESH_KNOB\")\n")
-	write("dbg.py", "import os\nprint(\"DEBUG x\")\ntry:\n    pass\nexcept ValueError: pass\ntry:\n    y = 1\nexcept Exception:\n    pass\nraise NotImplementedError\n# TODO: implement later\n# x = foo(1)\n# y = bar(2)\n# return x\n# prose line here\n")
+	write("dbg.py", "import os\nprint(\"DEBUG x\")\ntry:\n    pass\nexcept BaseException: pass\ntry:\n    y = 1\nexcept Exception:\n    pass\nraise NotImplementedError\n# TODO: implement later\n# x = foo(1)\n# y = bar(2)\n# return x\n# prose line here\n")
 	write("view.ts", "console.log(\"x\")\n// console.log(\"y\")\nconst a = process.env.NEW_KNOB\nexport interface WidgetFactory {}\nclass PaymentManager {}\nclass ThingProps {}\n")
 	write("scripts/run.ts", "console.log(\"fine\")\n")
 	write("tests/test_x.py", "print(\"DEBUG\")\nexcept ValueError: pass\n")
