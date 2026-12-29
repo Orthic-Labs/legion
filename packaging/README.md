@@ -114,8 +114,9 @@ copy `dist\local-sign\bin` to that machine and package with `--signed windows/am
 
 A release is built, signed and published from the Mac, with the Dell signing the Windows program over
 `ssh win`, when both machines are free. When the gate on either machine is busy, or its tests fail on
-timing under load, do not wait and do not rerun it: build in the cloud and sign through CI, by "Release
-in CI" (Adrian, 29 December 2026, L18). Legion is public, so its cloud build is the `legion-go` workflow.
+timing under load, do not wait and do not rerun it (Adrian, 30 December 2026, L18): start a cloud chat
+from the Legion chat, have it build and test the commit there, and then sign and publish through CI, by
+"Release in CI". The cloud chat is the build; the `legion-go` workflow is only the signing and publishing.
 
 Read `docs/rules/release-signing.md` in the workspace first. It names where the signing sign-ins live and
 what to do when one looks missing.
@@ -166,8 +167,10 @@ folder holds the scripts and logs.
   copy the program and `notarization.json` back to `$R/darwin`. The script that ran is
   `/Volumes/D/scratch/rel-1.0.36/mac-sign.sh`. The client is a Node file in another repository's
   `node_modules`; at 1.0.36 it had no Go replacement.
-- **Step 10.** `gh` keeps its token in that keychain, so the upload is refused. Publish the same files
-  from the Dell: take `shasum -a 256 *` of `$R/stage` on the Mac, copy the folder to
+- **Step 10.** `gh` keeps its token in that keychain, so the upload is refused. Run step 10 on the Mac
+  all the same: before it fails at the upload it adds seven record files to `$R/stage` (the manifest and
+  its catalog, the SBOM, the provenance, the notices, Apple's answer and the qualification report), which
+  makes 19. Then publish those 19 from the Dell: take `shasum -a 256 *` of `$R/stage` on the Mac, copy the folder to
   `D:\scratch\rel-$V\stage`, and pass every file through `sha256sum -c`. Confirm the tag does not exist,
   then run `gh release create v$V -R Orthic-Labs/legion --target <full commit id> --title "Legion $V"
   --notes "<the notes publish_release.sh writes>" stage/*` and check that the tag sits at that commit.
