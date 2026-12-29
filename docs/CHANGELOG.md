@@ -9,6 +9,8 @@ All notable changes to Legion are recorded here.
   an agent that had stopped early; the others were waiting on someone ("No change; waiting on …") or done, and the
   old rule pushed 119 of those. The first message is unchanged: it still asks "are you done?" and still tells an
   agent that stopped early to keep going.
+- "Supervision is failed, so this work is not complete" now appears only in the chat that started the supervised task,
+  and names the task. Before, one task left open put it under every reply of every chat working in that folder.
 
 ## [1.0.36] — 2026-12-29
 

@@ -4867,7 +4867,7 @@
       "id": "qa",
       "version": "1.0.2",
       "path": "library/engineering/qa",
-      "digest": "0dab495ff6d7f4ec70199aa65879289a89e33639947b44584cd1d113cbb1d394",
+      "digest": "fc31798b5b9fcf87fc99b3af8f5ffdae9956973b1ae88d696473c9ed9595475f",
       "domain": "engineering",
       "tier": "always",
       "description": "Run declared Go QA journeys through right-ctl, verify web and package behavior, or author focused native, backend and web tests.",
@@ -4887,8 +4887,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "894d99e7e13f8752dc6bd28f944957e8442e17d6815a638d0e6292c899f7dc49",
-          "size": 3768
+          "sha256": "1fd11386925994439887ac29ee758b021ca77ffdf5a845b01cb481573af10f12",
+          "size": 3804
         },
         {
           "path": "agents/openai.yaml",

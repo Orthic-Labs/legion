@@ -165,7 +165,13 @@ func supervisionNote(ctx context.Context, db *sql.DB, env Envelope) string {
 		err = db.QueryRowContext(ctx, q+"l.reason=? AND (t.active=1 OR t.closed_state='complete') ORDER BY l.id DESC LIMIT 1", supervisionMarker(session, turn)).Scan(&task, &criteria, &scope, &items)
 		missing = errors.Is(err, sql.ErrNoRows)
 	} else {
-		err = db.QueryRowContext(ctx, q+"t.active=1 AND l.reason LIKE ? LIMIT 1", supervisedPrefix+"%").Scan(&task, &criteria, &scope, &items)
+		// Only the chat that started a supervised task hears about it: a task
+		// left open by another chat is not this one's unfinished work.
+		mine, e := sessionMarkers(ctx, db, session)
+		if e != nil || len(mine) == 0 {
+			return ""
+		}
+		err = db.QueryRowContext(ctx, q+"t.active=1 AND l.reason IN (?"+strings.Repeat(",?", len(mine)-1)+") ORDER BY l.id DESC LIMIT 1", mine...).Scan(&task, &criteria, &scope, &items)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ""
 		}
@@ -178,7 +184,26 @@ func supervisionNote(ctx context.Context, db *sql.DB, env Envelope) string {
 		if state == "passed" {
 			return ""
 		}
-		reason = "Supervision is " + state + ", so this work is not complete. Inspect legion task supervision."
+		reason = "Supervision of task " + task + " is " + state + ", so that work is not complete. Inspect legion task supervision."
 	}
 	return reason
+}
+
+// sessionMarkers is the creation reason a supervised task carries for each turn
+// of this session.
+func sessionMarkers(ctx context.Context, db *sql.DB, session string) ([]any, error) {
+	rows, err := db.QueryContext(ctx, "SELECT turn FROM turns WHERE session=?", session)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []any
+	for rows.Next() {
+		var turn int64
+		if err := rows.Scan(&turn); err != nil {
+			return nil, err
+		}
+		out = append(out, supervisionMarker(session, turn))
+	}
+	return out, rows.Err()
 }
