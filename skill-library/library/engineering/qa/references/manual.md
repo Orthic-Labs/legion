@@ -2,11 +2,7 @@
 
 ## Scope
 
-QA owns functional/behavioral QA, deterministic browser/runtime checks, tests-only authoring, mocks,
-and viewport capture as supporting QA artifacts. This manual carries the recovered QA method (project QA contract,
-shared runners, hidden-browser defaults, functional and rendered browser checks, report format, machine-state
-boundary). It is **not** Oracle assurance, not Audit Visual's rendered-state audit, and not
-Designer's qualitative craft.
+QA covers behavioral evidence, declared journeys, package exclusions and test-only authoring. Audit Visual owns rendered-state coverage, Designer owns qualitative judgment, and Oracle owns independent assurance.
 
 ## Test-only authoring
 
@@ -66,198 +62,22 @@ BOUNDARY:  <test only; product repair is outside this authoring task>
 This report is for test-authoring tasks. Runtime QA keeps its existing acceptance, evidence,
 reporting, and cleanup method below.
 
-## The Split
+## Select the surface
 
-There are two layers. Keep them separate.
+Read the repository's QA contract and current journey declarations. Record exact cases, revision, host, fixture, expected observations and permitted effects. Use the smallest check that can observe the contract.
 
-### Project QA Contract
+- **Migrated desktop or Tauri:** Drive the private dev entry using the repository's external Go journeys and `right-ctl`. The control tool supplies eyes and hands. The tester grades UI observations and persisted effects. Open, drive, restart only when needed, and close the owned session using the declared commands. Check restoration and process cleanup.
+- **Unmigrated or unqualified desktop:** Report blocked with the missing entry, case or host proof. Do not choose a retired runner, a dev server or a browser mock. Do not silently drop the case.
+- **Web only:** Use the repository's Go HTTP and browser journeys. Drive browser interactions through the declared `right-ctl` browser surface when required. Assert observable responses, rendered state and effects. Keep the owned browser and server lifecycle bounded and verify cleanup.
+- **Physical surface:** Use the installed app only for an explicitly authorized OS interaction, such as a native dialog, device, hotkey, installer or tray. Capture only the relevant surface. If headless observation cannot establish the result and physical access is unauthorized, report blocked.
+- **Package:** Check actual artifact contents and build inputs for private QA exclusion using the repository's required package checks. Record the artifact and result. Publication requires the owner's separate decision.
+- **Unauthorized effects:** Stop before live sends, payments, credentials, owner data mutation or publication. Use disposable data and credentials where permitted. If a safe isolated path cannot prove the case, report blocked.
 
-This is the safer SampleApp-style foundation for **web products**. Desktop and Tauri apps have no dev-server or browser-mock harness; they are QA'd through RightKit QA on the real installed build (see Native/Tauri Foreground QA). Each web app should own scripts like:
+## Evidence & cleanup
 
-```text
-qa/browser.ps1       # Windows: start hidden QA app, write URL + PID
-qa/browser-stop.ps1  # Windows: stop only that recorded process tree
-qa/browser.sh        # Mac/Linux equivalent
-qa/browser-stop.sh   # Mac/Linux equivalent
-```
+Record actual versus expected, case ID, host, revision, evidence and cleanup for each pass, fail, blocked or not-run case. A missing fixture, wrong host, controller loss, failed reset or incomplete cleanup cannot pass. Before mutation, prove identity, artifact, permissions and isolated data. Batch compatible cases only with disjoint leases, and verify each leaf and cleanup. Check owner-state boundaries independently where the product can touch persistent state. Never log secrets. A successful build alone does not qualify a journey.
 
-The app contract should:
-
-- Start the dev server hidden on a free `127.0.0.1` port.
-- Enable deterministic QA mode with both an env var and `?qa=1`.
-- Write `.cache/qa-browser/url.txt`.
-- Write `.cache/qa-browser/pid.txt` or equivalent process metadata.
-- Put mocks at the IPC/API boundary, not inside random components.
-- Never enable mocks in production builds.
-- Stop only the recorded QA server process tree.
-
-This is the regression harness surface.
-
-### Shared QA Tooling
-
-Web functional QA runs as RightKit QA scenarios (`kind = "functional"`, rightkit-qa 0.5.0 or later)
-against a loopback URL with `?qa=1`. Visual viewport evidence for an audit comes from `legion audit visual`,
-which uses a contained Chrome for Testing that Legion fetches, starts, and stops. Do not add Playwright
-or Puppeteer. `qa/browser.sh`, `qa/browser-stop.sh`, and their `.ps1`
-equivalents are not package files — they are project scripts a consuming app authors itself.
-
-## Best Implementation For A New Web App
-
-Add four project scripts:
-
-```text
-qa/browser.ps1
-qa/browser-stop.ps1
-qa/browser.sh
-qa/browser-stop.sh
-```
-
-Run the functional and visual scenarios through RightKit QA and `legion audit visual` (no runner script needed).
-
-Recommended `package.json` commands:
-
-Windows:
-
-```json
-{
-  "scripts": {
-    "qa:browser": "powershell -ExecutionPolicy Bypass -File qa/browser.ps1",
-    "qa:browser:stop": "powershell -ExecutionPolicy Bypass -File qa/browser-stop.ps1"
-  }
-}
-```
-
-Mac/Linux:
-
-```json
-{
-  "scripts": {
-    "qa:browser": "bash qa/browser.sh",
-    "qa:browser:stop": "bash qa/browser-stop.sh"
-  }
-}
-```
-
-Project wrappers write the URL to `.cache/qa-browser/url.txt`; the RightKit QA scenarios and
-`legion audit visual` read that URL.
-
-## Functionality QA
-
-Purpose: "Does the app work?"
-
-Web products only. Desktop and Tauri apps run functional checks through RightKit QA
-(`kind = "functional"`) against the real installed build, never through this hidden-browser route.
-
-Use hidden web app QA:
-
-- Start with `pnpm qa:browser`.
-- Drive `http://127.0.0.1:<port>/?qa=1`.
-- Click, type, hover, press keys, open menus, switch routes.
-- Assert DOM state, ARIA labels/titles, cursor, console/network errors, and workflow outcomes.
-- Verify real flows: compose opens, labels select, settings tabs switch, drawers close, dialogs trap focus.
-
-Example actions:
-
-```json
-[
-  { "type": "waitFor", "selector": "[aria-label='Settings']" },
-  { "type": "hover", "selector": "[aria-label='Settings']" },
-  { "type": "assertCursor", "selector": "[aria-label='Settings']", "cursor": "pointer" },
-  { "type": "click", "selector": "[aria-label='Settings']" },
-  { "type": "waitForText", "text": "Appearance" },
-  { "type": "press", "key": "Escape" },
-  { "type": "assertAriaLabel", "selector": "button[title='Close']", "label": "Close" }
-]
-```
-
-Express these steps as a RightKit QA scenario with `kind = "functional"` against
-`http://127.0.0.1:3000/?qa=1`.
-
-Scenario steps:
-
-- `waitFor`, `waitForText`
-- `click`, `hover`, `type`, `press`
-- `eval`
-- `assertVisible`, `assertText`, `assertAriaLabel`, `assertCursor`, `assertStyle`
-- `sleep`
-
-## Rendered browser checks
-
-Purpose: prove declared functional, behavioral, browser, & runtime acceptance in rendered states.
-
-Web products only. Desktop and Tauri apps capture rendered states through RightKit QA
-(`kind = "visual"`) against the real installed build; `audit-visual` owns that route.
-
-Use SampleApp-style capture:
-
-- Viewport captures show only the app viewport: no desktop, wallpaper, other windows, or browser chrome.
-- Functional checks assert default, hover, active, selected, focused, disabled, error, empty, loading, long-text, and scrolled states through DOM, ARIA, and computed-style assertions. Capture them as screenshots only in `kind = "visual"` scenarios.
-- Assert only frozen observable criteria such as visibility, overlap, focus, state transition, exact computed style, viewport containment, or required text.
-- Use computed styles to verify exact cursor/color/spacing acceptance; screenshots are supporting evidence, not a qualitative design oracle.
-- Refer rendered-state enumeration, regression comparison, & evidence coverage to Audit Visual (named as the owner; QA does not invoke it).
-- Refer subjective hierarchy, typography, spacing craft, density, theme fit, brand expression, & polish judgment or remediation to Designer (named as the owner; QA does not invoke it).
-
-Viewport evidence (web products, visual scenarios only): run `legion audit visual` against the
-app URL. Screenshot scenarios use `kind = "visual"` in RightKit QA.
-
-Screenshot modes every app should support at the project wrapper level:
-
-- `viewport`: whole app viewport.
-- `selector`: app shell only, e.g. `#root` or `.app`.
-- `clip`: exact region, e.g. sidebar or toolbar.
-- `full-page`: only when explicitly needed.
-
-The shared engine currently guarantees viewport screenshots. Add project-level selector/clip
-wrappers when the app has stable shell selectors.
-
-## Native/Tauri Foreground QA (installed build only)
-
-Desktop, Tauri, and other native apps are QA'd headless against the real installed build with
-RightKit QA. No dev server, `?qa=1` route, browser mock, or `--url` to a dev server is ever used for
-them, including for foreground work. Foreground work is an opt-in on the installed build only, and
-only when the issue genuinely requires native behavior:
-
-- installer lifecycle
-- file associations
-- native file dialogs
-- OS hotkeys
-- audio/input devices
-- WebView-only packaged bugs
-- window frame, taskbar, tray, or foreground focus behavior
-
-Do not default to desktop screenshots for browser or native QA.
-
-## Report Format
-
-Lead with findings:
-
-```markdown
-## Findings
-- P1: Settings left-nav hover has no visible state. Evidence: failed `assertStyle` in `.cache/qa-actions.log`.
-- P2: Icon-only close button has no accessible label. Selector: `button.close`.
-
-## Evidence
-- `.cache/qa-browser/url.txt`
-- `.cache/qa-actions.log`
-
-## Verification
-- `pnpm qa:browser`
-- RightKit QA functional scenario (`kind = "functional"`) against `http://127.0.0.1:3000/?qa=1`
-
-## Skipped coverage
-- List each frozen case not run, with the reason. Write `none` only when nothing was skipped.
-
-## Cleanup
-- `pnpm qa:browser:stop` (stops only the recorded QA server), then state what was removed or left running.
-```
-
-Do not say a UI satisfies frozen browser acceptance just because automation can click it. Assert each
-required observable criterion or mark it unknown. Refer screenshot-matrix coverage & regression review
-to Audit Visual, and qualitative judgment to Designer.
-
-Classify each finding with the four-state verdict (`pass | fail | unknown | not-applicable`), not
-a bare priority label. Missing evidence never becomes a pass: an unrun `qa/qa-functional` check is
-`unknown`, not a silent skip.
+A QA report informs the owner. Release admission is independent of QA outcomes. For visual audit coverage, refer to Audit Visual. For qualitative design judgment, refer to Designer.
 
 ## Machine-State Boundary (added 2026-08-10 after the SampleApp route-contamination escape)
 
@@ -289,13 +109,6 @@ Therefore, when QA/auditing any change whose tests can touch runtime-loaded stat
    proof a test crossed the boundary at some point, even if the current suite is clean.
 
 ## Boundaries
-
-- QA is not Oracle assurance: it produces evidence Oracle may consume, and does not certify
-  completion.
-- QA is not Audit Visual's rendered-state audit and not Designer's qualitative craft, though QA
-  viewport captures serve both as evidence.
-- Default to hidden browser QA for web products. Desktop and Tauri apps default to headless RightKit
-  QA against the real installed build, never a dev server or mocked browser. Use foreground/native
-  work only for installer, file dialogs, OS hotkeys, devices, tray/window-frame, or packaged WebView
-  behavior, and only against the installed build. Never capture desktop, wallpaper, another
-  application, or browser chrome for routine QA.
+- QA provides evidence for independent judgment.
+- Use only the named authorized surface. Physical interaction is reserved for OS-specific behavior on the installed app.
+- Keep screenshots limited to the app surface. Never capture unrelated windows or browser chrome.

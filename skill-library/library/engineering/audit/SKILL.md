@@ -5,7 +5,7 @@ metadata:
   legion:
     domain: engineering
     tier: always
-    version: 1.1.0
+    version: 1.1.1
     effects: [source-read, process-exec, artifact-write]
     host_requirements: [legion]
     phone_capable: false

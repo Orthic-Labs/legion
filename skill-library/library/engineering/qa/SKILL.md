@@ -1,12 +1,12 @@
 ---
 name: qa
-description: "Write tests only for native, backend, or web behavior, or run web app QA with functional browser assertions, viewport evidence and runtime checks. Desktop and Tauri QA runs through RightKit QA."
+description: "Run declared Go QA journeys through right-ctl, verify web and package behavior, or author focused native, backend and web tests."
 allowed-tools: []
 metadata:
   legion:
     domain: engineering
     tier: always
-    version: 1.0.1
+    version: 1.0.2
     effects: [source-read, artifact-write, process-exec]
     host_requirements: [legion]
     phone_capable: false
@@ -35,20 +35,23 @@ For a test-authoring-only request, follow `Test-only authoring` in `references/m
      capabilities:
        - repository-truth-read
        - source-read
-3. Use the smallest decisive project-native check. Choose `kind` first: `kind = "functional"` (default) for clicks, typing, and assertions, with no screenshots; `kind = "visual"` only for appearance checks that feed audit-visual. Set `kind` on every scenario (needs rightkit-qa 0.5.0 or later); a functional run refuses screenshot steps.
-   Web/browser: web functional QA runs through RightKit QA scenarios with `kind = "functional"`, the same scenario model described above for desktop (needs rightkit-qa 0.5.0 or later). Viewport and screenshot evidence for a visual audit comes from `legion audit visual`, which uses a contained Chrome for Testing that Legion fetches, starts, and stops. Focused native checks need no browser. Evidence lives only in git-ignored `.cache/rightkit-qa`; never commit or copy it elsewhere.
+3. Select the surface and check authorization before execution. For a migrated desktop app, use its declared external Go journeys to drive the private dev entry through `right-ctl`. The agent judges observed UI and effects. An unqualified or unmigrated route is blocked. For web-only products use the repository's declared Go checks and browser control through `right-ctl` when interaction is needed. Keep package checks independent of release approval. Physical checks require the named OS surface and authorization, and use the installed app only. Test-only requests author tests using the repository's runner without repairing product code or launching a live journey.
    EXECUTOR:
      semantic: conditional
      capabilities:
        - process-exec
        - source-read
-4. Runtime QA: record commands, artifact paths, failures, skipped coverage, & cleanup. Test-only authoring: use the manual's test report format.
+4. Record each case as pass, fail, blocked or not run with actual versus expected evidence. Check cleanup and owner-state boundaries. Stop before an unauthorized effect. For test-only authoring, use the manual's test report.
    EXECUTOR:
      semantic: forbidden
      capabilities:
        - source-read
        - artifact-write
 
-Desktop and Tauri app QA runs headless and agent-driven through RightKit QA against the real installed build, with `kind = "functional"` or `kind = "visual"` scenarios. A dev server, a `?qa=1` route, a localhost URL, or a browser mock is never proof of a desktop or Tauri app; the web-only rules in step 3 do not apply to it.
+Desktop QA and release are independent. Keep private QA entry points out of shipped artifacts. Read `references/manual.md` for selection, safety, evidence and test-only authoring. Use `references/quality-observations.md` for imported coverage, duplication or mutation reports; unavailable measurements remain unknown.
 
-Read `references/manual.md` for the web harness, browser acceptance or native checks; desktop and Tauri QA follow the rule above. For an existing coverage, duplication or mutation report, use `references/quality-observations.md` and `legion quality summarize --input normalized.json --report original.json`; it interprets imported evidence without executing tools or turning unavailable measurements into passing scores.
+## Boundaries
+- QA produces evidence for the agent or owner to judge. Audit Visual owns rendered-state enumeration and comparison. Designer owns qualitative design judgment.
+- Run only the declared surface and cases. Never substitute a dev server, browser mock or retired QA runner for an installed desktop app.
+- Use headless interaction by default. Physical interaction is limited to an authorized OS-specific surface, such as a file dialog, device, hotkey, installer or tray. Never capture unrelated windows or desktop contents.
+- Package checks verify artifact exclusions without authorizing publication. QA results never authorize or block release.

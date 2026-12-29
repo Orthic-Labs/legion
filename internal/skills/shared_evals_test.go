@@ -56,8 +56,8 @@ func TestInventoryEvalsRealSharedLibrary(t *testing.T) {
 	if tot.Skills != 46 {
 		t.Fatalf("skills = %d, want 46", tot.Skills)
 	}
-	if tot.Cases != 1048 || tot.SuiteCases != 871 || tot.PatternCases != 177 || tot.Malformed != 0 || tot.UnknownShape != 0 {
-		t.Fatalf("expected 871 suite cases plus 177 audit patterns, got %+v", tot)
+	if tot.Cases != 1055 || tot.SuiteCases != 878 || tot.PatternCases != 177 || tot.Malformed != 0 || tot.UnknownShape != 0 {
+		t.Fatalf("expected 878 suite cases plus 177 audit patterns, got %+v", tot)
 	}
 	if tot.Files != 66 {
 		t.Fatalf("eval files = %d, want 66", tot.Files)
