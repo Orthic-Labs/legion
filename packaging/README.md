@@ -114,8 +114,9 @@ copy `dist\local-sign\bin` to that machine and package with `--signed windows/am
 
 A release is built, signed and published from the Mac, with the Dell signing the Windows program over
 `ssh win`, when both machines are free. When the gate on either machine is busy, or its tests fail on
-timing under load, do not wait and do not rerun it: build in the cloud and sign through CI, by "Release
-in CI" (Adrian, 29 December 2026, L18). Legion is public, so its cloud build is the `legion-go` workflow.
+timing under load, do not wait and do not rerun it (Adrian, 30 December 2026, L18): start a cloud chat
+from the Legion chat, have it build and test the commit there, and then sign and publish through CI, by
+"Release in CI". The cloud chat is the build; the `legion-go` workflow is only the signing and publishing.
 
 Read `docs/rules/release-signing.md` in the workspace first. It names where the signing sign-ins live and
 what to do when one looks missing.
