@@ -23,7 +23,7 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 	if err := ctx.Err(); err != nil {
 		return HookResult{}, err
 	}
-	warning := stopVerificationWarning(results)
+	warning := stopUserNotes(ctx, db, env, results)
 	// No second reopen in one human turn.
 	reopened := liveTurnReopened(ctx, db, env.Session)
 	// The stop that follows a nudge may still reopen for a finding.
@@ -87,14 +87,24 @@ func arbitrateConfiguredStop(ctx context.Context, db *sql.DB, env Envelope, resu
 	return HookResult{Decision: "deny", Reason: strings.Join(reasons, " ")}, nil
 }
 
-func stopVerificationWarning(results []StopResult) string {
-	var notes []string
+// stopUserNotes returns the notes for the person: only the supervision they
+// asked for. A host shows this text to the person and never to the agent, so
+// every other note goes to the stop_note event instead.
+func stopUserNotes(ctx context.Context, db *sql.DB, env Envelope, results []StopResult) string {
+	var shown, recorded []string
 	for _, result := range results {
-		if !result.Reopen && result.Reason != "" {
-			notes = append(notes, result.Reason)
+		switch {
+		case result.Reopen || result.Reason == "":
+		case result.Kind == "supervision":
+			shown = append(shown, result.Reason)
+		default:
+			recorded = append(recorded, result.Reason)
 		}
 	}
-	return strings.Join(notes, " ")
+	if len(recorded) > 0 && db != nil {
+		_ = logEvent(ctx, db, time.Now().Unix(), "stop_note", env.Session, env.Host, map[string]any{"notes": recorded})
+	}
+	return strings.Join(shown, " ")
 }
 
 func blockedStopConditions(env Envelope) map[string]bool {

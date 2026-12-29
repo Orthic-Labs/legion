@@ -2,6 +2,15 @@
 
 All notable changes to Legion are recorded here.
 
+## [1.0.36] — 2026-12-29
+
+- Notes about code left in a turn (cleanup, added complexity, files outside the plan, missing captures or read-backs) no
+  longer appear on your screen. They were written for the agent, which never received them. Legion records them as
+  `stop_note` events. Findings that send the agent back to work are unchanged, and so are supervision notes.
+- A setting the operating system provides, such as `LOCALAPPDATA` or `HOME`, no longer counts as a new config knob.
+- A Python `except` that names the error it skips is no longer reported as swallowing it. A bare `except` still is.
+- 1.0.35 was not released.
+
 ## [1.0.34] — 2026-12-28
 
 - The stop nudge has a better model. It now weighs three outcomes (push on, the user's to answer, finished) and holds
