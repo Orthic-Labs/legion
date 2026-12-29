@@ -66,9 +66,13 @@ func transcriptNudgeTurn(env Envelope) (turn nudgeTurn, ok bool) {
 					turn.nudged = map[string]int64{}
 				}
 				key, _ := nudgeKey(said)
-				turn.nudged[key] = turn.calls
+				turn.nudged[key], turn.asked = turn.calls, append(turn.asked, key)
 			case text != "" && livePromptTyped(text):
 				turn = nudgeTurn{prompts: append(turn.prompts, text)}
+			case text != "":
+				if key, asks := nudgeKey(said); asks {
+					turn.asked = append(turn.asked, key)
+				}
 			}
 		case "assistant":
 			var blocks []struct {

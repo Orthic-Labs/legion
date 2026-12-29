@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,7 +16,8 @@ import (
 // the ending (stop_nudge_model.go); no phrase is matched here. The nudge grants
 // no permission. It fires once for each message of the user, and again when
 // later work in that message, such as a wake by a finished build or another
-// chat, ends in a new question.
+// chat, ends in a question. A question put to the user again before they wrote
+// is nudged whatever the model says of it.
 
 const nudgeText = "legion nudge: before you end the turn, reread what the user asked, including later corrections. " +
 	"What they asked for is approved with every step it needs, merging, pushing, building, releasing and installing included: " +
@@ -116,6 +118,7 @@ func liveNudgePrompts(ctx context.Context, db *sql.DB, session string) (all []st
 // reason of a stop that is let through.
 func liveStopNudge(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]any) (StopResult, bool) {
 	why, left := liveNudgeWhy(ctx, db, env, cfg)
+	liveRecordAsk(ctx, db, env)
 	if why == "" {
 		telemetry.From(ctx).Act(telemetry.StopQuiet, map[string]string{"code": left})
 		return StopResult{}, false
@@ -128,6 +131,7 @@ type nudgeTurn struct {
 	prompts []string // The latest first.
 	calls   int64
 	acted   bool
+	asked   []string         // The questions earlier endings closed on, nudged or not.
 	nudged  map[string]int64 // Each question nudged, with the calls made by then.
 }
 
@@ -155,13 +159,16 @@ func liveNudgeWhy(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]
 		return "", "no-work"
 	}
 	why = NudgeCheck(turn.prompts[0], *env.FinalMessage)
-	key, _ := nudgeKey(*env.FinalMessage)
+	key, asks := nudgeKey(*env.FinalMessage)
+	if asks && slices.ContainsFunc(turn.asked, func(old string) bool { return sameAsk(old, key) }) {
+		why = "ask"
+	}
 	switch {
 	case why == "":
 		return "", "no-match"
 	case why != "ask" && (env.StopPending || env.StopScheduled):
 		return "", "pending"
-	case !turn.fresh(why, key):
+	case !turn.fresh(why):
 		return "", "already-nudged"
 	case env.StopScheduled && liveScheduleNudged(ctx, db, env.Session, turn.prompts[0]):
 		return "", "already-nudged"
@@ -170,12 +177,12 @@ func liveNudgeWhy(ctx context.Context, db *sql.DB, env Envelope, cfg map[string]
 }
 
 // fresh says whether this ending may be nudged: the first of a message may, and
-// after it only a question that was not nudged yet and that new work led to.
-func (t nudgeTurn) fresh(why, key string) bool {
+// after it only a question, with new work since the last nudge.
+func (t nudgeTurn) fresh(why string) bool {
 	if len(t.nudged) == 0 {
 		return true
 	}
-	if _, asked := t.nudged[key]; asked || why != "ask" {
+	if why != "ask" {
 		return false
 	}
 	for _, calls := range t.nudged {
@@ -184,6 +191,51 @@ func (t nudgeTurn) fresh(why, key string) bool {
 		}
 	}
 	return true
+}
+
+// sameAsk says whether two questions are one: they share most of their words.
+func sameAsk(a, b string) bool {
+	x, y := nudgeWord.FindAllString(a, -1), nudgeWord.FindAllString(b, -1)
+	if len(x) > len(y) {
+		x, y = y, x
+	}
+	shared := 0
+	for _, word := range x {
+		if slices.Contains(y, word) {
+			shared++
+		}
+	}
+	return shared*4 >= len(y)*3
+}
+
+// liveAsked are the questions this session's endings already put to the user
+// since their latest message.
+func liveAsked(ctx context.Context, db *sql.DB, session string) (asked []string) {
+	rows, err := db.QueryContext(ctx, `SELECT COALESCE(json_extract(data_json,'$.ask'),'') FROM events WHERE kind='stop_ask' AND session=? AND json_extract(data_json,'$.turn') = (SELECT MAX(turn) FROM turns WHERE session=?)`, session, sanitizeSession(session))
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ask string
+		if rows.Scan(&ask) == nil {
+			asked = append(asked, ask)
+		}
+	}
+	return asked
+}
+
+// liveRecordAsk keeps the question an ending closes on.
+func liveRecordAsk(ctx context.Context, db *sql.DB, env Envelope) {
+	if db == nil || env.Session == "" || env.FinalMessage == nil {
+		return
+	}
+	var turn int64
+	ask, asks := nudgeKey(*env.FinalMessage)
+	if !asks || db.QueryRowContext(ctx, `SELECT turn FROM turns WHERE session = ? ORDER BY turn DESC LIMIT 1`, sanitizeSession(env.Session)).Scan(&turn) != nil {
+		return
+	}
+	_ = logEvent(ctx, db, time.Now().Unix(), "stop_ask", env.Session, env.Host, map[string]any{"turn": turn, "ask": ask})
 }
 
 // liveNudgeTurn reads the turn from the repository's store.
@@ -209,6 +261,7 @@ func liveNudgeTurn(ctx context.Context, db *sql.DB, env Envelope) (turn nudgeTur
 	if rows.Err() != nil {
 		return turn, false
 	}
+	turn.asked = liveAsked(ctx, db, env.Session)
 	turn.nudged, ok = liveTurnNudges(ctx, db, env.Session)
 	return turn, ok
 }

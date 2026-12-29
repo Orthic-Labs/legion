@@ -201,9 +201,9 @@ func TestScheduledChatIsNudgedOnceForItsQuestion(t *testing.T) {
 	}
 }
 
-// One message of the user can wake a chat for hours. Each new question that new
-// work led to is nudged; the same question, or one with no work behind it, is not.
-func TestNudgeAgainOnlyForANewQuestionAfterNewWork(t *testing.T) {
+// One message of the user can wake a chat for hours. Each question that new
+// work led to is nudged, also one asked before; one with no work behind it is not.
+func TestNudgeAgainOnlyForAQuestionAfterNewWork(t *testing.T) {
 	ctx, db, cfg := context.Background(), installDB(t), DefaultHookConfig()
 	final := ""
 	env := Envelope{Host: HostClaude, Event: "stop", Session: "s4", FinalMessage: &final, StopPending: true}
@@ -216,7 +216,7 @@ func TestNudgeAgainOnlyForANewQuestionAfterNewWork(t *testing.T) {
 	}{
 		{"Merge #3445 now?", "deny", true},
 		{"Merge #3446 now?", "allow", false},
-		{"Nothing is merged. Merge #3445 now?", "allow", true},
+		{"Nothing is merged. Merge #3445 now?", "deny", true},
 		{"Merge #3446 now?", "deny", true},
 	} {
 		final = c.final
@@ -235,6 +235,39 @@ func TestNudgeAgainOnlyForANewQuestionAfterNewWork(t *testing.T) {
 		if got, err := arbitrateConfiguredStop(ctx, db, env, results); err != nil || got.Decision != c.decision {
 			t.Errorf("stop %d %q: %+v %v, want %s", i+1, c.final, got, err, c.decision)
 		}
+	}
+}
+
+// The user's own questions are let through once. On 28 December one chat put the
+// same one to them 13 times while other chats' messages woke it.
+func TestAQuestionTheUserHasNotAnsweredIsNotPutAgain(t *testing.T) {
+	ctx, db, cfg := context.Background(), installDB(t), DefaultHookConfig()
+	final := ""
+	env := Envelope{Host: HostClaude, Event: "stop", Session: "s6", FinalMessage: &final}
+	prompt := func(turn int) {
+		t.Helper()
+		for _, q := range []string{"INSERT INTO turns(session,turn,fp,prompt,turn_calls,ts) VALUES('s6',?,'','which models were tried?',1,0)",
+			"INSERT INTO loop_calls(session,seq,tool,input_hash,result_hash,descr,ts) VALUES('s6',?,'Bash','a','b','x',0)"} {
+			if _, err := db.Exec(q, turn); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	const report = "The scores are recorded.\n\nIf yes, they stay on this computer. If no, we test on invented text only.\n\n"
+	prompt(1)
+	for i, c := range []struct{ ask, why string }{
+		{"Can HeardRight use your 99 saved dictations as the final polish test?", ""},
+		{"Which of the two logos do you like better?", ""},
+		{"Can HeardRight use your 99 saved dictations as its final polish test?", "ask"},
+	} {
+		final = report + c.ask
+		if got, _ := liveStopNudge(ctx, db, env, cfg); got.Why != c.why {
+			t.Errorf("stop %d: why=%q, want %q (%+v)", i+1, got.Why, c.why, NudgeScore("which models were tried?", final))
+		}
+	}
+	prompt(2)
+	if got, _ := liveStopNudge(ctx, db, env, cfg); got.Why != "" {
+		t.Errorf("the user wrote since, so the question may be put once more: %+v", got)
 	}
 }
 
@@ -259,7 +292,8 @@ func TestNudgeWithoutAStoreReadsTheTranscript(t *testing.T) {
 		lines           []string
 	}{
 		{"asked", "ask", "", []string{user, tool, reply}},
-		{"asked again", "", "already-nudged", []string{user, tool, reply, fed, tool, reply}},
+		{"asked again after new work", "ask", "", []string{user, tool, reply, fed, tool, reply}},
+		{"asked again with no new work", "", "already-nudged", []string{user, tool, reply, fed, reply}},
 		{"after the user's next message", "ask", "", []string{user, tool, reply, fed, user, tool, reply}},
 		{"no work", "", "no-work", []string{user, reply}},
 		{"nothing typed", "", "no-record", []string{tool, reply}},

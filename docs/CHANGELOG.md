@@ -4,6 +4,9 @@ All notable changes to Legion are recorded here.
 
 ## [1.0.36] — 2026-12-29
 
+- The stop nudge no longer lets a chat put the same question to you again and again. Once a question has been asked and
+  you have not written since, asking it again is pushed back, also when the model thinks the question is yours and also
+  when it was already pushed back once. Before, a chat woken by other chats or builds could repeat it every time.
 - Notes about code left in a turn (cleanup, added complexity, files outside the plan, missing captures or read-backs) no
   longer appear on your screen. They were written for the agent, which never received them. Legion records them as
   `stop_note` events. Findings that send the agent back to work are unchanged, and so are supervision notes.

@@ -145,14 +145,16 @@ func (j *journey) edited(rel, text string) string {
 		"tool_response": map[string]any{"filePath": rel}})
 }
 
-func (j *journey) notes() []string {
+func (j *journey) notes() []string { return j.events("cognition") }
+
+func (j *journey) events(kind string) []string {
 	j.t.Helper()
 	db, err := sql.Open("sqlite", filepath.Join(j.project, ".git", "legion", "state.db")+stateWaits)
 	if err != nil {
 		j.t.Fatal(err)
 	}
 	defer db.Close()
-	rows, err := db.Query("SELECT data_json FROM events WHERE kind = 'cognition' ORDER BY id")
+	rows, err := db.Query("SELECT data_json FROM events WHERE kind = ? ORDER BY id", kind)
 	if err != nil {
 		j.t.Fatal(err)
 	}
@@ -213,7 +215,7 @@ func TestCognitionV1Journey(t *testing.T) {
 
 			j.write("src/b.go", "package src\n\nvar viaShell = 1\n")
 			out = j.hook("stop", map[string]any{"last_assistant_message": "I could not verify this change; the checks were not run."})
-			has(t, "a shell edit to a waiting slice's file is noted at the stop", out,
+			has(t, "a shell edit to a waiting slice's file is recorded at the stop", strings.Join(j.events("stop_note"), "\n"),
 				"Changed out of plan order", "`src/b.go` (slice S2, which waits for S1)")
 			lacks(t, "and the turn is not reopened", out, `"decision":"block"`)
 			j.write("src/b.go", "package src\n")
