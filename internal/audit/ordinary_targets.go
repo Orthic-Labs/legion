@@ -41,8 +41,7 @@ type targetReport struct {
 
 type targetResult struct {
 	ownerWorkspace                                    string // Supplied by the gate, never by the observation.
-	BinaryDigest, BinaryLabel                         string
-	QA                                                *runtimeBundle
+	Journeys                                          *journeyPass
 	ID, Tool, Version, Target, Variant, Configuration string
 	Phase, EnvironmentDigest                          string
 	Status                                            string
@@ -239,7 +238,7 @@ func inspectTargetReports(in toolPlanInput, id string, expected []string, accept
 				accept(r)
 			}
 			if id == runtimeVisualProviderID {
-				in.observe("runtime:"+key, map[string]any{"app": r.QA.App, "platform": r.QA.Platform, "runId": r.QA.RunID, "scenario": r.Variant, "binaryDigest": r.BinaryDigest, "startedAt": r.QA.StartedAt, "finishedAt": r.QA.FinishedAt, "checks": r.QA.Checks})
+				in.observe("runtime:"+key, map[string]any{"app": r.Journeys.App, "platform": r.Journeys.Platform, "runId": r.Journeys.RunID, "journey": r.Variant, "manifest": r.Journeys.ManifestSHA256, "appBuildChecked": r.Journeys.appBuildChecked(r.Variant)})
 			}
 			if id == PythonProviderID {
 				in.observe("python:"+key, map[string]any{"phase": r.Phase, "environmentDigest": r.EnvironmentDigest, "testStatus": r.TestStatus})
@@ -289,7 +288,7 @@ func validateTargetResult(in toolPlanInput, id string, g gateReport, r targetRes
 	var found []ToolFinding
 	switch id {
 	case runtimeVisualProviderID:
-		if err := verifyRuntimeBundle(r); err != nil {
+		if err := verifyJourneyPass(r, in.gate.commit, in.gate.Tree); err != nil {
 			return nil, err
 		}
 	case PythonProviderID:

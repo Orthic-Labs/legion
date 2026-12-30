@@ -2,6 +2,13 @@
 
 All notable changes to Legion are recorded here.
 
+## [Unreleased]
+
+- `/audit` credits an app's runtime check from RightKit's Go journeys, and no longer from the retired `rightkit-qa`
+  runner. An app is detected by its `journeys.toml`; `rightkit-qa.toml` and a `qa:browser` script no longer count.
+  A journey is credited only when `qa-journeys verify` accepted its result for the audited commit. Legion keeps no
+  copy of that rule. A run of an installed or signed build earns no credit.
+
 ## [1.0.37] — 2026-12-29
 
 - The stop nudge no longer reads the agent's answer. Before, a reply that began with "No" or "Not done" got a second
