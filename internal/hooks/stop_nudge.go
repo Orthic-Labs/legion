@@ -23,10 +23,11 @@ const (
 
 	nudgeText = "legion nudge: are you done? Check it against everything the user asked, with later corrections and standing orders. " + nudgeCovers +
 		"If you stopped early, left something unverified that you can check, or asked for what is already approved or what the evidence or another chat can settle, keep going now. " +
-		"Otherwise do not repeat your report: start your reply with `Done.`, or with `Waiting:` and one sentence that says on what, and why you cannot settle it." + nudgeLimits
+		"Otherwise give your full answer again in this reply: the user reads only your last reply, so it carries the result, the evidence and the next step, never a bare `Done.`. " +
+		"If you wait on something, say on what, and why you cannot settle it." + nudgeLimits
 	nudgeAgain = "legion nudge: you already asked the user this and they have not written since. Do not ask it again. " +
 		nudgeCovers + "If their words cover it, do it now. If they do not, carry on with everything that does not need it, " +
-		"and then start your reply with `Done.` or `Waiting:`, without the question." + nudgeLimits
+		"and then give your full answer again in this reply, without the question: the user reads only your last reply." + nudgeLimits
 )
 
 var (

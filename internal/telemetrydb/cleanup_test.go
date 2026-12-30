@@ -158,7 +158,11 @@ func TestRecordsAfterACleanUpAreCountedOnce(t *testing.T) {
 }
 
 func TestAnExportHoldsTheRecordsOfItsScope(t *testing.T) {
-	home, now := t.TempDir(), time.Now().UTC()
+	// t.TempDir ends in "001", which a random event id can hold by chance.
+	home, now := filepath.Join(t.TempDir(), "export-home-folder"), time.Now().UTC()
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	past(t, home, "one", now.AddDate(0, 0, -3), rundb.Pass)
 	past(t, home, "two", now.Add(-time.Minute), rundb.Fail)
 	folder := filepath.Join(t.TempDir(), "out")

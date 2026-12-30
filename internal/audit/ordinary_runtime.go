@@ -6,27 +6,33 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"time"
+
+	"github.com/pelletier/go-toml/v2"
 )
 
-// The gate binds this projection of a RightKit QA v4 bundle to its release
-// binary, platform and source commit. Ignore user data in details or settings.
-// Nothing in a QA receipt, including an artifact path, is ever executed or read.
-type runtimeBundle struct {
-	SchemaVersion                                       int
-	App, Platform, RunID, Status, StartedAt, FinishedAt string
-	Identity                                            struct {
-		Config    struct{ SHA256 string }
-		Binaries  map[string]struct{ SHA256 string }
-		Scenarios []string
-	}
-	Checks []struct{ Name, Status string }
+const journeySchema = "rightkit.journeys.go/3"
+
+// journeyPass is what `qa-journeys verify` printed for a result it bound to the
+// checkout and to Gate's records. RightKit owns that rule; Legion holds no copy
+// and never reads the result file or runs the command. The app's gate runs it
+// and stores its output in the target report.
+type journeyPass struct {
+	Schema         string   `json:"schema"`
+	RunID          string   `json:"run_id"`
+	App            string   `json:"app"`
+	Platform       string   `json:"platform"`
+	Commit         string   `json:"commit"`
+	Tree           string   `json:"tree"`
+	ManifestSHA256 string   `json:"manifest_sha256"`
+	Passed         []string `json:"passed"`
+	// NotChecked passed without a session that proved Gate's app ran.
+	NotChecked []string `json:"app_build_not_checked"`
 }
 
 func runtimeInputs(in toolPlanInput) []string {
 	return in.named(func(p string) bool {
 		switch path.Base(p) {
-		case "rightkit-qa.toml", "tauri.conf.json", "tauri.conf.json5", "Tauri.toml":
+		case "journeys.toml", "tauri.conf.json", "tauri.conf.json5", "Tauri.toml":
 			return true
 		case "package.json":
 			text, ok := in.text(p)
@@ -37,7 +43,7 @@ func runtimeInputs(in toolPlanInput) []string {
 			if json.Unmarshal([]byte(text), &pkg) != nil {
 				return false
 			}
-			for _, name := range []string{"dev", "start", "preview", "qa:browser"} {
+			for _, name := range []string{"dev", "start", "preview"} {
 				if _, found := pkg.Scripts[name]; found {
 					return true
 				}
@@ -49,43 +55,58 @@ func runtimeInputs(in toolPlanInput) []string {
 
 func runtimeSHA(hex string) string { return "sha256:" + strings.TrimPrefix(hex, "sha256:") }
 
-func verifyRuntimeBundle(r targetResult) error {
-	q := r.QA
-	if r.Tool != "rightkit-qa" || r.Phase != "installed" || r.TestStatus != "pass" || q == nil || q.SchemaVersion != 4 ||
-		q.Status != "passed" || strings.TrimSpace(q.RunID) == "" || q.Platform != r.Target || q.App == "" || q.App != r.Framework {
-		return errors.New("installed-qa-identity-or-result-missing")
+// verifyJourneyPass credits one journey: the cell's variant is its id, and
+// manifest is the text of the frozen journeys.toml. A run of an installed or
+// signed build earns nothing here.
+func verifyJourneyPass(r targetResult, commit, tree, manifest string) error {
+	v := r.Journeys
+	if r.Tool != "qa-journeys" || len(r.Command) < 2 || r.Command[1] != "verify" || r.Phase != "journey" || r.TestStatus != "pass" ||
+		v == nil || v.Schema != journeySchema || strings.TrimSpace(v.RunID) == "" || v.Platform != r.Target || v.App == "" || v.App != r.Framework {
+		return errors.New("journey-identity-or-result-missing")
 	}
-	start, e := time.Parse(time.RFC3339, q.StartedAt)
-	end, f := time.Parse(time.RFC3339, q.FinishedAt)
-	if e != nil || f != nil || end.Before(start) {
-		return errors.New("runtime-interval-invalid")
+	if commit == "" || v.Commit != commit || tree == "" || v.Tree != tree {
+		return errors.New("journey-commit-unbound")
 	}
-	config := runtimeSHA(q.Identity.Config.SHA256)
-	if !validSHA256Digest(config) || path.Base(r.Configuration) != "rightkit-qa.toml" || r.Inputs[r.Configuration] != config {
-		return errors.New("runtime-config-unbound")
-	}
-	if !validSHA256Digest(r.BinaryDigest) || r.BinaryLabel == "" || runtimeSHA(q.Identity.Binaries[r.BinaryLabel].SHA256) != r.BinaryDigest {
-		return errors.New("runtime-installed-binary-unbound")
-	}
-	// RightKit can finish a bundle as passed even for a skipped check. Only
-	// the named scenario and its actual passing checks can cover this cell.
-	if !slices.Contains(q.Identity.Scenarios, r.Variant) {
-		return errors.New("runtime-scenario-unbound")
+	sum := runtimeSHA(v.ManifestSHA256)
+	if !validSHA256Digest(sum) || path.Base(r.Configuration) != "journeys.toml" || r.Inputs[r.Configuration] != sum {
+		return errors.New("journey-manifest-unbound")
 	}
 	seen := map[string]bool{}
-	for _, c := range q.Checks {
-		if c.Name == "" || seen[c.Name] || c.Status != "passed" || !slices.Contains(q.Identity.Scenarios, c.Name) {
-			return errors.New("runtime-check-incomplete")
+	for _, id := range v.Passed {
+		if id == "" || seen[id] {
+			return errors.New("journey-list-invalid")
 		}
-		seen[c.Name] = true
+		seen[id] = true
 	}
-	for _, name := range q.Identity.Scenarios {
-		if !seen[name] {
-			return errors.New("runtime-scenario-unexamined")
+	for _, id := range v.NotChecked {
+		if !seen[id] {
+			return errors.New("journey-list-invalid")
 		}
 	}
-	if len(q.Identity.Scenarios) != len(seen) {
-		return errors.New("runtime-duplicate-scenario")
+	if !seen[r.Variant] {
+		return errors.New("journey-not-passed")
 	}
-	return nil
+	var doc struct {
+		Journey []struct {
+			ID      string `toml:"id"`
+			Surface string `toml:"surface"`
+		} `toml:"journey"`
+	}
+	if toml.Unmarshal([]byte(manifest), &doc) != nil {
+		return errors.New("journey-manifest-unreadable")
+	}
+	for _, j := range doc.Journey {
+		if j.ID != r.Variant {
+			continue
+		}
+		// Verify passes no desktop journey without a session that ran Gate's
+		// app, so this pairing can only be a changed object.
+		if j.Surface == "dev" && !v.appBuildChecked(j.ID) {
+			return errors.New("journey-app-build-unproven")
+		}
+		return nil
+	}
+	return errors.New("journey-not-in-manifest")
 }
+
+func (v *journeyPass) appBuildChecked(id string) bool { return !slices.Contains(v.NotChecked, id) }

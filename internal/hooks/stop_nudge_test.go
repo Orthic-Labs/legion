@@ -38,6 +38,16 @@ func TestNudgeTextGrantsNothing(t *testing.T) {
 	}
 }
 
+// On 30 December the nudge told agents to answer `Done.` without repeating their
+// report, and the user saw only that word.
+func TestNudgeTextKeepsTheAnswer(t *testing.T) {
+	for _, text := range []string{nudgeText, nudgeAgain} {
+		if !strings.Contains(text, "give your full answer again in this reply") || strings.Contains(text, "do not repeat your report") || strings.Contains(text, "start your reply with") {
+			t.Errorf("the nudge costs the user the answer: %q", text)
+		}
+	}
+}
+
 // On 28 December one chat put the same question to the user 13 times while other
 // chats' messages woke it.
 func TestStopNudgeAsksWhetherTheAgentIsDone(t *testing.T) {

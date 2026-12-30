@@ -195,7 +195,7 @@
       "check": "runtime",
       "tool": "audit-runtime.mjs",
       "required_when": "optional",
-      "applies": "runnable app (qa:browser / dev server)",
+      "applies": "runnable app (journeys.toml / dev server)",
       "parallel": false,
       "backs": [
         "performance",
