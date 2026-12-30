@@ -15,7 +15,8 @@ func TestRuntimeSelectionRecordsJourneyAppsAndNeverRunsScripts(t *testing.T) {
 
 func TestAJourneyIsCreditedOnlyFromAVerifiedPassOfThisCommit(t *testing.T) {
 	const commit, tree = "c0ffee", "7ree"
-	manifest := bytesDigest([]byte("sample journeys.toml"))
+	const text = "version = 1\napp = 'sample'\n[[journey]]\nid = 'launch'\nsurface = 'dev'\n[[journey]]\nid = 'settings'\nsurface = 'engine'\n"
+	manifest := bytesDigest([]byte(text))
 	raw := []byte(`{"schema":"rightkit.journeys.go/3","run_id":"run1","app":"sample","platform":"macos","commit":"c0ffee","tree":"7ree","manifest_sha256":"` + manifest[7:] + `","passed":["launch","settings"],"app_build_not_checked":["settings"]}`)
 	newResult := func() targetResult {
 		v := new(journeyPass)
@@ -25,8 +26,13 @@ func TestAJourneyIsCreditedOnlyFromAVerifiedPassOfThisCommit(t *testing.T) {
 		return targetResult{Journeys: v, Phase: "journey", ID: "mac-launch", TestStatus: "pass", Target: "macos", Variant: "launch", Framework: "sample", Configuration: "journeys.toml", Tool: "qa-journeys", Command: []string{"qa-journeys", "verify", "result.json"}, Inputs: map[string]string{"journeys.toml": manifest}}
 	}
 	r := newResult()
-	if err := verifyJourneyPass(r, commit, tree); err != nil {
+	if err := verifyJourneyPass(r, commit, tree, text); err != nil {
 		t.Fatal(err)
+	}
+	engine := newResult()
+	engine.Variant = "settings"
+	if err := verifyJourneyPass(engine, commit, tree, text); err != nil {
+		t.Fatalf("an engine journey has no app session to prove: %v", err)
 	}
 	if !r.Journeys.appBuildChecked("launch") || r.Journeys.appBuildChecked("settings") {
 		t.Fatal("the app build check is reported for the wrong journey")
@@ -48,14 +54,22 @@ func TestAJourneyIsCreditedOnlyFromAVerifiedPassOfThisCommit(t *testing.T) {
 		"nothing passed":       func(r *targetResult) { r.Journeys.Passed = nil },
 		"journey listed twice": func(r *targetResult) { r.Journeys.Passed = append(r.Journeys.Passed, "launch") },
 		"unchecked not passed": func(r *targetResult) { r.Journeys.NotChecked = []string{"ghost"} },
+		"desktop app unproven": func(r *targetResult) { r.Journeys.NotChecked = []string{"launch"} },
+		"not in the manifest":  func(r *targetResult) { r.Journeys.Passed, r.Variant = append(r.Journeys.Passed, "ghost"), "ghost" },
 	} {
 		r := newResult()
 		alter(&r)
-		if err := verifyJourneyPass(r, commit, tree); err == nil {
+		if err := verifyJourneyPass(r, commit, tree, text); err == nil {
 			t.Errorf("accepted %s", name)
 		}
 	}
-	if err := verifyJourneyPass(newResult(), "", tree); err == nil {
+	if err := verifyJourneyPass(newResult(), "", tree, text); err == nil {
 		t.Error("accepted a pass with no audited commit")
+	}
+	if err := verifyJourneyPass(newResult(), commit, tree, "journey = 1"); err == nil {
+		t.Error("accepted a pass with an unreadable manifest")
+	}
+	if err := verifyJourneyPass(newResult(), commit, tree, ""); err == nil {
+		t.Error("accepted a pass with no manifest text")
 	}
 }

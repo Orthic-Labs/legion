@@ -6,6 +6,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/pelletier/go-toml/v2"
 )
 
 const journeySchema = "rightkit.journeys.go/3"
@@ -53,9 +55,10 @@ func runtimeInputs(in toolPlanInput) []string {
 
 func runtimeSHA(hex string) string { return "sha256:" + strings.TrimPrefix(hex, "sha256:") }
 
-// verifyJourneyPass credits one journey: the cell's variant is its id. A run of
-// an installed or signed build earns nothing here.
-func verifyJourneyPass(r targetResult, commit, tree string) error {
+// verifyJourneyPass credits one journey: the cell's variant is its id, and
+// manifest is the text of the frozen journeys.toml. A run of an installed or
+// signed build earns nothing here.
+func verifyJourneyPass(r targetResult, commit, tree, manifest string) error {
 	v := r.Journeys
 	if r.Tool != "qa-journeys" || len(r.Command) < 2 || r.Command[1] != "verify" || r.Phase != "journey" || r.TestStatus != "pass" ||
 		v == nil || v.Schema != journeySchema || strings.TrimSpace(v.RunID) == "" || v.Platform != r.Target || v.App == "" || v.App != r.Framework {
@@ -64,8 +67,8 @@ func verifyJourneyPass(r targetResult, commit, tree string) error {
 	if commit == "" || v.Commit != commit || tree == "" || v.Tree != tree {
 		return errors.New("journey-commit-unbound")
 	}
-	manifest := runtimeSHA(v.ManifestSHA256)
-	if !validSHA256Digest(manifest) || path.Base(r.Configuration) != "journeys.toml" || r.Inputs[r.Configuration] != manifest {
+	sum := runtimeSHA(v.ManifestSHA256)
+	if !validSHA256Digest(sum) || path.Base(r.Configuration) != "journeys.toml" || r.Inputs[r.Configuration] != sum {
 		return errors.New("journey-manifest-unbound")
 	}
 	seen := map[string]bool{}
@@ -83,7 +86,27 @@ func verifyJourneyPass(r targetResult, commit, tree string) error {
 	if !seen[r.Variant] {
 		return errors.New("journey-not-passed")
 	}
-	return nil
+	var doc struct {
+		Journey []struct {
+			ID      string `toml:"id"`
+			Surface string `toml:"surface"`
+		} `toml:"journey"`
+	}
+	if toml.Unmarshal([]byte(manifest), &doc) != nil {
+		return errors.New("journey-manifest-unreadable")
+	}
+	for _, j := range doc.Journey {
+		if j.ID != r.Variant {
+			continue
+		}
+		// Verify passes no desktop journey without a session that ran Gate's
+		// app, so this pairing can only be a changed object.
+		if j.Surface == "dev" && !v.appBuildChecked(j.ID) {
+			return errors.New("journey-app-build-unproven")
+		}
+		return nil
+	}
+	return errors.New("journey-not-in-manifest")
 }
 
 func (v *journeyPass) appBuildChecked(id string) bool { return !slices.Contains(v.NotChecked, id) }

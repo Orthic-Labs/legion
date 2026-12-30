@@ -288,7 +288,8 @@ func validateTargetResult(in toolPlanInput, id string, g gateReport, r targetRes
 	var found []ToolFinding
 	switch id {
 	case runtimeVisualProviderID:
-		if err := verifyJourneyPass(r, in.gate.commit, in.gate.Tree); err != nil {
+		manifest, _ := in.text(r.Configuration)
+		if err := verifyJourneyPass(r, in.gate.commit, in.gate.Tree, manifest); err != nil {
 			return nil, err
 		}
 	case PythonProviderID:
