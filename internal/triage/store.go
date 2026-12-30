@@ -639,6 +639,11 @@ func validateReceipt(r Receipt) (effect string, verified string, err error) {
 		return EffectMergePR, VerifyPending, nil
 	case DispKeepOpen:
 		return EffectNone, VerifyKeepOpen, nil
+	case DispDelivered:
+		if strings.TrimSpace(r.EvidenceURL) == "" {
+			return "", "", errors.New("delivered requires evidenceUrl naming the kept branch")
+		}
+		return EffectNone, VerifyKeepOpen, nil
 	case DispBlocked:
 		if strings.TrimSpace(r.Blocker) == "" {
 			return "", "", errors.New("blocked disposition requires blocker reason")
