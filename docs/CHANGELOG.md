@@ -4,6 +4,10 @@ All notable changes to Legion are recorded here.
 
 ## [Unreleased]
 
+- A handoff now has a "Standing orders" section, before "Done", for your own orders that outlive the handoff, each
+  with its date and in your words. An order of 29 December was missing from a handoff, and the next chat worked
+  against it.
+
 ## [1.0.38] — 2026-12-30
 
 - The stop nudge no longer costs you the answer. It told an agent that was done to reply `Done.` without repeating

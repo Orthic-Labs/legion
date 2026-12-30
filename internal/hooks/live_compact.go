@@ -27,7 +27,7 @@ const compactInstructions = "Compaction rules (legion):\n" +
 	"- Drop: file contents that can be re-read, raw tool output, exploratory dead-end reading, pleasantries.\n" +
 	"- End with a 'Next action' line."
 
-const handoffTemplate = "## Goal\n## Done\n## In progress\n## Decisions (and why)\n## Dead ends (do not retry)\n## Next steps (ordered, each with what proves it)\n## Open questions\n"
+const handoffTemplate = "## Goal\n## Standing orders (the user's own, dated and quoted)\n## Done\n## In progress\n## Decisions (and why)\n## Dead ends (do not retry)\n## Next steps (ordered, each with what proves it)\n## Open questions\n"
 
 // livePreCompact writes the resumable handoff with the default configuration.
 func livePreCompact(ctx context.Context, db *sql.DB, env Envelope) (HookResult, error) {

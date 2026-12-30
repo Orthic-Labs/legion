@@ -24,7 +24,7 @@ legion handoff --list                list the newest ten
 `
 
 var handoffHeadings = []string{
-	"Goal", "Done", "In progress", "Decisions (and why)", "Dead ends (do not retry)",
+	"Goal", "Standing orders (the user's own, dated and quoted)", "Done", "In progress", "Decisions (and why)", "Dead ends (do not retry)",
 	"Next steps (ordered, each with what proves it)", "Open questions",
 }
 
