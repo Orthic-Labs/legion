@@ -4,6 +4,12 @@ All notable changes to Legion are recorded here.
 
 ## [Unreleased]
 
+## [1.0.38] — 2026-12-30
+
+- The stop nudge no longer costs you the answer. It told an agent that was done to reply `Done.` without repeating
+  its report, and the chat showed only that word. It now tells the agent to give its full answer again in the last
+  reply, with the result, the evidence and the next step.
+
 - `/audit` credits an app's runtime check from RightKit's Go journeys, and no longer from the retired `rightkit-qa`
   runner. An app is detected by its `journeys.toml`; `rightkit-qa.toml` and a `qa:browser` script no longer count.
   A journey is credited only when `qa-journeys verify` accepted its result for the audited commit. Legion keeps no
