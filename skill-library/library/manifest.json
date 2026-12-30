@@ -2270,7 +2270,7 @@
       "id": "handoff",
       "version": "1.0.1",
       "path": "library/core/handoff",
-      "digest": "56137915400cc9532e44906c0d8d7b07a127ea714fdb299d1f9cbb8dce892665",
+      "digest": "34b11994897682760241d46b95c8e80ad1b2ab7fe0fe47f6ae214cc9da7577b4",
       "domain": "core",
       "tier": "always",
       "description": "Compact this session into a resumable handoff so a fresh session continues with a small, clean context.",
@@ -2297,8 +2297,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "e732302705312de32eb6f665fc4c67d1baa82b8018cd7778e58ce06c74acf0b0",
-          "size": 3253
+          "sha256": "4a21fd51c33a04fac444044362ff84bd42585a3608385a93d896771f959ccc37",
+          "size": 3374
         },
         {
           "path": "evals/evals.json",

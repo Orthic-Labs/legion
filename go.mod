@@ -3,8 +3,8 @@ module github.com/Orthic-Labs/legion
 go 1.27.5
 
 require (
-	github.com/bogusyogi/rightkit/plugin-install v0.0.0-20261230114558-93b820d583ed
-	github.com/bogusyogi/rightkit/rundb v0.0.0-20261230114558-93b820d583ed
+	github.com/bogusyogi/rightkit/plugin-install v0.1.0
+	github.com/bogusyogi/rightkit/rundb v0.0.0-20261230145133-ac872da18489
 	github.com/mattn/go-isatty v0.0.20
 	github.com/pelletier/go-toml/v2 v2.2.4
 	github.com/ulikunitz/xz v0.5.18
