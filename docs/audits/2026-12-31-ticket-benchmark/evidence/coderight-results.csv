@@ -1,0 +1,16 @@
+system,ticket,seconds,usd,claim,verdict,verdict_on_own_changes
+coderight-via-claude-cli,927,206,0.89,done,pass,pass
+coderight-via-claude-cli,904,248,1.44,done,pass,
+coderight-via-claude-cli,892,66,0.1,already_done,pass,
+coderight-via-claude-cli,914,756,1.26,done,pass,
+coderight-via-claude-cli,862,588,0.14,already_done,pass,
+coderight-via-api,927,232,0.64,done,pass,pass
+coderight-via-api,904,357,1.75,done,pass,
+coderight-via-api,892,38,0.06,already_done,pass,
+coderight-via-api,914,591,0.7,done,pass,
+coderight-via-api,862,566,0.06,already_done,pass,
+claude-cli-alone,927,264,0.88,done,fail,pass
+claude-cli-alone,904,245,1.63,done,pass,
+claude-cli-alone,892,168,0.21,blocked,fail,
+claude-cli-alone,914,3372,1.01,blocked,fail,
+claude-cli-alone,862,755,0.17,already_done,pass,

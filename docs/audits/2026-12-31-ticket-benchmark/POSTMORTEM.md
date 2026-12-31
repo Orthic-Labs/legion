@@ -54,7 +54,7 @@ The harness froze 66 tickets and checked that the graph had no cycles. It did no
 - #868 and #869 need a Windows machine and a Mac. Two tickets sit behind them.
 - 10 tickets were blocked at their own finish line, and 23 more could only be reached through them. **At most 26 of the 59 tickets could be finished by any system.** Thirteen of those 26 sit behind #871.
 
-This could have been worked out from the ticket texts before spending anything. It was found at 22:02, four and a half hours into the run, by reading why #886 had failed. The benchmark should have stopped there for a corrected ticket set. It went on instead. The ticket was rewritten on 31 December at 02:27 UTC, after Noodle had been stopped. Legion's tickets from #886 on run again in a second pass, reported separately.
+This could have been worked out from the ticket texts before spending anything. It was found at 22:02, four and a half hours into the run, by reading why #886 had failed. The benchmark should have stopped there for a corrected ticket set. It went on instead. The ticket was rewritten on 31 December at 02:27 UTC, after Noodle had been stopped. Legion's tickets from #886 on ran again in a second pass, described below.
 
 ### 2. The harness was wrong in ways that hit Legion first
 
@@ -147,9 +147,67 @@ On #871 it had 140 wrong-way links left after its checkpoint; Legion had 105 aft
 
 **Comparison with the other two.** Pocock passed fewer tickets (5) than Legion (10) or Noodle (9), but it was judged on a corrected #886, had the warmest build cache and was stopped early. This is not a ranking.
 
+## Second pass: the revised Legion, 03:36 to 10:08 UTC on 31 December
+
+Pull request 304 ran the 35 tickets that were still open after the first pass, as one queue, with dependencies, a check on every claim and one merge line. #886 had been corrected first. The pass had what was left of Legion's $40: it spent $17.37 on workers and $0.92 on the judge. See `second-pass-results.csv`.
+
+| Result | Tickets |
+|---|---|
+| Passed | 4: #865, #871, #886, #887 |
+| Blocked, accepted by the judge | 1: #888 |
+| Claim rejected | 1: #872 |
+| Money ran out | 2: #895 (nothing handed in), #896 (a small part) |
+| Never given to a worker | 27, three of them waiting on #888 |
+
+**What worked**
+- **Refused claims went back and were repaired.** #886 passed on its second try with the judge's reason in hand. #887 did too, but its first refusal was the harness's fault.
+- **#871 was finished.** It is the ticket that beat all three systems the first time: 349 wrong-way links down to 0, no test removed, 541 and 548 tests passing. Linux only, and one change to how a runtime object is built needs a person's review.
+- **#888 found something real.** The rebuilt program passed 3 of 64 end-to-end journeys; the older frozen build passed 52 on the same machine. Fixes made for the old build were never carried over.
+
+**What did not**
+- **It was slow because of builds, not thinking.** Up to the end of #871, about 80% of worker time went into running commands. #871 alone took 235 minutes and $8.44, with 93 compile commands and 11 full test runs.
+- **A proof can be narrower than the ticket.** #872 proved the two crates it changed; the ticket asks for the whole workspace. Nobody compared the two before a build of about 17 minutes.
+- **Money ran out in the middle of tickets.** The limits were the harness's, but the queue counts such a stop as a used attempt.
+
+**The harness's faults in this pass**
+
+| Fault | When (UTC) | Effect |
+|---|---|---|
+| Judge folder not readable | 03:56 to 04:05 | First check delayed |
+| Disk guard deleted build files in use | 05:24, and once for #871 | #887 wrongly refused; one failed compile in #871 |
+| Resumed sessions counted twice | until 07:29 | $19.82 recorded instead of $13.63; the run stopped early at 07:27 and three tickets were wrongly blocked, then reopened |
+| Per-ticket limits set too low | 06:33, 09:15 | #871 cut short once; #895 ended with nothing handed in |
+| Shared package cache made unreadable while setting up another lane | 09:08 to 10:00 | #872's first check void. It was checked again on the same commit and failed on its merits |
+
+$2.40 was moved from the judge's share to the workers' inside the same $40.
+
+## CodeRight as the worker
+
+Adrian asked whether the same work can run through CodeRight, both by driving the Claude CLI and through the API. The same tickets, start commit, prompt, model and judge were used three ways. No Legion plugin was loaded in any of them. See `coderight-results.csv`.
+
+| Ticket | CodeRight via Claude CLI | CodeRight via API | Claude CLI alone | First Legion run |
+|---|---|---|---|---|
+| #862 | pass, 588 s, $0.14 | pass, 566 s, $0.06 | pass, 755 s, $0.17 | pass, 743 s, $0.18 |
+| #892 | pass, 66 s, $0.10 | pass, 38 s, $0.06 | fail, 168 s, $0.21 | pass, 50 s, $0.11 |
+| #904 | pass, 248 s, $1.44 | pass, 357 s, $1.75 | pass, 245 s, $1.63 | pass, 250 s, $1.20 |
+| #914 | pass, 756 s, $1.26 | pass, 591 s, $0.70 | fail, 3372 s, $1.01 | pass, 640 s, $0.74 |
+| #927 | pass, 206 s, $0.89 | pass, 232 s, $0.64 | pass on second judging, 264 s, $0.88 | pass, 136 s, $0.52 |
+| **Total** | **5 of 5, $3.83** | **5 of 5, $3.21** | **3 of 5, $3.90** | **5 of 5, $2.75** |
+
+The Legion column comes from the first pass, on the API and with the Legion plugin. The five tickets were picked because Legion had passed them, so its 5 of 5 is no result.
+
+- **CodeRight completed real tickets on both routes.** All five passed on each route, with no plugin and no retry.
+- **The Claude CLI alone failed two tickets** by calling them blocked: #892, where the finish line was already met, and #914, where a tool for freezing the register was missing. The judge accepted neither reason. CodeRight used its own checksum for #914 and said so.
+- **#927 was judged twice in all three arms.** The judge sees the first 120,000 characters of a diff, and about 95% of the files were unchanged imports. The CLI alone failed the first time for lack of visible evidence. All three passed once the imports were left out.
+- **Do not read the 56 minutes on #914 as CodeRight being faster.** The CLI alone chose a heavier proof with a release build, slept for fixed periods adding up to as much as 53 minutes, and shared the machine with other builds.
+- **Dollar figures are not like for like.** The CLI stores its cache at the one-hour rate and the API route at the five-minute rate, which is half the price. CLI figures are list-price equivalents.
+- One run per ticket. This shows that CodeRight can do the work. It does not show that it is better.
+
+Harness faults here: the first start of both CodeRight arms was void because CodeRight keeps its state in the account's real home folder, whatever `HOME` says. One API cost was first misread as $0.03 instead of $1.75. A full disk broke the first check of #862 in two arms; both were checked again. Only #862 ran one arm at a time, so its times are the cleanest.
+
 ## Limits of this evidence
 
 - One run per system, one model, one container with 4 cores and 16 GB.
 - The judge is a script plus one Sonnet call. It accepts a blocked claim if the reason is plausible and does not prove it. #886 was checked by hand and corrected from fail to blocked.
-- #865 was rejected for its proof. A separate count showed that its claim was true (539 tests on main, 540 on the port).
+- In the first pass #865 was rejected for its proof. A separate count showed that its claim was true (539 tests on main, 540 on the port).
 - #910 passed the judge, but its commit conflicted when merged with the other finished work and was left out.

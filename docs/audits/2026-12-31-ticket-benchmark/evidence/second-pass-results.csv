@@ -1,0 +1,9 @@
+ticket,worker_sessions,worker_minutes,worker_usd,judge_verdicts,final
+865,1,24,0.3,pass,pass
+871,3,235,8.44,pass,pass
+872,1,83,1.27,fail then fail,fail
+886,2,57,4.31,fail then pass,pass
+887,2,35,0.96,fail then pass,pass
+888,1,28,0.63,blocked,blocked
+895,2,121,1.24,none,"out of money, nothing handed in"
+896,2,10,0.22,none,"out of money, partial"

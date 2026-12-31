@@ -24,6 +24,19 @@ The parts are options on Legion's triage queue and stay off unless asked for.
 | 6 | **Handle tickets that are too big.** At a set time or cost, stop, keep the proven part, and split off the rest as a new ticket. | #871 used $4.01 and four hours, went from 349 links to 105, and delivered nothing that counts. | The proven part is accepted and the remainder appears as its own ticket. |
 | 7 | **Merge finished work through one queue.** Rebase, merge one at a time, and send a conflict back to its worker. Never merge from a blocked ticket. | Noodle merged six tickets without a conflict but also merged blocked #903. Legion's #910 conflicted and was left out. | A conflicting result is repaired and merged, or reported as not merged. |
 
+## Added after the second pass
+
+None of these is built yet. They are in order of value.
+
+| # | Change | Evidence | Done when |
+|---|---|---|---|
+| 8 | **Compare the proof with the finish line before running it.** A cheap read of the ticket and the proof command, before any build. | #872 proved two crates where the ticket asks for the workspace. It was refused after a build of about 17 minutes. | A claim like #872's goes back within a minute. |
+| 9 | **Running out of money pauses the queue.** It must not use up an attempt or block the ticket. Before the limit, the worker commits and writes down what is left. | #895 spent $1.24 and handed in nothing. Three tickets were blocked by a false stop. | After the limit is raised, the same session continues where it stopped. |
+| 10 | **Quick checks while editing, the full test run once before handing in.** | #871: 93 compile commands and 11 full test runs in 235 minutes. | The worker's instructions say so, and a repeat of a large ticket shows fewer full runs. |
+| 11 | **Split big tickets before starting** (extends change 6). | #871 cost $8.44, almost half of the pass. | A ticket above a set size is cut into parts that can each be proven. |
+| 12 | **Show the judge what changed, not the first part of the diff.** Give it a list of all files, leave out unchanged imports, and put small files first. | #927: the same kind of work passed or failed depending on what fitted. | The judge's reason never says the diff was cut. |
+| 13 | **Let the judge reuse unchanged build output.** | Checks often started from an empty build folder, which cost 5 to 20 minutes on large crates. | A second check of the same ticket compiles only what changed. |
+
 ## Keep
 
 - Legion's persistence on hard tickets. #910 is the one ticket where the systems clearly differed, and Legion finished it.
