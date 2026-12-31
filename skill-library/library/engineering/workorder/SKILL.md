@@ -1,53 +1,82 @@
 ---
 name: workorder
-description: Turn an approved code-change plan or issue set into a frozen, independently verifiable execution graph.
-argument-hint: "<approved plan or issue selection>"
+description: Prepare source-backed, small independently verifiable work orders; review an approved execution graph or its settled implementation method.
+argument-hint: "<goal, approved plan, issue selection, or work order>"
 metadata:
   legion:
     domain: engineering
     tier: always
-    triggers: [workorder, work order, decompose implementation, prepare delivery]
-    roles: [legion, arcane]
-    version: 1.0.1
+    triggers: [workorder, work order, plan, task list, implementation plan, preflight, build, implement, execute plan, decompose implementation, prepare delivery, dispatch guide]
+    roles: [legion, scout, sage]
+    version: 1.1.0
     effects: [source-read, artifact-write, process-exec]
-    host_requirements: [blueprint-graph, lg-files, lg-task]
+    host_requirements: [blueprint-graph, lg-files, lg-task, lg-ctx, lg-guard, lg-verify, lg-squeeze]
     phone_capable: false
 ---
 # Workorder
 
-Workorder prepares work. It does not edit product files, dispatch workers, merge changes, close
-issues, publish, install, or grant authority.
+One public method for planning and settled implementation context. Default is preparation only:
+no product edits, worker launch, merge, issue closure, publication or authority grant. Explicit
+implementation requests use the existing internal implementation procedure, not an automatic
+dispatch or a new runtime. Legacy Plan, Build and Dispatch calls remain manual compatibility
+entry points until parity is independently proven. Do not create a plan or ceremony for an
+ordinary answer or tiny reversible edit.
 
-For code changes, query `/blueprint graph` at the exact base commit before decomposition. Record the
-repository graph generation, revision, freshness, coverage and omissions. Verify uncertain edges by
-reading declarations, call sites, manifests, tests, generated inputs and Gate's native workspace
-inputs. A missing, stale, unsupported or unavailable graph is a typed limitation. It never proves
-independence. Continue independent work only when its scope is established. Hold uncertain orders
-with a precise release condition.
+## Freeze the work
 
-Write a separate execution graph. Every order has a stable ID, immutable revision, one coherent
-outcome, source requirements, exact base, read and write scopes, target, acceptance checks, required
-milestone, resource envelope and evidence references. Map every requirement exactly once or record
-why a shared order covers it. Give each file one implementation owner for the whole graph. Ordered
-writers are still one owner, never a sequence of workers handing the file to each other. Reject
-cycles, unknown predecessors, uncovered requirements, unsafe path aliases, and scope conflicts.
+1. Read the user's raw request, locked specification, all chosen issue bodies and existing criteria
+   at their revisions. Record stable leaf requirement IDs, exact text, source anchors and original
+   thresholds, including failures, exclusions and platform-specific variants. Distinguish dated
+   claims from pinned-source observations and independently executed evidence. Never silently
+   invent, weaken, supersede or drop a criterion. Refer material unresolved design to Architect.
+2. For code changes query Blueprint graph at the exact commit. Record repo, generation, revision,
+   freshness, coverage, omissions and Gate workspace/target inputs. Check uncertain relationships
+   at pinned declarations, callers, manifests/locks, tests and generated inputs/outputs. Missing,
+   stale, unsupported or unavailable graph is a typed limitation, not independence. Record exact
+   fallback paths and verified relationships; hold only uncertain work with a precise release
+   condition. For non-code work Blueprint is optional.
+3. Assign one permanent owner and exact repository-relative file set across the whole plan,
+   including manifests, lockfiles, generators, generated outputs and release configuration. Name
+   one owner for each integration lane and an independent acceptance authority. Read scopes do
+   not grant writes. One path is never handed through serial workers; consolidate its edits. For
+   shared dependencies/paired repos, explicitly name repo, base and publication/consumption order;
+   maintain a per-repo graph plus a cross-repo milestone ledger, not guessed paths.
+4. Make each order a thin coherent outcome with its own check and independently observable proof.
+   Separate **ready read-only preparation**, **conditional implementation** and **held native or
+   release qualification** as distinct records. Do not dispatch a preparation as a fix, combine
+   ready and held work in a single state, or mistake a fixture or tracer for the product outcome.
+   A source review may determine no code change is needed; a target-dependent fix remains held
+   until the observed deficit and authority are recorded. Benchmark-backed selection favors
+   bounded vertical outcomes plus exact permanent ownership and a complete acceptance ledger.
+5. Bind each leaf requirement to the record that proves it; preparation never counts as a proof
+   obligation. Record checks, expected positive/negative outcomes, evidence artifact, exact
+   source/base and candidate identity, host/device/route where relevant, resource/time/cost
+   envelope, and distinct worker claim versus independent verification versus landing receipt.
+   Freeze the exact acceptance check before implementation; reuse an existing check or specify a new one and its expected red. Checks must exist or be explicitly labeled proposed/unbound. Unsupported, failed, blocked,
+   not-run and passed are distinct; missing evidence is not success. For native evidence verify
+   actual signed artifact and recipient/observable state independently; no platform parity from
+   fixtures. Criteria needing user-reserved or sensitive validation stay high-level and held.
+6. Dependencies are consumed outputs or required milestone/authority, not prose order. Name
+   exact predecessor revision and integrated, landed or qualified milestone as appropriate.
+   Independent preparation must not wait on unrelated native qualification. Combine coupled
+   changes or recut around a stable interface; preserve independent consumers or an approved
+   migration path. Reject cycles, incompatible scopes, unknown predecessors and lost obligations.
+   No predecessor may wait on a change possible only in its successors.
+7. Write the immutable planning ledger and check it with `legion workorder ledger-check <file>`
+   (format in `references/ledger.md`). The companion ledger is a structural planning check only.
+   Use the existing `legion workorder inspect/freeze/generate/revalidate` V1 artifact for the
+   currently supported implementation-only graph. Never encode proof-only records as fake writes
+   or assume the ledger is an executable graph. If the validator cannot express the needed
+   relationship, return a precise held boundary rather than widening scope.
+8. Reconcile against original obligations and touched paths, including new/renamed files, locks,
+   generated files, dependency and target changes, and real evidence. Recut affected orders and
+   edges with new revisions, owner, scope and required check; preserve unrelated receipts and
+   budgets. Unbounded impact requires the smallest demonstrably safe additional scope. Gate and
+   authorized integration remain separate, exact-base admission; a workorder cannot grant it.
 
-Merge tightly coupled changes when one order can prove the complete behavior. Recut around an
-interface, ownership or behavior boundary when that produces independently passing orders. A
-breaking interface change must keep existing consumers passing, be combined with required consumer
-changes, or be staged as an approved migration. Never leave a prerequisite waiting for a change that
-only its blocked successors can make.
-
-The graph names `ready`, `waiting` and `held` orders with reasons. A successor becomes ready only
-after its exact predecessor revision reaches the required integrated milestone on a base containing
-that predecessor. Arcane owns deterministic dispatch from this frozen graph. It makes no model call
-and no live Blueprint query to rediscover dependencies during dispatch, retry or restart.
-
-On every base advance, compare changed paths, renamed paths, manifests, target configuration,
-generated inputs and new references with frozen evidence. Revalidate only affected orders and edges.
-If impact cannot be bounded, expand to the smallest demonstrably safe scope. Preserve unrelated
-leases, receipts, budget and eligibility.
-
-For non-code writing or administrative work, Blueprint is optional and may be skipped. `/workorder`
-still returns a versioned graph or an explicit refusal. A plan, graph or worker message never proves
-implementation. Independent mechanical checks and target qualification establish completion.
+Present the ready/waiting/held frontier and release conditions, per-leaf coverage, and which
+checks remain unbound. Do not report completion from a graph, an agent claim or an unevaluated
+check definition. For settled implementation, load `references/implementation.md` for the existing
+test-first internal procedure; the integration owner alone verifies and lands in the
+repository's approved Gate process. If a host cannot resolve the packaged references, report that method unavailable. No automatic verification ladder, permissions, lifecycle,
+or worker starts: the harness, owner decisions and explicit admission govern.

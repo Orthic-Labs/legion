@@ -14,12 +14,12 @@ func source() []SourceSkill {
 	return out
 }
 
-func TestBuildExposesNineFamiliesAndCompactInputs(t *testing.T) {
+func TestBuildExposesEightFamiliesAndCompactInputs(t *testing.T) {
 	p, r, err := Build(Request{Name: "default", Revision: 1}, source(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Schema != Schema || len(p.Skills) != 9 || len(p.Guides) != 0 || len(p.Inputs) != 3 {
+	if p.Schema != Schema || len(p.Skills) != 8 || len(p.Guides) != 0 || len(p.Inputs) != 3 {
 		t.Fatalf("projection = %+v", p)
 	}
 	expected := append([]string(nil), CoreFamilies...)
@@ -84,5 +84,30 @@ func TestRollbackRequiresExactPriorProjection(t *testing.T) {
 	wrong.Revision = 99
 	if _, err := Rollback(current, &wrong); err == nil {
 		t.Fatal("accepted an unrelated rollback target")
+	}
+}
+
+func TestWorkorderSupersedesLegacyVisibleFamilies(t *testing.T) {
+	p, _, err := Build(Request{Name: "legacy", Revision: 1, Families: []string{"plan", "build", "dispatch", "workorder"}, Kind: "implementation"}, source(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Skills) != 1 || p.Skills[0].ID != "workorder" || len(p.Methods) != 3 || p.Methods[0].Family != "workorder" || p.Methods[0].Status != "bound" || p.Methods[1].Method != "test-first" || p.Methods[2].Status != "unavailable" {
+		t.Fatalf("unexpected compatibility projection: %+v", p)
+	}
+	for _, kind := range []string{"plan", "dispatch", "build"} {
+		p, _, err := Build(Request{Name: kind, Revision: 1, Kind: kind}, source(), nil)
+		if err != nil || len(p.Methods) == 0 || p.Methods[0].Family != "workorder" {
+			t.Fatalf("%s: %+v %v", kind, p.Methods, err)
+		}
+	}
+}
+
+func TestConsolidatedArchitectAndTestBindings(t *testing.T) {
+	for _, tc := range []struct{ kind, family string }{{"grill", "architect"}, {"spec", "architect"}, {"regression", "test"}, {"qa", "test"}, {"audit-visual", "test"}} {
+		p, _, err := Build(Request{Name: tc.kind, Revision: 1, Families: []string{tc.kind}, Kind: tc.kind}, source(), nil)
+		if err != nil || len(p.Skills) != 1 || p.Skills[0].Family != tc.family || len(p.Methods) != 1 || p.Methods[0].Family != tc.family || p.Methods[0].Status != "bound" {
+			t.Fatalf("%s: %+v %v", tc.kind, p, err)
+		}
 	}
 }

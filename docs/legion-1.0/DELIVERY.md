@@ -14,6 +14,7 @@ creates these inputs and retains no owner data. Pass the path to a Gate-produced
 Legion executable to that script.
 
 ```text
+legion workorder ledger-check LEDGER.json
 legion workorder inspect WORKSPACE QUERY
 legion workorder freeze WORKSPACE QUERY DRAFT.json > GRAPH.json
 legion workorder revalidate GRAPH.json
@@ -31,6 +32,8 @@ A request ID identifies one binding. Retry with the same inputs if the response
 is lost. Use the returned run ID for controls. Omit the order selector for
 run-wide controls. Supervise reattaches after a host restart. Never reuse a
 state directory as the repository, patch source or credentials store.
+
+Architect owns design and numbered acceptance, Workorder owns decomposition and the frozen pre-implementation checks, and Test owns independent evidence. The eight-family trial projection uses Workorder rather than separate Plan/Build/Dispatch entry points; explicit compatibility commands remain until qualified migration. The optional structural ledger validates scope, coverage and prerequisites, not execution or qualification. It cannot admit a worker.
 
 Workorder binds the source revision, repository graph observations, disputed
 edges, scope, requirements, method and checks. The frozen graph records the

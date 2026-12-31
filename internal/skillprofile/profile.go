@@ -23,7 +23,7 @@ const Schema = "legion.skill-profile.v1"
 
 // CoreFamilies are the proposed visible method families. Roles are deliberately
 // absent because a role is an execution identity, not a skill surface.
-var CoreFamilies = []string{"architect", "workorder", "build", "debug", "test", "review", "audit", "writing", "designer"}
+var CoreFamilies = []string{"architect", "workorder", "debug", "test", "review", "audit", "writing", "designer"}
 
 // GuideDefs are conditioned tool-use guides. A guide may be visible in a
 // projection when its condition is present, but never becomes another core
@@ -334,11 +334,18 @@ func methodBindings(req Request, visible []VisibleSkill) []MethodBinding {
 		} else {
 			bindings = append(bindings, add(targetMethod, "", req.Target, "qualification requires target-specific method", "external"))
 		}
-	case "regression":
-		bindings = append(bindings, add("debug", "debug", req.Target, "regression requires causal diagnosis", "unavailable"))
-		bindings = append(bindings, add("tdd", "", req.Target, "regression may require the internal TDD method", "external"))
-	case "implementation", "settled-implementation":
-		bindings = append(bindings, add("build", "build", req.Target, "settled implementation requires bounded build", "unavailable"))
+	case "architecture", "engineering-design", "clarify", "grill", "spec", "acceptance":
+		bindings = append(bindings, add("architect", "architect", req.Target, "clarification, technical decisions and acceptance belong to Architect", "unavailable"))
+	case "regression", "test", "qa", "visual-test", "audit-visual":
+		bindings = append(bindings, add("test", "test", req.Target, "independent functional, historical or visual proof belongs to Test", "unavailable"))
+	case "debug":
+		bindings = append(bindings, add("debug", "debug", req.Target, "unknown causal diagnosis belongs to Debug", "unavailable"))
+	case "plan", "planning", "workorder":
+		bindings = append(bindings, add("prepare", "workorder", req.Target, "planning requires Workorder", "unavailable"))
+	case "implementation", "settled-implementation", "build", "dispatch", "tdd":
+		bindings = append(bindings, add("build", "workorder", req.Target, "settled implementation uses Workorder context and the internal implementation method", "unavailable"))
+		bindings = append(bindings, add("test-first", "workorder", req.Target, "freeze acceptance before edits; use the internal test-first procedure when applicable", "unavailable"))
+		bindings = append(bindings, add("test", "test", req.Target, "independent target proof is separate from worker evidence", "unavailable"))
 	case "review":
 		bindings = append(bindings, add("review", "review", req.Target, "scoped review requires Review", "unavailable"))
 		bindings = append(bindings, add("test", "test", req.Target, "review requires actual Test evidence", "unavailable"))
@@ -379,6 +386,29 @@ func Build(req Request, source []SourceSkill, previous *Projection) (Projection,
 	if len(families) == 0 {
 		families = append([]string(nil), CoreFamilies...)
 	}
+	if _, err := sortedUnique(families); err != nil {
+		return Projection{}, Receipt{}, fmt.Errorf("families: %w", err)
+	}
+	// Explicit legacy family names normalize to their consolidated methods; the
+	// compatibility stubs retain their manual command semantics.
+	for i, family := range families {
+		switch family {
+		case "plan", "build", "dispatch", "tasklist", "tdd":
+			families[i] = "workorder"
+		case "grill", "spec":
+			families[i] = "architect"
+		case "qa", "regression", "audit-visual":
+			families[i] = "test"
+		}
+	}
+	sort.Strings(families)
+	uniqueFamilies := families[:0]
+	for _, family := range families {
+		if len(uniqueFamilies) == 0 || uniqueFamilies[len(uniqueFamilies)-1] != family {
+			uniqueFamilies = append(uniqueFamilies, family)
+		}
+	}
+	families = uniqueFamilies
 	if families, err = sortedUnique(families); err != nil {
 		return Projection{}, Receipt{}, fmt.Errorf("families: %w", err)
 	}

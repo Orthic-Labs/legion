@@ -214,7 +214,7 @@ func checkFiles(root string, g graph) error {
 	return nil
 }
 
-const usage = "usage: legion workorder inspect WORKSPACE QUERY | freeze WORKSPACE QUERY DRAFT.json | generate APPROVED.json | revalidate GRAPH.json"
+const usage = "usage: legion workorder inspect WORKSPACE QUERY | freeze WORKSPACE QUERY DRAFT.json | generate APPROVED.json | revalidate GRAPH.json | ledger-check LEDGER.json"
 
 // Run only prepares a graph on stdout. No submitted command is executed.
 func Run(args []string, out, diag io.Writer) int {
@@ -222,7 +222,7 @@ func Run(args []string, out, diag io.Writer) int {
 		fmt.Fprintln(out, usage)
 		return 0
 	}
-	if !(len(args) == 3 && args[0] == "inspect" || len(args) == 4 && args[0] == "freeze" || len(args) == 2 && (args[0] == "generate" || args[0] == "revalidate")) {
+	if !(len(args) == 3 && args[0] == "inspect" || len(args) == 4 && args[0] == "freeze" || len(args) == 2 && (args[0] == "generate" || args[0] == "revalidate" || args[0] == "ledger-check")) {
 		fmt.Fprintln(diag, usage)
 		return 2
 	}
@@ -233,6 +233,24 @@ func Run(args []string, out, diag io.Writer) int {
 	return 0
 }
 func run(args []string, out io.Writer) error {
+	if args[0] == "ledger-check" {
+		data, err := os.ReadFile(args[1])
+		if err != nil {
+			return err
+		}
+		ledger, err := DecodeLedger(data)
+		if err != nil {
+			return err
+		}
+		result, err := ValidateLedger(ledger)
+		if err != nil {
+			return err
+		}
+		enc := json.NewEncoder(out)
+		enc.SetIndent("", "  ")
+		return enc.Encode(result)
+	}
+
 	if args[0] == "generate" {
 		data, err := os.ReadFile(args[1])
 		if err != nil {

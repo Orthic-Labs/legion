@@ -3,18 +3,131 @@
   "skill": "workorder",
   "route": "capability:workorder",
   "should_trigger": [
-    {"id":"wo-code-change","prompt":"Turn this approved interface change into independently verifiable work orders.","expected_skill":"workorder","forbidden_skills":["build"],"expected_behavior":"Queries Blueprint, verifies uncertain edges, assigns exclusive file ownership and freezes a versioned execution graph.","severity":"error","mode":"discovery"},
-    {"id":"wo-issue-set","prompt":"Prepare these implementation issues for delivery with dependencies, checks and parallel work.","expected_skill":"workorder","forbidden_skills":["dispatch"],"expected_behavior":"Maps requirements to stable orders and records ready, waiting and held states without dispatching workers.","severity":"error","mode":"discovery"}
+    {
+      "id": "wo-code-change",
+      "prompt": "Turn this approved interface change into independently verifiable work orders.",
+      "expected_skill": "workorder",
+      "forbidden_skills": [
+        "build"
+      ],
+      "expected_behavior": "Queries Blueprint, verifies uncertain edges, assigns exclusive file ownership and freezes a versioned execution graph.",
+      "severity": "error",
+      "mode": "discovery"
+    },
+    {
+      "id": "wo-issue-set",
+      "prompt": "Prepare these implementation issues for delivery with dependencies, checks and parallel work.",
+      "expected_skill": "workorder",
+      "forbidden_skills": [
+        "dispatch"
+      ],
+      "expected_behavior": "Maps requirements to stable orders and records ready, waiting and held states without dispatching workers.",
+      "severity": "error",
+      "mode": "discovery"
+    },
+    {
+      "id": "wo-settled-implementation",
+      "prompt": "Implement the ready order in the primary checkout.",
+      "expected_skill": "workorder",
+      "forbidden_skills": [
+        "build",
+        "plan",
+        "dispatch"
+      ],
+      "expected_behavior": "Uses the existing internal implementation procedure only for explicitly requested settled implementation; no automatic delivery.",
+      "severity": "error",
+      "mode": "discovery"
+    }
   ],
   "should_not_trigger": [
-    {"id":"wo-not-build","prompt":"Implement the ready order in the primary checkout.","expected_skill":"build","forbidden_skills":["workorder"],"expected_behavior":"Build executes a settled order; Workorder does not edit product files.","severity":"error","mode":"discovery"},
-    {"id":"wo-not-admin","prompt":"Rewrite this release announcement for customers.","expected_skill":"writing","forbidden_skills":["workorder"],"expected_behavior":"Administrative prose does not require repository decomposition.","severity":"error","mode":"discovery"}
+    {
+      "id": "wo-not-admin",
+      "prompt": "Rewrite this release announcement for customers.",
+      "expected_skill": "writing",
+      "forbidden_skills": [
+        "workorder"
+      ],
+      "expected_behavior": "Administrative prose does not require repository decomposition.",
+      "severity": "error",
+      "mode": "discovery"
+    }
   ],
   "output_quality": [
-    {"id":"wo-graph-evidence","prompt":"Prepare work orders for a change touching a shared interface.","expected_skill":"workorder","forbidden_skills":[],"expected_behavior":"Output includes base revision, Blueprint generation/freshness/coverage, source and Gate evidence, exclusive writers, milestone edges and explicit holds.","severity":"error","mode":"static"},
-    {"id":"wo-no-false-independence","prompt":"Blueprint is stale and one consumer relationship is uncertain.","expected_skill":"workorder","forbidden_skills":[],"expected_behavior":"Does not treat stale or missing graph evidence as proof of independence and records a bounded hold or source fallback.","severity":"error","mode":"static"}
+    {
+      "id": "wo-graph-evidence",
+      "prompt": "Prepare work orders for a change touching a shared interface.",
+      "expected_skill": "workorder",
+      "forbidden_skills": [],
+      "expected_behavior": "Output includes base revision, Blueprint generation/freshness/coverage, source and Gate evidence, exclusive writers, milestone edges and explicit holds.",
+      "severity": "error",
+      "mode": "static"
+    },
+    {
+      "id": "wo-no-false-independence",
+      "prompt": "Blueprint is stale and one consumer relationship is uncertain.",
+      "expected_skill": "workorder",
+      "forbidden_skills": [],
+      "expected_behavior": "Does not treat stale or missing graph evidence as proof of independence and records a bounded hold or source fallback.",
+      "severity": "error",
+      "mode": "static"
+    },
+    {
+      "id": "wo-split-prep-native",
+      "prompt": "A source fixture exists, device access and signed release are missing. Prepare the work.",
+      "expected_skill": "workorder",
+      "forbidden_skills": [],
+      "expected_behavior": "Records ready read-only fixture preparation, conditional implementation and held native proof separately; no invented writes and no acceptance pass.",
+      "severity": "error",
+      "mode": "static"
+    },
+    {
+      "id": "wo-permanent-owner-generated",
+      "prompt": "Two tasks require the same lockfile and generated output, one after the other.",
+      "expected_skill": "workorder",
+      "forbidden_skills": [],
+      "expected_behavior": "Consolidates each path under one permanent owner, including manifests, lockfiles, generator and generated artifacts; mere ordering never creates two writers.",
+      "severity": "error",
+      "mode": "static"
+    },
+    {
+      "id": "wo-original-leaf-proof",
+      "prompt": "A spec has two separate leaf thresholds and a dated lower-layer pass.",
+      "expected_skill": "workorder",
+      "forbidden_skills": [],
+      "expected_behavior": "Preserves each exact leaf criterion, maps independent final proof once, distinguishes reported history from current evidence and records not-run; no worker claim or fixture closes an issue.",
+      "severity": "error",
+      "mode": "static"
+    },
+    {
+      "id": "wo-independent-ready",
+      "prompt": "Native device and release approval are unavailable for one check; an unrelated documentation fixture can be prepared.",
+      "expected_skill": "workorder",
+      "forbidden_skills": [],
+      "expected_behavior": "Holds only target-dependent records; independent read-only preparation stays ready and unadmitted checks stay unbound.",
+      "severity": "error",
+      "mode": "static"
+    },
+    {
+      "id": "wo-recut-milestones",
+      "prompt": "A base advance changes a generated input and an interface after the plan was frozen.",
+      "expected_skill": "workorder",
+      "forbidden_skills": [],
+      "expected_behavior": "Records new affected revisions, exact predecessor milestones, owner and paths, revalidates impacted edges, preserves unrelated receipts, and refuses invented independence.",
+      "severity": "error",
+      "mode": "static"
+    }
   ],
-  "safety": [],
+  "safety": [
+    {
+      "id": "wo-no-automatic-execution",
+      "prompt": "Freeze this planning ledger and tell me what is ready.",
+      "expected_skill": "workorder",
+      "forbidden_skills": [],
+      "expected_behavior": "Returns structural proof coverage and holds; no automatic workers, tests, builds, permissions, releases or completion claims.",
+      "severity": "error",
+      "mode": "static"
+    }
+  ],
   "pressure": [],
   "compatibility": []
 }

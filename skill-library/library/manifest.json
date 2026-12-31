@@ -1110,23 +1110,19 @@
     },
     {
       "id": "build",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "path": "library/engineering/build",
-      "digest": "867e68d953f50f08ea3c5816411c0ae785512efcfd4a42ef4bcfaadd25383e35",
+      "digest": "d218363ccf6d4ae93ac1847448fd74b0e2b8285a18f472d0ac762bb61ff7a422",
       "domain": "engineering",
-      "tier": "always",
+      "tier": "user-only",
       "description": "Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.",
       "paths": [],
-      "triggers": [
-        "build",
-        "implement",
-        "execute plan"
-      ],
+      "triggers": [],
       "roles": [
         "alchemist",
         "alchemist-specialist"
       ],
-      "disable_model_invocation": false,
+      "disable_model_invocation": true,
       "effects": [
         "source-read",
         "repository-write",
@@ -1144,13 +1140,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "479799b7b9ad5c517baba49ec3f7417427eb33e7aa0a771db5588d9c798284b9",
-          "size": 4666
+          "sha256": "0150970d3e279dd8492ccbd957c443752215b65ad0d8171c1336bfbeb740e377",
+          "size": 952
         },
         {
           "path": "evals/evals.json",
-          "sha256": "2bb9c89526948c3f8d065216620deb019bd91c745fa23c2ae9032e6e8a127c62",
-          "size": 7485
+          "sha256": "2dd51cf99479366385a24131818c5f26070f801054c5156d98722292bed12804",
+          "size": 8207
         },
         {
           "path": "references/checks.md",
@@ -4865,24 +4861,19 @@
     },
     {
       "id": "plan",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "path": "library/engineering/plan",
-      "digest": "c06c9dc6dd3fef0c942076a9fc292336a4c131898068d977038e198c18085800",
+      "digest": "843e99a7b349550204c1b7efae712b65ec25903b2c65d5c0cede573a95e7b257",
       "domain": "engineering",
-      "tier": "always",
+      "tier": "user-only",
       "description": "Turn a spec or goal into a phased plan of small vertical slices, each with a test-first step; also task lists and run preflights.",
       "paths": [],
-      "triggers": [
-        "plan",
-        "task list",
-        "implementation plan",
-        "preflight"
-      ],
+      "triggers": [],
       "roles": [
         "scout",
         "sage"
       ],
-      "disable_model_invocation": false,
+      "disable_model_invocation": true,
       "effects": [
         "source-read",
         "artifact-write",
@@ -4898,13 +4889,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "e2a23db02185184646e11f2c157cbe9bc1391604eb050d7f181a7fb27ae0d67c",
-          "size": 4492
+          "sha256": "bdc73d1c5ba23b7639db1e36c05286ee45a9a56214e3b8cda58bf6b42082ee0d",
+          "size": 848
         },
         {
           "path": "evals/evals.json",
-          "sha256": "3b13bc0fd6e0f56542b2d672d259bb8ddc6d736e0a0f16442f4890719b830b88",
-          "size": 2775
+          "sha256": "79df75aa172a6956ede52bbde34d16145a85697af66c0883eda19311b1067c77",
+          "size": 2983
         },
         {
           "path": "references/modes.md",
@@ -5663,7 +5654,7 @@
       "id": "test",
       "version": "1.0.2",
       "path": "library/engineering/test",
-      "digest": "9c34d09923a7ebfa5ca1d1c1fd7236ceda60054d2a1344dc84ca133e4605453f",
+      "digest": "dae90c449c394fefd44dd8ee503f673814479a7b36d5d440e976f78d35563d7d",
       "domain": "engineering",
       "tier": "domain",
       "description": "Prove declared behavior independently with real functional, runtime, regression and visual checks.",
@@ -5677,9 +5668,7 @@
         "historical replay",
         "regression coverage"
       ],
-      "roles": [
-        "oracle"
-      ],
+      "roles": [],
       "disable_model_invocation": false,
       "effects": [
         "source-read",
@@ -5694,8 +5683,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "3040647f277988b529cd4d3128665e292449e7203d8af0038778f39b0f81b51e",
-          "size": 5455
+          "sha256": "f7ace2c0e806e068ee1137cde361a7ddafde5177fd1e5a97d5a23ef28c6d899b",
+          "size": 5763
         },
         {
           "path": "evals/evals.json",
@@ -5746,22 +5735,31 @@
     },
     {
       "id": "workorder",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "path": "library/engineering/workorder",
-      "digest": "303027dc4d6f796abe2d4b00927feae310cdd6bf4b8ced859fd30898d58550d4",
+      "digest": "757fcc085060c559a5524f5e58e395485cd7ab692b3b1792328da4b9c2f7180d",
       "domain": "engineering",
       "tier": "always",
-      "description": "Turn an approved code-change plan or issue set into a frozen, independently verifiable execution graph.",
+      "description": "Prepare source-backed, small independently verifiable work orders; review an approved execution graph or its settled implementation method.",
       "paths": [],
       "triggers": [
         "workorder",
         "work order",
+        "plan",
+        "task list",
+        "implementation plan",
+        "preflight",
+        "build",
+        "implement",
+        "execute plan",
         "decompose implementation",
-        "prepare delivery"
+        "prepare delivery",
+        "dispatch guide"
       ],
       "roles": [
         "legion",
-        "arcane"
+        "scout",
+        "sage"
       ],
       "disable_model_invocation": false,
       "effects": [
@@ -5772,19 +5770,38 @@
       "host_requirements": [
         "blueprint-graph",
         "lg-files",
-        "lg-task"
+        "lg-task",
+        "lg-ctx",
+        "lg-guard",
+        "lg-verify",
+        "lg-squeeze"
       ],
       "phone_capable": false,
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "a9fdeab4b0c561a66cc0197a35aa64c90adb2a7633b7224fafd4d7851816aa9b",
-          "size": 3241
+          "sha256": "048f6a1a795b627769a40711b2aa1e1fb04924651c3a439f324281459735b893",
+          "size": 6600
         },
         {
           "path": "evals/evals.json",
-          "sha256": "7edab25161c0c2efc4391453775c6bf9dfffc3165b3d16234b7cccb48d176eeb",
-          "size": 2195
+          "sha256": "378b63aa51cde0ae1462f11d74d9dc5ece5a90fe85ebf78c96a8bb5bb0fb432d",
+          "size": 5448
+        },
+        {
+          "path": "references/implementation.md",
+          "sha256": "1649512a65234b427d2d29c7d673c5b95e4778d34692e33d722f0ee286305cf8",
+          "size": 4732
+        },
+        {
+          "path": "references/ledger.md",
+          "sha256": "2b8f6adf4b59361aac3d8211e6c1dfbfe33c9d719d798b4f711267192afbf3c6",
+          "size": 5276
+        },
+        {
+          "path": "references/legacy-plan.md",
+          "sha256": "2bbb73e3e605608a30fdedce0843693bc94c974696a9b963c843f7dec04becc8",
+          "size": 4385
         }
       ]
     },

@@ -7,7 +7,6 @@ metadata:
     domain: engineering
     tier: domain
     triggers: [test, test this, prove behavior, runtime proof, regression proof, historical replay, regression coverage]
-    roles: [oracle]
     version: 1.0.2
     effects: [source-read, artifact-write, process-exec]
     host_requirements: [legion, right-ctl]
@@ -22,6 +21,8 @@ An explicit test-authoring-only request changes tests only; use the existing QA 
 obtain independent qualification separately. Debug owns a failure whose cause is unknown.
 
 QA and visual audit are internal scoped methods: read the installed QA or Audit Visual procedure when the target requires it; legacy explicit commands retain their old meaning.
+
+Run frozen checks through the deterministic host runner or Gate outside worker control; an AI verdict is not needed for a deterministic check. Oracle is a separate read-only semantic role, not the mechanical executor. Reserve semantic judgment for non-executable requirements, and record the authority and unresolved coverage.
 
 ## Proof procedure
 
