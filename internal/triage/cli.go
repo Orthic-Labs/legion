@@ -24,6 +24,10 @@ Subcommands:
   apply      --run DIR [--close-implemented] [--close-duplicates] [--post-comments] [--max-closes N] [--write-plan FILE] [--approved-plan FILE --confirm]
   worker     [--import FILE,...] [--import-only] [--model NAME] [--model-timeout D] [--chunk N] [--repo-dir DIR] [--claude-bin PATH]
              (model worker; shell-backed supervise/coordinate supported on macOS/Linux only)
+  tickets    --file TICKETS --out FILE
+             (turn a ticket file into the --fake-provider file of a delivery run)
+  deliver    --repo-dir DIR --base REV [--model NAME] [--attempt-timeout D] [--budget USD] [--check-timeout D] [--claude-bin PATH]
+             (delivery worker for --worker-cmd: edits in its own worktree, then runs the ticket's check itself; never merges or closes)
   quality    --run DIR --reviews FILE
   reconcile  --run DIR
 
@@ -215,6 +219,12 @@ func RunCLI(args []string, out, errOut io.Writer) int {
 
 	case "apply":
 		return runApplyCLI(ctx, args[1:], nil, out, errOut)
+
+	case "tickets":
+		return runTicketsCLI(args[1:], errOut)
+
+	case "deliver":
+		return runDeliverCLI(ctx, args[1:], errOut)
 
 	case "quality":
 		fs := flag.NewFlagSet("triage quality", flag.ContinueOnError)

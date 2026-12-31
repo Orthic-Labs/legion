@@ -17,6 +17,7 @@ const (
 	DispPRReadyForAuthorizedMerge = "pr_ready_for_authorized_merge"
 	DispKeepOpen                  = "keep_open"
 	DispBlocked                   = "blocked"
+	DispDelivered                 = "delivered"
 
 	EdgeSupersededBy = "superseded_by"
 	EdgeDependsOnPR  = "depends_on_pr"
