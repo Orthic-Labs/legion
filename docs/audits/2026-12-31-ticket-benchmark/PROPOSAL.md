@@ -1,6 +1,18 @@
 # Proposal: what to change in Legion after the benchmark
 
-Status: draft for Adrian. Nothing here is decided or built. It rests on [`POSTMORTEM.md`](POSTMORTEM.md) and will be updated after Pocock's run. The order is by how much of the lost work each change would have prevented.
+Status, 31 December: Adrian asked for the fixes. They are in [pull request 304](https://github.com/Orthic-Labs/legion/pull/304), not merged. It rests on [`POSTMORTEM.md`](POSTMORTEM.md). The order is by how much of the lost work each change would have prevented.
+
+| # | Built in pull request 304 | Still open |
+|---|---|---|
+| 1 | `triage plan`: how many tickets sit behind each one, loops, and how many can finish when some cannot | Comparing a ticket's scope with its finish line. A person or a model still has to say which tickets are impossible. |
+| 2 | `--deps` | |
+| 3 | `--check-cmd`: a command judges each result, and a refusal goes back to the worker | The command itself. Legion does not ship one yet. |
+| 4 | With a check set, a claim counts only after its verdict | |
+| 5 | One work folder per ticket across attempts | The worker command has to resume its own session. |
+| 6 | | Splitting a ticket that is too big |
+| 7 | `--land-cmd`: merges one at a time; conflicts and refusals go back; blocked work is never merged | |
+
+The parts are options on Legion's triage queue and stay off unless asked for.
 
 | # | Change | Evidence | Done when |
 |---|---|---|---|
@@ -22,6 +34,16 @@ Status: draft for Adrian. Nothing here is decided or built. It rests on [`POSTMO
 
 - Refill a free slot at once.
 - One worktree per ticket and one merge queue.
+
+## Take from Pocock
+
+- Group small related tickets for one worker, so they share the reading and the build. Not built: the queue has a batch size, but it does not know which tickets are related.
+- Settle tickets that wait on an unfinished one without a worker, and name what they wait for. Built.
+
+## Do not take from Pocock
+
+- All workers inside one session. When it ends, they all end.
+- "Blocked" as an answer nobody questions. A missing package is work, not a blocker.
 
 ## Do not take from Noodle
 

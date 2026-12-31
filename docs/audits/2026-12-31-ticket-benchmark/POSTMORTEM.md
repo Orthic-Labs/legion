@@ -1,6 +1,6 @@
 # Postmortem: Legion in the three-system ticket benchmark, 30 and 31 December 2026
 
-Written by the agent that set up and ran the benchmark. "The harness" below means that agent's own scripts around the three systems. Every number comes from the files in [`evidence/`](evidence/). Code, ticket text, diffs and transcripts are left out because this repository is public; they are on the private CodeRight branches `bench/legion-1230` and `bench/noodle-1230`.
+Written by the agent that set up and ran the benchmark. "The harness" below means that agent's own scripts around the three systems. Every number comes from the files in [`evidence/`](evidence/). Code, ticket text, diffs and transcripts are left out because this repository is public; they are on the private CodeRight branches `bench/legion-1230`, `bench/noodle-1230` and `bench/pocock-1230`.
 
 ## Verdict
 
@@ -54,7 +54,7 @@ The harness froze 66 tickets and checked that the graph had no cycles. It did no
 - #868 and #869 need a Windows machine and a Mac. Two tickets sit behind them.
 - 10 tickets were blocked at their own finish line, and 23 more could only be reached through them. **At most 26 of the 59 tickets could be finished by any system.** Thirteen of those 26 sit behind #871.
 
-This could have been worked out from the ticket texts before spending anything. It was found at 22:02, four and a half hours into the run, by reading why #886 had failed. The benchmark should have stopped there for a corrected ticket set. It went on instead. The ticket was rewritten on 31 December at 02:27 UTC, after Noodle had been stopped. Legion's 22 tickets from #886 on will be run again and reported separately.
+This could have been worked out from the ticket texts before spending anything. It was found at 22:02, four and a half hours into the run, by reading why #886 had failed. The benchmark should have stopped there for a corrected ticket set. It went on instead. The ticket was rewritten on 31 December at 02:27 UTC, after Noodle had been stopped. Legion's tickets from #886 on run again in a second pass, reported separately.
 
 ### 2. The harness was wrong in ways that hit Legion first
 
@@ -122,9 +122,30 @@ These are the tickets Noodle had settled when it was stopped.
 
 Apart from #910 the two are level. Both used the same model, and most of these tickets are small. **The visible difference is #910: Legion spent $6.20 and finished it; Noodle spent $0.25 and wrongly called it blocked.** Nineteen tickets, run once each, are too few to rank the systems. Noodle also had a warmer build cache because it ran second.
 
-## Pocock
+## Pocock, stopped by the harness at 03:35 UTC on 31 December
 
-Started at 02:31 UTC on 31 December, after this was written, with the corrected #886. Its lessons will be added to [`PROPOSAL.md`](PROPOSAL.md) after its run.
+Adrian ruled that a full run was not needed once there was enough evidence to improve Legion. Pocock ran for 64 minutes on the corrected ticket set, for $6.55 plus $0.72 for the judge. See `pocock-results.csv`.
+
+| Pocock, 59 counted tickets | Tickets |
+|---|---|
+| Passed the independent judge | 5 |
+| Claim rejected | 5 (#865, #892, #910, #913, #927) |
+| Blocked | 35 |
+| Not finished or not started when stopped | 14 (#871 to #884) |
+
+**What it did right**
+- One orchestrator read the tickets, grouped related ones and handed each group to a worker: 14 worker tasks covered the 45 tickets it settled and #871. Four tickets on one crate shared one worker and one build.
+- It settled 18 tickets that sat behind an unfinished one with a single cheap check, and wrote down what each was waiting for.
+
+**What went wrong**
+- It gives up early. It called #918 blocked because system packages were missing; Legion unpacked them without root and finished. #886 and the tickets behind it then stayed closed. It also gave up on #910 and #914, which Legion passed.
+- Nothing proves a claim before the next ticket builds on it. The judge refused four of its nine finished claims, and its reason for calling #910 blocked.
+- It merged partial work from five blocked tickets into the shared branch, as Noodle had done once.
+- Its workers live inside one session. When that session went quiet, Claude Code ended it after ten minutes with two workers halfway. The harness raised that limit and restarted it at 03:00.
+
+On #871 it had 140 wrong-way links left after its checkpoint; Legion had 105 after its own unfinished run, from 349.
+
+**Comparison with the other two.** Pocock passed fewer tickets (5) than Legion (10) or Noodle (9), but it was judged on a corrected #886, had the warmest build cache and was stopped early. This is not a ranking.
 
 ## Limits of this evidence
 
