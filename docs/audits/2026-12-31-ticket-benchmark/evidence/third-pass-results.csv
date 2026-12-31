@@ -1,0 +1,7 @@
+ticket,worker_sessions,worker_minutes,worker_usd,of_which_estimated_usd,judge_verdicts,final
+888,2,119,1.00,0.33,blocked,blocked
+895,3,219,4.37,0.43,pass,pass
+896,3,94,5.75,0.21,fail then pass,pass
+897,2,26,2.09,0.23,pass,pass
+935,3,224,11.23,4.01,fail then pass,pass
+936,2,227,6.26,1.77,pass,pass
