@@ -271,6 +271,8 @@ func TestActualLibraryPortableReferences(t *testing.T) {
 		"skills/architect/references/intake-and-acceptance.md",
 		"skills/workorder/references/implementation.md",
 		"skills/workorder/references/ledger.md",
+		"skills/workorder/references/internal/tdd/procedure.md",
+		"skills/workorder/references/internal/tdd/references/test-quality.md",
 		"skills/build/references/checks.md",
 		"skills/build/references/parallel.md",
 		"skills/qa/references/manual.md",
@@ -285,7 +287,7 @@ func TestActualLibraryPortableReferences(t *testing.T) {
 			t.Fatalf("required reference %s: %v", path, err)
 		}
 	}
-	for _, path := range []string{"skills/build/SKILL.md", "skills/plan/SKILL.md", "skills/test/SKILL.md", "skills/audit-visual/SKILL.md", "skills/regression/SKILL.md", "skills/qa/references/internal/test/SKILL.md", "skills/qa/evals/evals.json"} {
+	for _, path := range []string{"skills/tdd/SKILL.md", "skills/build/SKILL.md", "skills/plan/SKILL.md", "skills/test/SKILL.md", "skills/audit-visual/SKILL.md", "skills/regression/SKILL.md", "skills/qa/references/internal/test/SKILL.md", "skills/qa/evals/evals.json"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(path))); !os.IsNotExist(err) {
 			t.Fatalf("unexpected exposed file %s: %v", path, err)
 		}

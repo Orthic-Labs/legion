@@ -5736,7 +5736,7 @@
       "id": "workorder",
       "version": "1.1.0",
       "path": "library/engineering/workorder",
-      "digest": "757fcc085060c559a5524f5e58e395485cd7ab692b3b1792328da4b9c2f7180d",
+      "digest": "2c7fc3331e988c752b80f3c31dd5323b9225a37857d09430dbdf827d873ffe68",
       "domain": "engineering",
       "tier": "always",
       "description": "Prepare source-backed, small independently verifiable work orders; review an approved execution graph or its settled implementation method.",
@@ -5779,8 +5779,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "048f6a1a795b627769a40711b2aa1e1fb04924651c3a439f324281459735b893",
-          "size": 6600
+          "sha256": "0bce9f1ce50aa965e02afb5dc4c80aa690049ba488dd6ad9450e5ce03926b3ec",
+          "size": 6643
         },
         {
           "path": "evals/evals.json",
@@ -5789,8 +5789,8 @@
         },
         {
           "path": "references/implementation.md",
-          "sha256": "1649512a65234b427d2d29c7d673c5b95e4778d34692e33d722f0ee286305cf8",
-          "size": 4732
+          "sha256": "8690c7c58c27e37a4f43dc06619233735103e35c64ad98019254eb9ae30f29b7",
+          "size": 4857
         },
         {
           "path": "references/ledger.md",

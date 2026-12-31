@@ -953,8 +953,9 @@ var workorderSupport = []struct{ id, file string }{
 // These are scoped procedural documents, not new visible families. Rename the
 // entry document to procedure.md and retain its relative reference layout.
 var internalProcedures = map[string][]struct{ id, marker string }{
-	"qa":    {{"audit-visual", "Audit Visual"}, {"test", "Test proof method"}},
-	"audit": {{"regression", "Regression procedure"}},
+	"qa":        {{"audit-visual", "Audit Visual"}, {"test", "Test proof method"}},
+	"audit":     {{"regression", "Regression procedure"}},
+	"workorder": {{"tdd", "test-first method"}},
 }
 
 var directReference = regexp.MustCompile(`(^|[^[:alnum:]_./-])((references|specialists|engine)/[[:alnum:]_./-]+\.(md|json|jsx|js|svg|html))\b`)
