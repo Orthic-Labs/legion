@@ -22,12 +22,12 @@ const (
 	nudgeLimits = " This changes no approval rule: do nothing destructive, outward-facing or costly that their words do not cover, and do not widen the scope."
 
 	nudgeText = "legion nudge: are you done? Check it against everything the user asked, with later corrections and standing orders. " + nudgeCovers +
-		"If you stopped early, left something unverified that you can check, or asked for what is already approved or what the evidence or another chat can settle, keep going now. " +
-		"Otherwise give your full answer again in this reply: the user reads only your last reply, so it carries the result, the evidence and the next step, never a bare `Done.`. " +
+		"If you stopped early, left something unverified that you can check, or asked for what is already approved or what the evidence or another chat can settle, keep going now, and then report only what is new since your previous reply. " +
+		"Otherwise answer this nudge in a line or two: what you checked and what it showed, and any question that still stands, put once in one line. Do not copy your previous reply, and never send a bare `Done.`. " +
 		"If you wait on something, say on what, and why you cannot settle it." + nudgeLimits
 	nudgeAgain = "legion nudge: you already asked the user this and they have not written since. Do not ask it again. " +
 		nudgeCovers + "If their words cover it, do it now. If they do not, carry on with everything that does not need it, " +
-		"and then give your full answer again in this reply, without the question: the user reads only your last reply." + nudgeLimits
+		"and then say in a line or two what is new since your previous reply and what still waits on them. Do not copy your previous reply." + nudgeLimits
 )
 
 var (
