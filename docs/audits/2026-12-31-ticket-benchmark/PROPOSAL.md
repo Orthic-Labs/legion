@@ -36,6 +36,7 @@ None of these is built yet. They are in order of value.
 | 11 | **Split big tickets before starting** (extends change 6). | #871 cost $8.44, almost half of the pass. | A ticket above a set size is cut into parts that can each be proven. |
 | 12 | **Show the judge what changed, not the first part of the diff.** Give it a list of all files, leave out unchanged imports, and put small files first. | #927: the same kind of work passed or failed depending on what fitted. | The judge's reason never says the diff was cut. |
 | 13 | **Let the judge reuse unchanged build output.** | Checks often started from an empty build folder, which cost 5 to 20 minutes on large crates. | A second check of the same ticket compiles only what changed. |
+| 14 | **Look at the target branch again before each ticket starts.** If its goal is already met there, close the ticket without a worker. | #871 cost $8.44 and was overtaken the same day. | A ticket finished elsewhere is reported, not worked on. |
 
 ## Keep
 

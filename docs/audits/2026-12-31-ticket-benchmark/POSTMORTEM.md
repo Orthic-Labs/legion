@@ -157,7 +157,7 @@ Pull request 304 ran the 35 tickets that were still open after the first pass, a
 | Blocked, accepted by the judge | 1: #888 |
 | Claim rejected | 1: #872 |
 | Money ran out | 2: #895 (nothing handed in), #896 (a small part) |
-| Never given to a worker | 27, three of them waiting on #888 |
+| Not worked on | 27 |
 
 **What worked**
 - **Refused claims went back and were repaired.** #886 passed on its second try with the judge's reason in hand. #887 did too, but its first refusal was the harness's fault.
@@ -168,6 +168,8 @@ Pull request 304 ran the 35 tickets that were still open after the first pass, a
 - **It was slow because of builds, not thinking.** Up to the end of #871, about 80% of worker time went into running commands. #871 alone took 235 minutes and $8.44, with 93 compile commands and 11 full test runs.
 - **A proof can be narrower than the ticket.** #872 proved the two crates it changed; the ticket asks for the whole workspace. Nobody compared the two before a build of about 17 minutes.
 - **Money ran out in the middle of tickets.** The limits were the harness's, but the queue counts such a stop as a used attempt.
+
+- **The code moved on during the run.** By the afternoon of 31 December the dependency repository had finished the server split another way. The finished work on #866, #871, #872 and #918 was no longer needed there, and 13 waiting tickets (#872 to #884) had lost their purpose. The run worked from a copy frozen on 30 December and never looked again.
 
 **The harness's faults in this pass**
 
