@@ -39,12 +39,19 @@ func TestNudgeTextGrantsNothing(t *testing.T) {
 }
 
 // On 30 December the nudge told agents to answer `Done.` without repeating their
-// report, and the user saw only that word.
+// report, and the user saw only that word. On 31 December it told them to give
+// the full answer again, and an agent copied 350 words to change two sections.
 func TestNudgeTextKeepsTheAnswer(t *testing.T) {
 	for _, text := range []string{nudgeText, nudgeAgain} {
-		if !strings.Contains(text, "give your full answer again in this reply") || strings.Contains(text, "do not repeat your report") || strings.Contains(text, "start your reply with") {
+		if !strings.Contains(text, "what is new since your previous reply") || strings.Contains(text, "do not repeat your report") || strings.Contains(text, "start your reply with") {
 			t.Errorf("the nudge costs the user the answer: %q", text)
 		}
+		if !strings.Contains(text, "Do not copy your previous reply") || strings.Contains(text, "full answer again") {
+			t.Errorf("the nudge makes the agent copy its reply: %q", text)
+		}
+	}
+	if !strings.Contains(nudgeText, "what you checked and what it showed") || !strings.Contains(nudgeText, "never send a bare `Done.`") {
+		t.Errorf("the nudge no longer asks what the check showed: %q", nudgeText)
 	}
 }
 

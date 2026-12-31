@@ -4,6 +4,13 @@ All notable changes to Legion are recorded here.
 
 ## [Unreleased]
 
+## [1.0.39] — 2026-12-31
+
+- The stop nudge no longer makes an agent repeat its whole answer. Since 1.0.38 it said "give your full answer
+  again", and an agent that had changed two sections copied the other 350 words with them. It now asks for the answer to
+  the nudge itself, in a line or two: what the agent checked, what that showed and any question that still stands.
+  An agent that kept working reports only what is new. A bare `Done.` stays ruled out.
+
 - A handoff now has a "Standing orders" section, before "Done", for your own orders that outlive the handoff, each
   with its date and in your words. An order of 29 December was missing from a handoff, and the next chat worked
   against it.
