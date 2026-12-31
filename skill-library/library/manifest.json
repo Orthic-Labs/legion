@@ -5736,7 +5736,7 @@
       "id": "workorder",
       "version": "1.1.0",
       "path": "library/engineering/workorder",
-      "digest": "2c7fc3331e988c752b80f3c31dd5323b9225a37857d09430dbdf827d873ffe68",
+      "digest": "8a6a37dd8c7e9cdd65f30a25a0fa97a1dfd6bbaba4f399113fd7c21d6bd49b79",
       "domain": "engineering",
       "tier": "always",
       "description": "Prepare source-backed, small independently verifiable work orders; review an approved execution graph or its settled implementation method.",
@@ -5789,8 +5789,8 @@
         },
         {
           "path": "references/implementation.md",
-          "sha256": "8690c7c58c27e37a4f43dc06619233735103e35c64ad98019254eb9ae30f29b7",
-          "size": 4857
+          "sha256": "e9329e7bc706ee7a33407e3570ea681e72a1163acd9e48c2a450ff3bd0f458f7",
+          "size": 5409
         },
         {
           "path": "references/ledger.md",

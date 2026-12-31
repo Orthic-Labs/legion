@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -565,5 +566,62 @@ func TestLegacyV1ProfileRollbackByteIdentical(t *testing.T) {
 	}
 	if c, _, _ := runCLI(t, "rollback", "--current", current, "--prior", prior, "--out", filepath.Join(t.TempDir(), "bad")); c == 0 {
 		t.Fatal("rollback accepted altered historical byte content")
+	}
+}
+
+// The Mac qualification lane can supply its original V5 nine-family profile.
+// Never embed the owner's profile or content in the public repo.
+func TestLegacyV1ActualProfileRollback(t *testing.T) {
+	prior := os.Getenv("LEGION_V1_PROFILE_FIXTURE")
+	if prior == "" {
+		t.Skip("set LEGION_V1_PROFILE_FIXTURE to an authorized original nine-family v1 projection")
+	}
+	old, _, err := Read(prior)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if old.Schema != legacySchema || len(old.Skills) != 9 {
+		t.Fatal("expected an original nine-family v1 profile")
+	}
+	library := filepath.Join("..", "..", "skill-library")
+	current := filepath.Join(t.TempDir(), "current")
+	if c, _, d := runCLI(t, "render", "--library", library, "--out", current, "--name", old.Name, "--revision", strconv.Itoa(old.Revision+1), "--prior", prior); c != 0 {
+		t.Fatal(d)
+	}
+	back := filepath.Join(t.TempDir(), "back")
+	if c, _, d := runCLI(t, "rollback", "--current", current, "--prior", prior, "--out", back); c != 0 {
+		t.Fatal(d)
+	}
+	if err := filepath.WalkDir(prior, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		if !entry.Type().IsRegular() {
+			t.Fatal("original profile contains a non-regular file")
+		}
+		rel, err := filepath.Rel(prior, path)
+		if err != nil {
+			return err
+		}
+		before, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		after, err := os.ReadFile(filepath.Join(back, rel))
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(before, after) {
+			t.Fatalf("rollback changed %s", rel)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Read(back); err != nil {
+		t.Fatal(err)
 	}
 }
