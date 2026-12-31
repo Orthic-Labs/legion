@@ -565,12 +565,12 @@
     },
     {
       "id": "architect",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "path": "library/engineering/architect",
-      "digest": "12496ccb361541ba1ea79cd52802fd5b2e9e21bdbea6e19a7d6d055bb32fd58f",
+      "digest": "2f9bdf6e148cae2885c3840a73e95b82401064f5a759eed6064796448b2f3e2c",
       "domain": "engineering",
       "tier": "always",
-      "description": "Use when technical shape is unsettled: module or process boundaries, core types, migrations, tech choices, ADRs, or broken seams from debug. Not for slice plans, repo audits, or bug triage.",
+      "description": "Clarify blocking engineering requirements, write observable acceptance, or settle technical shape: boundaries, types, migrations, tech choices, ADRs. Not settled task lists, audits or bug triage.",
       "paths": [],
       "triggers": [
         "design",
@@ -579,7 +579,10 @@
         "migration",
         "choose a technology",
         "how should I structure",
-        "broken seam"
+        "broken seam",
+        "vague engineering request",
+        "write an engineering spec",
+        "acceptance criteria"
       ],
       "roles": [
         "sage"
@@ -594,8 +597,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "af89c0a8d6af14d89f16926795adaf77dc911396c3b50f7d9bbc8f0ae3df0bbb",
-          "size": 5869
+          "sha256": "0ebe9d7917e469d432ad8bd333b7d62fe5b01d467b276895d64507e02d4eea6d",
+          "size": 6653
         },
         {
           "path": "agents/openai.yaml",
@@ -609,8 +612,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "5bf610905b93e35d5ee69d3571a62aa53f555e19400cfca54cbeac575af08964",
-          "size": 15615
+          "sha256": "2bc174f4905bcea7c28b42e08525a025d11acd3110eeeced887ffb66f1fc5d70",
+          "size": 17118
         },
         {
           "path": "references/boundary-contracts.md",
@@ -621,6 +624,11 @@
           "path": "references/design-it-twice-and-red-flags.md",
           "sha256": "60ca1c3cb9c89a27d796906e1b57a0ce75ff618d866e1219cbdf54152644a4aa",
           "size": 3575
+        },
+        {
+          "path": "references/intake-and-acceptance.md",
+          "sha256": "af1092e5d40ab97a7f765a9c46d000d53235f5183964a5bea014e6e434fde057",
+          "size": 4778
         }
       ]
     },
@@ -2272,12 +2280,12 @@
     },
     {
       "id": "grill",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "path": "library/engineering/grill",
-      "digest": "ec19e4a8bec086187234fd2c314a96428eea6e4642d9595c74b62ec089050be6",
+      "digest": "d305763b44c2f7b0aafd23676430f078c207eda7c140f97ed10864a650b701b7",
       "domain": "engineering",
-      "tier": "always",
-      "description": "Ask only blocking questions until a vague or high-stakes request is unambiguous, then write a one-page brief.",
+      "tier": "user-only",
+      "description": "Compatibility command: clarify an engineering request using Architect’s blocking-only intake; returns a brief.",
       "paths": [],
       "triggers": [
         "vague request",
@@ -2285,7 +2293,7 @@
         "high stakes"
       ],
       "roles": [],
-      "disable_model_invocation": false,
+      "disable_model_invocation": true,
       "effects": [
         "source-read",
         "artifact-write",
@@ -2298,13 +2306,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "4f3ff29a395291e6caf07fe63a9272f74397cfbbf84ae3482c82954c6e9a50e1",
-          "size": 2186
+          "sha256": "b4a397d6f559fab3457376c50fb3fea973efb57e2d2bf61574a850f395cebd74",
+          "size": 845
         },
         {
           "path": "evals/evals.json",
-          "sha256": "d59624155ccc7542367444869cb57660226c17903005d2834a19fc7e0d7ceae8",
-          "size": 2862
+          "sha256": "6442e2dbef10f08345b989235843fd8d6e30267220f8312182c3457e21bb869a",
+          "size": 5426
         }
       ]
     },
@@ -5539,19 +5547,19 @@
     },
     {
       "id": "spec",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "path": "library/engineering/spec",
-      "digest": "97bff8ffa11e9d26560b77eafd7d3def1ae5b9991f5a6d58be4dd4661d9bc6b4",
+      "digest": "8df1a020434e176e45d6dee34664dbea1b851861da63d9713da80734d59d169b",
       "domain": "engineering",
-      "tier": "always",
-      "description": "Turn a conversation or brief into a spec with testable acceptance criteria and a task contract; no interview.",
+      "tier": "user-only",
+      "description": "Compatibility command: write an engineering specification using Architect’s observable acceptance procedure.",
       "paths": [],
       "triggers": [
         "write a spec",
         "acceptance criteria"
       ],
       "roles": [],
-      "disable_model_invocation": false,
+      "disable_model_invocation": true,
       "effects": [
         "source-read",
         "artifact-write",
@@ -5567,13 +5575,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "c4f3030da7d2c971423a1e3617b74b74a73dbc86758743072cd349aa7f565b67",
-          "size": 2055
+          "sha256": "853a432d9977a33446d2dbbc755c73c48dcadefecfabc324173eef09fe5596bb",
+          "size": 1652
         },
         {
           "path": "evals/evals.json",
-          "sha256": "51882a1c6b135fb2e6573a1b4e948d86fbd1295d9bdc4ef9547bda17058948f9",
-          "size": 2500
+          "sha256": "2fb3e97efcbb9a7c811480d660487928937479360f8a5c6149acc377be6d02fc",
+          "size": 4277
         }
       ]
     },
