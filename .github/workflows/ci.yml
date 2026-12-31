@@ -1,0 +1,31 @@
+name: CI
+# Generated caller for the shared Gate CI workflow (OD-04). Runs only when dispatched.
+run-name: Gate CI of ${{ inputs.expected_sha }} (request ${{ inputs.request_id }})
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: The commit the gate passed on the machine that asked
+        required: true
+        type: string
+      expected_tree:
+        description: That commit's tree
+        required: true
+        type: string
+      request_id:
+        description: The gate's own name for the run that asked
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  gate:
+    uses: bogusyogi/rustright/.github/workflows/gate-reusable.yml@bc0608214b9a22308d67fea4f6e232799f3cc8be
+    with:
+      expected_sha: ${{ inputs.expected_sha }}
+      expected_tree: ${{ inputs.expected_tree }}
+      request_id: ${{ inputs.request_id }}
+      run_id: ${{ github.run_id }}
+      run_attempt: ${{ github.run_attempt }}
+      runners: '["ubuntu-24.04"]'
+      units: '["root"]'
