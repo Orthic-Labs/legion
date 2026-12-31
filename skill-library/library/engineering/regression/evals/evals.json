@@ -5,7 +5,7 @@
     {
       "id": "regression-coverage-target",
       "prompt": "Aim for our preflight catching 90% of the regressions we have already had. Where are we now?",
-      "expected_skill": "test",
+      "expected_skill": "audit",
       "forbidden_skills": [],
       "severity": "error",
       "mode": "discovery",
@@ -14,7 +14,7 @@
     {
       "id": "regression-replay-history",
       "prompt": "Replay our old bugs against today's checks and show which ones would get through.",
-      "expected_skill": "test",
+      "expected_skill": "audit",
       "forbidden_skills": [],
       "severity": "error",
       "mode": "discovery",
@@ -42,7 +42,7 @@
     {
       "id": "regression-not-one-test",
       "prompt": "Write a regression test only for this parser rejecting a truncated header.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "regression"
       ],

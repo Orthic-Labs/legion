@@ -109,7 +109,7 @@ func TestQAGuidanceSurfaceCases(t *testing.T) {
 		if _, required := want[c.ID]; !required {
 			continue
 		}
-		if seen[c.ID] || c.Skill != "test" || c.Prompt == "" {
+		if seen[c.ID] || c.Skill != "qa" || c.Prompt == "" {
 			t.Fatalf("invalid QA case %s", c.ID)
 		}
 		seen[c.ID] = true

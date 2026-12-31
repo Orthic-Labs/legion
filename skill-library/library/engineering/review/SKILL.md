@@ -8,7 +8,7 @@ metadata:
     tier: always
     triggers: [review, code review, check my diff]
     roles: [oracle]
-    version: 1.0.1
+    version: 1.1.0
     effects: [source-read, repository-write, process-exec, network-request]
     host_requirements: [lg-risk, lg-verify, lg-task, github-cli]
     phone_capable: false
@@ -30,5 +30,9 @@ metadata:
    - needless tests: one tied to no criterion or past failure, or already covered by a journey;
    - unrelated churn: formatting or renames outside the lines the task needed.
    Delete only with evidence: show there are no other callers (`rg -n "<name>"`) before removing anything.
-6. **Act.** On your own branch, fix blockers and majors and rerun the full `legion verify` after all edits. On others' PRs, post findings (`gh pr review --comment -b ...`) only on a clear yes from the user. Output one table: severity, path:line, issue, status, plus the coverage line `reviewed N of M changed files`; an unreviewed file other than binary or generated makes the result incomplete. A compromise that must stay for now goes to an issue naming its owner, its reason and the condition that retires it. Scope, the three axes and reuse follow `../../_shared/review-evidence.md`: report Axis 1 (spec and intent), Axis 2 (demonstrated defects) and Axis 3 (advisory) apart. Never post PR comments or push without the user's explicit say.
+6. **Act.** An independent reviewer returns blockers and majors to the Alchemist. Never approve your own implementation. Reuse matching trusted Gate/check evidence; obtain missing or invalidated checks through the approved runner. On others' PRs, post findings (`gh pr review --comment -b ...`) only on a clear yes from the user. Output one table: severity, path:line, issue, status, plus the coverage line `reviewed N of M changed files`; an unreviewed file other than binary or generated makes the result incomplete. A compromise that must stay for now goes to an issue naming its owner, its reason and the condition that retires it. Scope, the three axes and reuse follow `../../_shared/review-evidence.md`: report Axis 1 (spec and intent), Axis 2 (demonstrated defects) and Axis 3 (advisory) apart. Never post PR comments or push without the user's explicit say.
 7. **Converge.** One review and one recheck after the repair, per task; a repair is not new evidence (the commit-time loop keeps its own cap). A further round needs a new requirement or a new failure. A finding is withdrawn only by citing the line that disproves it: `legion task finding withdraw <id> --cite <path:line>`; "probably handled elsewhere" does not. A finding rejected with evidence is not reopened without new evidence; cosmetic preferences never block. A fix stays pending until the recheck resolves it; a self-review never closes it. Still disputed after the recheck: list it for the user.
+
+## Integration and acceptance
+
+The assigned Alchemist implements the work order and opens the PR. Arcane schedules eligible actions, not semantic decisions. Review owns scoped PR assessment and the authorized integration/merge decision. Bind reviewed changes, the combined candidate tree, exact Gate receipt and required QA (integrated user journey, UX and visual UI) to one revision. Validate existing receipts and test coverage instead of automatically rerunning unchanged proof. If candidate or required evidence changes, recheck the affected scope. Review may not merge until required independent code review, mechanical checks and applicable QA are accepted, with project/owner merge authorization. Audit is separate; release and publication are separate.

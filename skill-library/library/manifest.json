@@ -634,9 +634,9 @@
     },
     {
       "id": "audit",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "path": "library/engineering/audit",
-      "digest": "7f4463c52d8a1df61bec28f1348ba0a85ba762addfa5b6ed76981ae7beede622",
+      "digest": "a4662bd4fb804d73303ba343f0dba3f8c0662a5c4cb03a41e83898fb527d4580",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository or subsystem read-only through Legion's frozen Audit plan. Use for /audit or repo-wide health and security; never for diffs, PRs, or commits.",
@@ -661,8 +661,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "ce52c51dd95cc83f9b37a91cb4829f43b5d242c16036c7ba410bffac20c23dbc",
-          "size": 4831
+          "sha256": "190a20a4a9fa285dfd3cec4fe129993d243d4d71f233b3be20b8350e8eabbbc8",
+          "size": 5504
         },
         {
           "path": "agents/openai.yaml",
@@ -889,7 +889,7 @@
       "id": "audit-visual",
       "version": "1.0.4",
       "path": "library/engineering/audit-visual",
-      "digest": "b5deceac94ab183e0fbdf80d3469fc14032fad885ae83f582f19b31f3f0064dc",
+      "digest": "37120ffbed77a4ec7aa3fcb1274c085f8722688674ba937067282b6969df7803",
       "domain": "engineering",
       "tier": "user-only",
       "description": "Compatibility visual proof method: enumerate and reconcile rendered states through the shared Audit visual provider.",
@@ -929,8 +929,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "d5939963d7a4b4d18e9e5f2942be639e36a236c48e367ca82d9385b288d7d79c",
-          "size": 5743
+          "sha256": "14933a874c3cbf5ea7e7b1c4afde22a78d823060d38f686b78fc958df534d094",
+          "size": 5737
         },
         {
           "path": "references/manual.md",
@@ -4980,16 +4980,23 @@
     },
     {
       "id": "qa",
-      "version": "1.0.3",
+      "version": "1.1.0",
       "path": "library/engineering/qa",
-      "digest": "cd1ba3b76b6d6c828ff93bbd41191f383269285e3b36b2a9556a7b35f03cfed4",
+      "digest": "8aed8afe4cc5814e66ddcd1545fb47411e9edb7af1069a151df6ba6ed6a9cb64",
       "domain": "engineering",
-      "tier": "user-only",
-      "description": "Run declared Go QA journeys through right-ctl, verify web and package behavior, or author focused native, backend and web tests.",
+      "tier": "always",
+      "description": "Qualify integrated customer journeys, UX and visual UI through the real declared target; validate existing evidence and run only missing proof.",
       "paths": [],
-      "triggers": [],
+      "triggers": [
+        "QA",
+        "customer journey",
+        "user flow",
+        "visual QA",
+        "integrated qualification",
+        "runtime proof"
+      ],
       "roles": [],
-      "disable_model_invocation": true,
+      "disable_model_invocation": false,
       "effects": [
         "source-read",
         "artifact-write",
@@ -5002,8 +5009,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "4f8a456cd2661657589077b1f99be57ceef144ec15ebbd2b8bb03cd718faa736",
-          "size": 3838
+          "sha256": "229e7bf0d027d32f5f2df70d8e4d24b699bc6bd63e29a02fda37704aa0476226",
+          "size": 5308
         },
         {
           "path": "agents/openai.yaml",
@@ -5017,8 +5024,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "1eed3d39fe0ae2b7e13b2133095a770ed1c5e0129852175e4bf80a2d78bc9a76",
-          "size": 12796
+          "sha256": "6155262e408463b7fb414d7f43d53250e4482f387e583a2145c291368967b786",
+          "size": 12756
         },
         {
           "path": "references/browser-automation.md",
@@ -5046,7 +5053,7 @@
       "id": "regression",
       "version": "1.0.1",
       "path": "library/engineering/regression",
-      "digest": "69a49f8d4f96cd833304434be3fe9be79b1a1d3eceb47ed937bba18b07ca39f5",
+      "digest": "623cd98a64a1b340f4d56cad0e61c546394715ac695f8340cb8699f358950476",
       "domain": "engineering",
       "tier": "user-only",
       "description": "Compatibility historical replay method: measure which known failures current checks catch and cover the misses.",
@@ -5072,12 +5079,12 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "f8d10e59b9527a6967b676df3cca4f02dd77dfd8292026a38980b7754ce6be35",
-          "size": 4116
+          "sha256": "a8145e8af4788e8c7840ca1e46ae84a7c1ab8f140e80def29af7330bb786c790",
+          "size": 4268
         },
         {
           "path": "evals/evals.json",
-          "sha256": "71d5a2635cbf51babfce32f1641c4a2b1ee95e74074cf13088cb41d716eeeb9d",
+          "sha256": "532038644436ab894efa834b31786896fabe2f164884e0d7be45150ac6e86e95",
           "size": 2996
         },
         {
@@ -5332,9 +5339,9 @@
     },
     {
       "id": "review",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "path": "library/engineering/review",
-      "digest": "5da90456b2c3ea5ccd5f6d19c93b8167fbdb36adf3f68099490ed06ef693e27c",
+      "digest": "c60a5e990eee3f1a58c42b717cd83e166f16390019629ee3a570b09cf36f9fd5",
       "domain": "engineering",
       "tier": "always",
       "description": "Risk-tiered diff review of a branch, staged changes, or PR (changed contracts and affected callers, never whole-repo): spec fidelity, defects, and advisory cleanup.",
@@ -5364,8 +5371,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "85935507ba69f705aef0cc27a12db048349831b7cac1ea29c97d545ce5c4e159",
-          "size": 4425
+          "sha256": "e2e0645afcf0a6b6e53e52edc6304019e7e6c6f6df3783adb8ed37f284f6ab98",
+          "size": 5310
         },
         {
           "path": "evals/evals.json",
@@ -5652,24 +5659,16 @@
     },
     {
       "id": "test",
-      "version": "1.0.2",
+      "version": "1.1.0",
       "path": "library/engineering/test",
-      "digest": "dae90c449c394fefd44dd8ee503f673814479a7b36d5d440e976f78d35563d7d",
+      "digest": "e3ccf01dca9e10a44436bfb365b1eda8809aaaf2eb9d215395bb4b18ec3bf69e",
       "domain": "engineering",
-      "tier": "domain",
-      "description": "Prove declared behavior independently with real functional, runtime, regression and visual checks.",
+      "tier": "user-only",
+      "description": "Compatibility proof method: validate trusted test receipts and obtain missing behavior evidence.",
       "paths": [],
-      "triggers": [
-        "test",
-        "test this",
-        "prove behavior",
-        "runtime proof",
-        "regression proof",
-        "historical replay",
-        "regression coverage"
-      ],
+      "triggers": [],
       "roles": [],
-      "disable_model_invocation": false,
+      "disable_model_invocation": true,
       "effects": [
         "source-read",
         "artifact-write",
@@ -5683,13 +5682,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "f7ace2c0e806e068ee1137cde361a7ddafde5177fd1e5a97d5a23ef28c6d899b",
-          "size": 5763
+          "sha256": "7a651252529432400c8da8a2335cbdf9a6e961586d4afbb9b831dee88d7b3200",
+          "size": 5789
         },
         {
           "path": "evals/evals.json",
-          "sha256": "8f20123c7c1c99990a5d8785d16c213800e111c8b606cc501d9fa4cdff18ce97",
-          "size": 8761
+          "sha256": "b2a8dd28c4fc0bc6ab63a400416f2dc5dded77b35717a046c8724af16339232d",
+          "size": 8758
         }
       ]
     },

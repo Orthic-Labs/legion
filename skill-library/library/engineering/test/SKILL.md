@@ -1,18 +1,21 @@
 ---
 name: test
-description: Prove declared behavior independently with real functional, runtime, regression and visual checks.
+description: "Compatibility proof method: validate trusted test receipts and obtain missing behavior evidence."
+disable-model-invocation: true
 argument-hint: "<acceptance criteria or target>"
 metadata:
   legion:
     domain: engineering
-    tier: domain
-    triggers: [test, test this, prove behavior, runtime proof, regression proof, historical replay, regression coverage]
-    version: 1.0.2
+    tier: user-only
+    triggers: []
+    version: 1.1.0
     effects: [source-read, artifact-write, process-exec]
     host_requirements: [legion, right-ctl]
     phone_capable: false
 ---
-# Test
+# Test (manual compatibility and proof procedure)
+
+For ordinary integrated customer journeys use QA; Workorder owns the frozen pass/fail tests and test-first planning, Audit owns historical regression assessment. Do not launch another mandatory stage.
 
 Test owns executable evidence, not implementation, diff review, release approval or permission to
 run a target. Keep the implementation worker's claim separate from independent Test evidence.
@@ -20,9 +23,9 @@ The Workorder implementation procedure uses test-first as its normal implementat
 An explicit test-authoring-only request changes tests only; use the existing QA authoring procedure, then
 obtain independent qualification separately. Debug owns a failure whose cause is unknown.
 
-QA and visual audit are internal scoped methods: read the installed QA or Audit Visual procedure when the target requires it; legacy explicit commands retain their old meaning.
+QA is the customer-journey and visual proof front door; use installed QA and visual methods for the target. Legacy explicit commands retain their old meaning.
 
-Run frozen checks through the deterministic host runner or Gate outside worker control; an AI verdict is not needed for a deterministic check. Oracle is a separate read-only semantic role, not the mechanical executor. Reserve semantic judgment for non-executable requirements, and record the authority and unresolved coverage.
+Validate trusted machine receipts first: exact frozen test hash, unchanged target and artifact, runner, case coverage, actual result and expected outcome. Reuse valid evidence; run only missing, stale, changed or inadequate checks through the deterministic host runner or Gate outside worker control. An AI verdict is not needed for a deterministic check. Oracle is a separate read-only semantic role, not the mechanical executor. Reserve semantic judgment for non-executable requirements, and record the authority and unresolved coverage.
 
 ## Proof procedure
 
@@ -61,17 +64,9 @@ Run frozen checks through the deterministic host runner or Gate outside worker c
 
 ## Historical regression coverage
 
-Use the existing Regression register and replay procedure: inventory known incidents, deduplicate
-by cause/platform, freeze the denominator before scoring, retain baseline report, prioritize
-uncovered cases and preserve unknown/excluded reasons. Run the same direct named check on the
-broken, fixed and current revisions through the existing `legion regression` command. A direct
-case requires the registered failure/exit on broken and matching passes on fixed/current with
-valid independent receipts; imported/manual logs, pins, partial or blocked cases do not count.
-Prove enforcement separately via the ordinary required route and retain every blocked incident
-in the frozen denominator. See the packaged Regression method and register guide for its existing
-schema and commands; do not replace the register or score with a new one.
+Audit owns the project-wide historical coverage assessment. Use the existing Regression register and approved runner: freeze the denominator before scoring; require direct named proof of broken, fixed and current revisions and retain every blocked incident with its reason. Prove enforcement separately through the ordinary required route. Specific regression tests belong in Workorder; customer-journey regressions belong in QA. Preserve existing direct-case and enforcement accounting.
 
 Test does not edit product code during a qualification run. Independent mechanical checks execute
 outside worker control; a worker cannot certify its own repair. Bind evidence to the candidate;
-where delivery requires Gate and integration receipts, a Test pass alone does not open downstream
+where delivery requires Gate and integration receipts, a proof receipt alone does not open downstream
 work or authorize release.

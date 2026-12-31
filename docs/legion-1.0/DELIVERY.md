@@ -33,7 +33,7 @@ is lost. Use the returned run ID for controls. Omit the order selector for
 run-wide controls. Supervise reattaches after a host restart. Never reuse a
 state directory as the repository, patch source or credentials store.
 
-Architect owns design and numbered acceptance, Workorder owns decomposition and the frozen pre-implementation checks, and Test owns independent evidence. The eight-family trial projection uses Workorder rather than separate Plan/Build/Dispatch entry points; explicit compatibility commands remain until qualified migration. The optional structural ledger validates scope, coverage and prerequisites, not execution or qualification. It cannot admit a worker.
+Architect owns design and numbered acceptance, Workorder owns decomposition and the frozen pre-implementation checks, and QA owns integrated customer-journey and visual evidence. The Alchemist implements and opens a PR; Review owns the integration decision and authorized merge after exact Gate and applicable QA evidence. Reuse trusted unchanged receipts, and run only missing or invalidated evidence. Audit owns wider historical regression assessment, not ordinary PR review. The eight-family trial projection uses Workorder rather than separate Plan/Build/Dispatch entry points; explicit compatibility commands remain until qualified migration. The optional structural ledger validates scope, coverage and prerequisites, not execution or qualification. It cannot admit a worker.
 
 Workorder binds the source revision, repository graph observations, disputed
 edges, scope, requirements, method and checks. The frozen graph records the

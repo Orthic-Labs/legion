@@ -14,7 +14,7 @@ metadata:
 ---
 # Regression prevention
 
-Answers one question with evidence: of the failures this project has already had, how many would its checks stop today? Historical Regression is the existing register/replay method used by Test; its explicit invocation and CLI remain supported. An unknown cause belongs to Debug, a repair uses Build’s test-first method; independent Test proves the fix.
+Answers one question with evidence: of the failures this project has already had, how many would its checks stop today? Historical Regression is the existing register/replay method used by Audit for project-wide coverage; its explicit invocation and CLI remain supported. An unknown cause belongs to Debug, a repair uses Build’s test-first method; the trusted runner proves a specific frozen Workorder check; QA proves integrated journeys.
 
 1. **Inventory.** Read issues, fix commits, reverts, release notes and incident reports. Merge reports of one cause; keep a second entry when another platform failed differently. Put what cannot be reproduced under `unknown` and what does not count under `excluded`, each with its reason.
 2. **Freeze.** Write the register ([guide](references/guide.md), [schema](references/register.schema.json), [example](references/register.example.json)), then `legion regression check` and `legion regression freeze`. The cases are now the denominator. Freeze before you score, and never drop a case because it is hard.
@@ -25,7 +25,7 @@ Answers one question with evidence: of the failures this project has already had
 
 ## Rules
 
-- Never invent a red or count a first-run pass on the broken revision. An import, setup or unrelated failure proves nothing; an unavailable baseline is blocked or not-run and does not count. Independent Test must rerun the same check on the frozen candidate outside worker control.
+- Never invent a red or count a first-run pass on the broken revision. An import, setup or unrelated failure proves nothing; an unavailable baseline is blocked or not-run and does not count. A trusted runner must bind the same check to the frozen candidate outside worker control; reuse exact valid evidence rather than rerunning it without cause.
 
 - Only direct cases count. A version pin (`rollback`), half a check (`partial`), a check you could not run (`blocked`) and an untested case are reported beside the number, never in it.
 - No secrets, audio or user text in a register or a log. Evidence stays in `.legion/regression`, which git ignores.

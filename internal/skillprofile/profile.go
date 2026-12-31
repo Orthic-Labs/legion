@@ -14,16 +14,18 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 )
 
-const Schema = "legion.skill-profile.v1"
+const Schema = "legion.skill-profile.v2"
+const legacySchema = "legion.skill-profile.v1"
 
 // CoreFamilies are the proposed visible method families. Roles are deliberately
 // absent because a role is an execution identity, not a skill surface.
-var CoreFamilies = []string{"architect", "workorder", "debug", "test", "review", "audit", "writing", "designer"}
+var CoreFamilies = []string{"architect", "workorder", "debug", "qa", "review", "audit", "writing", "designer"}
 
 // GuideDefs are conditioned tool-use guides. A guide may be visible in a
 // projection when its condition is present, but never becomes another core
@@ -44,31 +46,41 @@ var ProjectInputs = []ProjectInput{
 	{ID: "evidence", Description: "empirical research and evidence-backed decisions"},
 }
 
+// ReferenceFile binds one portable supporting document to its exact bytes.
+// Path is relative to the projection root, never an additional skill entry point.
+type ReferenceFile struct {
+	Path    string `json:"path"`
+	SHA256  string `json:"sha256"`
+	Content string `json:"-"`
+}
+
 type SourceSkill struct {
-	ID                     string   `json:"id"`
-	Version                string   `json:"version"`
-	Digest                 string   `json:"digest"`
-	Domain                 string   `json:"domain"`
-	Triggers               []string `json:"triggers,omitempty"`
-	DisableModelInvocation bool     `json:"disable_model_invocation,omitempty"`
-	Path                   string   `json:"path,omitempty"`
-	Content                string   `json:"-"`
+	ID                     string          `json:"id"`
+	Version                string          `json:"version"`
+	Digest                 string          `json:"digest"`
+	Domain                 string          `json:"domain"`
+	Triggers               []string        `json:"triggers,omitempty"`
+	DisableModelInvocation bool            `json:"disable_model_invocation,omitempty"`
+	Path                   string          `json:"path,omitempty"`
+	Content                string          `json:"-"`
+	References             []ReferenceFile `json:"references,omitempty"`
 }
 
 type Guide struct {
-	ID                     string   `json:"id"`
-	Methods                []string `json:"methods"`
-	Conditions             []string `json:"conditions"`
-	Provider               string   `json:"provider"`
-	Version                string   `json:"version,omitempty"`
-	SourceDigest           string   `json:"source_digest,omitempty"`
-	SourceDomain           string   `json:"source_domain,omitempty"`
-	SourcePath             string   `json:"source_path,omitempty"`
-	ContentSHA256          string   `json:"content_sha256,omitempty"`
-	Triggers               []string `json:"triggers,omitempty"`
-	DisableModelInvocation bool     `json:"disable_model_invocation,omitempty"`
-	External               bool     `json:"external,omitempty"`
-	Content                string   `json:"-"`
+	ID                     string          `json:"id"`
+	Methods                []string        `json:"methods"`
+	Conditions             []string        `json:"conditions"`
+	Provider               string          `json:"provider"`
+	Version                string          `json:"version,omitempty"`
+	SourceDigest           string          `json:"source_digest,omitempty"`
+	SourceDomain           string          `json:"source_domain,omitempty"`
+	SourcePath             string          `json:"source_path,omitempty"`
+	ContentSHA256          string          `json:"content_sha256,omitempty"`
+	Triggers               []string        `json:"triggers,omitempty"`
+	DisableModelInvocation bool            `json:"disable_model_invocation,omitempty"`
+	External               bool            `json:"external,omitempty"`
+	Content                string          `json:"-"`
+	References             []ReferenceFile `json:"references,omitempty"`
 }
 
 type ProjectInput struct {
@@ -113,16 +125,17 @@ type ExposureUsage struct {
 }
 
 type VisibleSkill struct {
-	ID                     string   `json:"id"`
-	Version                string   `json:"version"`
-	Digest                 string   `json:"digest"`
-	Family                 string   `json:"family"`
-	Domain                 string   `json:"domain,omitempty"`
-	Path                   string   `json:"path,omitempty"`
-	ContentSHA256          string   `json:"content_sha256,omitempty"`
-	Triggers               []string `json:"triggers,omitempty"`
-	DisableModelInvocation bool     `json:"disable_model_invocation,omitempty"`
-	Content                string   `json:"-"`
+	ID                     string          `json:"id"`
+	Version                string          `json:"version"`
+	Digest                 string          `json:"digest"`
+	Family                 string          `json:"family"`
+	Domain                 string          `json:"domain,omitempty"`
+	Path                   string          `json:"path,omitempty"`
+	ContentSHA256          string          `json:"content_sha256,omitempty"`
+	Triggers               []string        `json:"triggers,omitempty"`
+	DisableModelInvocation bool            `json:"disable_model_invocation,omitempty"`
+	Content                string          `json:"-"`
+	References             []ReferenceFile `json:"references,omitempty"`
 }
 
 type Projection struct {
@@ -191,18 +204,19 @@ func sourceDigest(source []SourceSkill) string {
 	copySource := append([]SourceSkill(nil), source...)
 	sort.Slice(copySource, func(i, j int) bool { return copySource[i].ID < copySource[j].ID })
 	type binding struct {
-		ID                     string   `json:"id"`
-		Version                string   `json:"version"`
-		Digest                 string   `json:"digest"`
-		Domain                 string   `json:"domain"`
-		Path                   string   `json:"path"`
-		Triggers               []string `json:"triggers,omitempty"`
-		DisableModelInvocation bool     `json:"disable_model_invocation,omitempty"`
-		ContentSHA256          string   `json:"content_sha256"`
+		ID                     string          `json:"id"`
+		Version                string          `json:"version"`
+		Digest                 string          `json:"digest"`
+		Domain                 string          `json:"domain"`
+		Path                   string          `json:"path"`
+		Triggers               []string        `json:"triggers,omitempty"`
+		DisableModelInvocation bool            `json:"disable_model_invocation,omitempty"`
+		ContentSHA256          string          `json:"content_sha256"`
+		References             []ReferenceFile `json:"references,omitempty"`
 	}
 	bindings := make([]binding, 0, len(copySource))
 	for _, skill := range copySource {
-		bindings = append(bindings, binding{ID: skill.ID, Version: skill.Version, Digest: skill.Digest, Domain: skill.Domain, Path: skill.Path, Triggers: skill.Triggers, DisableModelInvocation: skill.DisableModelInvocation, ContentSHA256: contentHash(skill.Content)})
+		bindings = append(bindings, binding{ID: skill.ID, Version: skill.Version, Digest: skill.Digest, Domain: skill.Domain, Path: skill.Path, Triggers: skill.Triggers, DisableModelInvocation: skill.DisableModelInvocation, ContentSHA256: contentHash(skill.Content), References: skill.References})
 	}
 	return digest(bindings)
 }
@@ -223,6 +237,23 @@ func allowedFamily(id string) bool {
 		}
 	}
 	return false
+}
+
+// Only the portable v1 reader/writer accepts the exact historical family set.
+// Build and LoadLibrary continue to expose only the current core families.
+func allowedProfileFamily(schema, id string) bool {
+	if schema == Schema {
+		return allowedFamily(id)
+	}
+	if schema != legacySchema {
+		return false
+	}
+	switch id {
+	case "architect", "workorder", "build", "debug", "test", "review", "audit", "writing", "designer":
+		return true
+	default:
+		return false
+	}
 }
 func allowedGuide(id string) bool {
 	for _, guide := range GuideDefs {
@@ -327,7 +358,7 @@ func methodBindings(req Request, visible []VisibleSkill) []MethodBinding {
 	bindings := make([]MethodBinding, 0, 3)
 	switch kind {
 	case "qualification":
-		bindings = append(bindings, add("test", "test", req.Target, "qualification requires executable target proof", "unavailable"))
+		bindings = append(bindings, add("qa", "qa", req.Target, "qualification requires integrated target proof", "unavailable"))
 		targetMethod := targetMethod(req.Target)
 		if targetMethod == "" {
 			bindings = append(bindings, add("target-specific", "", req.Target, "qualification target is missing or unsupported", "unavailable"))
@@ -336,8 +367,10 @@ func methodBindings(req Request, visible []VisibleSkill) []MethodBinding {
 		}
 	case "architecture", "engineering-design", "clarify", "grill", "spec", "acceptance":
 		bindings = append(bindings, add("architect", "architect", req.Target, "clarification, technical decisions and acceptance belong to Architect", "unavailable"))
-	case "regression", "test", "qa", "visual-test", "audit-visual":
-		bindings = append(bindings, add("test", "test", req.Target, "independent functional, historical or visual proof belongs to Test", "unavailable"))
+	case "regression", "historical-regression":
+		bindings = append(bindings, add("historical-regression", "audit", req.Target, "project-wide historical coverage assessment belongs to Audit", "unavailable"))
+	case "test", "qa", "visual-test", "audit-visual", "regression-proof":
+		bindings = append(bindings, add("qa", "qa", req.Target, "integrated customer journey and visual proof belong to QA", "unavailable"))
 	case "debug":
 		bindings = append(bindings, add("debug", "debug", req.Target, "unknown causal diagnosis belongs to Debug", "unavailable"))
 	case "plan", "planning", "workorder":
@@ -345,10 +378,10 @@ func methodBindings(req Request, visible []VisibleSkill) []MethodBinding {
 	case "implementation", "settled-implementation", "build", "dispatch", "tdd":
 		bindings = append(bindings, add("build", "workorder", req.Target, "settled implementation uses Workorder context and the internal implementation method", "unavailable"))
 		bindings = append(bindings, add("test-first", "workorder", req.Target, "freeze acceptance before edits; use the internal test-first procedure when applicable", "unavailable"))
-		bindings = append(bindings, add("test", "test", req.Target, "independent target proof is separate from worker evidence", "unavailable"))
+		bindings = append(bindings, add("qa", "qa", req.Target, "required integrated QA is separate from worker evidence", "unavailable"))
 	case "review":
 		bindings = append(bindings, add("review", "review", req.Target, "scoped review requires Review", "unavailable"))
-		bindings = append(bindings, add("test", "test", req.Target, "review requires actual Test evidence", "unavailable"))
+		bindings = append(bindings, add("qa", "qa", req.Target, "review requires applicable integrated QA evidence", "unavailable"))
 	case "audit", "full-audit":
 		bindings = append(bindings, add("audit", "audit", req.Target, "full-system assessment requires Audit", "unavailable"))
 	}
@@ -397,8 +430,10 @@ func Build(req Request, source []SourceSkill, previous *Projection) (Projection,
 			families[i] = "workorder"
 		case "grill", "spec":
 			families[i] = "architect"
-		case "qa", "regression", "audit-visual":
-			families[i] = "test"
+		case "test", "audit-visual":
+			families[i] = "qa"
+		case "regression":
+			families[i] = "audit"
 		}
 	}
 	sort.Strings(families)
@@ -437,7 +472,7 @@ func Build(req Request, source []SourceSkill, previous *Projection) (Projection,
 		if !ok {
 			return Projection{}, Receipt{}, fmt.Errorf("core family %s is missing from source library", family)
 		}
-		visible = append(visible, VisibleSkill{ID: skill.ID, Version: skill.Version, Digest: skill.Digest, Family: family, Domain: skill.Domain, Path: skill.Path, ContentSHA256: contentHash(skill.Content), Triggers: append([]string(nil), skill.Triggers...), DisableModelInvocation: skill.DisableModelInvocation, Content: skill.Content})
+		visible = append(visible, VisibleSkill{ID: skill.ID, Version: skill.Version, Digest: skill.Digest, Family: family, Domain: skill.Domain, Path: skill.Path, ContentSHA256: contentHash(skill.Content), Triggers: append([]string(nil), skill.Triggers...), DisableModelInvocation: skill.DisableModelInvocation, Content: skill.Content, References: append([]ReferenceFile(nil), skill.References...)})
 	}
 	requestedGuides, err := sortedUnique(req.Guides)
 	if err != nil {
@@ -478,6 +513,7 @@ func Build(req Request, source []SourceSkill, previous *Projection) (Projection,
 			guide.Version, guide.SourceDigest, guide.SourceDomain, guide.SourcePath = skill.Version, skill.Digest, skill.Domain, skill.Path
 			guide.Triggers, guide.DisableModelInvocation = append([]string(nil), skill.Triggers...), skill.DisableModelInvocation
 			guide.ContentSHA256, guide.Content = contentHash(skill.Content), skill.Content
+			guide.References = append([]ReferenceFile(nil), skill.References...)
 		} else {
 			guide.External = true
 		}
@@ -486,6 +522,9 @@ func Build(req Request, source []SourceSkill, previous *Projection) (Projection,
 	methods := methodBindings(req, visible)
 	exposures, usage := inputExposure(inputs)
 	projection := Projection{Schema: Schema, Name: req.Name, Revision: req.Revision, Skills: visible, Guides: guides, Inputs: inputs, Methods: methods, Conditions: conditions}
+	if err := validateProjectionReferences(projection, true); err != nil {
+		return Projection{}, Receipt{}, err
+	}
 	projection.SourceHash = sourceDigest(projectedSources(visible, guides))
 	receipt := Receipt{Schema: Schema, Projection: req.Name, Revision: req.Revision, SourceHash: projection.SourceHash, Conditions: conditions, OmittedGuides: omitted, InputExposure: exposures, Usage: usage, MethodBindings: methods}
 	for _, skill := range visible {
@@ -529,14 +568,17 @@ func Write(dir string, p Projection, r Receipt) error {
 	if err := ensureEmptyDestination(dir); err != nil {
 		return err
 	}
-	if p.ReceiptHash != digest(r) || r.ProjectionHash != projectionHash(p) {
+	if (p.Schema != Schema && p.Schema != legacySchema) || r.Schema != p.Schema || p.ReceiptHash != digest(r) || r.ProjectionHash != projectionHash(p) {
 		return errors.New("projection receipt does not match profile")
+	}
+	if err := validateProjectionReferences(p, true); err != nil {
+		return err
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "skills"), 0o755); err != nil {
 		return err
 	}
 	for _, skill := range p.Skills {
-		if !allowedFamily(skill.ID) || skill.Family != skill.ID || !filepath.IsLocal(filepath.FromSlash(skill.ID)) || skill.Content == "" || contentHash(skill.Content) != skill.ContentSHA256 {
+		if !allowedProfileFamily(p.Schema, skill.ID) || skill.Family != skill.ID || !filepath.IsLocal(filepath.FromSlash(skill.ID)) || skill.Content == "" || contentHash(skill.Content) != skill.ContentSHA256 {
 			return fmt.Errorf("skill %s has no portable content", skill.ID)
 		}
 		path := filepath.Join(dir, "skills", skill.ID, "SKILL.md")
@@ -567,6 +609,9 @@ func Write(dir string, p Projection, r Receipt) error {
 		if err := os.WriteFile(path, []byte(guide.Content), 0o644); err != nil {
 			return err
 		}
+	}
+	if err := writeProjectionReferences(dir, p); err != nil {
+		return err
 	}
 	for _, input := range p.Inputs {
 		if input.Content == "" {
@@ -642,7 +687,7 @@ func Read(dir string) (Projection, Receipt, error) {
 	if err := dec.Decode(&r); err != nil {
 		return Projection{}, Receipt{}, fmt.Errorf("receipt: %w", err)
 	}
-	if p.Schema != Schema || r.Schema != Schema || p.ReceiptHash != digest(r) || r.ProjectionHash != projectionHash(p) {
+	if (p.Schema != Schema && p.Schema != legacySchema) || r.Schema != p.Schema || p.ReceiptHash != digest(r) || r.ProjectionHash != projectionHash(p) {
 		return Projection{}, Receipt{}, errors.New("profile receipt hash mismatch")
 	}
 	if p.Name != r.Projection || p.Revision != r.Revision || p.SourceHash != r.SourceHash || !equalStrings(p.Conditions, r.Conditions) {
@@ -737,7 +782,7 @@ func Read(dir string) (Projection, Receipt, error) {
 	seen := make(map[string]struct{}, len(p.Skills))
 	for i := range p.Skills {
 		skill := &p.Skills[i]
-		if skill.ID == "" || skill.ContentSHA256 == "" || !allowedFamily(skill.ID) || skill.Family != skill.ID || !filepath.IsLocal(filepath.FromSlash(skill.ID)) {
+		if skill.ID == "" || skill.ContentSHA256 == "" || !allowedProfileFamily(p.Schema, skill.ID) || skill.Family != skill.ID || !filepath.IsLocal(filepath.FromSlash(skill.ID)) {
 			return Projection{}, Receipt{}, fmt.Errorf("skill %s has no content hash", skill.ID)
 		}
 		if _, exists := seen[skill.ID]; exists {
@@ -768,6 +813,9 @@ func Read(dir string) (Projection, Receipt, error) {
 	if !equalStrings(ids, expectedVisible) {
 		return Projection{}, Receipt{}, errors.New("receipt visible skills mismatch")
 	}
+	if err := readProjectionReferences(dir, &p); err != nil {
+		return Projection{}, Receipt{}, err
+	}
 	if p.SourceHash != sourceDigest(projectedSources(p.Skills, p.Guides)) {
 		return Projection{}, Receipt{}, errors.New("profile source binding mismatch")
 	}
@@ -777,7 +825,7 @@ func Read(dir string) (Projection, Receipt, error) {
 func toSourceSkills(skills []VisibleSkill) []SourceSkill {
 	out := make([]SourceSkill, 0, len(skills))
 	for _, skill := range skills {
-		out = append(out, SourceSkill{ID: skill.ID, Version: skill.Version, Digest: skill.Digest, Domain: skill.Domain, Path: skill.Path, Triggers: append([]string(nil), skill.Triggers...), DisableModelInvocation: skill.DisableModelInvocation, Content: skill.Content})
+		out = append(out, SourceSkill{ID: skill.ID, Version: skill.Version, Digest: skill.Digest, Domain: skill.Domain, Path: skill.Path, Triggers: append([]string(nil), skill.Triggers...), DisableModelInvocation: skill.DisableModelInvocation, Content: skill.Content, References: skill.References})
 	}
 	return out
 }
@@ -788,7 +836,7 @@ func projectedSources(skills []VisibleSkill, guides []Guide) []SourceSkill {
 		if guide.SourceDigest == "" {
 			continue
 		}
-		out = append(out, SourceSkill{ID: guide.ID, Version: guide.Version, Digest: guide.SourceDigest, Domain: guide.SourceDomain, Path: guide.SourcePath, Triggers: append([]string(nil), guide.Triggers...), DisableModelInvocation: guide.DisableModelInvocation, Content: guide.Content})
+		out = append(out, SourceSkill{ID: guide.ID, Version: guide.Version, Digest: guide.SourceDigest, Domain: guide.SourceDomain, Path: guide.SourcePath, Triggers: append([]string(nil), guide.Triggers...), DisableModelInvocation: guide.DisableModelInvocation, Content: guide.Content, References: guide.References})
 	}
 	return out
 }
@@ -859,6 +907,349 @@ func ensureOutside(source, destination string) error {
 	return nil
 }
 
+// librarySkill is the manifest entry used for both visible skills and the few
+// supporting files from internal methods. A method's SKILL.md is never copied
+// merely because a visible family references one of its supporting documents.
+type librarySkill struct {
+	ID                     string   `json:"id"`
+	Version                string   `json:"version"`
+	Digest                 string   `json:"digest"`
+	Domain                 string   `json:"domain"`
+	Path                   string   `json:"path"`
+	Triggers               []string `json:"triggers"`
+	DisableModelInvocation bool     `json:"disable_model_invocation"`
+	Files                  []struct {
+		Path   string `json:"path"`
+		SHA256 string `json:"sha256"`
+	} `json:"files"`
+}
+
+func canonicalRelative(rel string) bool {
+	return rel != "" && !strings.Contains(rel, "\\") && filepath.IsLocal(filepath.FromSlash(rel)) &&
+		filepath.ToSlash(filepath.Clean(filepath.FromSlash(rel))) == rel && rel != "."
+}
+
+func ownSupportPath(rel string) bool {
+	if !canonicalRelative(rel) {
+		return false
+	}
+	if !strings.HasPrefix(rel, "references/") && !strings.HasPrefix(rel, "specialists/") && !strings.HasPrefix(rel, "engine/") {
+		return false
+	}
+	for _, part := range strings.Split(rel, "/") {
+		if strings.EqualFold(part, "SKILL.md") || part == "evals" || part == ".git" {
+			return false
+		}
+	}
+	return true
+}
+
+var workorderSupport = []struct{ id, file string }{
+	{"build", "references/checks.md"},
+	{"build", "references/parallel.md"},
+	{"plan", "references/modes.md"},
+}
+
+// These are scoped procedural documents, not new visible families. Rename the
+// entry document to procedure.md and retain its relative reference layout.
+var internalProcedures = map[string][]struct{ id, marker string }{
+	"qa":    {{"audit-visual", "Audit Visual"}, {"test", "Test proof method"}},
+	"audit": {{"regression", "Regression procedure"}},
+}
+
+var directReference = regexp.MustCompile(`(^|[^[:alnum:]_./-])((references|specialists|engine)/[[:alnum:]_./-]+\.(md|json|jsx|js|svg|html))\b`)
+
+func requiredReferencePaths(group, id, content string) []string {
+	paths := []string{}
+	for _, match := range directReference.FindAllStringSubmatch(content, -1) {
+		paths = append(paths, group+"/"+id+"/"+match[2])
+	}
+	return paths
+}
+
+var sharedSupport = map[string][]string{
+	"review":   {"review-evidence.md"},
+	"writing":  {"anti-slop.md", "parametric-design.md"},
+	"designer": {"anti-slop.md", "parametric-design.md"},
+}
+
+func allowedReference(group, id, rel string) bool {
+	if !canonicalRelative(rel) {
+		return false
+	}
+	prefix := group + "/" + id + "/"
+	if strings.HasPrefix(rel, prefix) && ownSupportPath(strings.TrimPrefix(rel, prefix)) {
+		return true
+	}
+	if group != "skills" {
+		return false
+	}
+	for _, name := range sharedSupport[id] {
+		if rel == "_shared/"+name {
+			return true
+		}
+	}
+	if id == "workorder" {
+		for _, ref := range workorderSupport {
+			if rel == "skills/"+ref.id+"/"+ref.file {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// regularFile reads only an explicitly named regular file beneath root, never
+// following symlinked components. No directory walking or implicit copies.
+func regularFile(root, rel string) ([]byte, error) {
+	if !canonicalRelative(rel) {
+		return nil, fmt.Errorf("unsafe reference path %q", rel)
+	}
+	parts := strings.Split(rel, "/")
+	path := root
+	for i, part := range parts {
+		path = filepath.Join(path, part)
+		info, err := os.Lstat(path)
+		if err != nil {
+			return nil, fmt.Errorf("reference %s is missing or unreadable: %w", rel, err)
+		}
+		if i == len(parts)-1 {
+			if !info.Mode().IsRegular() {
+				return nil, fmt.Errorf("reference %s is not a regular file", rel)
+			}
+		} else if !info.IsDir() {
+			return nil, fmt.Errorf("reference %s has a non-directory component", rel)
+		}
+	}
+	return os.ReadFile(path)
+}
+
+func manifestReference(root string, item librarySkill, file, destination string) (ReferenceFile, error) {
+	if !canonicalRelative(item.Path) || (!ownSupportPath(file) && file != "SKILL.md") {
+		return ReferenceFile{}, fmt.Errorf("unsafe support path %s/%s", item.ID, file)
+	}
+	expected := ""
+	for _, entry := range item.Files {
+		if entry.Path == file {
+			if expected != "" {
+				return ReferenceFile{}, fmt.Errorf("duplicate reference manifest entry %s/%s", item.ID, file)
+			}
+			expected = entry.SHA256
+		}
+	}
+	if expected == "" {
+		return ReferenceFile{}, fmt.Errorf("missing reference manifest entry %s/%s", item.ID, file)
+	}
+	data, err := regularFile(root, item.Path+"/"+file)
+	if err != nil {
+		return ReferenceFile{}, err
+	}
+	if contentHash(string(data)) != expected {
+		return ReferenceFile{}, fmt.Errorf("reference %s/%s source hash mismatch", item.ID, file)
+	}
+	return ReferenceFile{Path: destination, SHA256: expected, Content: string(data)}, nil
+}
+
+func loadReferences(root string, item librarySkill, byID map[string]librarySkill, skillContent string) ([]ReferenceFile, error) {
+	group := "skills"
+	if allowedGuide(item.ID) {
+		group = "guides"
+	}
+	var refs []ReferenceFile
+	texts := []string{skillContent}
+	for _, file := range item.Files {
+		if !canonicalRelative(file.Path) {
+			return nil, fmt.Errorf("skill %s has unsafe manifest file path %q", item.ID, file.Path)
+		}
+		if !ownSupportPath(file.Path) {
+			continue
+		}
+		dst := group + "/" + item.ID + "/" + file.Path
+		ref, err := manifestReference(root, item, file.Path, dst)
+		if err != nil {
+			return nil, err
+		}
+		refs = append(refs, ref)
+		if strings.HasSuffix(file.Path, ".md") {
+			texts = append(texts, ref.Content)
+		}
+	}
+	contains := func(path string) bool {
+		for _, body := range texts {
+			if strings.Contains(body, path) {
+				return true
+			}
+		}
+		return false
+	}
+	// A source's declared supporting files are manifest-pinned. These shared
+	// files are not represented by skill entries in the current manifest; bind
+	// the exact selected snapshot bytes to the profile and its source digest.
+	for _, name := range sharedSupport[item.ID] {
+		if !contains("_shared/" + name) {
+			continue
+		}
+		data, err := regularFile(root, "library/_shared/"+name)
+		if err != nil {
+			return nil, err
+		}
+		refs = append(refs, ReferenceFile{Path: "_shared/" + name, SHA256: contentHash(string(data)), Content: string(data)})
+	}
+	if item.ID == "workorder" {
+		for _, support := range workorderSupport {
+			if !contains(support.id + "/" + support.file) {
+				continue
+			}
+			source, ok := byID[support.id]
+			if !ok {
+				return nil, fmt.Errorf("missing internal reference source %s", support.id)
+			}
+			ref, err := manifestReference(root, source, support.file, "skills/"+support.id+"/"+support.file)
+			if err != nil {
+				return nil, err
+			}
+			refs = append(refs, ref)
+		}
+	}
+	for _, procedure := range internalProcedures[item.ID] {
+		prefix := "references/internal/" + procedure.id + "/"
+		if !strings.Contains(skillContent, procedure.marker) && !strings.Contains(skillContent, prefix) {
+			continue
+		}
+		source, ok := byID[procedure.id]
+		if !ok {
+			return nil, fmt.Errorf("missing internal procedure source %s", procedure.id)
+		}
+		destination := "skills/" + item.ID + "/" + prefix
+		ref, err := manifestReference(root, source, "SKILL.md", destination+"procedure.md")
+		if err != nil {
+			return nil, err
+		}
+		refs = append(refs, ref)
+		procedureContent := ref.Content
+		procedureBound := map[string]bool{}
+		for _, file := range source.Files {
+			if !strings.HasPrefix(file.Path, "references/") || !ownSupportPath(file.Path) {
+				continue
+			}
+			ref, err := manifestReference(root, source, file.Path, destination+file.Path)
+			if err != nil {
+				return nil, err
+			}
+			refs = append(refs, ref)
+			procedureBound["skills/"+procedure.id+"/"+file.Path] = true
+		}
+		for _, path := range requiredReferencePaths("skills", procedure.id, procedureContent) {
+			if !procedureBound[path] {
+				return nil, fmt.Errorf("missing internal procedure reference %s", path)
+			}
+		}
+	}
+	bound := map[string]bool{}
+	for _, ref := range refs {
+		bound[ref.Path] = true
+	}
+	for _, path := range requiredReferencePaths(group, item.ID, skillContent) {
+		if !bound[path] {
+			return nil, fmt.Errorf("missing required reference %s", path)
+		}
+	}
+	sort.Slice(refs, func(i, j int) bool { return refs[i].Path < refs[j].Path })
+	return refs, nil
+}
+
+func visitReferences(p *Projection, visit func(group, id string, ref *ReferenceFile) error) error {
+	for i := range p.Skills {
+		for j := range p.Skills[i].References {
+			if err := visit("skills", p.Skills[i].ID, &p.Skills[i].References[j]); err != nil {
+				return err
+			}
+		}
+	}
+	for i := range p.Guides {
+		for j := range p.Guides[i].References {
+			if p.Guides[i].External {
+				return fmt.Errorf("external guide %s unexpectedly has references", p.Guides[i].ID)
+			}
+			if err := visit("guides", p.Guides[i].ID, &p.Guides[i].References[j]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func validateProjectionReferences(p Projection, checkBytes bool) error {
+	seen := map[string]string{}
+	bound := map[string]bool{}
+	if err := visitReferences(&p, func(group, id string, ref *ReferenceFile) error {
+		key := group + "/" + id + "/" + ref.Path
+		decoded, err := hex.DecodeString(ref.SHA256)
+		if p.Schema != Schema || !allowedReference(group, id, ref.Path) || err != nil || len(decoded) != sha256.Size || bound[key] {
+			return fmt.Errorf("invalid or duplicate projected reference %s for %s", ref.Path, id)
+		}
+		bound[key] = true
+		if prior, exists := seen[ref.Path]; exists && prior != ref.SHA256 {
+			return fmt.Errorf("conflicting projected reference %s", ref.Path)
+		}
+		seen[ref.Path] = ref.SHA256
+		if checkBytes && contentHash(ref.Content) != ref.SHA256 {
+			return fmt.Errorf("reference %s content drifted", ref.Path)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	if p.Schema == Schema {
+		check := func(group, id, content string) error {
+			for _, path := range requiredReferencePaths(group, id, content) {
+				if !bound[group+"/"+id+"/"+path] {
+					return fmt.Errorf("missing required reference %s", path)
+				}
+			}
+			return nil
+		}
+		for _, skill := range p.Skills {
+			if err := check("skills", skill.ID, skill.Content); err != nil {
+				return err
+			}
+		}
+		for _, guide := range p.Guides {
+			if err := check("guides", guide.ID, guide.Content); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func writeProjectionReferences(dir string, p Projection) error {
+	return visitReferences(&p, func(_, _ string, ref *ReferenceFile) error {
+		path := filepath.Join(dir, filepath.FromSlash(ref.Path))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(path, []byte(ref.Content), 0o644)
+	})
+}
+
+func readProjectionReferences(dir string, p *Projection) error {
+	if err := validateProjectionReferences(*p, false); err != nil {
+		return err
+	}
+	if err := visitReferences(p, func(_, _ string, ref *ReferenceFile) error {
+		data, err := regularFile(dir, ref.Path)
+		if err != nil {
+			return err
+		}
+		ref.Content = string(data)
+		return nil
+	}); err != nil {
+		return err
+	}
+	return validateProjectionReferences(*p, true)
+}
+
 // LoadLibrary reads actual SKILL.md content and validates each selected
 // manifest file before it can enter a projection.
 func LoadLibrary(root string) ([]SourceSkill, error) {
@@ -868,22 +1259,17 @@ func LoadLibrary(root string) ([]SourceSkill, error) {
 		return nil, err
 	}
 	var manifest struct {
-		Skills []struct {
-			ID                     string   `json:"id"`
-			Version                string   `json:"version"`
-			Digest                 string   `json:"digest"`
-			Domain                 string   `json:"domain"`
-			Path                   string   `json:"path"`
-			Triggers               []string `json:"triggers"`
-			DisableModelInvocation bool     `json:"disable_model_invocation"`
-			Files                  []struct {
-				Path   string `json:"path"`
-				SHA256 string `json:"sha256"`
-			} `json:"files"`
-		} `json:"skills"`
+		Skills []librarySkill `json:"skills"`
 	}
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		return nil, fmt.Errorf("library manifest: %w", err)
+	}
+	byID := make(map[string]librarySkill, len(manifest.Skills))
+	for _, item := range manifest.Skills {
+		if _, exists := byID[item.ID]; exists {
+			return nil, fmt.Errorf("duplicate manifest skill %s", item.ID)
+		}
+		byID[item.ID] = item
 	}
 	var out []SourceSkill
 	for _, item := range manifest.Skills {
@@ -903,19 +1289,18 @@ func LoadLibrary(root string) ([]SourceSkill, error) {
 		if expected == "" {
 			return nil, fmt.Errorf("skill %s has no SKILL.md manifest entry", item.ID)
 		}
-		path := filepath.Join(root, filepath.FromSlash(item.Path), "SKILL.md")
-		info, err := os.Lstat(path)
-		if err != nil || !info.Mode().IsRegular() {
-			return nil, fmt.Errorf("skill %s source is missing or not regular", item.ID)
-		}
-		content, err := os.ReadFile(path)
+		content, err := regularFile(root, item.Path+"/SKILL.md")
 		if err != nil {
 			return nil, err
 		}
 		if contentHash(string(content)) != expected {
 			return nil, fmt.Errorf("skill %s source hash mismatch", item.ID)
 		}
-		out = append(out, SourceSkill{ID: item.ID, Version: item.Version, Digest: item.Digest, Domain: item.Domain, Path: item.Path, Triggers: item.Triggers, DisableModelInvocation: item.DisableModelInvocation, Content: string(content)})
+		refs, err := loadReferences(root, item, byID, string(content))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, SourceSkill{References: refs, ID: item.ID, Version: item.Version, Digest: item.Digest, Domain: item.Domain, Path: item.Path, Triggers: item.Triggers, DisableModelInvocation: item.DisableModelInvocation, Content: string(content)})
 	}
 	coreCount := 0
 	for _, skill := range out {

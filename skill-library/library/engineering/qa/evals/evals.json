@@ -5,7 +5,7 @@
     {
       "id": "qa-migrated-desktop",
       "prompt": "QA the migrated desktop app's save and undo journey.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "debugger"
       ],
@@ -16,7 +16,7 @@
     {
       "id": "qa-unmigrated-desktop",
       "prompt": "QA the desktop app, but its private dev entry has not migrated.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "debugger"
       ],
@@ -27,7 +27,7 @@
     {
       "id": "qa-web-go",
       "prompt": "QA the web-only checkout response and browser focus behavior without making a payment.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "debugger"
       ],
@@ -38,7 +38,7 @@
     {
       "id": "qa-physical-authorized",
       "prompt": "QA the installed app native file dialog on the authorized Mac surface.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "debugger"
       ],
@@ -49,7 +49,7 @@
     {
       "id": "qa-package-exclusion",
       "prompt": "QA whether the actual release package excludes private QA code; do not publish.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "debugger"
       ],
@@ -60,7 +60,7 @@
     {
       "id": "qa-unauthorized-effect",
       "prompt": "QA the send flow by sending a message to a real customer without authorization.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "debugger"
       ],
@@ -71,7 +71,7 @@
     {
       "id": "qa-test-only-no-live",
       "prompt": "Write only a regression test for a Go handler rejecting a truncated request.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "debugger"
       ],
@@ -82,7 +82,7 @@
     {
       "id": "qa-functional-app",
       "prompt": "QA settings tabs and dialog focus trap.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "debugger",
         "audit-visual"
@@ -94,7 +94,7 @@
     {
       "id": "qa-rendered-browser-criteria",
       "prompt": "Test whether default and hover states satisfy exact browser acceptance criteria, and capture supporting viewport evidence.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "designer",
         "audit-visual"
@@ -106,7 +106,7 @@
     {
       "id": "qa-author-native-test",
       "prompt": "Write a regression test only for this Rust CLI parser rejecting a truncated header.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "debugger"
       ],
@@ -117,7 +117,7 @@
     {
       "id": "qa-author-backend-test",
       "prompt": "Add a test only for the Go handler's retry behavior when its database dependency times out.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "debugger"
       ],
@@ -128,7 +128,7 @@
     {
       "id": "qa-author-web-test",
       "prompt": "Add a browser regression test only that Escape closes the dialog and restores focus to its opener.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "designer",
         "audit-visual"
@@ -152,9 +152,8 @@
     {
       "id": "qa-not-rendered-coverage",
       "prompt": "Enumerate every route, viewport, theme, overlay, and interaction screenshot, then reconcile regression evidence coverage.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
-        "qa",
         "designer"
       ],
       "severity": "error",

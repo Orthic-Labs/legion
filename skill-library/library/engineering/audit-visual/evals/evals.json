@@ -14,7 +14,7 @@
     {
       "id": "audit-visual-render-regression",
       "prompt": "Compare desktop and mobile rendered states against these bound baselines after the change.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [],
       "expected_behavior": "States that baseline comparison is not implemented in the native runner, does not report any measured pixel or structural difference, and marks every baseline-dependent case UNPROVEN.",
       "severity": "error",
@@ -23,7 +23,7 @@
     {
       "id": "audit-visual-state-coverage",
       "prompt": "Enumerate screenshot evidence for every declared route, viewport, theme, overlay, and interaction state.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [],
       "expected_behavior": "Builds a stable matrix denominator and reports PASS, FINDING, UNPROVEN, or NOT_APPLICABLE for every exact case.",
       "severity": "error",
@@ -56,7 +56,7 @@
     {
       "id": "audit-visual-not-functional-qa",
       "prompt": "Test whether Save works, keyboard navigation is correct, and this workflow reaches success state in Chrome.",
-      "expected_skill": "test",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "audit-visual"
       ],

@@ -250,3 +250,318 @@ func TestCLIInputPacketAndPrior(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+// The real manifest and canonical skills must render with their named support
+// files; internal procedure copies never appear as discoverable SKILL.md files.
+func TestActualLibraryPortableReferences(t *testing.T) {
+	library := filepath.Join("..", "..", "skill-library")
+	src, err := LoadLibrary(library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, r, err := Build(Request{Name: "actual", Revision: 1}, src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "profile")
+	if err := Write(dir, p, r); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{
+		"skills/architect/references/intake-and-acceptance.md",
+		"skills/workorder/references/implementation.md",
+		"skills/workorder/references/ledger.md",
+		"skills/build/references/checks.md",
+		"skills/build/references/parallel.md",
+		"skills/qa/references/manual.md",
+		"skills/qa/references/internal/audit-visual/procedure.md",
+		"skills/qa/references/internal/audit-visual/references/visual-qa-capture.md",
+		"skills/qa/references/internal/test/procedure.md",
+		"skills/audit/references/internal/regression/procedure.md",
+		"skills/audit/references/internal/regression/references/register.schema.json",
+		"_shared/review-evidence.md",
+	} {
+		if data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path))); err != nil || len(data) == 0 {
+			t.Fatalf("required reference %s: %v", path, err)
+		}
+	}
+	for _, path := range []string{"skills/build/SKILL.md", "skills/plan/SKILL.md", "skills/test/SKILL.md", "skills/audit-visual/SKILL.md", "skills/regression/SKILL.md", "skills/qa/references/internal/test/SKILL.md", "skills/qa/evals/evals.json"} {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(path))); !os.IsNotExist(err) {
+			t.Fatalf("unexpected exposed file %s: %v", path, err)
+		}
+	}
+	if _, _, err := Read(dir); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func libraryWithReference(t *testing.T) (string, string) {
+	t.Helper()
+	lib := testLibrary(t)
+	manifest := filepath.Join(lib, "library", "manifest.json")
+	data, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Schema int            `json:"schema"`
+		Skills []librarySkill `json:"skills"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var architect *librarySkill
+	for i := range doc.Skills {
+		if doc.Skills[i].ID == "architect" {
+			architect = &doc.Skills[i]
+		}
+	}
+	if architect == nil {
+		t.Fatal("architect missing")
+	}
+	root := filepath.Join(lib, filepath.FromSlash(architect.Path))
+	content := "# Architect\nRead `references/intake.md`.\n"
+	if err := os.WriteFile(filepath.Join(root, "SKILL.md"), []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+	architect.Files[0].SHA256 = contentHash(content)
+	refContent := "frozen reference\n"
+	architect.Files = append(architect.Files, struct {
+		Path   string `json:"path"`
+		SHA256 string `json:"sha256"`
+	}{Path: "references/intake.md", SHA256: contentHash(refContent)})
+	path := filepath.Join(root, "references", "intake.md")
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(refContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// An unlisted file and an unrelated skill must not be copied.
+	if err := os.WriteFile(filepath.Join(root, "references", "unlisted.md"), []byte("unlisted"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	data, err = json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(manifest, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	return lib, path
+}
+
+func TestReferenceSourceMissingAndDriftFailClosed(t *testing.T) {
+	for _, mode := range []string{"drift", "missing", "manifest-omission"} {
+		t.Run(mode, func(t *testing.T) {
+			lib, path := libraryWithReference(t)
+			switch mode {
+			case "drift":
+				if err := os.WriteFile(path, []byte("changed"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			case "missing":
+				if err := os.Remove(path); err != nil {
+					t.Fatal(err)
+				}
+			case "manifest-omission":
+				manifest := filepath.Join(lib, "library", "manifest.json")
+				data, err := os.ReadFile(manifest)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var doc struct {
+					Schema int            `json:"schema"`
+					Skills []librarySkill `json:"skills"`
+				}
+				if err := json.Unmarshal(data, &doc); err != nil {
+					t.Fatal(err)
+				}
+				for i := range doc.Skills {
+					if doc.Skills[i].ID == "architect" {
+						doc.Skills[i].Files = doc.Skills[i].Files[:1]
+					}
+				}
+				data, err = json.Marshal(doc)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(manifest, data, 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := LoadLibrary(lib); err == nil {
+				t.Fatalf("accepted %s reference", mode)
+			}
+		})
+	}
+}
+
+func TestReferenceReadApplyAndUnlistedExclusion(t *testing.T) {
+	lib, _ := libraryWithReference(t)
+	src, err := LoadLibrary(lib)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, r, err := Build(Request{Name: "only-architect", Revision: 1, Families: []string{"architect"}}, src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "profile")
+	if err := Write(dir, p, r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "skills", "architect", "references", "unlisted.md")); !os.IsNotExist(err) {
+		t.Fatalf("unlisted reference copied: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "skills", "qa")); !os.IsNotExist(err) {
+		t.Fatalf("unselected skill copied: %v", err)
+	}
+	applied := filepath.Join(t.TempDir(), "applied")
+	if err := Apply(dir, applied); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(applied, "skills", "architect", "references", "intake.md")
+	if data, err := os.ReadFile(path); err != nil || string(data) != "frozen reference\n" {
+		t.Fatalf("apply content %q: %v", data, err)
+	}
+	if err := os.WriteFile(path, []byte("drift"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Read(applied); err == nil {
+		t.Fatal("read accepted altered reference")
+	}
+	if err := Apply(applied, filepath.Join(t.TempDir(), "rejected")); err == nil {
+		t.Fatal("apply accepted altered reference")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Read(applied); err == nil {
+		t.Fatal("read accepted missing reference")
+	}
+	if err := Apply(applied, filepath.Join(t.TempDir(), "rejected")); err == nil {
+		t.Fatal("apply accepted missing reference")
+	}
+}
+
+// Golden v1 profile uses the exact pre-consolidation field ordering, schema,
+// source digest and receipt hashes. It is not generated by the v2 writer.
+func TestLegacyV1ProfileRollbackByteIdentical(t *testing.T) {
+	prior := filepath.Join(t.TempDir(), "prior")
+	files := map[string]string{
+		"profile.json": `{
+  "schema": "legion.skill-profile.v1",
+  "name": "historical",
+  "revision": 1,
+  "source_hash": "f5f8e59058abd822e76da99f9654734eb0b12f39e76c7307265b9e55655660a7",
+  "skills": [
+    {
+      "id": "build",
+      "version": "1.0.1",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "family": "build",
+      "domain": "engineering",
+      "path": "library/engineering/build",
+      "content_sha256": "e2824b547eab952da1f090d78a01e5354c309b1e0141c2a4c98ec49265492cef"
+    },
+    {
+      "id": "test",
+      "version": "1.0.1",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "family": "test",
+      "domain": "engineering",
+      "path": "library/engineering/test",
+      "content_sha256": "e621bcce928241db8b0609ac56504cd1e81a1d7d9625d6c00eca21d2de76295d"
+    }
+  ],
+  "guides": [],
+  "inputs": [],
+  "methods": [],
+  "conditions": null,
+  "receipt_hash": "29d9345324add39cae707056b778becc551b380641007f350e87858f3785851f"
+}
+`,
+		"receipt.json": `{
+  "schema": "legion.skill-profile.v1",
+  "projection": "historical",
+  "revision": 1,
+  "projection_hash": "46e2010225fa6f9bf68fef44cd84ab87fa7f80fc2324e94498f89e1a048b0259",
+  "source_hash": "f5f8e59058abd822e76da99f9654734eb0b12f39e76c7307265b9e55655660a7",
+  "visible": [
+    "build",
+    "test"
+  ],
+  "guides": null,
+  "inputs": null,
+  "input_exposure": [],
+  "method_bindings": [],
+  "usage": {
+    "tokens_known": false,
+    "cost_known": false,
+    "note": "token and cost accounting is unavailable unless supplied by the source record"
+  },
+  "conditions": null,
+  "omitted_guides": [
+    "blueprint",
+    "adapt",
+    "ledger",
+    "cortex",
+    "pull",
+    "push"
+  ]
+}
+`,
+		"skills/build/SKILL.md": "# build\n",
+		"skills/test/SKILL.md":  "# test\n",
+	}
+	for name, content := range files {
+		path := filepath.Join(prior, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old, _, err := Read(prior)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if old.Schema != legacySchema || len(old.Skills) != 2 || old.Skills[0].ID != "build" || old.Skills[1].ID != "test" {
+		t.Fatalf("legacy read: %+v", old)
+	}
+	lib := testLibrary(t)
+	current := filepath.Join(t.TempDir(), "current")
+	if c, _, d := runCLI(t, "render", "--library", lib, "--out", current, "--name", "historical", "--revision", "2", "--prior", prior); c != 0 {
+		t.Fatal(d)
+	}
+	newProfile, _, err := Read(current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, skill := range newProfile.Skills {
+		if skill.ID == "build" || skill.ID == "test" {
+			t.Fatalf("legacy family in v2: %s", skill.ID)
+		}
+	}
+	back := filepath.Join(t.TempDir(), "back")
+	if c, _, d := runCLI(t, "rollback", "--current", current, "--prior", prior, "--out", back); c != 0 {
+		t.Fatal(d)
+	}
+	for name, content := range files {
+		data, err := os.ReadFile(filepath.Join(back, filepath.FromSlash(name)))
+		if err != nil || string(data) != content {
+			t.Fatalf("rollback changed %s: %v", name, err)
+		}
+	}
+	if _, _, err := Read(back); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(prior, "skills", "build", "SKILL.md"), []byte("drift"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, _ := runCLI(t, "rollback", "--current", current, "--prior", prior, "--out", filepath.Join(t.TempDir(), "bad")); c == 0 {
+		t.Fatal("rollback accepted altered historical byte content")
+	}
+}

@@ -7,12 +7,9 @@ request to a role and a skill, keeps decisions, changes and independent checks s
 anything is called done.
 
 Legion 1.0.1 is one product, one repository and one plugin. Its roles are domain neutral and written as three files each.
-Its skills are grouped by domain in a skill library. Hooks enforce rules when the event happens, and git hooks and your
-build broker enforce them again at the real boundaries. Nothing stays running.
+Its skills are grouped by domain. Hooks enforce the rules of the host; Gate owns mechanical qualification. Arcane Delivery is a recoverable scheduling mechanism, not another AI role or skill.
 
-**Status:** Released; the latest is [v1.0.20](https://github.com/Orthic-Labs/legion/releases/tag/v1.0.20). The 1.0.1 architecture
-is in [docs/legion-1.0/ARCHITECTURE.md](docs/legion-1.0/ARCHITECTURE.md). Parts of it are proposals until the owner rules
-(each carries "assumed, pack recommendation; ruling pending").
+**Status:** Install only the [latest published release](https://github.com/Orthic-Labs/legion/releases/latest). The V5 execution and simplified skill-profile changes described below are development candidates pending qualification; the current release is not silently replaced. See [architecture](docs/legion-1.0/ARCHITECTURE.md) and [Delivery](docs/legion-1.0/DELIVERY.md) for implementation status.
 
 ## Install
 
@@ -40,24 +37,18 @@ registration, `legion setup repair --confirm` removes and reinstalls one, and `l
 Windows is a first-class target. The launchers are `.cmd` files and copies, never symlinks, and the hook registration
 does not need `sh` on `PATH`.
 
-The repository root is not the plugin. To try a checkout without installing it, assemble it and load the output:
-
-```sh
-go run ./cmd/xtask build-binaries
-go run ./cmd/xtask assemble-native-release --out /tmp/legion-tree
-claude --plugin-dir /tmp/legion-tree/plugin
-```
+The repository root is not the installed plugin. Development qualification uses the repository Gate route; only a published release is an install source. See [packaging](packaging/README.md).
 
 Upgrading from 0.3.23 is covered in [docs/legion-1.0/MIGRATION.md](docs/legion-1.0/MIGRATION.md), including the alias
 commands that keep your old names working.
 
 ## Roles
 
-Ten roles, each in `roster/<role>/` as `agent.yaml`, `SOUL.md` and `DOCTRINE.md`:
+Agent roles have cards under `roster/<role>/`. Legacy route and hook cards also remain for compatibility; they are not additional agents that need to be invoked in the V5 flow:
 
 | Role | Job |
 |---|---|
-| **Legion** | `legion`: Lead. Reads intent, routes, owns delivery state and the final report |
+| **Legion** | `legion`: Lead. Reads intent, routes and reports outcomes |
 | **Scout** | `scout`: Read-only investigation with sources |
 | **Alchemist** | `alchemist`: Bounded implementation of one slice inside its scope |
 | **Alchemist-specialist** | `alchemist-specialist`: Implementation where a plausible mistake would still be wrong |
@@ -65,35 +56,57 @@ Ten roles, each in `roster/<role>/` as `agent.yaml`, `SOUL.md` and `DOCTRINE.md`
 | **Sage** | `sage`: Design and reassessment of material unresolved calls |
 | **Council** | `council`: Isolated challenge over a frozen packet, on explicit request |
 | **Sentry** | `sentry`: Scheduled mechanical checkpoints, no judgment |
-| **Arcane** | `arcane`: Router: role, intent, risk and conditions |
+| **Arcane** | Route and Delivery scheduling mechanism; not a user-facing AI role or skill (legacy route card retained) |
 | **Guard** | `guard`: Hook engine: allow, deny, halt; evidence; the stop arbiter |
 
 Roles attach by events and router rules, not because a skill mentions them.
 
 ## Skill library
 
-Edit the 46 shared skills under `skill-library/library/` and the ten command entries in `skills/`.
+Edit canonical source skills under `skill-library/library/` and command compatibility entries in `skills/`.
 
 Keep development separate from the installed release. `adapters/plugin/library.lock.json` pins the released version & manifest digest. Never use the plugin's generated `library/` projection as source.
 
-An installed release carries the library inside it: the assembler writes the 46 library skills beside the ten commands
+An installed release carries the library inside it: the assembler writes the library skills beside the compatibility commands
 into `plugin/skills`, checks each against the Agent Skills frontmatter rules and stops on a name collision. There is
 nothing to install separately.
 
-## How work flows
+## How work flows (V5 candidate)
 
-Legion begins with your intent. Arcane reports the role, intent (`design` or `do`), risk (`L0` to `L3`) and task conditions.
-Work runs inline when it is small and splits into independent slices when it is not. Oracle runs for independent
-completion validation. Guard decides whether Claude may stop, and the stop arbiter reopens a turn at most once per
-human turn.
+Start with the desired outcome. For simple, already-authorized work, act directly and record the appropriate evidence. For material work, use the following flow; no standing lead chat or extra skill is required to supervise deterministic checks.
 
-Done means the evidence for the task's depth exists: R0 for a typo, R0 to R3 for a substantial change, and Oracle deep
-completion validation for critical work. Status names the highest rung proven (`verified@R0`). A rung that cannot run
-is reported as not run, never as a pass.
+```mermaid
+flowchart TD
+    I["Request / issue / goal"] --> A["Architect<br/>Product or task contract"]
+    A --> W["Workorder<br/>Bounded scope + frozen acceptance / TDD"]
+    W --> S["Arcane scheduler<br/>Wakes eligible workers and records events"]
+    S --> X["Alchemist or specialist<br/>Implements and opens PR"]
+    X --> G["Trusted runner / Gate<br/>Component evidence"]
+    G --> R["Review<br/>PR assessment + integration owner"]
+    R --> C["Integrated candidate<br/>Exact Gate receipt"]
+    C --> Q["QA<br/>Customer journey · UX · visual UI"]
+    Q --> D{"Requirements and evidence accepted?"}
+    D -->|Yes| M["Authorized merge / completion"]
+    D -->|No: actionable gap| W
+    R -->|Code defect| W
+    AU["Audit<br/>System-wide + historical regression coverage"] -->|Confirmed gap| W
+    W -.-> SP["Optional specialists<br/>Designer · Writing · Brand"]
+    SP -.-> X
+```
 
-Push policy follows the same depth table. A repository can tighten it, never loosen it.
+| Stage | Responsibility |
+|---|---|
+| Architect | Resolve real decisions; freeze the behavioral contract and observable acceptance. Grill and Spec are internal procedures; explicit compatibility commands retain their purpose. |
+| Workorder | Translate the contract or backlog into independent scoped assignments, permanent file ownership, frozen pass/fail checks, prerequisites, limits and acceptance authority. Plan, Build, Dispatch and TDD are internal methods or compatibility entries, not sequential front doors. |
+| Arcane | Deterministic scheduler: starts authorized eligible work, preserves state and receipts, releases prerequisites and handles interruption. It is not the implementer or semantic reviewer. |
+| Delivery | Alchemist implements the bounded order and opens the PR under existing authorization. Machine checks record exact candidate and test identity. |
+| Review | Independent scoped PR assessment (contract fidelity, defects, simplicity). Owns the integration and qualification decision; an authorized merge actor acts only after required integrated Gate and QA proof. |
+| QA | Reuse exact trusted evidence after validating its integrity and adequacy. Obtain only missing or invalidated proof; exercise the real integrated customer journey, UX and visual UI where applicable. No component rerun just for ceremony. |
+| Completion | Required evidence and approvals accepted for the exact candidate; merge/closure only within authority. Publishing, installation and release remain separate decisions. |
 
-Full detail, including the lifecycle states and the budgets checked in CI, is in [references/manual.md](references/manual.md).
+Audit is independent of the normal delivery flow: broader system review, including the historical failure register and its coverage, with gaps returned to Workorder. Specific regression checks belong in Workorder; customer-journey regression belongs in QA. Designer, Writing and other specialists can also be used directly. Neither creative output nor administrative work needs a PR, build or UI journey by default; use task-appropriate authority and observable proof.
+
+The proposed compact profile has Architect, Workorder, Debug, Review, QA, Audit, Writing and Designer; Membrane tool-use guides appear only when relevant. It is a reversible projection, not a removal of all legacy command names. The live Alchemist-to-PR route, native app qualification and model selection must still be proven; a scratch worker, structural ledger, model review or manifest check is not that proof. See [Delivery](docs/legion-1.0/DELIVERY.md).
 
 ## Audit
 
