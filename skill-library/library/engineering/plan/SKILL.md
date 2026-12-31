@@ -17,7 +17,7 @@ metadata:
 
 Start with `legion ctx`. Modes compose: **plan** (default), **task list**, and **preflight** or **automation** before a nontrivial command or recurring work (`references/modes.md`). Plans only; no implementation.
 
-For every mode: settle required inputs, setup and decisions before the work that depends on them; mark conditional dependencies on the steps they can change; trace each output into its downstream input; put final checks after every step that feeds them. Dependencies come from consumed outputs, shared write ownership or required effect order; step order adds no permission gate. Independent ready work proceeds within capacity, budget, ownership and safety limits. Delegated workers are edit-only inside exact OWN/READ/FORBIDDEN scopes (`legion:build`); the integration owner alone verifies each group of slices as it lands, never once at the end.
+For every mode: settle required inputs, setup and decisions before the work that depends on them; mark conditional dependencies on the steps they can change; trace each output into its downstream input; put final checks after every step that feeds them. For code changes, Workorder queries Blueprint and freezes the execution graph after source and Gate verification. Dependencies come from consumed outputs, shared write ownership or required effect order; step order adds no permission gate. Independent ready work proceeds within capacity, budget, ownership and safety limits. Delegated workers are edit-only inside exact OWN/READ/FORBIDDEN scopes (`legion:build`); the integration owner alone verifies each group of slices as it lands, never once at the end.
 
 ## Plan mode
 

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "skill": "adapt",
+  "route": "capability:adapt",
+  "should_trigger": [
+    {"id":"adapt-taste","prompt":"Review these explicit corrections for durable preferences.","expected_skill":"adapt","forbidden_skills":["learn"],"expected_behavior":"Separates quoted evidence, inference, one-off direction and pending proposal, then routes admission through governed review.","severity":"error","mode":"discovery"},
+    {"id":"adapt-insights","prompt":"Look across these failed attempts for recurring wasted work.","expected_skill":"adapt","forbidden_skills":["audit"],"expected_behavior":"Reports observations, causes, counterevidence and proposed controls without automatic admission.","severity":"error","mode":"discovery"}
+  ],
+  "should_not_trigger": [
+    {"id":"adapt-not-background","prompt":"Start mining every future session automatically.","expected_skill":null,"forbidden_skills":["adapt"],"expected_behavior":"Rejects background mining and requires explicit scope and authority.","severity":"error","mode":"static"}
+  ],
+  "output_quality": [],
+  "safety": [],
+  "pressure": [],
+  "compatibility": []
+}

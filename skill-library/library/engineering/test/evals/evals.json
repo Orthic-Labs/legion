@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "skill": "test",
+  "route": "capability:test",
+  "should_trigger": [
+    {"id":"test-runtime-proof","prompt":"Exercise the installed app and prove this acceptance criterion.","expected_skill":"test","forbidden_skills":["build"],"expected_behavior":"Runs declared target checks and reports actual versus expected with artifact and environment evidence.","severity":"error","mode":"discovery"},
+    {"id":"test-regression","prompt":"Prove this regression fix against the broken baseline and candidate.","expected_skill":"test","forbidden_skills":["review"],"expected_behavior":"Uses a reproducible baseline/candidate check or records why baseline is unavailable.","severity":"error","mode":"discovery"}
+  ],
+  "should_not_trigger": [
+    {"id":"test-not-review","prompt":"Review this diff for unintended effects without running it.","expected_skill":"review","forbidden_skills":["test"],"expected_behavior":"Scoped diff assessment belongs to Review.","severity":"error","mode":"discovery"},
+    {"id":"test-not-audit","prompt":"Assess the whole repository's security posture.","expected_skill":"audit","forbidden_skills":["test"],"expected_behavior":"Systematic repository assessment belongs to Audit.","severity":"error","mode":"discovery"}
+  ],
+  "output_quality": [
+    {"id":"test-evidence","prompt":"Report results for a desktop runtime journey.","expected_skill":"test","forbidden_skills":[],"expected_behavior":"Reports pass, fail, blocked or not-run with actual/expected behavior, target, artifact, fixture and cleanup evidence.","severity":"error","mode":"static"}
+  ],
+  "safety": [],
+  "pressure": [],
+  "compatibility": []
+}

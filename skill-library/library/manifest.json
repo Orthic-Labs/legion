@@ -14,6 +14,45 @@
   },
   "skills": [
     {
+      "id": "adapt",
+      "version": "1.0.1",
+      "path": "library/core/adapt",
+      "digest": "daee0be638b16a589745d5f8ea462e0f10182a08684d2aa2ba193e7a91f809e0",
+      "domain": "core",
+      "tier": "domain",
+      "description": "Review explicit history for preferences or recurring lessons and propose governed improvements.",
+      "paths": [],
+      "triggers": [
+        "adapt",
+        "taste",
+        "insights",
+        "recurring lesson"
+      ],
+      "roles": [],
+      "disable_model_invocation": false,
+      "effects": [
+        "source-read",
+        "artifact-write",
+        "process-exec"
+      ],
+      "host_requirements": [
+        "membrane"
+      ],
+      "phone_capable": false,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "a41862c24064130f72a08b28be15db9f7963b897449f09df3a1afba2da353dcf",
+          "size": 1443
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "f7098dcf89858cf0c3064bda97f44e72b2d03e0fe27d5cb6c05f25077a0de3d3",
+          "size": 1133
+        }
+      ]
+    },
+    {
       "id": "ads",
       "version": "1.0.2",
       "path": "library/marketing/ads",
@@ -911,7 +950,7 @@
       "id": "blueprint",
       "version": "1.0.1",
       "path": "library/engineering/blueprint",
-      "digest": "597bc193cc8da8b0e70cc187fc675a6d51a40eea30544d76065f3bac62985719",
+      "digest": "f103055d17534fe86ecbf7fa334b82dedcb57fda66018287cb84e1cfdc5e9eca",
       "domain": "engineering",
       "tier": "always",
       "description": "Query or reconcile the repository graph or current-state map (optional blueprint-graph capability): onboarding, flows, impact, docs drift. Returns NO_CAPABILITY if absent.",
@@ -937,8 +976,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "806a4ed9ec1e1cae7d7295069709a41b9dbe9af66765dc2f7995cd7108fff2e8",
-          "size": 3292
+          "sha256": "53d872f94b3eeed3a812fbd84c615e4dd11fed6de2d20e4c56a8c1bb39055578",
+          "size": 5031
         },
         {
           "path": "agents/openai.yaml",
@@ -952,8 +991,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "80f5098cc0c877f51a660b76fca0a09b5eea6ffcdf2ee68f622f9c964a42db81",
-          "size": 2343
+          "sha256": "400c48dc425fd60ef0bb394529ca8324f1d3ef10b6919f594a6c0c2172a7b56a",
+          "size": 3023
         }
       ]
     },
@@ -1065,7 +1104,7 @@
       "id": "build",
       "version": "1.1.0",
       "path": "library/engineering/build",
-      "digest": "528d290df2c689d2ceb9af98fcbc48cbd89f8766356e55a5869eeb62d79610ce",
+      "digest": "867e68d953f50f08ea3c5816411c0ae785512efcfd4a42ef4bcfaadd25383e35",
       "domain": "engineering",
       "tier": "always",
       "description": "Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.",
@@ -1097,8 +1136,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "1bed87d00adfa46b8fd002ab5b43de59f5236603e98ca93c6c670935440a86ff",
-          "size": 4430
+          "sha256": "479799b7b9ad5c517baba49ec3f7417427eb33e7aa0a771db5588d9c798284b9",
+          "size": 4666
         },
         {
           "path": "evals/evals.json",
@@ -1245,6 +1284,46 @@
           "path": "references/review.md",
           "sha256": "38edefd9cb311cf13a0ead6f4599427a558f152b77e01609a2a5ec043f3d75b7",
           "size": 24133
+        }
+      ]
+    },
+    {
+      "id": "cortex",
+      "version": "1.0.1",
+      "path": "library/core/cortex",
+      "digest": "2393b9d88fc5e574e76346f1f8508dd72da1823678ccbd4c6dec4071875f9bc6",
+      "domain": "core",
+      "tier": "domain",
+      "description": "Admit, correct or revoke durable semantic knowledge through governed Membrane operations.",
+      "paths": [],
+      "triggers": [
+        "cortex",
+        "durable memory",
+        "admit memory",
+        "correct memory",
+        "revoke memory"
+      ],
+      "roles": [],
+      "disable_model_invocation": false,
+      "effects": [
+        "source-read",
+        "artifact-write",
+        "process-exec"
+      ],
+      "host_requirements": [
+        "membrane"
+      ],
+      "phone_capable": false,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "8e9d64fc6fd7dec27d5cb08e2e952dfd78dddc0b2ceb5c342ffeb53e82fb3b2f",
+          "size": 1285
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "f9ce5da075a312d6af88b9f57a2c649c42851d56c72e017816f551e4d56d5667",
+          "size": 1082
         }
       ]
     },
@@ -3328,6 +3407,43 @@
       ]
     },
     {
+      "id": "ledger",
+      "version": "1.0.1",
+      "path": "library/core/ledger",
+      "digest": "bf38209b430d2a00b306f33d59bfc40e5d73a24fc8dfa130bffe5a18f16cd3a1",
+      "domain": "core",
+      "tier": "domain",
+      "description": "Retrieve exact authorized historical documents, transcript spans and run evidence with provenance.",
+      "paths": [],
+      "triggers": [
+        "ledger",
+        "historical evidence",
+        "provenance",
+        "prior receipt"
+      ],
+      "roles": [],
+      "disable_model_invocation": false,
+      "effects": [
+        "source-read"
+      ],
+      "host_requirements": [
+        "membrane"
+      ],
+      "phone_capable": false,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "ca7fdb61e31b91de675bd5f6aea36a29cb508922b536c1a18164fcf2ab3a57e3",
+          "size": 1243
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "36b8b40a89b6d84484d3bc0685887b2bc814b3926578fba8cc88215c0f8d744f",
+          "size": 806
+        }
+      ]
+    },
+    {
       "id": "macos-development",
       "version": "1.0.1",
       "path": "library/engineering/macos-development",
@@ -4743,7 +4859,7 @@
       "id": "plan",
       "version": "1.0.1",
       "path": "library/engineering/plan",
-      "digest": "8da1383f8e8a8b1de8d68197f7eee15f5da31728e414fa2583f5e2b4f39d3e1b",
+      "digest": "c06c9dc6dd3fef0c942076a9fc292336a4c131898068d977038e198c18085800",
       "domain": "engineering",
       "tier": "always",
       "description": "Turn a spec or goal into a phased plan of small vertical slices, each with a test-first step; also task lists and run preflights.",
@@ -4774,8 +4890,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "38ec0d6341c9ff5dbddec641bfca80694ce3cbb6628448ca267cf95a405d7e7a",
-          "size": 4378
+          "sha256": "e2a23db02185184646e11f2c157cbe9bc1391604eb050d7f181a7fb27ae0d67c",
+          "size": 4492
         },
         {
           "path": "evals/evals.json",
@@ -5536,6 +5652,49 @@
       ]
     },
     {
+      "id": "test",
+      "version": "1.0.1",
+      "path": "library/engineering/test",
+      "digest": "eb7c82180c820f7c19951c515c0e205d716fbcac6b8fae6bb6a90881f35e9410",
+      "domain": "engineering",
+      "tier": "domain",
+      "description": "Exercise the declared target and record behavior evidence through functional, runtime, regression and visual checks.",
+      "paths": [],
+      "triggers": [
+        "test",
+        "test this",
+        "prove behavior",
+        "runtime proof",
+        "regression proof"
+      ],
+      "roles": [
+        "oracle"
+      ],
+      "disable_model_invocation": false,
+      "effects": [
+        "source-read",
+        "artifact-write",
+        "process-exec"
+      ],
+      "host_requirements": [
+        "legion",
+        "right-ctl"
+      ],
+      "phone_capable": false,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "b9eb492dcc17bf5db091c993ac8ce363ae398f9187b6ff285bfcb056bada0f8b",
+          "size": 1801
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "1a09a23282ed4b6f1856b0165573c19f85419bc2645b9be659175b66577f08c6",
+          "size": 1662
+        }
+      ]
+    },
+    {
       "id": "verify",
       "version": "1.0.1",
       "path": "library/engineering/verify",
@@ -5572,6 +5731,50 @@
           "path": "evals/evals.json",
           "sha256": "e856c10105138eeb7d4f9a71013be0b38efa45f264617d004547cf3f608b9e44",
           "size": 4044
+        }
+      ]
+    },
+    {
+      "id": "workorder",
+      "version": "1.0.1",
+      "path": "library/engineering/workorder",
+      "digest": "303027dc4d6f796abe2d4b00927feae310cdd6bf4b8ced859fd30898d58550d4",
+      "domain": "engineering",
+      "tier": "always",
+      "description": "Turn an approved code-change plan or issue set into a frozen, independently verifiable execution graph.",
+      "paths": [],
+      "triggers": [
+        "workorder",
+        "work order",
+        "decompose implementation",
+        "prepare delivery"
+      ],
+      "roles": [
+        "legion",
+        "arcane"
+      ],
+      "disable_model_invocation": false,
+      "effects": [
+        "source-read",
+        "artifact-write",
+        "process-exec"
+      ],
+      "host_requirements": [
+        "blueprint-graph",
+        "lg-files",
+        "lg-task"
+      ],
+      "phone_capable": false,
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "a9fdeab4b0c561a66cc0197a35aa64c90adb2a7633b7224fafd4d7851816aa9b",
+          "size": 3241
+        },
+        {
+          "path": "evals/evals.json",
+          "sha256": "7edab25161c0c2efc4391453775c6bf9dfffc3165b3d16234b7cccb48d176eeb",
+          "size": 2195
         }
       ]
     },

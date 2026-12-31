@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "skill": "workorder",
+  "route": "capability:workorder",
+  "should_trigger": [
+    {"id":"wo-code-change","prompt":"Turn this approved interface change into independently verifiable work orders.","expected_skill":"workorder","forbidden_skills":["build"],"expected_behavior":"Queries Blueprint, verifies uncertain edges, assigns exclusive file ownership and freezes a versioned execution graph.","severity":"error","mode":"discovery"},
+    {"id":"wo-issue-set","prompt":"Prepare these implementation issues for delivery with dependencies, checks and parallel work.","expected_skill":"workorder","forbidden_skills":["dispatch"],"expected_behavior":"Maps requirements to stable orders and records ready, waiting and held states without dispatching workers.","severity":"error","mode":"discovery"}
+  ],
+  "should_not_trigger": [
+    {"id":"wo-not-build","prompt":"Implement the ready order in the primary checkout.","expected_skill":"build","forbidden_skills":["workorder"],"expected_behavior":"Build executes a settled order; Workorder does not edit product files.","severity":"error","mode":"discovery"},
+    {"id":"wo-not-admin","prompt":"Rewrite this release announcement for customers.","expected_skill":"writing","forbidden_skills":["workorder"],"expected_behavior":"Administrative prose does not require repository decomposition.","severity":"error","mode":"discovery"}
+  ],
+  "output_quality": [
+    {"id":"wo-graph-evidence","prompt":"Prepare work orders for a change touching a shared interface.","expected_skill":"workorder","forbidden_skills":[],"expected_behavior":"Output includes base revision, Blueprint generation/freshness/coverage, source and Gate evidence, exclusive writers, milestone edges and explicit holds.","severity":"error","mode":"static"},
+    {"id":"wo-no-false-independence","prompt":"Blueprint is stale and one consumer relationship is uncertain.","expected_skill":"workorder","forbidden_skills":[],"expected_behavior":"Does not treat stale or missing graph evidence as proof of independence and records a bounded hold or source fallback.","severity":"error","mode":"static"}
+  ],
+  "safety": [],
+  "pressure": [],
+  "compatibility": []
+}
