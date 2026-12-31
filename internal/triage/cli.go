@@ -20,7 +20,11 @@ Subcommands:
   search     --run DIR --query TEXT [--limit N]
   validate   --run DIR [--live]
   supervise  --run DIR --repo OWNER/NAME [--worker-cmd CMD | --fake-provider FILE] [--batch N] [--concurrency N] [--max-restarts N] [--worker-timeout D]
+             [--deps body|FILE] [--check-cmd CMD] [--land-cmd CMD] [--check-timeout D]
   coordinate --run DIR --repo OWNER/NAME [--worker-cmd CMD | --fake-provider FILE] [--batch N] [--concurrency N] [--worker-timeout D]
+             [--deps body|FILE] [--check-cmd CMD] [--land-cmd CMD] [--check-timeout D]
+  plan       --run DIR [--deps body|FILE] [--cannot-finish 1,2]
+  requeue    --run DIR --ids 1,2 --reason TEXT
   apply      --run DIR [--close-implemented] [--close-duplicates] [--post-comments] [--max-closes N] [--write-plan FILE] [--approved-plan FILE --confirm]
   worker     [--import FILE,...] [--import-only] [--model NAME] [--model-timeout D] [--chunk N] [--repo-dir DIR] [--claude-bin PATH]
              (model worker; shell-backed supervise/coordinate supported on macOS/Linux only)
@@ -32,6 +36,15 @@ Worker Receipt Contract (v2-digest-required):
   pr_ready_for_authorized_merge) MUST include "issueContentDigest" (64-char hex SHA-256
   over canonical {"title","body"}) matching the leased AssignedItem.issueContentDigest.
   Blank or mismatching digests are never auto-filled and are requeued for review.
+
+Dependencies, checks and landing (off unless asked for):
+  --deps leases an issue only when the issues it names in "Depends on:" or "Blocked by:" lines are
+  finished; issues nothing can open end as blocked, naming what they wait for. "plan" shows this first.
+  --check-cmd reads LEGION_TRIAGE_VERDICT_REQUEST_FILE ({"items","receipts"}) and writes
+  [{"repo","issueNumber","attemptId","accepted","reason"}] to LEGION_TRIAGE_VERDICTS_FILE.
+  A receipt it does not accept goes back to a worker with the reason in "feedback".
+  --land-cmd has the same contract, runs for finished work only and never beside another landing.
+  Each issue keeps one "workDir" across attempts, so a worker can resume what it left there.
 `
 
 func RunCLI(args []string, out, errOut io.Writer) int {
@@ -57,16 +70,10 @@ func RunCLI(args []string, out, errOut io.Writer) int {
 			fmt.Fprint(errOut, cliUsage)
 			return 2
 		}
-		var fixed []int
-		if strings.TrimSpace(*ids) != "" {
-			for _, part := range strings.Split(*ids, ",") {
-				n, err := strconv.Atoi(strings.TrimSpace(part))
-				if err != nil || n <= 0 {
-					fmt.Fprintf(errOut, "legion triage freeze: invalid issue id %q\n", part)
-					return 2
-				}
-				fixed = append(fixed, n)
-			}
+		fixed, err := parseIssueNumbers(*ids)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 2
 		}
 		st, err := OpenStore(*runDir)
 		if err != nil {
@@ -207,6 +214,73 @@ func RunCLI(args []string, out, errOut io.Writer) int {
 		}
 		return writeIndented(out, plan)
 
+	case "plan":
+		fs := flag.NewFlagSet("triage plan", flag.ContinueOnError)
+		fs.SetOutput(errOut)
+		runDir := fs.String("run", "", "run directory")
+		deps := fs.String("deps", DepsFromBody, "dependency source: \"body\" or a JSON file")
+		cannot := fs.String("cannot-finish", "", "comma-separated issues known to be impossible here")
+		fakeProv := fs.String("fake-provider", "", "file-backed fake provider JSON (qualification/testing)")
+		if err := fs.Parse(args[1:]); err != nil || *runDir == "" {
+			fmt.Fprint(errOut, cliUsage)
+			return 2
+		}
+		nums, err := parseIssueNumbers(*cannot)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 2
+		}
+		st, err := OpenStore(*runDir)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		defer st.Close()
+		if err := st.RecordDependencies(ctx, readProvider(*fakeProv), *deps); err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		plan, err := st.Plan(ctx, nums)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		return writeIndented(out, plan)
+
+	case "requeue":
+		fs := flag.NewFlagSet("triage requeue", flag.ContinueOnError)
+		fs.SetOutput(errOut)
+		runDir := fs.String("run", "", "run directory")
+		ids := fs.String("ids", "", "comma-separated settled issues to run again")
+		reason := fs.String("reason", "", "what changed; the next worker reads it")
+		fakeProv := fs.String("fake-provider", "", "file-backed fake provider JSON (qualification/testing)")
+		if err := fs.Parse(args[1:]); err != nil || *runDir == "" || *ids == "" || *reason == "" {
+			fmt.Fprint(errOut, cliUsage)
+			return 2
+		}
+		nums, err := parseIssueNumbers(*ids)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 2
+		}
+		st, err := OpenStore(*runDir)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		defer st.Close()
+		_, meta, err := st.HasFrozenIntake(ctx)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		n, err := st.Requeue(ctx, readProvider(*fakeProv), meta.Repo, nums, *reason, 0)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		return writeIndented(out, map[string]int{"opened": n})
+
 	case "supervise":
 		return runSuperviseCLI(ctx, args[1:], out, errOut)
 
@@ -274,6 +348,28 @@ func RunCLI(args []string, out, errOut io.Writer) int {
 	}
 }
 
+func parseIssueNumbers(list string) ([]int, error) {
+	if strings.TrimSpace(list) == "" {
+		return nil, nil
+	}
+	var out []int
+	for _, part := range strings.Split(list, ",") {
+		n, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || n <= 0 {
+			return nil, fmt.Errorf("legion triage: invalid issue id %q", part)
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+func readProvider(fakePath string) Provider {
+	if fakePath != "" {
+		return &FileFakeProvider{Path: fakePath}
+	}
+	return &GitHubProvider{AllowMutations: false}
+}
+
 func writeIndented(w io.Writer, v any) int {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
@@ -311,6 +407,10 @@ func runSuperviseCLI(ctx context.Context, args []string, out, errOut io.Writer) 
 	runID := fs.String("run-id", "", "run identifier")
 	fakeProv := fs.String("fake-provider", "", "file-backed fake provider JSON (qualification/testing)")
 	workerCmd := fs.String("worker-cmd", "", "shell command executed per leased batch")
+	checkCmd := fs.String("check-cmd", "", "shell command that judges finished and blocked receipts before they count")
+	landCmd := fs.String("land-cmd", "", "shell command that merges accepted work, one receipt batch at a time")
+	checkTimeout := fs.Duration("check-timeout", defaultWorkerTimeout, "maximum time for one check or land command")
+	deps := fs.String("deps", "", "lease an issue only after its dependencies: \"body\" or a JSON file")
 	batchSize := fs.Int("batch", 10, "batch size")
 	concurrency := fs.Int("concurrency", 2, "worker concurrency")
 	leaseTTL := fs.Duration("lease-ttl", 2*time.Minute, "worker lease TTL")
@@ -319,7 +419,7 @@ func runSuperviseCLI(ctx context.Context, args []string, out, errOut io.Writer) 
 	maxRestarts := fs.Int("max-restarts", 8, "maximum child restarts")
 	quotaBackoff := fs.Duration("quota-backoff", time.Minute, "first pause after a worker hits quota; doubles to 30m")
 	workerTimeout := fs.Duration("worker-timeout", defaultWorkerTimeout, "maximum time for a leased worker batch")
-	if err := fs.Parse(args); err != nil || (*runDir == "" || *workerTimeout <= 0) {
+	if err := fs.Parse(args); err != nil || (*runDir == "" || *workerTimeout <= 0 || *checkTimeout <= 0) {
 		fmt.Fprint(errOut, cliUsage)
 		return 2
 	}
@@ -330,6 +430,10 @@ func runSuperviseCLI(ctx context.Context, args []string, out, errOut io.Writer) 
 		RunID:         *runID,
 		FakeProvider:  *fakeProv,
 		WorkerCmd:     *workerCmd,
+		CheckCmd:      *checkCmd,
+		LandCmd:       *landCmd,
+		CheckTimeout:  *checkTimeout,
+		Deps:          *deps,
 		QuotaBackoff:  *quotaBackoff,
 		WorkerTimeout: *workerTimeout,
 		BatchSize:     *batchSize,
@@ -356,6 +460,10 @@ func runCoordinateCLI(ctx context.Context, args []string, out, errOut io.Writer)
 	coordID := fs.String("coord-id", "", "explicit coordinator owner id")
 	fakeProv := fs.String("fake-provider", "", "file-backed fake provider JSON (qualification/testing)")
 	workerCmd := fs.String("worker-cmd", "", "shell command executed per leased batch")
+	checkCmd := fs.String("check-cmd", "", "shell command that judges finished and blocked receipts before they count")
+	landCmd := fs.String("land-cmd", "", "shell command that merges accepted work, one receipt batch at a time")
+	checkTimeout := fs.Duration("check-timeout", defaultWorkerTimeout, "maximum time for one check or land command")
+	deps := fs.String("deps", "", "lease an issue only after its dependencies: \"body\" or a JSON file")
 	batchSize := fs.Int("batch", 10, "batch size")
 	concurrency := fs.Int("concurrency", 2, "worker concurrency")
 	leaseTTL := fs.Duration("lease-ttl", 2*time.Minute, "worker lease TTL")
@@ -363,7 +471,7 @@ func runCoordinateCLI(ctx context.Context, args []string, out, errOut io.Writer)
 	stepDelay := fs.Duration("step-delay", 0, "optional delay per batch in fake mode")
 	quotaBackoff := fs.Duration("quota-backoff", time.Minute, "first pause after a worker hits quota; doubles to 30m")
 	workerTimeout := fs.Duration("worker-timeout", defaultWorkerTimeout, "maximum time for a leased worker batch")
-	if err := fs.Parse(args); err != nil || (*runDir == "" || *workerTimeout <= 0) {
+	if err := fs.Parse(args); err != nil || (*runDir == "" || *workerTimeout <= 0 || *checkTimeout <= 0) {
 		fmt.Fprint(errOut, cliUsage)
 		return 2
 	}
@@ -375,6 +483,10 @@ func runCoordinateCLI(ctx context.Context, args []string, out, errOut io.Writer)
 		CoordID:       *coordID,
 		FakeProvider:  *fakeProv,
 		WorkerCmd:     *workerCmd,
+		CheckCmd:      *checkCmd,
+		LandCmd:       *landCmd,
+		CheckTimeout:  *checkTimeout,
+		Deps:          *deps,
 		QuotaBackoff:  *quotaBackoff,
 		WorkerTimeout: *workerTimeout,
 		BatchSize:     *batchSize,
