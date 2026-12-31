@@ -1,0 +1,148 @@
+time,event
+2026-12-30T17:34:28Z,lane start
+2026-12-30T17:34:29Z,freeze wave 1
+2026-12-30T17:34:31Z,evidence push 0
+2026-12-30T17:55:04Z,evidence push 0
+2026-12-30T18:02:21Z,evidence push 0
+2026-12-30T18:03:54Z,evidence push 0
+2026-12-30T18:05:26Z,evidence push 0
+2026-12-30T18:05:56Z,"judge died, restarting"
+2026-12-30T18:06:58Z,evidence push 0
+2026-12-30T18:10:01Z,evidence push 0
+2026-12-30T18:11:33Z,evidence push 0
+2026-12-30T18:20:16Z,evidence push 0
+2026-12-30T18:26:16Z,"judge died, restarting"
+2026-12-30T18:35:20Z,evidence push 0
+2026-12-30T18:46:22Z,evidence push 0
+2026-12-30T18:47:54Z,evidence push 0
+2026-12-30T18:49:31Z,evidence push 0
+2026-12-30T19:37:52Z,"signal, stopping"
+2026-12-30T19:37:56Z,lane start
+2026-12-30T19:37:58Z,evidence push 0
+2026-12-30T19:39:08Z,"signal, stopping"
+2026-12-30T19:39:10Z,lane start
+2026-12-30T19:39:12Z,evidence push 0
+2026-12-30T19:39:12Z,integrated 866
+2026-12-30T19:39:12Z,integrated 904
+2026-12-30T19:39:13Z,integrated 914
+2026-12-30T19:39:13Z,integrated 927
+2026-12-30T19:39:13Z,freeze b02 [864]
+2026-12-30T19:45:53Z,"batch b02 ended, exit 0"
+2026-12-30T19:50:11Z,evidence push 0
+2026-12-30T19:50:11Z,"freeze b03 [865, 868, 869]"
+2026-12-30T19:58:09Z,evidence push 0
+2026-12-30T19:58:09Z,"freeze b04 [870, 871, 918]"
+2026-12-30T19:58:14Z,"batch b04 ended, exit 0"
+2026-12-30T19:58:19Z,"freeze b05 [872, 885]"
+2026-12-30T19:58:24Z,"batch b05 ended, exit 0"
+2026-12-30T19:58:25Z,freeze b06 [886]
+2026-12-30T19:58:30Z,"batch b06 ended, exit 0"
+2026-12-30T19:58:40Z,"freeze b07 [873, 874]"
+2026-12-30T19:58:45Z,"batch b07 ended, exit 0"
+2026-12-30T19:58:45Z,freeze b08 [887]
+2026-12-30T19:58:50Z,"batch b08 ended, exit 0"
+2026-12-30T19:58:50Z,freeze b09 [875]
+2026-12-30T19:58:55Z,"batch b03 ended, exit 0"
+2026-12-30T19:58:55Z,"batch b09 ended, exit 0"
+2026-12-30T19:58:56Z,"freeze b10 [888, 894, 895, 896, 897, 898, 901, 902, 905, 907, 908, 911, 912, 913, 919, 920, 921, 922, 923, 924, 925, 926]"
+2026-12-30T19:59:01Z,"batch b10 ended, exit 0"
+2026-12-30T19:59:11Z,"freeze b11 [876, 877, 878, 879, 880, 881, 882, 889]"
+2026-12-30T19:59:16Z,"batch b11 ended, exit 0"
+2026-12-30T19:59:43Z,evidence push 0
+2026-12-30T20:00:03Z,freeze b12 [883]
+2026-12-30T20:00:08Z,"batch b12 ended, exit 0"
+2026-12-30T20:00:18Z,freeze b13 [890]
+2026-12-30T20:00:23Z,"batch b13 ended, exit 0"
+2026-12-30T20:00:28Z,freeze b14 [884]
+2026-12-30T20:00:34Z,"batch b14 ended, exit 0"
+2026-12-30T20:01:16Z,evidence push 0
+2026-12-30T20:13:54Z,evidence push 0
+2026-12-30T20:13:54Z,"freeze b15 [865, 870]"
+2026-12-30T20:14:04Z,freeze b16 [885]
+2026-12-30T20:14:09Z,"batch b16 ended, exit 0"
+2026-12-30T20:14:45Z,"batch w01 ended, exit 0"
+2026-12-30T20:15:28Z,evidence push 0
+2026-12-30T20:21:44Z,"batch b15 ended, exit 0"
+2026-12-30T20:39:37Z,evidence push 0
+2026-12-30T20:39:38Z,"merge conflict, not integrated: 910"
+2026-12-30T20:48:16Z,evidence push 0
+2026-12-30T20:48:16Z,"freeze b17 [871, 918]"
+2026-12-30T20:48:21Z,"batch b17 ended, exit 0"
+2026-12-30T20:48:26Z,"freeze b18 [872, 886]"
+2026-12-30T20:48:31Z,"batch b18 ended, exit 0"
+2026-12-30T20:48:36Z,"freeze b19 [873, 874, 887]"
+2026-12-30T20:48:41Z,"batch b19 ended, exit 0"
+2026-12-30T20:48:46Z,freeze b20 [875]
+2026-12-30T20:48:51Z,"batch b20 ended, exit 0"
+2026-12-30T20:48:51Z,"freeze b21 [888, 894, 895, 896, 897, 898, 901, 902, 905, 907, 908, 911, 912, 913, 920, 921, 922, 926]"
+2026-12-30T20:48:56Z,"batch b21 ended, exit 0"
+2026-12-30T20:48:57Z,"freeze b22 [876, 877, 878, 879, 880, 881, 882]"
+2026-12-30T20:49:02Z,"batch b22 ended, exit 0"
+2026-12-30T20:49:02Z,freeze b23 [889]
+2026-12-30T20:49:07Z,"batch b23 ended, exit 0"
+2026-12-30T20:49:50Z,evidence push 0
+2026-12-30T20:49:50Z,freeze b24 [883]
+2026-12-30T20:49:55Z,"batch b24 ended, exit 0"
+2026-12-30T20:50:10Z,freeze b25 [890]
+2026-12-30T20:50:15Z,"batch b25 ended, exit 0"
+2026-12-30T20:50:15Z,freeze b26 [884]
+2026-12-30T20:50:20Z,"batch b26 ended, exit 0"
+2026-12-30T20:50:27Z,evidence push 0
+2026-12-30T20:50:27Z,lane finished
+2026-12-30T20:51:29Z,lane start
+2026-12-30T20:51:31Z,evidence push 0
+2026-12-30T20:51:32Z,integrated 915
+2026-12-30T20:51:32Z,"merge conflict, not integrated: 910"
+2026-12-30T20:51:32Z,"freeze b27 [870, 871, 918]"
+2026-12-30T20:51:37Z,freeze b28 [885]
+2026-12-30T20:51:43Z,"batch b28 ended, exit 0"
+2026-12-30T20:53:07Z,evidence push 0
+2026-12-30T21:33:50Z,integrated 918
+2026-12-30T21:33:50Z,freeze b29 [886]
+2026-12-30T21:38:51Z,freeze b30 [887]
+2026-12-30T21:38:56Z,"batch b30 ended, exit 0"
+2026-12-30T21:38:56Z,"freeze b31 [888, 894, 895, 896, 897, 898, 901, 902, 905, 907, 908, 911, 912, 913, 920, 921, 922, 926]"
+2026-12-30T21:39:02Z,"batch b31 ended, exit 0"
+2026-12-30T21:39:02Z,freeze b32 [889]
+2026-12-30T21:39:07Z,"batch b29 ended, exit 0"
+2026-12-30T21:39:07Z,"batch b32 ended, exit 0"
+2026-12-30T21:39:07Z,freeze b33 [890]
+2026-12-30T21:39:12Z,"batch b33 ended, exit 0"
+2026-12-30T21:46:56Z,evidence push 0
+2026-12-30T21:48:28Z,evidence push 0
+2026-12-30T23:02:24Z,freeze b34 [872]
+2026-12-30T23:02:30Z,"batch b34 ended, exit 0"
+2026-12-30T23:02:30Z,"freeze b35 [873, 874]"
+2026-12-30T23:02:35Z,"batch b35 ended, exit 0"
+2026-12-30T23:02:35Z,freeze b36 [875]
+2026-12-30T23:02:40Z,"batch b36 ended, exit 0"
+2026-12-30T23:02:40Z,"freeze b37 [876, 877, 878, 879, 880, 881, 882]"
+2026-12-30T23:02:45Z,"batch b37 ended, exit 0"
+2026-12-30T23:02:45Z,freeze b38 [883]
+2026-12-30T23:02:50Z,"batch b38 ended, exit 0"
+2026-12-30T23:02:50Z,freeze b39 [884]
+2026-12-30T23:02:55Z,"batch b39 ended, exit 0"
+2026-12-30T23:06:33Z,evidence push 0
+2026-12-30T23:07:18Z,"batch b27 ended, exit 0"
+2026-12-30T23:07:21Z,evidence push 0
+2026-12-30T23:07:21Z,lane finished
+2026-12-30T23:08:34Z,lane start
+2026-12-30T23:08:37Z,evidence push 0
+2026-12-30T23:08:37Z,"merge conflict, not integrated: 910"
+2026-12-30T23:08:37Z,freeze b40 [871]
+2026-12-31T00:53:05Z,"batch b40 ended, exit 0"
+2026-12-31T00:53:05Z,freeze b41 [872]
+2026-12-31T00:53:13Z,evidence push 0
+2026-12-31T00:53:13Z,"batch b41 ended, exit 0"
+2026-12-31T00:53:13Z,"freeze b42 [873, 874]"
+2026-12-31T00:53:18Z,"batch b42 ended, exit 0"
+2026-12-31T00:53:18Z,freeze b43 [875]
+2026-12-31T00:53:23Z,"batch b43 ended, exit 0"
+2026-12-31T00:53:23Z,"freeze b44 [876, 877, 878, 879, 880, 881, 882]"
+2026-12-31T00:53:28Z,"batch b44 ended, exit 0"
+2026-12-31T00:53:28Z,freeze b45 [883]
+2026-12-31T00:53:33Z,"batch b45 ended, exit 0"
+2026-12-31T00:53:33Z,freeze b46 [884]
+2026-12-31T00:53:38Z,"batch b46 ended, exit 0"
+2026-12-31T00:53:55Z,evidence push 0
+2026-12-31T00:53:55Z,lane finished

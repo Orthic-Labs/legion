@@ -1,0 +1,14 @@
+time,event
+2026-12-31T01:29:41Z,start initialized
+,quit: file watcher overflow (time = next start)
+2026-12-31T01:49:09Z,start initialized
+2026-12-31T01:55:51Z,cook merged order=866
+2026-12-31T02:01:06Z,cook merged order=903
+,quit: file watcher overflow (time = next start)
+2026-12-31T02:03:23Z,start initialized
+2026-12-31T02:05:20Z,cook merged order=904
+2026-12-31T02:12:25Z,cook merged order=914
+2026-12-31T02:15:26Z,cook merged order=927
+,quit: file watcher overflow (time = next start)
+2026-12-31T02:18:10Z,start initialized
+2026-12-31T02:18:59Z,cook merged order=915
