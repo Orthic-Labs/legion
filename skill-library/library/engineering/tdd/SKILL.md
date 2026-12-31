@@ -1,26 +1,30 @@
 ---
 name: tdd
 description: Red-green-refactor one behavior at a time when a fast local test path exists.
+disable-model-invocation: true
 metadata:
   legion:
     domain: engineering
-    tier: always
+    tier: user-only
     triggers: [implement feature, fix bug, test first]
-    version: 1.0.1
+    version: 1.0.2
     effects: [source-read, repository-write, process-exec]
     host_requirements: [lg-verify]
     phone_capable: false
 ---
-# tdd: one behavior at a time
+# tdd: test-first implementation method
 
-1. Pick ONE behavior from the slice. First look for an existing journey or public-interface test to extend; a new test only when none can carry it. Test through the public interface with literal expected values: test behavior, not implementation.
-2. **Red**: write the test and run only it (for example `python -m pytest path::test -q`, `pnpm exec vitest run <file> -t "<name>"`, `go test ./pkg -run TestX`, `cargo test name`). It must fail for the expected reason, not an import or syntax error. Note the command, its exit status and the failing assertion in the slice record.
+Build uses this method for code changes where applicable. This is not independent Test qualification;
+keep worker evidence separate. Existing explicit invocation remains supported.
+
+1. Pick ONE behavior from the slice. First reuse a focused public-interface test at the lowest layer that genuinely reproduces the behavior, subject to project-specific rules (including E2E-only). Add a new test only when existing tests cannot distinguish the defect. Test behavior, not implementation: literal expected results for the positive case and relevant negative/boundary/unchanged case.
+2. **Red**: write the test and run only it through the project-approved runner (for example a permitted focused Python or Node test). It must fail for the expected reason, not an import or syntax error. Note the command, its exit status and the failing assertion in the slice record.
 3. **Green**: the smallest code that passes. Run it again.
 4. **Refactor**: only what you touched; run it again.
-5. Repeat per behavior. At the end of the slice: `legion verify`.
+5. Repeat per behavior. Record the observed checks (including not-run/blocked); pass the frozen candidate to independent Test under the project-required check route. `legion verify` is optional when explicitly selected, not an automatic ladder.
 
-In a managed repository, a command that compiles Rust goes through the broker, whatever its rung; admit it as the repository's rules say and never poll it. Write the tests that need a Rust build first and run them in the integrated batch; until then their red is `not-run`, never claimed. Every other test runs at once: see it fail before the code and pass after it. A failing test is reported, never changed: change a test only when the task names it.
+In a managed repository, commands that need compilation follow the declared Gate route and single build lane, never a scratch compile or raw build/test that bypasses it. Write tests requiring the integrated build first; pending runs are not-run, never claimed as red. Run permitted focused compile-free checks directly; do not poll a queued build. A failing test is reported, never changed: change a test only when the task names it.
 
-A test that passes on first run, asserts only that a mock was called, or fails for the wrong reason proves nothing: `references/test-quality.md` (right red, which test proves a criterion, doubles, legacy code).
+A first-run pass is not red: check whether the behavior already holds or the assertion is weak. An import/setup failure is not red. No mock proves the real behavior: `references/test-quality.md` (right red, which test proves a criterion, doubles, legacy code).
 
-No cheap test path (layout, infrastructure, an exploratory spike)? Say so and verify by running the real artifact instead (`legion:verify`).
+No cheap test path (layout, infrastructure, an exploratory spike)? Record why red is not-run and verify on the real artifact through the declared route. Do not invent a check.

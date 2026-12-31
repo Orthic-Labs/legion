@@ -1,28 +1,31 @@
 ---
 name: regression
-description: Measure how many known past failures a project's checks catch, by replaying them, and add checks for the ones they miss. For regression coverage and preflight targets.
+description: "Compatibility historical replay method: measure which known failures current checks catch and cover the misses."
+disable-model-invocation: true
 metadata:
   legion:
     domain: engineering
-    tier: always
+    tier: user-only
     triggers: [regression coverage, historical replay, prevent past bugs, stop bugs coming back]
-    version: 1.0.0
+    version: 1.0.1
     effects: [source-read, repository-write, process-exec, artifact-write]
     host_requirements: [lg-verify]
     phone_capable: false
 ---
 # Regression prevention
 
-Answers one question with evidence: of the failures this project has already had, how many would its checks stop today? One new bug belongs to `debug`; one test belongs to `qa` or `tdd`.
+Answers one question with evidence: of the failures this project has already had, how many would its checks stop today? Historical Regression is the existing register/replay method used by Test; its explicit invocation and CLI remain supported. An unknown cause belongs to Debug, a repair uses Build’s test-first method; independent Test proves the fix.
 
 1. **Inventory.** Read issues, fix commits, reverts, release notes and incident reports. Merge reports of one cause; keep a second entry when another platform failed differently. Put what cannot be reproduced under `unknown` and what does not count under `excluded`, each with its reason.
 2. **Freeze.** Write the register ([guide](references/guide.md), [schema](references/register.schema.json), [example](references/register.example.json)), then `legion regression check` and `legion regression freeze`. The cases are now the denominator. Freeze before you score, and never drop a case because it is hard.
 3. **Baseline.** `legion regression report --register FILE --current HEAD --json` before you add a check. Keep that file for the delta.
-4. **Cover the top uncovered case.** The report lists them by impact and how often they came back. Choose the first that rejects the real mistake: a type or lint rule, a deterministic preflight check, an integration test, then a journey in the installed app for operating-system, packaging and wiring faults. Do not mock the behaviour that failed. Use `debug` when the cause is unclear and `qa` for the installed journey.
+4. **Cover the top uncovered case.** The report lists them by impact and how often they came back. Choose the lowest permitted layer that rejects the actual mistake through the real interface: a type or lint rule, a deterministic preflight check, an integration test, then a real app journey for operating-system, user-visible, packaging and wiring faults. Preserve project-specific E2E-only rules. Assert the exact named behavior and relevant positive/negative cases. Do not mock the behaviour or required boundary. Use `debug` when the cause is unclear and `qa` for the installed journey.
 5. **Prove it.** Run `legion regression replay` on the clean current checkout. Require a named failure on the broken revision & matching passes on the fixed and current revisions. See [the result contract](references/guide.md). Use Gate for Rust & Go. Keep manual, installed-app & imported Gate logs as unverified history with `legion regression record`.
-6. **Wire it in.** Break the named case & show the ordinary required command fails for it. Report this enforcement count separately. Put the check in the project's preflight or existing CI, run `legion verify`, and report again. Repeat from step 4 until the target is met or every remaining case has a named blocker.
+6. **Wire it in.** Break the named case & show the ordinary required command fails for it. Report this enforcement count separately. Put the check in the project's preflight or existing CI, run the project-required check route, and report again. Repeat from step 4 until the target is met or every remaining case has a named blocker.
 
 ## Rules
+
+- Never invent a red or count a first-run pass on the broken revision. An import, setup or unrelated failure proves nothing; an unavailable baseline is blocked or not-run and does not count. Independent Test must rerun the same check on the frozen candidate outside worker control.
 
 - Only direct cases count. A version pin (`rollback`), half a check (`partial`), a check you could not run (`blocked`) and an untested case are reported beside the number, never in it.
 - No secrets, audio or user text in a register or a log. Evidence stays in `.legion/regression`, which git ignores.

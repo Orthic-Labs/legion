@@ -1,12 +1,13 @@
 ---
 name: qa
 description: "Run declared Go QA journeys through right-ctl, verify web and package behavior, or author focused native, backend and web tests."
+disable-model-invocation: true
 allowed-tools: []
 metadata:
   legion:
     domain: engineering
-    tier: always
-    version: 1.0.2
+    tier: user-only
+    version: 1.0.3
     effects: [source-read, artifact-write, process-exec]
     host_requirements: [legion]
     phone_capable: false

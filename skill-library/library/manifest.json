@@ -887,16 +887,16 @@
     },
     {
       "id": "audit-visual",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "path": "library/engineering/audit-visual",
-      "digest": "8c5b6a5dcb312adf0835edb9851d1c93f8d7f2f9e136d5301c15c8170972c87b",
+      "digest": "b5deceac94ab183e0fbdf80d3469fc14032fad885ae83f582f19b31f3f0064dc",
       "domain": "engineering",
-      "tier": "always",
-      "description": "Enumerate, capture, and reconcile rendered UI evidence through Legion's shared Audit visual provider. Use for /audit-visual or rendered-state coverage.",
+      "tier": "user-only",
+      "description": "Compatibility visual proof method: enumerate and reconcile rendered states through the shared Audit visual provider.",
       "paths": [],
       "triggers": [],
       "roles": [],
-      "disable_model_invocation": false,
+      "disable_model_invocation": true,
       "effects": [
         "source-read",
         "artifact-write",
@@ -914,8 +914,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "25ecf1f7eb23035a31f99e36951585c24fe1ede2866ba80a5f9e3c0df8bbf0dd",
-          "size": 2374
+          "sha256": "e4795339e3c768ab14d5aaa24705dc71c9c56104aef4fd7145545913edd19e8d",
+          "size": 2373
         },
         {
           "path": "agents/openai.yaml",
@@ -929,8 +929,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "f1ccd9531c9a52e01b3c3c0a37b08aa062723b92f36e6273d461df32d815d841",
-          "size": 5709
+          "sha256": "d5939963d7a4b4d18e9e5f2942be639e36a236c48e367ca82d9385b288d7d79c",
+          "size": 5743
         },
         {
           "path": "references/manual.md",
@@ -4989,16 +4989,16 @@
     },
     {
       "id": "qa",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "path": "library/engineering/qa",
-      "digest": "fc31798b5b9fcf87fc99b3af8f5ffdae9956973b1ae88d696473c9ed9595475f",
+      "digest": "cd1ba3b76b6d6c828ff93bbd41191f383269285e3b36b2a9556a7b35f03cfed4",
       "domain": "engineering",
-      "tier": "always",
+      "tier": "user-only",
       "description": "Run declared Go QA journeys through right-ctl, verify web and package behavior, or author focused native, backend and web tests.",
       "paths": [],
       "triggers": [],
       "roles": [],
-      "disable_model_invocation": false,
+      "disable_model_invocation": true,
       "effects": [
         "source-read",
         "artifact-write",
@@ -5011,8 +5011,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "1fd11386925994439887ac29ee758b021ca77ffdf5a845b01cb481573af10f12",
-          "size": 3804
+          "sha256": "4f8a456cd2661657589077b1f99be57ceef144ec15ebbd2b8bb03cd718faa736",
+          "size": 3838
         },
         {
           "path": "agents/openai.yaml",
@@ -5026,8 +5026,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "95f46ee8a7af1fdd7866312ebb483fb7ffba775fa33d79ac7495a6b864e2c208",
-          "size": 12316
+          "sha256": "1eed3d39fe0ae2b7e13b2133095a770ed1c5e0129852175e4bf80a2d78bc9a76",
+          "size": 12796
         },
         {
           "path": "references/browser-automation.md",
@@ -5053,12 +5053,12 @@
     },
     {
       "id": "regression",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "path": "library/engineering/regression",
-      "digest": "e21104058110315e71ae730b0e4a2952c1f5ca034344441b2b2661099f9af267",
+      "digest": "69a49f8d4f96cd833304434be3fe9be79b1a1d3eceb47ed937bba18b07ca39f5",
       "domain": "engineering",
-      "tier": "always",
-      "description": "Measure how many known past failures a project's checks catch, by replaying them, and add checks for the ones they miss. For regression coverage and preflight targets.",
+      "tier": "user-only",
+      "description": "Compatibility historical replay method: measure which known failures current checks catch and cover the misses.",
       "paths": [],
       "triggers": [
         "regression coverage",
@@ -5067,7 +5067,7 @@
         "stop bugs coming back"
       ],
       "roles": [],
-      "disable_model_invocation": false,
+      "disable_model_invocation": true,
       "effects": [
         "source-read",
         "repository-write",
@@ -5081,13 +5081,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "ca7d742dded2cea379fe9629997fb981a16f0fc06bd3cf3d64aef6dd18fdfcc3",
-          "size": 3498
+          "sha256": "f8d10e59b9527a6967b676df3cca4f02dd77dfd8292026a38980b7754ce6be35",
+          "size": 4116
         },
         {
           "path": "evals/evals.json",
-          "sha256": "871967b9327c93c6866407e0680e1307979c1a581e05cd0b5befb7b6300a7824",
-          "size": 2241
+          "sha256": "71d5a2635cbf51babfce32f1641c4a2b1ee95e74074cf13088cb41d716eeeb9d",
+          "size": 2996
         },
         {
           "path": "references/guide.md",
@@ -5587,11 +5587,11 @@
     },
     {
       "id": "tdd",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "path": "library/engineering/tdd",
-      "digest": "eff9480437df43be585a8b43268c6fc85c7be2192a3e753acee826c12fd1df08",
+      "digest": "71ad4803620f3b562b64fbb5b2ee1544adac26bc51af131868f77bc8e9fb1ae3",
       "domain": "engineering",
-      "tier": "always",
+      "tier": "user-only",
       "description": "Red-green-refactor one behavior at a time when a fast local test path exists.",
       "paths": [],
       "triggers": [
@@ -5600,7 +5600,7 @@
         "test first"
       ],
       "roles": [],
-      "disable_model_invocation": false,
+      "disable_model_invocation": true,
       "effects": [
         "source-read",
         "repository-write",
@@ -5613,18 +5613,18 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "55552cdde3fe15e62eea88a68b3dba42f266f282d42e9a4197d6bba377c47bb5",
-          "size": 1959
+          "sha256": "c08e9a1deb21061217fbeeb9c3a43006b675901e2f4e1d466cadf177d7286f78",
+          "size": 2533
         },
         {
           "path": "evals/evals.json",
-          "sha256": "850e8ae8921083cc07ded3c1b868d263d9dfdec71f2afad51eaca65b27c376ce",
-          "size": 3491
+          "sha256": "0036fcf2edacbefd69a080e4f24654ca4a22053227affc95d70cf1310af52028",
+          "size": 4240
         },
         {
           "path": "references/test-quality.md",
-          "sha256": "48842bc2dc4840da908fb73c25890d7572eb0ffb72d1b8207ce969057c2a91b5",
-          "size": 3632
+          "sha256": "2d6aa64a49b097ef85e3d1c69926149d8f6b0808bdcfb6f864cdee01425d5be4",
+          "size": 3672
         }
       ]
     },
@@ -5661,19 +5661,21 @@
     },
     {
       "id": "test",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "path": "library/engineering/test",
-      "digest": "eb7c82180c820f7c19951c515c0e205d716fbcac6b8fae6bb6a90881f35e9410",
+      "digest": "9c34d09923a7ebfa5ca1d1c1fd7236ceda60054d2a1344dc84ca133e4605453f",
       "domain": "engineering",
       "tier": "domain",
-      "description": "Exercise the declared target and record behavior evidence through functional, runtime, regression and visual checks.",
+      "description": "Prove declared behavior independently with real functional, runtime, regression and visual checks.",
       "paths": [],
       "triggers": [
         "test",
         "test this",
         "prove behavior",
         "runtime proof",
-        "regression proof"
+        "regression proof",
+        "historical replay",
+        "regression coverage"
       ],
       "roles": [
         "oracle"
@@ -5692,13 +5694,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "b9eb492dcc17bf5db091c993ac8ce363ae398f9187b6ff285bfcb056bada0f8b",
-          "size": 1801
+          "sha256": "3040647f277988b529cd4d3128665e292449e7203d8af0038778f39b0f81b51e",
+          "size": 5455
         },
         {
           "path": "evals/evals.json",
-          "sha256": "1a09a23282ed4b6f1856b0165573c19f85419bc2645b9be659175b66577f08c6",
-          "size": 1662
+          "sha256": "8f20123c7c1c99990a5d8785d16c213800e111c8b606cc501d9fa4cdff18ce97",
+          "size": 8761
         }
       ]
     },

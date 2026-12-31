@@ -1,11 +1,12 @@
 ---
 name: audit-visual
-description: "Enumerate, capture, and reconcile rendered UI evidence through Legion's shared Audit visual provider. Use for /audit-visual or rendered-state coverage."
+description: "Compatibility visual proof method: enumerate and reconcile rendered states through the shared Audit visual provider."
+disable-model-invocation: true
 metadata:
   legion:
     domain: engineering
-    tier: always
-    version: 1.0.3
+    tier: user-only
+    version: 1.0.4
     effects: [source-read, artifact-write, process-exec]
     host_requirements: [legion]
     phone_capable: false
