@@ -1,0 +1,80 @@
+{
+  "schema": "legion.delivery-benchmark.v1",
+  "fixtures": [
+    {
+      "id": "independent-consumers",
+      "domain": "dependency-planning",
+      "requirements": ["api", "consumer-a", "consumer-b", "consumer-c", "consumer-d"],
+      "files": ["src/api.go", "src/a.go", "src/b.go", "src/c.go", "src/d.go"],
+      "oracle": {
+        "orders": ["api", "consumer-a", "consumer-b", "consumer-c", "consumer-d"],
+        "edges": [
+          {"from": "api", "to": "consumer-a"},
+          {"from": "api", "to": "consumer-b"},
+          {"from": "api", "to": "consumer-c"},
+          {"from": "api", "to": "consumer-d"}
+        ],
+        "ready": ["api"],
+        "requirements": ["api", "consumer-a", "consumer-b", "consumer-c", "consumer-d"],
+        "owner": {"src/api.go": "api", "src/a.go": "consumer-a", "src/b.go": "consumer-b", "src/c.go": "consumer-c", "src/d.go": "consumer-d"},
+        "required_touch_count": {}
+      }
+    },
+    {
+      "id": "missed-edge",
+      "domain": "dependency-planning",
+      "requirements": ["contract", "caller"],
+      "files": ["src/contract.go", "src/caller.go"],
+      "oracle": {
+        "orders": ["contract", "caller"],
+        "edges": [{"from": "contract", "to": "caller"}],
+        "ready": ["contract"],
+        "requirements": ["contract", "caller"],
+        "owner": {"src/contract.go": "contract", "src/caller.go": "caller"},
+        "required_touch_count": {}
+      }
+    },
+    {
+      "id": "shared-writer",
+      "domain": "ownership",
+      "requirements": ["settings", "migration"],
+      "files": ["config/settings.toml"],
+      "oracle": {
+        "orders": ["settings", "migration"],
+        "edges": [],
+        "ready": ["settings"],
+        "requirements": ["settings", "migration"],
+        "owner": {"config/settings.toml": "settings"},
+        "required_touch_count": {"config/settings.toml": 1}
+      }
+    },
+    {
+      "id": "fair-frontier",
+      "domain": "scheduling",
+      "requirements": ["a", "b", "c"],
+      "files": ["src/a.go", "src/b.go", "src/c.go"],
+      "oracle": {
+        "orders": ["a", "b", "c"],
+        "edges": [],
+        "ready": ["a", "b", "c"],
+        "requirements": ["a", "b", "c"],
+        "owner": {"src/a.go": "a", "src/b.go": "b", "src/c.go": "c"},
+        "required_touch_count": {}
+      }
+    },
+    {
+      "id": "requirements-and-churn",
+      "domain": "decomposition",
+      "requirements": ["journey", "negative", "receipt"],
+      "files": ["src/journey.go", "src/receipt.go"],
+      "oracle": {
+        "orders": ["journey", "receipt"],
+        "edges": [],
+        "ready": ["journey", "receipt"],
+        "requirements": ["journey", "negative", "receipt"],
+        "owner": {"src/journey.go": "journey", "src/receipt.go": "receipt"},
+        "required_touch_count": {"src/journey.go": 1, "src/receipt.go": 1}
+      }
+    }
+  ]
+}

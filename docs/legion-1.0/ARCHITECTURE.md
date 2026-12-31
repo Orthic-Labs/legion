@@ -255,6 +255,8 @@ Owner decisions L6 to L9 (C04 22D, 22 December 2026) hold over this section: the
 
 ## 7. Arcane: router, depth and response policy
 
+Arcane Route remains synchronous and independent of service availability. [Arcane Delivery](DELIVERY.md) runs only on explicit start against a frozen graph. Ordinary hooks, messages, history replay and installation cannot activate a run. The legacy Delivery alias keeps Commit semantics until a qualified adapter explicitly exposes the new controls.
+
 **Tier 0 rules** (≤ 5 ms):
 - explicit commands (`/oracle`, `/council`, `/watchdog`, `/wake`, `/alchemist`)
 - event rules

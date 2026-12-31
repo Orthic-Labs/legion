@@ -4,6 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/Orthic-Labs/legion/internal/arcane"
+	"github.com/Orthic-Labs/legion/internal/deliverybench"
+	"github.com/Orthic-Labs/legion/internal/dependencyprogram"
+	"github.com/Orthic-Labs/legion/internal/skillprofile"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,6 +17,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/apple"
 	"github.com/Orthic-Labs/legion/internal/council"
 	"github.com/Orthic-Labs/legion/internal/foundation"
+	"github.com/Orthic-Labs/legion/internal/gatecompletion"
 	"github.com/Orthic-Labs/legion/internal/hookcli"
 	"github.com/Orthic-Labs/legion/internal/hooks"
 	"github.com/Orthic-Labs/legion/internal/host"
@@ -26,6 +31,7 @@ import (
 	"github.com/Orthic-Labs/legion/internal/state"
 	"github.com/Orthic-Labs/legion/internal/triage"
 	"github.com/Orthic-Labs/legion/internal/verifyskills"
+	"github.com/Orthic-Labs/legion/internal/workorder"
 	"modernc.org/sqlite"
 )
 
@@ -61,40 +67,48 @@ func runRegression(args []string, out, errOut io.Writer) int {
 // tools maps each subcommand to the program it replaced: `legion guard` is the
 // old lg-guard, and so on. There is one executable; none of these is a file.
 var tools = map[string]tool{
-	"hook":           hookcli.Run,
-	"guard":          task(lgtask.RunGuard),
-	"task":           task(lgtask.RunTask),
-	"verify":         verifyTool,
-	"ctx":            task(lgtask.RunCtx),
-	"decide":         task(lgtask.RunDecide),
-	"doctor":         task(lgtask.RunDoctor),
-	"stats":          task(lgtask.RunStats),
-	"telemetry":      plain(runTelemetry),
-	"trace":          plain(runTrace),
-	"orders":         task(lgtask.RunOrders),
-	"handoff":        task(lgtask.RunHandoff),
-	"files":          plain(lgtools.RunFiles),
-	"hunks":          plain(lgtools.RunHunks),
-	"risk":           plain(lgtools.RunRisk),
-	"conflicts":      plain(lgtools.RunConflicts),
-	"hotspots":       plain(lgtools.RunHotspots),
-	"brand-identity": plain(lgtools.RunBrandIdentity),
-	"ci":             runCITool,
-	"squeeze":        lgtools.RunSqueeze,
-	"mobile-build":   lgtools.RunMobile,
-	"route":          runRouteTool,
-	"seo":            runSEOTool,
-	"council":        runCouncilTool,
-	"designer":       runDesignerTool,
-	"foundation":     plain(foundation.Run),
-	"regression":     plain(runRegression),
-	"research":       plain(research.RunCLI),
-	"apple":          plain(apple.RunCLI),
-	"install":        plain(install.RunCLI),
-	"host":           plain(host.RunCLI),
-	"skill-evidence": plain(skillevidence.Run),
-	"triage":         plain(triage.RunCLI),
-	"verify-skills":  plain(verifyskills.Run),
+	"qualification":      plain(arcane.QualificationCLI),
+	"delivery-history":   plain(arcane.RunHistoryCLI),
+	"dependency-program": plain(dependencyprogram.RunCLI),
+	"skill-profile":      plain(skillprofile.RunCLI),
+	"gate-completion":    plain(gatecompletion.RunCLI),
+	"delivery-bench":     plain(deliverybench.RunCLI),
+	"delivery":           plain(arcane.RunCLI),
+	"hook":               hookcli.Run,
+	"guard":              task(lgtask.RunGuard),
+	"task":               task(lgtask.RunTask),
+	"verify":             verifyTool,
+	"ctx":                task(lgtask.RunCtx),
+	"decide":             task(lgtask.RunDecide),
+	"doctor":             task(lgtask.RunDoctor),
+	"stats":              task(lgtask.RunStats),
+	"telemetry":          plain(runTelemetry),
+	"trace":              plain(runTrace),
+	"orders":             task(lgtask.RunOrders),
+	"handoff":            task(lgtask.RunHandoff),
+	"files":              plain(lgtools.RunFiles),
+	"hunks":              plain(lgtools.RunHunks),
+	"risk":               plain(lgtools.RunRisk),
+	"conflicts":          plain(lgtools.RunConflicts),
+	"hotspots":           plain(lgtools.RunHotspots),
+	"brand-identity":     plain(lgtools.RunBrandIdentity),
+	"ci":                 runCITool,
+	"squeeze":            lgtools.RunSqueeze,
+	"mobile-build":       lgtools.RunMobile,
+	"route":              runRouteTool,
+	"seo":                runSEOTool,
+	"council":            runCouncilTool,
+	"designer":           runDesignerTool,
+	"foundation":         plain(foundation.Run),
+	"regression":         plain(runRegression),
+	"research":           plain(research.RunCLI),
+	"apple":              plain(apple.RunCLI),
+	"install":            plain(install.RunCLI),
+	"host":               plain(host.RunCLI),
+	"skill-evidence":     plain(skillevidence.Run),
+	"triage":             plain(triage.RunCLI),
+	"verify-skills":      plain(verifyskills.Run),
+	"workorder":          plain(workorder.Run),
 }
 
 func toolNames() []string {

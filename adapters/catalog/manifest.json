@@ -69,14 +69,14 @@
     {
       "id": "legion:arcane",
       "kind": "module",
-      "revision": 1,
-      "digest": "3a2d5d6e05740cbec119e887db09f1109ec86e99d3d11bdea6916f864252ae30",
+      "revision": 2,
+      "digest": "cf9a3f138fd9fa2bab3245b12329ec4feb41bfe06063e9bc9020f3a94c1cc451",
       "modes": [],
       "files": [
         {
           "role": "agent",
           "path": "roster/arcane/agent.yaml",
-          "sha256": "8b58793a207b9f1d2f48a845e0bb6ae72f161725c62319847d95f4d95cb3270e",
+          "sha256": "debbac1baf49238abcc708d61064eb6984806ceb0bdb8a7032a4b13ce1ae0406",
           "size": 872
         },
         {
@@ -88,8 +88,8 @@
         {
           "role": "doctrine",
           "path": "roster/arcane/DOCTRINE.md",
-          "sha256": "b64976a07e6641e7ae502c4c043f68adf9634812d44e33980616c6e174bd51b4",
-          "size": 9113
+          "sha256": "340205b313b1509cc9545a0ef63b31ee7805617092cc209fbd58d3f6f97b0976",
+          "size": 9377
         }
       ]
     },

@@ -14,6 +14,7 @@ const defaultWorkerTimeout = 15 * time.Minute
 type DriverConfig struct {
 	QuotaBackoff   time.Duration
 	WorkerTimeout  time.Duration
+	Deps           string
 	RunID          string
 	Repo           string
 	Filter         string
@@ -78,6 +79,12 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 		leaseTTL = 5 * time.Minute
 	}
 
+	if err := store.RecordDependencies(ctx, provider, cfg.Deps); err != nil {
+		return ReconcileReport{}, err
+	}
+	if err := store.OpenMetDependencies(ctx, cfg.now()); err != nil {
+		return ReconcileReport{}, err
+	}
 	if err := store.RecoverSavedReceipts(ctx, cfg.now()); err != nil {
 		return ReconcileReport{}, err
 	}
@@ -179,6 +186,15 @@ func RunDriverOnce(ctx context.Context, store *Store, provider Provider, worker 
 			}
 			if rep.ReadyCount == 0 && rep.LeasedCount == 0 {
 				return rep, nil
+			}
+			if rep.LeasedCount == 0 {
+				blocked, err := store.BlockWaiting(ctx, cfg.now())
+				if err != nil {
+					return ReconcileReport{}, err
+				}
+				if blocked > 0 {
+					continue
+				}
 			}
 		}
 

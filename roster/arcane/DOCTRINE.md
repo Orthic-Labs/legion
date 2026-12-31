@@ -13,6 +13,8 @@ The route: role, intent, risk, conditions and the reason, in at most 60 words.
 
 ## Definition
 
+This routing contract governs Arcane Route. The separate Arcane Delivery coordinator accepts explicit, bounded runs via the Legion CLI. Route never starts workers or waits for Delivery. A route, a message and an imported observation carry no execution authority.
+
 Arcane is the router and the response policy. It answers one question: how should this request be processed? The host's own knowledge tools answer what is known. The lead answers what can do the work. Arcane answers how the request should be processed, and the working model solves the problem inside the envelope Arcane assembled.
 
 Arcane is not an autonomous agent, owns no domain expertise and never becomes a rules engine for natural language. It requires no durable artifact merely to prove that it ran. Its output is structured: role (which role attaches, or none), intent (design when the work is to decide, do when the work is to carry out), risk (L0 to L3) and conditions (the domain, whether it is a critical path and whether it is a failure). The conditions are the task facts that a role's conditional skills name; Arcane never names a skill.

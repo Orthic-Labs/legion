@@ -1,0 +1,16 @@
+{
+  "arm": "baseline",
+  "planner": "frozen-example-adapter",
+  "model": "none-offline",
+  "host": "fixture-only",
+  "permissions_digest": "not-applicable-fixture-only",
+  "context_digest": "v5-fixture-context",
+  "fixture_revision": "sha256:c1e8e05fa8e33d77e62eb387a5367df1828952d808c0f29bc22e5d25821783ed",
+  "cache_mode": "none",
+  "attempts": 1,
+  "retries": 0,
+  "interventions": 0,
+  "candidate": "pass",
+  "qualified": "pass",
+  "exclusion": "Example normalized plan only; not a production planner run."
+}

@@ -17,6 +17,7 @@ const (
 	DispPRReadyForAuthorizedMerge = "pr_ready_for_authorized_merge"
 	DispKeepOpen                  = "keep_open"
 	DispBlocked                   = "blocked"
+	DispDelivered                 = "delivered"
 
 	EdgeSupersededBy = "superseded_by"
 	EdgeDependsOnPR  = "depends_on_pr"
@@ -118,6 +119,8 @@ type Receipt struct {
 	Notes              string         `json:"notes,omitempty"`
 	Blocker            string         `json:"blocker,omitempty"`
 	Edges              []ProposedEdge `json:"edges,omitempty"`
+	CheckedBy          string         `json:"checkedBy,omitempty"`
+	Rejection          string         `json:"rejection,omitempty"`
 }
 
 type AssignedItem struct {
@@ -130,6 +133,9 @@ type AssignedItem struct {
 	Labels             []string `json:"labels,omitempty"`
 	LinkedPRs          []int    `json:"linkedPrs,omitempty"`
 	URL                string   `json:"url,omitempty"`
+	Attempt            int      `json:"attempt,omitempty"`
+	Feedback           string   `json:"feedback,omitempty"`
+	WorkDir            string   `json:"workDir,omitempty"`
 }
 
 const WorkerContractV2DigestRequired = "v2-digest-required"
@@ -177,6 +183,8 @@ type ItemRow struct {
 	VerifiedResult        string   `json:"verifiedResult"`
 	Notes                 string   `json:"notes,omitempty"`
 	Blocker               string   `json:"blocker,omitempty"`
+	Feedback              string   `json:"feedback,omitempty"`
+	Waiting               bool     `json:"waiting,omitempty"`
 	UpdatedAt             int64    `json:"updatedAt"`
 }
 

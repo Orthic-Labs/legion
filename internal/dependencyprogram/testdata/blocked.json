@@ -1,0 +1,21 @@
+{
+  "schema": "legion.rightkit-dependency-program.v1",
+  "plan_ref": "evidence/PLAN-REWRITE.md",
+  "evidence": [
+    {"id": "plan-rewrite", "path": "evidence/PLAN-REWRITE.md", "kind": "locked-plan"},
+    {"id": "detail-plan", "path": "evidence/PLAN.md", "kind": "source-plan"},
+    {"id": "baseline", "path": "evidence/BASELINE.md", "kind": "inventory"},
+    {"id": "load", "path": "evidence/LOAD.md", "kind": "measurement"},
+    {"id": "declare-once", "path": "evidence/declare_once.py", "kind": "script"}
+  ],
+  "stages": [
+    {"number": 0, "name": "Gate and CI first", "depends": [], "evidence": ["plan-rewrite", "baseline", "load"], "status": "proposed", "proof": {"checks": {}, "metrics": [], "work_seconds": 0}},
+    {"number": 1, "name": "Prepare", "depends": [], "evidence": ["plan-rewrite", "baseline"], "status": "proposed", "proof": {"checks": {}, "metrics": [], "work_seconds": 0}},
+    {"number": 2, "name": "Declare once", "depends": [0, 1], "evidence": ["plan-rewrite", "detail-plan", "declare-once"], "status": "proposed", "proof": {"checks": {}, "metrics": [], "work_seconds": 0}},
+    {"number": 3, "name": "Cumulative features", "depends": [2], "evidence": ["plan-rewrite", "detail-plan"], "status": "proposed", "proof": {"checks": {}, "metrics": [], "work_seconds": 0}},
+    {"number": 4, "name": "Up to date", "depends": [3], "evidence": ["plan-rewrite", "detail-plan", "baseline"], "status": "proposed", "proof": {"checks": {}, "metrics": [], "work_seconds": 0}},
+    {"number": 5, "name": "Fewer external libraries", "depends": [4], "evidence": ["plan-rewrite", "detail-plan"], "status": "proposed", "proof": {"checks": {}, "metrics": [], "work_seconds": 0}},
+    {"number": 6, "name": "Off Tauri", "depends": [5], "evidence": ["plan-rewrite", "detail-plan", "baseline"], "status": "proposed", "proof": {"checks": {}, "metrics": [], "work_seconds": 0}},
+    {"number": 7, "name": "Windows generation", "depends": [6], "evidence": ["plan-rewrite", "detail-plan", "baseline"], "status": "proposed", "proof": {"checks": {}, "metrics": [], "work_seconds": 0}}
+  ]
+}
