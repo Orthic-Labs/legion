@@ -207,6 +207,49 @@ The Legion column comes from the first pass, on the API and with the Legion plug
 
 Harness faults here: the first start of both CodeRight arms was void because CodeRight keeps its state in the account's real home folder, whatever `HOME` says. One API cost was first misread as $0.03 instead of $1.75. A full disk broke the first check of #862 in two arms; both were checked again. Only #862 ran one arm at a time, so its times are the cleanest.
 
+## Third pass: 12:01 to 23:21 UTC on 31 December
+
+Adrian raised Legion's cap to $80 in total. This pass started from newer code and ran a new ticket, #935, first. #936 was added during the pass. It spent $30.69 on workers and $0.93 on the judge. $6.98 of the worker figure is estimated from token counts, because those sessions were stopped before they reported a cost. Some of that may be counted twice, so read it as an upper limit. See `third-pass-results.csv`.
+
+| Result | Tickets |
+|---|---|
+| Passed | 5: #895, #896, #897, #935, #936 |
+| Blocked, accepted by the judge | 1: #888. All but one of its journeys pass; the last needs a program signed in to Adrian's account |
+| Never started, for lack of money | 14: #898, #901, #902, #905, #907, #908, #911, #912, #913, #915, #920, #921, #922, #926 |
+
+The passed work is in open pull requests or being prepared as one. None is merged or published.
+
+**What worked**
+- **The judge caught two proofs that proved nothing.** #935 compared the old program with itself. #896 had run its journeys on the old code but did not show it. Both passed on the second try.
+- **#888's finding from the second pass led to a fix.** Regression journeys passing on the main branch went from 41 to 55 of 64 with #935, and the last failures but one turned out to be a mistake in a test.
+- **#936 passed on its first try, and found a fault that no test had shown:** the idle requests meant to keep a cache warm could never succeed, because their empty replies were refused.
+
+**What did not, in Legion**
+- **A parked or interrupted ticket is labelled "accepted"**, the same word as a passed one. The lead has to look up which it is.
+- **A live ticket cannot be sent back or reordered.** Tickets run by number. The lead told Adrian that #936 would run first; it did not.
+- **Stopping the runner leaves its workers running**, and a worker's cost shows only when it ends.
+- **"Done" does not include being ready to merge.** #935 and #936 broke lint rules, and #896 and #936 changed published packages without raising a version. Neither the workers nor the judge said so.
+- **Workers repeat whole proofs.** Told not to, #935 skipped the clean copy that would have shown its proof was broken.
+- **The target moved again.** The main branch changed under #935's pull request within two hours, and the work had to be merged and tested again.
+
+**What did not, in the harness and the lead's own work**
+
+| Fault | Effect |
+|---|---|
+| The judge crashed in a loop from 15:45 to 16:16 because its copy of the code had no history | 31 minutes lost, noticed late |
+| The secret scan stopped on a test fixture and on git setting names | Evidence pushed late; nothing secret was involved |
+| Holding the 14 tickets still made a copy of the code for each | 7 GB used; #936 waited about 10 minutes |
+| The container restarted at 19:55 | Running work stopped; the queue was frozen again with two tickets |
+| The lead's script carried on after an error and pushed a commit that deleted most of a pull request's files | Replaced within minutes; only that branch was affected |
+| The lead raised package versions wrongly twice for #896, once after overlooking an error in its own check | Two failed Linux builds before a clean one |
+
+**Changes to make next, in this order**
+1. Give parked, interrupted and passed tickets different labels.
+2. Require a proof to show the old code failing, with a check that the two programs differ.
+3. Add lint and version checks to what a worker must run before handing in.
+4. Compare the start commit with the main branch when a ticket passes, not when its pull request is opened.
+5. Let the lead set an order and send back a live ticket; make stopping the runner stop its workers.
+
 ## Limits of this evidence
 
 - One run per system, one model, one container with 4 cores and 16 GB.
