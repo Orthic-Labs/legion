@@ -4,6 +4,17 @@ All notable changes to Legion are recorded here.
 
 ## [Unreleased]
 
+- Triage: a run can follow the tickets' own order. `--deps body` leases an issue only when the issues in its
+  "Depends on:" or "Blocked by:" lines are finished, and takes the one holding up the most others first. Issues that
+  nothing can open end as blocked and name what they wait for, without using a worker. In a benchmark of 59 tickets,
+  36 never reached a worker, and the harness had to start 46 runs to imitate this.
+- Triage: `legion triage plan` shows, before anything is spent, how many issues sit behind each one, dependency loops,
+  and how many can be finished when some are known to be impossible on this machine.
+- Triage: `--check-cmd` has another program judge every finished or blocked receipt before it counts. A refused one goes
+  back to a worker with the reason. `--land-cmd` then merges accepted work, one at a time; a conflict goes back too.
+  Each verdict is kept as a quality review. A restart accepts only receipts that were judged.
+- Triage: each issue keeps one work folder across attempts, so a worker can resume its own session and files.
+- Triage: `legion triage requeue` runs settled issues again on their current text and opens what waited for them.
 - A handoff now has a "Standing orders" section, before "Done", for your own orders that outlive the handoff, each
   with its date and in your words. An order of 29 December was missing from a handoff, and the next chat worked
   against it.
