@@ -567,7 +567,7 @@
       "id": "architect",
       "version": "1.2.0",
       "path": "library/engineering/architect",
-      "digest": "2f9bdf6e148cae2885c3840a73e95b82401064f5a759eed6064796448b2f3e2c",
+      "digest": "fb0d26bd0899d82ebba7f6c2b9f35e2cc971defd4db260f0f398622d20f07fe0",
       "domain": "engineering",
       "tier": "always",
       "description": "Clarify blocking engineering requirements, write observable acceptance, or settle technical shape: boundaries, types, migrations, tech choices, ADRs. Not settled task lists, audits or bug triage.",
@@ -607,8 +607,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "e07d1614681f9401ccaa3e407434f09f974ef821cc0f6800a64713d1ac6d78d0",
-          "size": 290
+          "sha256": "9a203b931a798f34a4054f93a4044ec38730cbbc5cdb9ff331e94316adeddfd6",
+          "size": 390
         },
         {
           "path": "evals/evals.json",
@@ -636,7 +636,7 @@
       "id": "audit",
       "version": "1.2.0",
       "path": "library/engineering/audit",
-      "digest": "a4662bd4fb804d73303ba343f0dba3f8c0662a5c4cb03a41e83898fb527d4580",
+      "digest": "ec6cf129407ffbbe9f5826d97eeba8eebac2dd5ad291433e6d66b934f34788c1",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository or subsystem read-only through Legion's frozen Audit plan. Use for /audit or repo-wide health and security; never for diffs, PRs, or commits.",
@@ -661,8 +661,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "190a20a4a9fa285dfd3cec4fe129993d243d4d71f233b3be20b8350e8eabbbc8",
-          "size": 5504
+          "sha256": "1c40873b7a7808df446a980f0d2750eaae2f84ff4fdb102294c953a4ebb91b12",
+          "size": 5895
         },
         {
           "path": "agents/openai.yaml",
@@ -671,13 +671,13 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "0ccd4c1d8bc4a625f4081f1e35610103a9f5c4fa1b7620cfed4726049b7d8585",
-          "size": 526
+          "sha256": "a0bd35ff8d0a68d5a1c6ae2b633b6a66bd144f0e7b476ce739d0389aa8184fe3",
+          "size": 613
         },
         {
           "path": "evals/evals.json",
-          "sha256": "09dc1e71e60125f5bf44950151ac08849c6302c32084943f58c4a07f1c52c9b3",
-          "size": 19089
+          "sha256": "49bede11170cb67f77bb80938f0a32c035695bdb5fac282b1f4c5c63a6c066c9",
+          "size": 19061
         },
         {
           "path": "evals/patterns/cases.json",
@@ -889,7 +889,7 @@
       "id": "audit-visual",
       "version": "1.0.4",
       "path": "library/engineering/audit-visual",
-      "digest": "37120ffbed77a4ec7aa3fcb1274c085f8722688674ba937067282b6969df7803",
+      "digest": "b558b3dc2f01c3c48e174b5befce77edbed72fd457d2874796b66a4539a79e3b",
       "domain": "engineering",
       "tier": "user-only",
       "description": "Compatibility visual proof method: enumerate and reconcile rendered states through the shared Audit visual provider.",
@@ -914,13 +914,13 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "e4795339e3c768ab14d5aaa24705dc71c9c56104aef4fd7145545913edd19e8d",
-          "size": 2373
+          "sha256": "31afba6ed26ce4788cf24bcb1031011d1788babd2771868414cd947c660b323b",
+          "size": 2990
         },
         {
           "path": "agents/openai.yaml",
-          "sha256": "6941badddd3808a692d5fafd903d33aafcf88c129ae0587602589b388c88333a",
-          "size": 476
+          "sha256": "7c6148a114cab5f22c5a2bedec30668ab5467f8badaf32ccac51f84c39d5a6e1",
+          "size": 329
         },
         {
           "path": "dependencies.json",
@@ -929,13 +929,13 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "14933a874c3cbf5ea7e7b1c4afde22a78d823060d38f686b78fc958df534d094",
-          "size": 5737
+          "sha256": "7d1a79a683f9f5913f778fea9ffabe59b2475231fe90540842f82a1268fc109c",
+          "size": 5851
         },
         {
           "path": "references/manual.md",
-          "sha256": "d2b06e5096d924a5ee9c6dcac7637fcb4544873cdfb90d232fead608d2279dc2",
-          "size": 3217
+          "sha256": "a48a9b62cd20d4169fc2c2841ce8056561624e5d9976bca16ba29a79b2510ffd",
+          "size": 3280
         },
         {
           "path": "references/platform-fidelity.md",
@@ -949,8 +949,8 @@
         },
         {
           "path": "references/visual-qa-capture.md",
-          "sha256": "bf2e40f384c55e3e5a9d859e277c49428cfba42a5a26b888aeabe62e458310b9",
-          "size": 1560
+          "sha256": "927274bd5a07b42146b44abbd29fda0e28bc40426a23bc9fb5f866e93a47ae63",
+          "size": 1760
         }
       ]
     },
@@ -1112,7 +1112,7 @@
       "id": "build",
       "version": "1.2.0",
       "path": "library/engineering/build",
-      "digest": "d218363ccf6d4ae93ac1847448fd74b0e2b8285a18f472d0ac762bb61ff7a422",
+      "digest": "73e075e84945b74fdd25204d90b27a07f023f9a9c7aac42067cf350f7304fb3e",
       "domain": "engineering",
       "tier": "user-only",
       "description": "Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.",
@@ -1142,6 +1142,11 @@
           "path": "SKILL.md",
           "sha256": "0150970d3e279dd8492ccbd957c443752215b65ad0d8171c1336bfbeb740e377",
           "size": 952
+        },
+        {
+          "path": "dependencies.json",
+          "sha256": "8deb7013b628379a78624a4682b8a79099cb5c684fa59cb0bd63216f5ce57521",
+          "size": 831
         },
         {
           "path": "evals/evals.json",
@@ -2278,16 +2283,12 @@
       "id": "grill",
       "version": "1.1.0",
       "path": "library/engineering/grill",
-      "digest": "d305763b44c2f7b0aafd23676430f078c207eda7c140f97ed10864a650b701b7",
+      "digest": "72a2576f91fbbb3e3b44ed61cd891d327adc8e7c3a6ca6f700bea6e22af0cb7b",
       "domain": "engineering",
       "tier": "user-only",
       "description": "Compatibility command: clarify an engineering request using Architect’s blocking-only intake; returns a brief.",
       "paths": [],
-      "triggers": [
-        "vague request",
-        "product-level work",
-        "high stakes"
-      ],
+      "triggers": [],
       "roles": [],
       "disable_model_invocation": true,
       "effects": [
@@ -2295,15 +2296,18 @@
         "artifact-write",
         "process-exec"
       ],
-      "host_requirements": [
-        "lg-ctx"
-      ],
+      "host_requirements": [],
       "phone_capable": false,
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "b4a397d6f559fab3457376c50fb3fea973efb57e2d2bf61574a850f395cebd74",
-          "size": 845
+          "sha256": "63e245be62eae7ab18cbe781db1947dec655c6ab29a63f45df57d739cbc7b49d",
+          "size": 793
+        },
+        {
+          "path": "dependencies.json",
+          "sha256": "e83c7e42b5d30499c87ce0d953600efc2d2233e3a43e7dabe2358442cfa1f49b",
+          "size": 284
         },
         {
           "path": "evals/evals.json",
@@ -4863,7 +4867,7 @@
       "id": "plan",
       "version": "1.1.0",
       "path": "library/engineering/plan",
-      "digest": "843e99a7b349550204c1b7efae712b65ec25903b2c65d5c0cede573a95e7b257",
+      "digest": "ea86c5c5fd9d329a0f95ac217651899268a94dc928159e4f888453cd27c79e47",
       "domain": "engineering",
       "tier": "user-only",
       "description": "Turn a spec or goal into a phased plan of small vertical slices, each with a test-first step; also task lists and run preflights.",
@@ -4891,6 +4895,11 @@
           "path": "SKILL.md",
           "sha256": "bdc73d1c5ba23b7639db1e36c05286ee45a9a56214e3b8cda58bf6b42082ee0d",
           "size": 848
+        },
+        {
+          "path": "dependencies.json",
+          "sha256": "00403319a1dae389050ea0e8ec4a07c600c374dbba8a0f20185539707d32bf26",
+          "size": 581
         },
         {
           "path": "evals/evals.json",
@@ -4982,7 +4991,7 @@
       "id": "qa",
       "version": "1.1.0",
       "path": "library/engineering/qa",
-      "digest": "8aed8afe4cc5814e66ddcd1545fb47411e9edb7af1069a151df6ba6ed6a9cb64",
+      "digest": "6a3e0491906a09fff171a7a4f0d07c43f3fdba9c8213e0da7136cc7fb370ac57",
       "domain": "engineering",
       "tier": "always",
       "description": "Qualify integrated customer journeys, UX and visual UI through the real declared target; validate existing evidence and run only missing proof.",
@@ -5009,8 +5018,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "229e7bf0d027d32f5f2df70d8e4d24b699bc6bd63e29a02fda37704aa0476226",
-          "size": 5308
+          "sha256": "28a78e3fbf9cda08d25b79dba2f2a29e210ce431f1cccfe0f39d25e0716ecb6e",
+          "size": 6521
         },
         {
           "path": "agents/openai.yaml",
@@ -5019,28 +5028,33 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "7b7aa1efe3050b4433a6df0b3dd084e16409bb6ca245558fd1480c9fa4a70426",
-          "size": 440
+          "sha256": "494af2204eb05eb06641811930e47ab6c7b32201b83d85847aaa82e99e3c4900",
+          "size": 706
         },
         {
           "path": "evals/evals.json",
-          "sha256": "6155262e408463b7fb414d7f43d53250e4482f387e583a2145c291368967b786",
-          "size": 12756
+          "sha256": "dfa82e8fc6c6099fb2c7f8a7feff9d0dec82e1cd19bdf3e9b8b6236afbe6294e",
+          "size": 15915
         },
         {
           "path": "references/browser-automation.md",
-          "sha256": "087e7c19d534e24f5c681023f4ae3eaebd2bca2d2a1e4dbd354fcd582f4e9295",
-          "size": 504
+          "sha256": "1b962408ec0a753d0c7fba234cda8eef208c3b564ec81ffa2f0b21332a5a65b9",
+          "size": 749
         },
         {
           "path": "references/manual.md",
-          "sha256": "a540e1fdd58f499bd0b32b0d5d0944644e5bf32ac743dcbb26dc5fa5814dbb7a",
-          "size": 8722
+          "sha256": "d0750846429e63f136d99f8f2877d748d299a82467288ef8177def41999ff43d",
+          "size": 15870
         },
         {
           "path": "references/quality-observations.md",
           "sha256": "f2d5c6c3b7254ff1837429c3254ed3e30e0c6974c4c810e19dbdf92b2fc37193",
           "size": 2182
+        },
+        {
+          "path": "references/route-resources.json",
+          "sha256": "359620669c98ac6b71ebd7f1043c53ad5d6a2c0918f0c9b6b50165b4c92788e7",
+          "size": 190
         },
         {
           "path": "references/skill-evaluation.md",
@@ -5053,17 +5067,12 @@
       "id": "regression",
       "version": "1.0.1",
       "path": "library/engineering/regression",
-      "digest": "623cd98a64a1b340f4d56cad0e61c546394715ac695f8340cb8699f358950476",
+      "digest": "f169673d5348a0d2754ffd983e59756ed9f9386b19528e92eec2b20a6523901e",
       "domain": "engineering",
       "tier": "user-only",
       "description": "Compatibility historical replay method: measure which known failures current checks catch and cover the misses.",
       "paths": [],
-      "triggers": [
-        "regression coverage",
-        "historical replay",
-        "prevent past bugs",
-        "stop bugs coming back"
-      ],
+      "triggers": [],
       "roles": [],
       "disable_model_invocation": true,
       "effects": [
@@ -5079,13 +5088,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "a8145e8af4788e8c7840ca1e46ae84a7c1ab8f140e80def29af7330bb786c790",
-          "size": 4268
+          "sha256": "4caac7cf38e324a7d1a52ede9975473f6e665bf22e96084755d363cdf64bc869",
+          "size": 5003
         },
         {
           "path": "evals/evals.json",
-          "sha256": "532038644436ab894efa834b31786896fabe2f164884e0d7be45150ac6e86e95",
-          "size": 2996
+          "sha256": "7baff6286c216f9fb5f7d80bacc9adfdbfaed714b8e48b0d7de716a018c1e597",
+          "size": 3232
         },
         {
           "path": "references/guide.md",
@@ -5547,15 +5556,12 @@
       "id": "spec",
       "version": "1.1.0",
       "path": "library/engineering/spec",
-      "digest": "8df1a020434e176e45d6dee34664dbea1b851861da63d9713da80734d59d169b",
+      "digest": "33851b94efed765d3ff808c918f251f752700a7f1e93fdb8b11316327528686d",
       "domain": "engineering",
       "tier": "user-only",
       "description": "Compatibility command: write an engineering specification using Architect’s observable acceptance procedure.",
       "paths": [],
-      "triggers": [
-        "write a spec",
-        "acceptance criteria"
-      ],
+      "triggers": [],
       "roles": [],
       "disable_model_invocation": true,
       "effects": [
@@ -5573,8 +5579,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "853a432d9977a33446d2dbbc755c73c48dcadefecfabc324173eef09fe5596bb",
-          "size": 1652
+          "sha256": "6c1bbc75459cf814545d3570f96330278dfac93577ef6c1cb8e55df63dbe901e",
+          "size": 1619
+        },
+        {
+          "path": "dependencies.json",
+          "sha256": "0bbb0571977569779bc38b1e563b74016d80c586a63a719fdc76395f36dc7a04",
+          "size": 520
         },
         {
           "path": "evals/evals.json",
@@ -5587,16 +5598,12 @@
       "id": "tdd",
       "version": "1.0.2",
       "path": "library/engineering/tdd",
-      "digest": "71ad4803620f3b562b64fbb5b2ee1544adac26bc51af131868f77bc8e9fb1ae3",
+      "digest": "b38d5a6243a42c51916588cb37caa092be6bb4f0e2ce752a4c81a8903d81c543",
       "domain": "engineering",
       "tier": "user-only",
       "description": "Red-green-refactor one behavior at a time when a fast local test path exists.",
       "paths": [],
-      "triggers": [
-        "implement feature",
-        "fix bug",
-        "test first"
-      ],
+      "triggers": [],
       "roles": [],
       "disable_model_invocation": true,
       "effects": [
@@ -5611,13 +5618,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "c08e9a1deb21061217fbeeb9c3a43006b675901e2f4e1d466cadf177d7286f78",
-          "size": 2533
+          "sha256": "1b7bafa459576e8a864886ea7910641fd2f63531eb6213231b635454a9b0b4fc",
+          "size": 2623
         },
         {
           "path": "evals/evals.json",
-          "sha256": "0036fcf2edacbefd69a080e4f24654ca4a22053227affc95d70cf1310af52028",
-          "size": 4240
+          "sha256": "91a60ed0566892d80e3c1fed32f75c8dfbabe4b657ae2ae6cd0d2e95e9a1321a",
+          "size": 4363
         },
         {
           "path": "references/test-quality.md",
@@ -5661,7 +5668,7 @@
       "id": "test",
       "version": "1.1.0",
       "path": "library/engineering/test",
-      "digest": "e3ccf01dca9e10a44436bfb365b1eda8809aaaf2eb9d215395bb4b18ec3bf69e",
+      "digest": "436b50512c226e2d498b35cbd3590c061f1ac3088b71ce249c1ffcf031f78ad1",
       "domain": "engineering",
       "tier": "user-only",
       "description": "Compatibility proof method: validate trusted test receipts and obtain missing behavior evidence.",
@@ -5682,13 +5689,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "7a651252529432400c8da8a2335cbdf9a6e961586d4afbb9b831dee88d7b3200",
-          "size": 5789
+          "sha256": "aae9244f1c98372f639996f7bc3654c9a4e46efc0e8cb9378741507af1063597",
+          "size": 6332
         },
         {
           "path": "evals/evals.json",
-          "sha256": "b2a8dd28c4fc0bc6ab63a400416f2dc5dded77b35717a046c8724af16339232d",
-          "size": 8758
+          "sha256": "e781b39e71e57d630caf5a3176ddb1834aa23f564091f5a28e997b15161020aa",
+          "size": 8845
         }
       ]
     },
@@ -5736,7 +5743,7 @@
       "id": "workorder",
       "version": "1.1.0",
       "path": "library/engineering/workorder",
-      "digest": "8a6a37dd8c7e9cdd65f30a25a0fa97a1dfd6bbaba4f399113fd7c21d6bd49b79",
+      "digest": "331bc7e6a7bcd23656c10eab0b7475985414fa99872cf3fab7a10bfad1a8c955",
       "domain": "engineering",
       "tier": "always",
       "description": "Prepare source-backed, small independently verifiable work orders; review an approved execution graph or its settled implementation method.",
@@ -5779,8 +5786,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "0bce9f1ce50aa965e02afb5dc4c80aa690049ba488dd6ad9450e5ce03926b3ec",
-          "size": 6643
+          "sha256": "8e74d54069cadf7d214029bea2191405fd7bc2f2ff461978dcc8cb1ecda204da",
+          "size": 6826
         },
         {
           "path": "evals/evals.json",
@@ -5794,8 +5801,8 @@
         },
         {
           "path": "references/ledger.md",
-          "sha256": "2b8f6adf4b59361aac3d8211e6c1dfbfe33c9d719d798b4f711267192afbf3c6",
-          "size": 5276
+          "sha256": "293e4278eef1eb0adedcc348d72502b0a3be6ad0145409077ac79c82e2ce03c1",
+          "size": 5939
         },
         {
           "path": "references/legacy-plan.md",

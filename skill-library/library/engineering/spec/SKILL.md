@@ -7,7 +7,7 @@ metadata:
   legion:
     domain: engineering
     tier: user-only
-    triggers: [write a spec, acceptance criteria]
+    triggers: []
     version: 1.1.0
     effects: [source-read, artifact-write, process-exec, network-request]
     host_requirements: [lg-task, github-cli, lg-verify]

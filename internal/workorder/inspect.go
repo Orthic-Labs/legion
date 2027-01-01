@@ -203,6 +203,11 @@ func checkFiles(root string, g graph) error {
 				return fmt.Errorf("%s: no source or producer for %s", o.ID, p)
 			}
 		}
+		for _, p := range o.PinnedReads {
+			if !strings.HasPrefix(files[p], "100") {
+				return fmt.Errorf("%s: pinned read must exist at base: %s", o.ID, p)
+			}
+		}
 		for _, p := range o.Writes {
 			for dir := p; dir != "."; dir = filepath.ToSlash(filepath.Dir(dir)) {
 				if mode := files[dir]; mode != "" && (dir != p || !strings.HasPrefix(mode, "100")) {
@@ -286,15 +291,16 @@ func run(args []string, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		commit, tree, err := revision(root)
+		next, err := inspect(root, g.Evidence.Workspace, g.Evidence.Query)
 		if err != nil {
 			return err
 		}
-		next := g.Evidence
-		next.Commit, next.Tree = commit, tree
 		result, err := RevalidateGit(root, g, next)
 		if err != nil {
 			return err
+		}
+		if commit, tree, err := revision(root); err != nil || commit != next.Commit || tree != next.Tree {
+			return fmt.Errorf("repository moved during revalidation")
 		}
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")

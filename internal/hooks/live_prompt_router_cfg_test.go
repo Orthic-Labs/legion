@@ -116,3 +116,51 @@ func TestPromptRouterRoutesAMessageFromAnotherChatByItsBody(t *testing.T) {
 		}
 	}
 }
+
+// Exercise the actual live hook with a recorded branch failure (as in the
+// Prana run), not just a classifier fixture. The same hint repeats silently;
+// a subsequent real diagnosis switches back to Debug.
+func TestLivePromptRouterQualificationWithRecentFailure(t *testing.T) {
+	db := hgGuardDB(t)
+	env := Envelope{Host: HostClaude, Session: "qa", ProjectRoot: hgTestRepo(t)}
+	cfg := DefaultHookConfig()
+	branch := strings.TrimSpace(hgLadderEnvFor(cfg).CurrentBranch(env.ProjectRoot))
+	if _, err := db.Exec("INSERT INTO failures (task_key, sig, n, first_ts, last_ts) VALUES (?, 'qa-old', 1, ?, ?)", "branch:"+branch, time.Now().Unix(), time.Now().Unix()); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(prompt string) string {
+		t.Helper()
+		env.Prompt = &prompt
+		got, err := livePromptRouterCfg(context.Background(), db, env, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Context
+	}
+	for i, prompt := range []string{"No, you will test and close the 238.", "/legion:qa"} {
+		line := ask(prompt)
+		if i == 0 && line == "" {
+			t.Fatal("first QA route hint must be shown")
+		}
+		// The second prompt can intentionally deduplicate the identical hint.
+		if line != "" && (!strings.Contains(line, "failure; skill=legion:qa") || strings.Contains(line, "skill=legion:debug")) {
+			t.Fatalf("qualification route: %q", line)
+		}
+		var hint string
+		if err := db.QueryRow("SELECT data_json FROM events WHERE kind = 'route' ORDER BY id DESC LIMIT 1").Scan(&hint); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(hint, `"skill":"legion:qa"`) {
+			t.Fatalf("qualification hint missing recorded QA method: %s", hint)
+		}
+	}
+	if line := ask("Diagnose why the declared QA journey failed."); !strings.Contains(line, "skill=legion:debug") {
+		t.Fatalf("genuine diagnosis did not get Debug: %q", line)
+	}
+	if line := ask("Diagnose why the declared QA journey failed."); line != "" {
+		t.Fatalf("repeated diagnostic hint is not silent: %q", line)
+	}
+	if line := ask("No, you will test and close the 238."); !strings.Contains(line, "skill=legion:qa") {
+		t.Fatalf("switching back to QA was hidden: %q", line)
+	}
+}

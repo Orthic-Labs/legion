@@ -56,6 +56,7 @@ type LedgerRecord struct {
 	Expected  string   `json:"expected"`
 	Evidence  string   `json:"evidence"`
 	Hold      string   `json:"hold,omitempty"`
+	Route     string   `json:"route,omitempty"`
 }
 
 type LedgerSummary struct {
@@ -148,9 +149,16 @@ func ValidateLedger(l Ledger) (LedgerSummary, error) {
 			if len(v.Writes) == 0 {
 				return bad("%s: implementation requires exact writes", v.ID)
 			}
-		case "native-proof", "release-proof":
+		case "journey-proof", "native-proof", "release-proof":
 			if len(v.Writes) > 0 || v.State != "held" {
 				return bad("%s: target proof must be a separate held, write-free record", v.ID)
+			}
+			if v.Kind == "journey-proof" {
+				switch v.Route {
+				case "dev", "engine", "native", "mobile", "web", "package", "sdk", "unavailable":
+				default:
+					return bad("%s: journey proof requires a declared QA surface or unavailable route", v.ID)
+				}
 			}
 		default:
 			return bad("%s: unknown record kind", v.ID)

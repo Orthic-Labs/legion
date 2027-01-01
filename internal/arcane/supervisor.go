@@ -180,39 +180,141 @@ func (c *Coordinator) drive(ctx context.Context, runID, dir string) error {
 			continue
 		}
 		limit := min(remaining, time.Duration(min(w.Time.HardSeconds, w.Attempts.Time.HardSeconds))*time.Second)
-		attempt, stop := context.WithTimeout(ctx, limit)
+		deadline, end := context.WithTimeout(ctx, limit)
+		attempt, stop := c.watchPatchLease(deadline, l)
 		proof, why := c.proveOrder(attempt, current, g, w, l, dir)
-		if err := attempt.Err(); err != nil {
-			why = err
+		if errors.Is(why, errScratchCleanupUnconfirmed) {
+			stop()
+			end()
+			// Never free a mutable resource or claim a stopped worker when
+			// cleanup is unconfirmed. Host reconciliation must observe it.
+			_, err := c.db.ExecContext(ctx, `UPDATE arcane_orders SET status='quarantined' WHERE run_id=? AND order_id=? AND revision=? AND attempt=? AND generation=? AND status IN ('leased','running','cancel_pending','paused')`, runID, l.OrderID, l.OrderRevision, l.Attempt, l.Generation)
+			return errors.Join(why, err)
+		}
+		if cause := context.Cause(attempt); cause != nil {
+			why = cause
 		}
 		stop()
-		outcome := "pass"
-		reason := ""
-		if why != nil {
-			outcome = "refused"
-			reason = why.Error()
-			if errors.Is(why, context.DeadlineExceeded) {
-				outcome = "interrupted"
-			}
+		end()
+		// Recheck after the owned command has returned. Control may have
+		// changed between the last watch tick and proof completion.
+		if control := c.patchLeaseControl(ctx, l); control != nil {
+			why = control
 		}
-		evidence, _ := json.Marshal(struct {
-			Proof         ScratchProof
-			Lease         Lease
-			Graph, Reason string
-		}{proof, l, g.Digest, reason})
-		receipt := Receipt{EventID: id("event"), ReceiptID: id("proof"), RunID: r.ID, OrderID: w.ID, OrderRevision: w.Revision, Attempt: l.Attempt, Generation: l.Generation, Commit: r.Commit, Tree: r.Tree, Target: r.Target, Policy: r.Policy, Result: outcome, Milestone: MilestoneIntegrated, Candidate: proof.Candidate, ProofDigest: Digest(evidence), Evidence: string(evidence)}
+		if errors.Is(why, ErrStaleLease) {
+			continue
+		}
+		if errors.Is(why, errPatchPaused) {
+			if err = c.clearPatchOrder(ctx, runID, w.ID, w.Revision, l.Generation); err != nil {
+				return err
+			}
+			continue
+		}
+		receipt := patchReceipt(r, g.Digest, l, proof, why)
 		_, err = c.Submit(ctx, receipt)
 		if errors.Is(err, ErrStaleLease) {
 			continue
 		}
 		if errors.Is(err, ErrNotEligible) || errors.Is(err, ErrAlreadySettled) {
-			// Only this worker can attest that its bounded call has returned.
-			err = c.clearPatchOrder(ctx, runID, w.ID, w.Revision, l.Generation)
+			// A cancellation racing submission cannot qualify a candidate.
+			// Submit only the exact returned attempt's cancellation evidence.
+			if errors.Is(c.patchLeaseControl(ctx, l), errPatchCancelled) {
+				_, err = c.Submit(ctx, patchReceipt(r, g.Digest, l, proof, errPatchCancelled))
+			}
+			if errors.Is(err, ErrNotEligible) || errors.Is(err, ErrAlreadySettled) {
+				// Only this worker can attest that its bounded call has returned.
+				err = c.clearPatchOrder(ctx, runID, w.ID, w.Revision, l.Generation)
+			}
 		}
 		if err != nil {
 			return err
 		}
 	}
+}
+
+var (
+	errPatchCancelled = errors.New("scratch attempt cancelled by operator")
+	errPatchPaused    = errors.New("scratch attempt paused by operator")
+)
+
+// patchLeaseControl reads only the active scratch attempt's own durable
+// fence. A run-wide pause stops dispatch, not a previously admitted lease.
+// An unrelated amendment does not stop otherwise unchanged work.
+func (c *Coordinator) patchLeaseControl(ctx context.Context, l Lease) error {
+	var mode, runStatus, orderStatus, worker string
+	var revision int
+	var attempt, generation, leaseUntil int64
+	err := c.db.QueryRowContext(ctx, `SELECT r.mode,r.status,o.status,o.worker,o.revision,o.attempt,o.generation,o.lease_until FROM arcane_runs r JOIN arcane_orders o ON o.run_id=r.id WHERE r.id=? AND o.order_id=?`, l.RunID, l.OrderID).Scan(
+		&mode, &runStatus, &orderStatus, &worker, &revision, &attempt, &generation, &leaseUntil)
+	if err != nil {
+		return err
+	}
+	if mode != "scratch" || revision != l.OrderRevision || attempt != l.Attempt || generation != l.Generation || worker != l.Worker {
+		return ErrStaleLease
+	}
+	if runStatus == RunCancelPending || orderStatus == "cancel_pending" {
+		return errPatchCancelled
+	}
+	if orderStatus == "paused" {
+		return errPatchPaused
+	}
+	if (runStatus != RunReady && runStatus != RunRunning && runStatus != RunPaused) || (orderStatus != "leased" && orderStatus != "running") || leaseUntil <= millis(c.now().UTC()) {
+		return ErrNotEligible
+	}
+	return nil
+}
+
+// A separate CLI process may change the cancellation row while the synchronous
+// scratch command is active. Watch only during the bounded attempt; this is
+// not a dispatcher, persistent poller, or new source of execution authority.
+func (c *Coordinator) watchPatchLease(parent context.Context, l Lease) (context.Context, func()) {
+	ctx, cancel := context.WithCancelCause(parent)
+	done := make(chan struct{})
+	// Check the recorded fence before even starting the first child.
+	if err := c.patchLeaseControl(ctx, l); err != nil {
+		cancel(err)
+		close(done)
+		return ctx, func() {}
+	}
+	go func() {
+		defer close(done)
+		tick := time.NewTicker(50 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			if err := c.patchLeaseControl(ctx, l); err != nil {
+				cancel(err)
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+			}
+		}
+	}()
+	return ctx, func() {
+		cancel(context.Canceled)
+		<-done
+	}
+}
+
+func patchReceipt(r Run, graph string, l Lease, proof ScratchProof, why error) Receipt {
+	outcome, reason, milestone, candidate := "pass", "", MilestoneIntegrated, proof.Candidate
+	if why != nil {
+		outcome, reason, milestone, candidate = "refused", why.Error(), "", ""
+		switch {
+		case errors.Is(why, errPatchCancelled):
+			outcome = "cancelled"
+		case errors.Is(why, context.DeadlineExceeded):
+			outcome = "interrupted"
+		}
+	}
+	evidence, _ := json.Marshal(struct {
+		Proof         ScratchProof
+		Lease         Lease
+		Graph, Reason string
+	}{proof, l, graph, reason})
+	return Receipt{EventID: id("event"), ReceiptID: id("proof"), RunID: r.ID, OrderID: l.OrderID, OrderRevision: l.OrderRevision, Attempt: l.Attempt, Generation: l.Generation, Commit: r.Commit, Tree: r.Tree, Target: r.Target, Policy: r.Policy, Result: outcome, Milestone: milestone, Candidate: candidate, ProofDigest: Digest(evidence), Evidence: string(evidence)}
 }
 
 // clearPatchAttempts reconciles synchronous patch workers when a supervisor

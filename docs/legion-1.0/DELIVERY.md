@@ -5,6 +5,9 @@ Implementation reference for locked control-plane V5, SHA-256
 The operator surface in this branch is a local scratch CLI. No install,
 ordinary prompt, generated hook, history import or routed message starts work.
 Keep legacy Commit aliases separate. Existing Git delivery checks remain in force.
+See the [pre-index skill-flow consolidation](SKILL-FLOW-CONSOLIDATION.md) for the
+updated skill ownership decisions and their evidence. The original V5 authority
+and rollout boundaries remain binding.
 
 ## From a reviewed change to a run
 

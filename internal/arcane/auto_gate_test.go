@@ -17,8 +17,13 @@ import (
 
 func gateFixture(t *testing.T) (*Coordinator, GateQualificationBinding, string) {
 	t.Helper()
+	return gateFixtureAt(t, ":memory:")
+}
+
+func gateFixtureAt(t *testing.T, path string) (*Coordinator, GateQualificationBinding, string) {
+	t.Helper()
 	ctx := context.Background()
-	c, err := Open(":memory:")
+	c, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,5 +137,84 @@ func TestGateEventAcknowledgesOnlyVerifiedAutomation(t *testing.T) {
 		if err != nil || len(ev) != want {
 			t.Fatalf("%s: %d %v", name, len(ev), err)
 		}
+	}
+}
+
+// A crash between accepting the completion and acknowledging it may leave the
+// run closed while an exact, previously verified event is still pending.
+func TestGateCompletionAcknowledgementRecoveryAfterClose(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "delivery.db")
+	c, b, home := gateFixtureAt(t, path)
+	if ok, err := c.ConsumeGateQualification(ctx, b, home); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if err := c.Complete(ctx, b.RunID); err != nil {
+		t.Fatal(err)
+	}
+	// Model the crash gap: the acceptance is durable, independent ack is not.
+	if _, err := c.db.ExecContext(ctx, `DELETE FROM gate_completion_deliveries WHERE consumer='arcane:delivery'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer recovered.Close()
+	store, err := gatecompletion.NewStore(recovered.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending, err := store.Events(ctx, "arcane:delivery", 10)
+	if err != nil || len(pending) != 1 {
+		t.Fatal(pending, err)
+	}
+	if ok, err := recovered.HandleGateCompletion(ctx, home, b.RequestID); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	pending, err = store.Events(ctx, "arcane:delivery", 10)
+	if err != nil || len(pending) != 0 {
+		t.Fatal(pending, err)
+	}
+	r, err := recovered.Run(ctx, b.RunID)
+	if err != nil || r.Status != RunClosed {
+		t.Fatal(r, err)
+	}
+	var count int
+	if err := recovered.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM arcane_receipts WHERE run_id=?`, b.RunID).Scan(&count); err != nil || count != 1 {
+		t.Fatal(count, err)
+	}
+	b.Contract.JudgeProofDigest = "sha256:wrong"
+	if ok, err := recovered.ConsumeGateQualification(ctx, b, home); ok || err == nil {
+		t.Fatal("closed run accepted changed proof", ok, err)
+	}
+}
+
+func TestClosedRunDoesNotImportNewGateEvidenceForOtherAcceptance(t *testing.T) {
+	ctx := context.Background()
+	c, b, home := gateFixture(t)
+	if err := c.BindGateQualification(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	r, err := c.Run(ctx, b.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := Lease{RunID: b.RunID, OrderID: b.OrderID, OrderRevision: b.OrderRevision, Attempt: b.Attempt, Generation: b.Generation}
+	if ok, err := c.Submit(ctx, testReceipt(r, l, "pass", b.Milestone, b.Contract.ArtifactID)); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if err := c.Complete(ctx, b.RunID); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := c.HandleGateCompletion(ctx, home, b.RequestID); ok || err == nil {
+		t.Fatal("closed run imported new Gate evidence", ok, err)
+	}
+	var count int
+	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM gate_completion_receipts WHERE request_id=?`, b.RequestID).Scan(&count); err != nil || count != 0 {
+		t.Fatal(count, err)
 	}
 }

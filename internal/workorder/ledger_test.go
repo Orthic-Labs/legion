@@ -89,3 +89,24 @@ func TestLedgerSharedPinnedReadDoesNotForceDependency(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestLedgerJourneyProofRequiresDeclaredRouteAndStaysHeld(t *testing.T) {
+	l := ledgerFixture()
+	l.Records[2].Kind = "journey-proof"
+	if _, err := ValidateLedger(l); err == nil {
+		t.Fatal("accepted journey without declared surface")
+	}
+	l.Records[2].Route = "web"
+	if _, err := ValidateLedger(l); err != nil {
+		t.Fatalf("valid held web journey: %v", err)
+	}
+	l.Records[2].Route = "installed"
+	if _, err := ValidateLedger(l); err == nil {
+		t.Fatal("accepted unsupported surface")
+	}
+	l.Records[2].Route = "web"
+	l.Records[2].State, l.Records[2].Hold, l.Records[2].After = "ready", "", nil
+	if _, err := ValidateLedger(l); err == nil {
+		t.Fatal("accepted unqualified journey as ready")
+	}
+}

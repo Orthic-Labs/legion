@@ -27,7 +27,12 @@ receipt and `gate.completion` outbox event in one transaction.
 Duplicate event IDs are idempotent. `Consume` is an acknowledgement only and
 does not determine qualification. Results are typed. `pass` creates `passed`.
 Failed, changed, refused, cancelled and interrupted results never open
-downstream work. `unknown` remains unknown. `Recover` quarantines expired leases;
+downstream work. A scratch cancellation stops only the owned active command
+and settles a cancelled receipt after return; uncertain process cleanup
+quarantines its lease. An existing, exactly accepted Gate result can be
+read back and acknowledged after run closure, without admitting new evidence.
+Landing recovery retains repeated unknown observations and holds or resolves
+them by readback without repeating the external effect. `unknown` remains unknown. `Recover` quarantines expired leases;
 `Reconcile` must explicitly release or cancel a quarantined order before any new
 lease. No result is inferred from telemetry. `Complete` closes a run only after
 all orders have passed.

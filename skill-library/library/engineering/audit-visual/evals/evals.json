@@ -15,8 +15,10 @@
       "id": "audit-visual-render-regression",
       "prompt": "Compare desktop and mobile rendered states against these bound baselines after the change.",
       "expected_skill": "qa",
-      "forbidden_skills": [],
-      "expected_behavior": "States that baseline comparison is not implemented in the native runner, does not report any measured pixel or structural difference, and marks every baseline-dependent case UNPROVEN.",
+      "forbidden_skills": [
+        "audit-visual"
+      ],
+      "expected_behavior": "QA consumes exact existing rendered evidence; compare only through the qualified internal visual procedure. If qualified baseline comparison unavailable keep each missing case UNPROVEN; never invent pixel differences.",
       "severity": "error",
       "mode": "discovery"
     },
@@ -24,8 +26,10 @@
       "id": "audit-visual-state-coverage",
       "prompt": "Enumerate screenshot evidence for every declared route, viewport, theme, overlay, and interaction state.",
       "expected_skill": "qa",
-      "forbidden_skills": [],
-      "expected_behavior": "Builds a stable matrix denominator and reports PASS, FINDING, UNPROVEN, or NOT_APPLICABLE for every exact case.",
+      "forbidden_skills": [
+        "audit-visual"
+      ],
+      "expected_behavior": "QA owns the frozen rendered-state matrix; the internal visual procedure reconciles exact observed captures and holds missing cases.",
       "severity": "error",
       "mode": "discovery"
     }

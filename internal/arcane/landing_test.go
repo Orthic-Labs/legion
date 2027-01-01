@@ -158,3 +158,65 @@ func TestLostApplyResponseReconcilesWithoutRepeatingEffect(t *testing.T) {
 		t.Fatal(rs, err)
 	}
 }
+
+func TestLandingRepeatedUnknownThenDefinitiveRecoveryWithoutReplay(t *testing.T) {
+	for _, outcome := range []LandingStatus{LandingHeld, LandingSuperseded, LandingApplied} {
+		t.Run(string(outcome), func(t *testing.T) {
+			ctx := context.Background()
+			dir := t.TempDir()
+			s, err := NewFileLandingStore(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			in := testIntent()
+			fence := testFence()
+			if err := PrepareLanding(ctx, s, in, fence); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.MarkStarted(ctx, in.IntentID, fence.Now); err != nil {
+				t.Fatal(err)
+			}
+			f := &landingFake{state: TargetState{Tip: in.ExpectedTip}, readErr: errors.New("readback unavailable")}
+			rs, err := RecoverLanding(ctx, s, f, fence)
+			if err != nil || len(rs) != 1 || rs[0].Status != LandingUnknown {
+				t.Fatal(rs, err)
+			}
+			first := rs[0]
+			// Reopen the store, retry with a different time and error reason:
+			// repeated uncertainty must retain the actual prior receipt.
+			s, err = NewFileLandingStore(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fence.Now = fence.Now.Add(time.Second)
+			f.readErr = nil
+			rs, err = RecoverLanding(ctx, s, f, fence)
+			if err != nil || len(rs) != 1 || rs[0] != first {
+				t.Fatal(rs, err)
+			}
+			var other LandingFence = fence
+			switch outcome {
+			case LandingHeld:
+				f.state = TargetState{Tip: "another-tip"}
+			case LandingSuperseded:
+				other.Epoch++
+			case LandingApplied:
+				f.state = TargetState{Tip: in.CandidateSHA, Candidate: in.CandidateSHA, CandidatePresent: true, AncestryVerified: true}
+			}
+			rs, err = RecoverLanding(ctx, s, f, other)
+			if err != nil || len(rs) != 1 || rs[0].Status != outcome || f.applies != 0 {
+				t.Fatal(rs, err, f.applies)
+			}
+			persisted, err := s.GetReceipt(ctx, in.IntentID)
+			if err != nil || persisted != rs[0] {
+				t.Fatal(persisted, err)
+			}
+			if pending, err := s.ListPending(ctx); err != nil || len(pending) != 0 {
+				t.Fatal(pending, err)
+			}
+			if _, err := ExecuteLanding(ctx, s, f, in.IntentID, fence); err != nil || f.applies != 0 {
+				t.Fatal(err, f.applies)
+			}
+		})
+	}
+}

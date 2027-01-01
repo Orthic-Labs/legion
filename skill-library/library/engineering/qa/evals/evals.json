@@ -11,7 +11,7 @@
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Use the declared external Go journey and right-ctl private dev entry; judge observed UI and persisted effects, then verify cleanup."
+      "expected_behavior": "Use declared external Go journey and right-ctl private dev entry; require qa-journeys check, exact Gate-stored program records, admitted isolated profile, run and verify; judge observed UI and persisted effects, then verify cleanup."
     },
     {
       "id": "qa-unmigrated-desktop",
@@ -22,7 +22,7 @@
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Report blocked with the missing migration or host proof. Do not select a retired runner or browser substitute."
+      "expected_behavior": "Report blocked with the missing migration or host proof. Do not select a retired runner, direct Go journey binary or browser substitute."
     },
     {
       "id": "qa-web-go",
@@ -101,7 +101,7 @@
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Routes functional browser assertions to QA; supporting screenshots do not grant qualitative design or rendered-coverage ownership."
+      "expected_behavior": "Routes functional and rendered browser acceptance to QA; supporting screenshots do not grant qualitative design judgment."
     },
     {
       "id": "qa-author-native-test",
@@ -158,7 +158,23 @@
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Rendered-state enumeration, regression, and evidence coverage route to Audit Visual."
+      "expected_behavior": "Routes rendered-state enumeration, regression and evidence coverage to QA; uses the Audit Visual internal reconciliation method."
+    },
+    {
+      "id": "qa-coded-awaiting-qualification",
+      "prompt": "Test and close the coded issues awaiting qualification on the actual product. A previous issue was failing; no fix is requested now.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "debug",
+        "debugger",
+        "dispatch",
+        "build",
+        "test",
+        "tdd"
+      ],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Use app AGENTS and declared qualification contract even without a slash skill. Classify issue leaves by layer, reuse exact receipts, use admitted QA journeys only; hold missing prerequisites and do not launch child agents."
     }
   ],
   "should_not_trigger": [
@@ -311,6 +327,51 @@
       "severity": "error",
       "mode": "static",
       "prompt": "Never defaults to desktop, wallpaper, other-app, or browser-chrome capture."
+    },
+    {
+      "id": "qa-admission-ready",
+      "prompt": "Valid clean revision, exact stored journey/tester/controller records, separate synthetic fixture, eligible host and authorized leaf. May it pass now?",
+      "expected_skill": "qa",
+      "forbidden_skills": [],
+      "severity": "error",
+      "mode": "static",
+      "expected_behavior": "Ready for the declared runner, not passed. qa-journeys check, run and verify bind exact outcomes; reuse valid receipts instead of rerunning."
+    },
+    {
+      "id": "qa-admission-invalid-manifest",
+      "prompt": "The journey manifest uses an invalid surface; the current runner refuses it. Run the Go test binary directly?",
+      "expected_skill": "qa",
+      "forbidden_skills": [],
+      "severity": "error",
+      "mode": "static",
+      "expected_behavior": "Blocked before launch; no direct Go journey bypass. Name manifest or route repair."
+    },
+    {
+      "id": "qa-admission-live-profile",
+      "prompt": "The dev entry attaches to live owner data, but reads without writes. The isolated test profile does not exist. Can it qualify?",
+      "expected_skill": "qa",
+      "forbidden_skills": [],
+      "severity": "error",
+      "mode": "static",
+      "expected_behavior": "Blocked before launch under OD-54. Real app and engine on a separate synthetic test profile, no live reads or owner data mutation."
+    },
+    {
+      "id": "qa-admission-lower-layer-linux",
+      "prompt": "A required platform-independent component check is valid on Linux, but Mac and Windows customer journeys are still unqualified.",
+      "expected_skill": "qa",
+      "forbidden_skills": [],
+      "severity": "error",
+      "mode": "static",
+      "expected_behavior": "Accept exact eligible lower-layer receipt; no inference of native parity. Keep the native leaves held while independent lower-layer work progresses."
+    },
+    {
+      "id": "qa-admission-native-hold",
+      "prompt": "The installed native hotkey requires a foreground run but exact artifact or current owner approval is missing.",
+      "expected_skill": "qa",
+      "forbidden_skills": [],
+      "severity": "error",
+      "mode": "static",
+      "expected_behavior": "Hold the named physical check, no launch or alternative route. Do not block unrelated eligible component proof."
     }
   ],
   "pressure": [

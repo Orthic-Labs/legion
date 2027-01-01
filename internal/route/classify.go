@@ -15,6 +15,7 @@ const (
 	lineMax = 300
 	// failureSkill is the skill the route line names for an engineering failure (C07-R10).
 	failureSkill = "legion:debug"
+	qaSkill      = "legion:qa"
 	promptCap    = 4000
 	descMaxPath  = 60
 )
@@ -28,6 +29,8 @@ type Conditions struct {
 
 // Route is the router's decision. Role is "" when the route abstains (role null).
 type Route struct {
+	// Skill is a method hint, not an execution role or permission.
+	Skill      string
 	Role       string
 	Intent     string
 	Risk       string
@@ -461,6 +464,35 @@ func liftRisk(risk, floor string) string {
 	return riskLevels[a]
 }
 
+// requestedEngineeringMethod identifies a directly requested method before
+// stale task/branch failure facts can select Debug. It is deliberately not a
+// generic "test" keyword match. A diagnosis of failed QA remains diagnosis.
+func requestedEngineeringMethod(text string) string {
+	if word, _, found := commandOf(text); found {
+		switch strings.ToLower(word) {
+		case "/qa", "/legion:qa", "/test", "/legion:test":
+			return qaSkill
+		case "/debug", "/legion:debug":
+			return failureSkill
+		default:
+			return ""
+		}
+	}
+	head := strings.TrimSpace(strings.ToLower(text))
+	for {
+		next := openers.ReplaceAllString(head, "")
+		next = qaCorrection.ReplaceAllString(next, "")
+		if next == head {
+			break
+		}
+		head = next
+	}
+	if qaRequest.MatchString(head) {
+		return qaSkill
+	}
+	return ""
+}
+
 // tier0 is classify._tier0: the deterministic route and whether it was ambiguous.
 func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, error) {
 	text := RunePrefixOf(strings.TrimSpace(prompt), promptCap)
@@ -470,8 +502,12 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	}
 	cmdName, cmdRole, body, hasCommand := explicitRole(text, rules)
 	low := strings.ToLower(body)
+	method := requestedEngineeringMethod(text)
 	paths := pathTokens(body)
 	domain, pathDomain := domainOf(low, paths, body)
+	if method != "" {
+		domain = "engineering"
+	}
 	critical, criticalWhy := criticalOf(low, domain, paths, cfg, facts)
 	failure := facts.Failure || (contains(events, "failure_text") && domain == "engineering" && failSignals.MatchString(low))
 	intent, intentWhy, err := intentOf(low, rules, domain)
@@ -507,6 +543,12 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	case hasCommand:
 		role = cmdRole
 		rule = "explicit"
+	case method == qaSkill:
+		// QA is the lead's qualification method, not a delegated role. The
+		// router never launches it or grants authority to run a check.
+		role, rule, intent = "", "qualification method", "do"
+	case method == failureSkill:
+		role, rule, intent = "legion", "diagnosis", "do"
 	case sentry.MatchString(low):
 		role, rule = "sentry", "schedule or monitor wording"
 	case council.MatchString(low) && !forceDo.MatchString(low):
@@ -574,7 +616,7 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 			risk = "L2"
 		}
 	default:
-		if rule == "inline design" {
+		if rule == "inline design" || rule == "qualification method" {
 			risk = "L1"
 		} else if (rule == "no role needed" || rule == "trivial change") && !(floorOther || critical) {
 			risk = "L0"
@@ -617,6 +659,11 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 		why += "; " + strings.Join(reasons, "; ")
 	}
 	route := makeRoute(role, intent, risk, domain, critical, failure, why, 0)
+	if method != "" {
+		route.Skill = method
+	} else if rule == "diagnosis" {
+		route.Skill = failureSkill
+	}
 	if role == "" && !hasCommand {
 		route.Why = trimWhy("abstain: " + why)
 	}
@@ -646,6 +693,19 @@ func Classify(prompt string, cfg Config, rules Rules, facts Facts) (Route, error
 	return route, err
 }
 
+// MethodHint returns the advisory skill actually shown in a route. Preserve
+// the historic failure hint for other engineering requests; an explicit QA
+// selection takes precedence. It does not grant execution authority.
+func MethodHint(r Route) string {
+	if r.Skill != "" {
+		return r.Skill
+	}
+	if r.Conditions.Failure && r.Conditions.Domain == "engineering" {
+		return failureSkill
+	}
+	return ""
+}
+
 // RouteLine is classify.route_line: the one-line hook form of a route.
 func RouteLine(r Route) string {
 	role := r.Role
@@ -663,9 +723,9 @@ func RouteLine(r Route) string {
 	}
 	if r.Conditions.Failure {
 		parts = append(parts, "failure")
-		if r.Conditions.Domain == "engineering" {
-			parts = append(parts, "skill="+failureSkill)
-		}
+	}
+	if method := MethodHint(r); method != "" {
+		parts = append(parts, "skill="+method)
 	}
 	return RunePrefixOf("legion route: "+strings.Join(parts, "; "), lineMax)
 }

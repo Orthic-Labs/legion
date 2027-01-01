@@ -168,10 +168,9 @@ func RecoverLanding(ctx context.Context, store LandingStore, target LandingTarge
 				now = time.Now().UTC()
 			}
 			r := makeReceipt(in, LandingSuperseded, "coordinator fence no longer matches", now)
-			if err := store.PutReceipt(ctx, r); err != nil {
+			if err := persistRecoveryReceipt(ctx, store, &results, r); err != nil {
 				return results, err
 			}
-			results = append(results, r)
 			continue
 		}
 		state, err := target.Read(ctx, in)
@@ -181,41 +180,51 @@ func RecoverLanding(ctx context.Context, store LandingStore, target LandingTarge
 		}
 		if err != nil {
 			r := makeReceipt(in, LandingUnknown, "readback unavailable during recovery", now)
-			if err := store.PutReceipt(ctx, r); err != nil {
+			if err := persistRecoveryReceipt(ctx, store, &results, r); err != nil {
 				return results, err
 			}
-			results = append(results, r)
 			continue
 		}
 		if in.EffectStartedAt != nil && matchesTarget(in, state) {
 			r := makeReceipt(in, LandingApplied, "recovered from authoritative readback", now)
 			r.ObservedTip, r.AppliedTip, r.ProviderReceipt = state.Tip, state.Tip, state.ProviderReceipt
 			r.AncestryVerified = true
-			if err := store.PutReceipt(ctx, r); err != nil {
+			if err := persistRecoveryReceipt(ctx, store, &results, r); err != nil {
 				return results, err
 			}
-			results = append(results, r)
 			continue
 		}
 		if state.Tip != in.ExpectedTip {
 			r := makeReceipt(in, LandingHeld, "target changed while coordinator was unavailable", now)
 			r.ObservedTip = state.Tip
-			if err := store.PutReceipt(ctx, r); err != nil {
+			if err := persistRecoveryReceipt(ctx, store, &results, r); err != nil {
 				return results, err
 			}
-			results = append(results, r)
 			continue
 		}
 		// An unstarted intent may safely be retried. Started intents need a
 		// provider-specific reconciliation before any new Apply call.
 		if in.EffectStartedAt != nil {
 			r := makeReceipt(in, LandingUnknown, "effect started before coordinator restart; no replay", now)
-			if err := store.PutReceipt(ctx, r); err != nil {
+			if err := persistRecoveryReceipt(ctx, store, &results, r); err != nil {
 				return results, err
 			}
-			results = append(results, r)
 			continue
 		}
 	}
 	return results, nil
+}
+
+// PutReceipt may retain the first unknown observation. Always return the
+// durable receipt rather than a newly generated observation that was not saved.
+func persistRecoveryReceipt(ctx context.Context, store LandingStore, results *[]LandingReceipt, r LandingReceipt) error {
+	if err := store.PutReceipt(ctx, r); err != nil {
+		return err
+	}
+	persisted, err := store.GetReceipt(ctx, r.IntentID)
+	if err != nil {
+		return err
+	}
+	*results = append(*results, persisted)
+	return nil
 }

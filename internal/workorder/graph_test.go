@@ -195,3 +195,103 @@ func TestRevalidateDetectsNewCallerOutsideFrozenPaths(t *testing.T) {
 		t.Fatalf("new caller did not hold graph: %+v", r)
 	}
 }
+
+func TestPinnedReadsArePlanningObservationsNotConsumedOutputs(t *testing.T) {
+	p, e := example()
+	p.Orders[1].PinnedReads = p.Orders[1].Reads
+	p.Orders[1].Reads = nil
+	p.Orders[1].After = nil
+	g, err := freeze(p, e)
+	if err != nil || !slices.Equal(g.Ready, []string{"api", "client1"}) {
+		t.Fatalf("pinned read incorrectly serialized: %+v %v", g.Ready, err)
+	}
+	p.Orders[1].Reads = append([]string{}, p.Orders[1].PinnedReads...)
+	if _, err := freeze(p, e); err == nil {
+		t.Fatal("same read accepted as pinned and consumed")
+	}
+}
+
+func TestJourneyAndManualChecksHoldOnlyDependentWork(t *testing.T) {
+	p, e := example()
+	// Keep one independent lower-layer order to show no blanket QA gate.
+	p.Orders[2].PinnedReads = p.Orders[2].Reads
+	p.Orders[2].Reads, p.Orders[2].After = nil, nil
+	for _, check := range []Check{
+		{ID: "journey", Kind: "qa-journey", Target: p.Target, Command: "declared runner"},
+		{ID: "manual", Kind: "manual", Target: p.Target, Manual: true},
+	} {
+		p.Orders[0].Acceptance = []Check{check}
+		g, err := freeze(p, e)
+		if err != nil || !slices.Equal(g.Ready, []string{"client2"}) ||
+			!strings.Contains(g.Held["api"], "qualified") || g.Held["client1"] == "" {
+			t.Fatalf("unqualified route or unrelated hold: %+v %v", g, err)
+		}
+	}
+}
+
+func TestFreezeRejectsMismatchedOrDuplicateAcceptance(t *testing.T) {
+	p, e := example()
+	p.Orders[0].Acceptance[0].Target = "windows"
+	if _, err := freeze(p, e); err == nil {
+		t.Fatal("accepted wrong check target")
+	}
+	p, e = example()
+	p.Orders[0].Acceptance = append(p.Orders[0].Acceptance, p.Orders[0].Acceptance[0])
+	if _, err := freeze(p, e); err == nil {
+		t.Fatal("accepted duplicate acceptance ID")
+	}
+}
+
+func TestRevalidationUsesObservedGateAndBlueprintInputs(t *testing.T) {
+	for _, name := range []string{"shared gate file", "gate digest", "graph-match set", "unowned graph hit"} {
+		t.Run(name, func(t *testing.T) {
+			p, e := example()
+			e.GateReads = []string{"go.mod"}
+			e.Matches = []string{"src/shared.go"}
+			p.EvidenceID = Digest(e)
+			g, err := freeze(p, e)
+			if err != nil {
+				t.Fatal(err)
+			}
+			next := e
+			next.Commit = strings.Repeat("c", 40)
+			next.Tree = strings.Repeat("d", 40)
+			paths := []string{"src/client1.go"}
+			switch name {
+			case "shared gate file":
+				paths = []string{"go.mod"}
+			case "gate digest":
+				next.GateDigest = "fresh-observation"
+			case "graph-match set":
+				next.Matches = []string{"src/shared.go", "src/new.go"}
+			case "unowned graph hit":
+				paths = []string{"src/shared.go"}
+			}
+			r, err := Revalidate(g, next, paths)
+			if err != nil || len(r.Held) != len(p.Orders) {
+				t.Fatalf("missed shared change: %+v %v", r, err)
+			}
+		})
+	}
+}
+
+func TestRevalidationHoldsConsumersOfChangedPredecessor(t *testing.T) {
+	p, e := example()
+	p.Orders[2].PinnedReads = p.Orders[2].Reads
+	p.Orders[2].Reads, p.Orders[2].After = nil, nil
+	// Keep client2's pinned observation of the API unchanged; a changed
+	// implementation-only file of the producer must not invalidate it.
+	p.Orders[0].Writes = append(p.Orders[0].Writes, "src/apiprivate.go")
+	p.Orders[0].AllowedFiles = append(p.Orders[0].AllowedFiles, "src/apiprivate.go")
+	g, err := freeze(p, e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := e
+	next.Commit = strings.Repeat("c", 40)
+	next.Tree = strings.Repeat("d", 40)
+	r, err := Revalidate(g, next, []string{"src/apiprivate.go"})
+	if err != nil || !slices.Equal(r.Held, []string{"api", "client1", "client3", "client4"}) {
+		t.Fatalf("incorrect dependency revalidation: %+v %v", r, err)
+	}
+}

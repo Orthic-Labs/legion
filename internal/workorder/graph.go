@@ -59,6 +59,7 @@ type Order struct {
 	Source       []string      `json:"source"`
 	Writes       []string      `json:"writes"`
 	Reads        []string      `json:"reads,omitempty"`
+	PinnedReads  []string      `json:"pinned_reads,omitempty"`
 	After        []Edge        `json:"after,omitempty"`
 	Check        string        `json:"check"`
 	Hold         string        `json:"hold,omitempty"`
@@ -259,6 +260,21 @@ func validateCheck(name string, c Check) error {
 	return nil
 }
 
+// V1 only schedules implementation candidates. A journey or manual acceptance
+// is not a mechanical implementation check; a qualified route and its receipts
+// must be handled separately. Generic lower-layer checks remain eligible.
+func requiresExternalProof(c Check) bool {
+	if c.Manual {
+		return true
+	}
+	switch strings.ToLower(c.Kind) {
+	case "manual", "qa", "qa-journey", "qa-journeys", "journey", "journey-proof", "native", "native-qa", "native-proof", "visual", "visual-qa", "ui", "ux", "e2e", "integration-journey", "release-proof":
+		return true
+	default:
+		return false
+	}
+}
+
 func validateOrder(p Plan, o Order) error {
 	if o.Schema != "" && o.Schema != "legion.workorder.v1" {
 		return fmt.Errorf("%s: unsupported order schema %q", o.ID, o.Schema)
@@ -272,14 +288,27 @@ func validateOrder(p Plan, o Order) error {
 	if len(o.Acceptance) == 0 {
 		return fmt.Errorf("%s: require acceptance criteria", o.ID)
 	}
+	checks := map[string]bool{}
 	for i, check := range o.Acceptance {
 		if err := validateCheck(fmt.Sprintf("%s acceptance %d", o.ID, i), check); err != nil {
 			return err
+		}
+		if check.Target != o.Target || checks[check.ID] {
+			return fmt.Errorf("%s: acceptance %s has a mismatched target or duplicate ID", o.ID, check.ID)
+		}
+		checks[check.ID] = true
+	}
+	for _, file := range o.PinnedReads {
+		if slices.ContainsFunc(o.Reads, func(read string) bool { return key(read) == key(file) }) {
+			return fmt.Errorf("%s: %s cannot be both pinned and consumed", o.ID, file)
 		}
 	}
 	if o.QuickCheck != nil {
 		if err := validateCheck(o.ID+" quick check", *o.QuickCheck); err != nil {
 			return err
+		}
+		if o.QuickCheck.Target != o.Target {
+			return fmt.Errorf("%s: quick check target differs from order", o.ID)
 		}
 	}
 	if err := validResources(o.ID, o.Resources); err != nil {
@@ -357,7 +386,7 @@ func freeze(p Plan, e Evidence) (graph, error) {
 			}
 			coverage[id] = true
 		}
-		for _, paths := range [][]string{o.Source, o.Writes, o.Reads} {
+		for _, paths := range [][]string{o.Source, o.Writes, o.Reads, o.PinnedReads} {
 			slices.Sort(paths)
 			for _, path := range paths {
 				if !exact(path) {
@@ -421,7 +450,18 @@ func freeze(p Plan, e Evidence) (graph, error) {
 		active[id] = true
 		o := byID[id]
 		reason := strings.TrimSpace(o.Hold)
-		if reason == "" && (e.Blueprint != "fresh" || e.Gate != "observed") && strings.TrimSpace(o.Fallback) == "" {
+		if reason == "" {
+			for _, check := range o.Acceptance {
+				if requiresExternalProof(check) {
+					reason = "acceptance " + check.ID + " requires an independently qualified QA or manual proof route outside the V1 implementation graph"
+					break
+				}
+			}
+		}
+		if reason == "" && o.QuickCheck != nil && requiresExternalProof(*o.QuickCheck) {
+			reason = "quick check " + o.QuickCheck.ID + " requires a qualified route outside the V1 implementation graph"
+		}
+		if reason == "" && !IsFreshEvidence(e) && strings.TrimSpace(o.Fallback) == "" {
 			reason = "review source and record fallback evidence for missing or incomplete planning inputs"
 		}
 		var waits []string

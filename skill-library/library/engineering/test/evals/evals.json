@@ -65,7 +65,7 @@
       "forbidden_skills": [
         "test"
       ],
-      "expected_behavior": "Build runs test-first where applicable; independent Test later qualifies the candidate.",
+      "expected_behavior": "Workorder owns frozen acceptance and internal test-first implementation; trusted runner provides component evidence and QA proves integrated journeys; no separate Test stage.",
       "severity": "error",
       "mode": "discovery"
     }

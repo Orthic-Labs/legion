@@ -61,6 +61,7 @@ type ApprovedEntry struct {
 	Source       []string      `json:"source,omitempty"`
 	Writes       []string      `json:"writes,omitempty"`
 	Reads        []string      `json:"reads,omitempty"`
+	PinnedReads  []string      `json:"pinned_reads,omitempty"`
 	After        []Edge        `json:"after,omitempty"`
 	Check        string        `json:"check,omitempty"`
 	Hold         string        `json:"hold,omitempty"`
@@ -121,19 +122,24 @@ func appendUnique(dst []string, values ...string) []string {
 	return dst
 }
 
-func appendChecks(dst []Check, values ...Check) []Check {
-	seen := map[string]bool{}
-	for _, c := range dst {
-		seen[c.ID] = true
-	}
-	for _, c := range values {
-		if c.ID != "" && !seen[c.ID] {
-			dst = append(dst, c)
-			seen[c.ID] = true
+func appendChecks(dst []Check, values ...Check) ([]Check, error) {
+	seen := map[string]Check{}
+	out := make([]Check, 0, len(dst)+len(values))
+	for _, c := range append(append([]Check{}, dst...), values...) {
+		if c.ID == "" {
+			return nil, fmt.Errorf("acceptance check has no stable ID")
 		}
+		if prior, ok := seen[c.ID]; ok {
+			if prior != c {
+				return nil, fmt.Errorf("conflicting acceptance check %s", c.ID)
+			}
+			continue
+		}
+		seen[c.ID] = c
+		out = append(out, c)
 	}
-	slices.SortFunc(dst, func(a, b Check) int { return strings.Compare(a.ID, b.ID) })
-	return dst
+	slices.SortFunc(out, func(a, b Check) int { return strings.Compare(a.ID, b.ID) })
+	return out, nil
 }
 
 func offlineDefaults(in ApprovedPlan, e ApprovedEntry) (Method, Resources, TimeBounds, CostBounds, AttemptBounds) {
@@ -180,10 +186,12 @@ type orderGroup struct {
 
 func groupEntries(entries []ApprovedEntry) ([]orderGroup, error) {
 	groups := map[string]*orderGroup{}
+	seen := map[string]bool{}
 	for _, e := range entries {
-		if !identifier.MatchString(e.ID) {
-			return nil, fmt.Errorf("entry %q: stable ID required", e.ID)
+		if !identifier.MatchString(e.ID) || seen[e.ID] {
+			return nil, fmt.Errorf("entry %q: unique stable ID required", e.ID)
 		}
+		seen[e.ID] = true
 		key := e.Owner
 		if key == "" {
 			key = "entry:" + e.ID
@@ -192,6 +200,8 @@ func groupEntries(entries []ApprovedEntry) ([]orderGroup, error) {
 		if g == nil {
 			g = &orderGroup{key: key, owner: e.Owner}
 			groups[key] = g
+		} else if g.owner != e.Owner {
+			return nil, fmt.Errorf("entry %s: conflicting owner grouping", e.ID)
 		}
 		g.entries = append(g.entries, e)
 	}
@@ -202,18 +212,15 @@ func groupEntries(entries []ApprovedEntry) ([]orderGroup, error) {
 	slices.Sort(keys)
 	out := make([]orderGroup, 0, len(keys))
 	for _, key := range keys {
-		out = append(out, *groups[key])
+		group := groups[key]
+		slices.SortFunc(group.entries, func(a, b ApprovedEntry) int { return strings.Compare(a.ID, b.ID) })
+		out = append(out, *group)
 	}
 	return out, nil
 }
 
-func groupOrder(in ApprovedPlan, g orderGroup) Order {
-	first := g.entries[0]
-	id := g.key
-	if strings.HasPrefix(id, "entry:") {
-		id = strings.TrimPrefix(id, "entry:")
-	}
-	o := Order{Schema: "legion.workorder.v1", ID: id, Revision: 1, Goal: first.Goal, Scope: first.Scope, Base: first.Base, Ref: first.Ref, Target: first.Target, Host: first.Host, AllowedFiles: append([]string{}, first.AllowedFiles...), Method: first.Method, Acceptance: append([]Check{}, first.Acceptance...), QuickCheck: first.QuickCheck, Resources: first.Resources, Time: first.Time, Cost: first.Cost, Attempts: first.Attempts, Priority: first.Priority, Owner: g.owner, Authority: first.Authority, Source: append([]string{}, first.Source...), Writes: append([]string{}, first.Writes...), Reads: append([]string{}, first.Reads...), After: append([]Edge{}, first.After...), Check: first.Check, Hold: first.Hold, Fallback: first.Fallback, Requirements: entryRequirements(first), NonGoals: append([]string{}, first.NonGoals...)}
+func entryOrder(in ApprovedPlan, first ApprovedEntry, id string) Order {
+	o := Order{Schema: "legion.workorder.v1", ID: id, Revision: 1, Goal: first.Goal, Scope: first.Scope, Base: first.Base, Ref: first.Ref, Target: first.Target, Host: first.Host, AllowedFiles: append([]string{}, first.AllowedFiles...), Method: first.Method, Acceptance: append([]Check{}, first.Acceptance...), QuickCheck: first.QuickCheck, Resources: first.Resources, Time: first.Time, Cost: first.Cost, Attempts: first.Attempts, Priority: first.Priority, Owner: first.Owner, Authority: first.Authority, Source: append([]string{}, first.Source...), Writes: append([]string{}, first.Writes...), Reads: append([]string{}, first.Reads...), PinnedReads: append([]string{}, first.PinnedReads...), After: append([]Edge{}, first.After...), Check: first.Check, Hold: first.Hold, Fallback: first.Fallback, Requirements: entryRequirements(first), NonGoals: append([]string{}, first.NonGoals...)}
 	if o.Goal == "" {
 		o.Goal = "Implement approved entries for " + id
 	}
@@ -238,29 +245,62 @@ func groupOrder(in ApprovedPlan, g orderGroup) Order {
 	method, resources, tm, cost, attempts := offlineDefaults(in, first)
 	o.Method, o.Resources, o.Time, o.Cost, o.Attempts = method, resources, tm, cost, attempts
 	if o.Check == "" {
-		o.Check = "manual acceptance evidence"
-	}
-	if len(o.Acceptance) == 0 {
-		o.Acceptance = []Check{{ID: id + "-acceptance", Kind: "manual", Target: o.Target, Manual: true}}
+		o.Check = "frozen acceptance checks"
 	}
 	if len(o.Writes) > 0 && len(o.AllowedFiles) == 0 {
 		o.AllowedFiles = append([]string{}, o.Writes...)
 	}
+	return o
+}
+
+// Consolidating a permanent owner may combine explicitly approved files and
+// acceptance, but must never choose between different execution contracts.
+func groupOrder(in ApprovedPlan, g orderGroup) (Order, error) {
+	id := g.key
+	if g.owner == "" {
+		id = strings.TrimPrefix(id, "entry:")
+	}
+	o := entryOrder(in, g.entries[0], id)
+	var err error
+	o.Acceptance, err = appendChecks(nil, o.Acceptance...)
+	if err != nil {
+		return Order{}, fmt.Errorf("%s: %w", id, err)
+	}
+	first := g.entries[0]
 	for _, e := range g.entries[1:] {
-		o.Requirements = appendUnique(o.Requirements, entryRequirements(e)...)
-		o.NonGoals = appendUnique(o.NonGoals, e.NonGoals...)
-		o.Source = appendUnique(o.Source, e.Source...)
-		o.Writes = appendUnique(o.Writes, e.Writes...)
-		o.Reads = appendUnique(o.Reads, e.Reads...)
-		o.AllowedFiles = appendUnique(o.AllowedFiles, e.AllowedFiles...)
-		o.Acceptance = appendChecks(o.Acceptance, e.Acceptance...)
-		o.After = append(o.After, e.After...)
-		if e.Goal != "" && !strings.Contains(o.Goal, e.Goal) {
-			o.Goal += "; " + e.Goal
+		next := entryOrder(in, e, id)
+		// An explicit method digest identifies actual execution input. Never
+		// combine different inputs. Two omitted defaults can bind the entire
+		// normalized group rather than only the first entry.
+		if next.Method.Type != o.Method.Type ||
+			(first.Method.InputHash == "") != (e.Method.InputHash == "") ||
+			first.Method.InputHash != "" && next.Method.InputHash != o.Method.InputHash ||
+			next.Base != o.Base || next.Ref != o.Ref || next.Target != o.Target ||
+			next.Host != o.Host || next.Authority != o.Authority || next.Resources != o.Resources ||
+			next.Time != o.Time || next.Cost != o.Cost || next.Attempts != o.Attempts ||
+			next.Priority != o.Priority || next.Fallback != o.Fallback ||
+			!sameCheck(next.QuickCheck, o.QuickCheck) {
+			return Order{}, fmt.Errorf("%s: incompatible execution contract in entry %s; reconcile before grouping", id, e.ID)
 		}
-		if e.Hold != "" {
-			o.Hold = appendReason(o.Hold, e.Hold)
+		o.Scope = appendDistinct(o.Scope, next.Scope)
+		o.Goal = appendDistinct(o.Goal, next.Goal)
+		o.Check = appendDistinct(o.Check, next.Check)
+		o.Requirements = appendUnique(o.Requirements, next.Requirements...)
+		o.NonGoals = appendUnique(o.NonGoals, next.NonGoals...)
+		o.Source = appendUnique(o.Source, next.Source...)
+		o.Writes = appendUnique(o.Writes, next.Writes...)
+		o.Reads = appendUnique(o.Reads, next.Reads...)
+		o.PinnedReads = appendUnique(o.PinnedReads, next.PinnedReads...)
+		o.AllowedFiles = appendUnique(o.AllowedFiles, next.AllowedFiles...)
+		o.Acceptance, err = appendChecks(o.Acceptance, next.Acceptance...)
+		if err != nil {
+			return Order{}, fmt.Errorf("%s: %w", id, err)
 		}
+		o.After = append(o.After, next.After...)
+		o.Hold = appendDistinct(o.Hold, next.Hold)
+	}
+	if len(g.entries) > 1 && first.Method.InputHash == "" {
+		o.Method.InputHash = Digest(g.entries)
 	}
 	if g.owner == "" {
 		o.Hold = appendReason(o.Hold, "missing owner; grouping cannot be verified")
@@ -272,11 +312,25 @@ func groupOrder(in ApprovedPlan, g orderGroup) Order {
 		if len(e.Writes) == 0 {
 			o.Hold = appendReason(o.Hold, "missing write scope for "+e.ID)
 		}
-		if len(e.Acceptance) == 0 && e.Check == "" {
-			o.Hold = appendReason(o.Hold, "missing acceptance evidence for "+e.ID)
+		if len(e.Acceptance) == 0 {
+			o.Hold = appendReason(o.Hold, "missing frozen acceptance checks for "+e.ID)
 		}
 	}
-	return o
+	return o, nil
+}
+
+func sameCheck(a, b *Check) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
+}
+
+func appendDistinct(old, value string) string {
+	if value == "" || old == value {
+		return old
+	}
+	if old == "" {
+		return value
+	}
+	return old + "; " + value
 }
 
 func appendReason(old, reason string) string {
@@ -321,7 +375,11 @@ func Generate(in ApprovedPlan) (GenerationResult, error) {
 	}
 	orders := make([]Order, 0, len(groups))
 	for _, g := range groups {
-		orders = append(orders, groupOrder(in, g))
+		order, err := groupOrder(in, g)
+		if err != nil {
+			return GenerationResult{}, err
+		}
+		orders = append(orders, order)
 	}
 	for i := range orders {
 		for j := range orders {
@@ -387,12 +445,14 @@ func Generate(in ApprovedPlan) (GenerationResult, error) {
 }
 
 func uniqueEdges(edges []Edge) []Edge {
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	out := make([]Edge, 0, len(edges))
 	for _, e := range edges {
 		key := fmt.Sprintf("%s:%d:%s", e.Order, e.Revision, e.Milestone)
-		if !seen[key] {
-			seen[key] = true
+		if index, ok := seen[key]; ok {
+			out[index].Reason = appendDistinct(out[index].Reason, e.Reason)
+		} else {
+			seen[key] = len(out)
 			out = append(out, e)
 		}
 	}

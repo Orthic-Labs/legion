@@ -162,6 +162,9 @@ func captureCandidateContext(ctx context.Context, dir, base string, allowed []st
 		return Candidate{}, fmt.Errorf("candidate base: %w", err)
 	}
 	if _, err := gitContext(ctx, dir, "merge-base", "--is-ancestor", base, "HEAD"); err != nil {
+		if errors.Is(err, errScratchCleanupUnconfirmed) {
+			return Candidate{}, err
+		}
 		return Candidate{}, fmt.Errorf("candidate is not based on %s", base)
 	}
 	commit, err := gitContext(ctx, dir, "rev-parse", "HEAD")
@@ -203,8 +206,11 @@ func git(dir string, args ...string) (string, error) {
 
 func gitContext(ctx context.Context, dir string, args ...string) (string, error) {
 	c := isolatedGitCommand(ctx, dir, args...)
-	b, e := c.Output()
+	b, e := scratchOutput(ctx, c, false)
 	if e != nil {
+		if errors.Is(e, errScratchCleanupUnconfirmed) {
+			return "", e
+		}
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
@@ -334,7 +340,10 @@ func gitBytes(dir string, args ...string) ([]byte, error) {
 
 func gitBytesContext(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	c := isolatedGitCommand(ctx, dir, args...)
-	b, err := c.Output()
+	b, err := scratchOutput(ctx, c, false)
+	if errors.Is(err, errScratchCleanupUnconfirmed) {
+		return nil, err
+	}
 	if err != nil && ctx.Err() != nil {
 		return nil, ctx.Err()
 	}

@@ -21,6 +21,10 @@
     {
       "class": "PACKAGE_INTERNAL",
       "path": "references/manual.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "../regression/SKILL.md"
     }
   ]
 }

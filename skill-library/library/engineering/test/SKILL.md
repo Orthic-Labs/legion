@@ -23,7 +23,7 @@ The Workorder implementation procedure uses test-first as its normal implementat
 An explicit test-authoring-only request changes tests only; use the existing QA authoring procedure, then
 obtain independent qualification separately. Debug owns a failure whose cause is unknown.
 
-QA is the customer-journey and visual proof front door; use installed QA and visual methods for the target. Legacy explicit commands retain their old meaning.
+QA is the customer-journey and visual proof front door; use the packaged QA and visual procedures for the exact declared target. This compatibility method does not grant permission to run a target or replace a private dev entry with an installed app. Legacy explicit commands retain their bound scope.
 
 Validate trusted machine receipts first: exact frozen test hash, unchanged target and artifact, runner, case coverage, actual result and expected outcome. Reuse valid evidence; run only missing, stale, changed or inadequate checks through the deterministic host runner or Gate outside worker control. An AI verdict is not needed for a deterministic check. Oracle is a separate read-only semantic role, not the mechanical executor. Reserve semantic judgment for non-executable requirements, and record the authority and unresolved coverage.
 
@@ -41,11 +41,11 @@ Validate trusted machine receipts first: exact frozen test hash, unchanged targe
    require exact outputs, effects or refusals, including names/counts/values where specified.
    If the contract names an API, result shape or diagnostic, use it as written. No invented check,
    assertion computed by the implementation, or mock proof. Synthetic disposable data is allowed
-   when the project permits it; do not replace the behavior under test or its real required boundary.
+   when the project permits it; do not replace the behavior under test or its real required boundary. For product journeys, OD-54 requires the real app and engine on a separate synthetic test profile; a real-data copy requires authorization for that particular run. Never attach to the live profile, including read-only checks.
 3. Exercise the actual declared target through the project's approved runner. UI, wiring, packaging
    and OS-dependent behavior needs its real journey on the appropriate artifact/host, with surface,
    viewport, state and cleanup when implicated. Respect project-specific QA routes and E2E-only
-   rules. Run focused compile-free checks directly when permitted; builds or compilation use the
+   rules. For declared RightKit journeys follow QA admission: manifest check, exact Gate-stored programs, runner execution and bound receipt verification; no direct Go journey bypass. Run focused compile-free checks directly when permitted; builds or compilation use the
    project's Gate route and its single build lane where required. No scratch compile, repeated
    polling, proxy host pass or unapproved side effect. Keep package checks, runtime QA and release
    approval distinct.

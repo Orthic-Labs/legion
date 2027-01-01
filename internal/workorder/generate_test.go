@@ -2,6 +2,7 @@ package workorder
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -62,5 +63,83 @@ func TestDecodeApprovedPlanRejectsUnknownAndTrailing(t *testing.T) {
 	}
 	if _, err := DecodeApprovedPlan([]byte(`{"schema":"legion.workorder.intake.v1","unexpected":true}`)); err == nil {
 		t.Fatal("accepted unknown intake field")
+	}
+}
+
+func TestGenerateSameOwnerPreservesAllApprovedChecksAndScopes(t *testing.T) {
+	in := approvedFixture()
+	in.Entries[1].Owner = in.Entries[0].Owner
+	in.Entries[0].Check = "first behavior"
+	in.Entries[1].Check = "second behavior"
+	in.Entries[1].AllowedFiles = nil // derive only from that entry's own writes
+	result, err := Generate(in)
+	if err != nil || result.Graph == nil {
+		t.Fatalf("generation: %v %+v", err, result.Summary)
+	}
+	o := result.Graph.Plan.Orders[0]
+	if len(result.Graph.Plan.Orders) != 1 || len(o.Requirements) != 2 || len(o.Acceptance) != 2 || len(o.AllowedFiles) != 2 ||
+		!strings.Contains(o.Scope, "api") || !strings.Contains(o.Scope, "consumer") ||
+		!strings.Contains(o.Check, "first behavior") || !strings.Contains(o.Check, "second behavior") ||
+		o.Method.InputHash != Digest(in.Entries) {
+		t.Fatalf("lost grouped entry: %+v", o)
+	}
+	slices.Reverse(in.Entries)
+	reversed, err := Generate(in)
+	if err != nil || reversed.Graph == nil || reversed.Graph.Digest != result.Graph.Digest {
+		t.Fatalf("grouped execution order changed when approved entries were reordered: %v", err)
+	}
+}
+
+func TestGenerateRejectsConflictingGroupedContracts(t *testing.T) {
+	for name, edit := range map[string]func(*ApprovedPlan){
+		"same ID different command": func(in *ApprovedPlan) {
+			in.Entries[1].Acceptance[0].ID = in.Entries[0].Acceptance[0].ID
+			in.Entries[1].Acceptance[0].Command = "different"
+		},
+		"target":       func(in *ApprovedPlan) { in.Entries[1].Target = "windows" },
+		"authority":    func(in *ApprovedPlan) { in.Entries[1].Authority = "other" },
+		"method input": func(in *ApprovedPlan) { in.Entries[1].Method.InputHash = strings.Repeat("c", 64) },
+		"resource":     func(in *ApprovedPlan) { in.Entries[1].Resources.MemoryMB = 1 },
+		"attempts":     func(in *ApprovedPlan) { in.Entries[1].Attempts.MaxAttempts = 2 },
+		"entry ID":     func(in *ApprovedPlan) { in.Entries[1].ID = in.Entries[0].ID },
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := approvedFixture()
+			in.Entries[1].Owner = in.Entries[0].Owner
+			edit(&in)
+			if _, err := Generate(in); err == nil {
+				t.Fatal("accepted conflicting grouped contract")
+			}
+		})
+	}
+}
+
+func TestGenerateNoPlaceholderProofOrReadiness(t *testing.T) {
+	in := approvedFixture()
+	in.Entries[1].Acceptance = nil
+	in.Entries[1].Check = "unbound prose"
+	r, err := Generate(in)
+	if err != nil || r.Graph != nil || r.Summary.Blocked == "" {
+		t.Fatalf("unbound acceptance created executable graph: %+v %v", r.Summary, err)
+	}
+	for _, order := range r.Plan.Orders {
+		if order.ID == "consumer" && (len(order.Acceptance) != 0 || !strings.Contains(order.Hold, "missing frozen acceptance")) {
+			t.Fatalf("invented proof: %+v", order)
+		}
+	}
+	in.Entries[1].Owner = in.Entries[0].Owner
+	r, err = Generate(in)
+	if err != nil || r.Graph == nil || len(r.Graph.Ready) != 0 || !strings.Contains(r.Graph.Held["api"], "missing frozen acceptance") {
+		t.Fatalf("grouped unbound acceptance became ready: %+v %v", r.Summary, err)
+	}
+}
+
+func TestGeneratePinnedReadDoesNotDependOnPlannedWriter(t *testing.T) {
+	in := approvedFixture()
+	in.Entries[1].PinnedReads = in.Entries[1].Reads
+	in.Entries[1].Reads = nil
+	r, err := Generate(in)
+	if err != nil || r.Graph == nil || len(r.Graph.Ready) != 2 || len(r.Graph.Waiting) != 0 {
+		t.Fatalf("pinned read incorrectly waits: %+v %v", r.Summary, err)
 	}
 }

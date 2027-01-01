@@ -21,6 +21,15 @@ var (
 		`we need to|we should|you should|i want you to|i need you to)\s+)+`)
 	tokenRE = ci(`[a-z0-9][a-z0-9'_./\\-]*`)
 
+	// A method request must be a positive, direct QA action, not a mention of
+	// tests, a request to write tests, or a request to diagnose a failed check.
+	// Restrict generic testing/qualification verbs to issue, artifact or journey
+	// targets. Explicit QA commands are handled separately in classify.go.
+	qaCorrection = ci(`^(?:(?:no[,!]|you will|we will|i want you to|i need you to|please|now|then|just|can you|could you|will you|you should|let'?s|go ahead and)\s+)+`)
+	qaRequest    = ci(`^(?:qa\b(?:\s*$|\s+(?:the|this|that|these|those|our|all|both|on|for)\s+|\s+now\b|\s+[a-z0-9-]+\s+(?:app|build|journeys?)\b)|(?:run|start|perform|do|execute)\s+(?:the |a |an )?(?:qa\b|(?:declared |native |go |desktop |integration |customer |user |end-to-end |e2e ){0,3}journeys?\b)|` +
+		`test\s+and\s+close\b|(?:test|exercise)\s+(?:and verify\s+)?(?:the |this |that |these |those |all (?:the )?|both )?(?:installed |signed |native |integrated |desktop |mobile |candidate |actual )?(?:app|application|build|artifact|customer journeys?|user journeys?|ui flows?|issues?|[0-9]+\s+issues?)\b|` +
+		`(?:qualify|requalify)\s+(?:the |this |that |these |those |all (?:the )?|both )?(?:installed |signed |native |integrated |desktop |mobile |candidate |actual )?(?:app|application|build|artifact|release candidate|journeys?|issues?|[0-9]+(?:\s+issues?)?|pr|pull request|[a-z0-9-]+\s+(?:app|build|journeys?))\b)`)
+
 	softCue  = ci(`^(should|which|what|how|is it|would it|was it|worth|options|decide)`)
 	askVerb  = ci(`^(write|draft|prepare|create|make|put together|sketch|outline|produce|come up with|give me|tell me|show me|recommend|suggest|advise|explain|list|help me|help us|tell us|look at|think about|consider|build|develop)\b`)
 	forceDo  = ci(`\b(just do it|no jury|no council|skip (the )?(design|planning|plan|jury|council)|don'?t (design|plan) (it|this)|no design needed|without (a )?(plan|design))\b`)

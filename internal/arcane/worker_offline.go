@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -99,6 +100,9 @@ func ProvePatch(ctx context.Context, repo, root, base string, o workorder.Order,
 		return proof, err
 	}
 	if got, e := gitContext(ctx, dir, "rev-parse", "HEAD"); e != nil || got != commit {
+		if errors.Is(e, errScratchCleanupUnconfirmed) {
+			return proof, e
+		}
 		return proof, fmt.Errorf("scratch candidate HEAD mismatch")
 	}
 	_ = candidate // source-derived scope/ancestry validation above is required
@@ -146,11 +150,20 @@ func cloneOffline(ctx context.Context, repo, dir, base string) error {
 	// A scratch prover never has a writable remote. Remove the clone's origin,
 	// then verify that no remote remains before applying any input.
 	if err := runFixed(ctx, dir, "git", "remote", "remove", "origin"); err != nil {
+		if errors.Is(err, errScratchCleanupUnconfirmed) {
+			return err
+		}
 		if remotes, e := gitContext(ctx, dir, "remote"); e != nil || strings.TrimSpace(remotes) != "" {
+			if errors.Is(e, errScratchCleanupUnconfirmed) {
+				return e
+			}
 			return fmt.Errorf("remove scratch remote: %w", err)
 		}
 	}
 	remotes, err := gitContext(ctx, dir, "remote")
+	if errors.Is(err, errScratchCleanupUnconfirmed) {
+		return err
+	}
 	if err != nil || strings.TrimSpace(remotes) != "" {
 		return fmt.Errorf("scratch has writable remote")
 	}
@@ -190,7 +203,10 @@ func runFixed(ctx context.Context, dir, name string, args ...string) error {
 			cmd.Dir = dir
 		}
 	}
-	if out, err := cmd.CombinedOutput(); err != nil {
+	if out, err := scratchOutput(ctx, cmd, true); err != nil {
+		if errors.Is(err, errScratchCleanupUnconfirmed) {
+			return err
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -211,8 +227,11 @@ func runFixedInput(ctx context.Context, dir, input, name string, args ...string)
 		cmd.Dir = dir
 	}
 	cmd.Stdin = strings.NewReader(input)
-	out, err := cmd.Output()
+	out, err := scratchOutput(ctx, cmd, false)
 	if err != nil {
+		if errors.Is(err, errScratchCleanupUnconfirmed) {
+			return "", err
+		}
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
@@ -355,6 +374,9 @@ func verifyAcceptance(ctx context.Context, dir, tree string, o workorder.Order) 
 	for _, path := range o.Writes {
 		path = filepath.ToSlash(filepath.Clean(path))
 		blob, err := gitContext(ctx, dir, "ls-tree", "-r", "--full-tree", tree, "--", path)
+		if errors.Is(err, errScratchCleanupUnconfirmed) {
+			return err
+		}
 		if err != nil || strings.TrimSpace(blob) == "" {
 			return fmt.Errorf("write path %q absent from actual Git tree", path)
 		}
@@ -382,6 +404,9 @@ func verifyAcceptance(ctx context.Context, dir, tree string, o workorder.Order) 
 			return fmt.Errorf("check %s path %q outside allowed files", check.ID, path)
 		}
 		blob, err := gitContext(ctx, dir, "ls-tree", "-r", "--full-tree", tree, "--", path)
+		if errors.Is(err, errScratchCleanupUnconfirmed) {
+			return err
+		}
 		if err != nil || strings.TrimSpace(blob) == "" {
 			return fmt.Errorf("check %s path %q absent from actual Git tree", check.ID, path)
 		}

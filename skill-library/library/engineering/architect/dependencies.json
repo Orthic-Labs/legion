@@ -9,6 +9,10 @@
     {
       "class": "PACKAGE_INTERNAL",
       "path": "references/design-it-twice-and-red-flags.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/intake-and-acceptance.md"
     }
   ]
 }

@@ -663,15 +663,89 @@ func ensureEmptyDestination(dir string) error {
 	return nil
 }
 
+// validateProjectionInventory rejects unbound files and directories, not just
+// altered declared bytes. This matters because a harness can discover a copied
+// SKILL.md even when it was never included in the profile's receipt. Shared
+// references may have multiple equal bindings but are stored once. V1 has the
+// same portable file layout, without the V2 reference bindings.
+func validateProjectionInventory(dir string, p Projection) error {
+	files := map[string]bool{"profile.json": true, "receipt.json": true}
+	dirs := map[string]bool{".": true, "skills": true}
+	add := func(rel string) error {
+		if !canonicalRelative(rel) {
+			return fmt.Errorf("invalid projected inventory path %q", rel)
+		}
+		files[rel] = true
+		for parent := filepath.ToSlash(filepath.Dir(filepath.FromSlash(rel))); parent != "."; parent = filepath.ToSlash(filepath.Dir(filepath.FromSlash(parent))) {
+			dirs[parent] = true
+		}
+		return nil
+	}
+	for _, skill := range p.Skills {
+		if !allowedProfileFamily(p.Schema, skill.ID) {
+			return fmt.Errorf("unknown projected skill %s", skill.ID)
+		}
+		if err := add("skills/" + skill.ID + "/SKILL.md"); err != nil {
+			return err
+		}
+	}
+	for _, guide := range p.Guides {
+		if !allowedGuide(guide.ID) {
+			return fmt.Errorf("unknown projected guide %s", guide.ID)
+		}
+		if !guide.External {
+			if err := add("guides/" + guide.ID + "/SKILL.md"); err != nil {
+				return err
+			}
+		}
+	}
+	for _, input := range p.Inputs {
+		if input.ContentSHA256 != "" {
+			if err := add("inputs/" + input.ID + ".md"); err != nil {
+				return err
+			}
+		}
+	}
+	if err := visitReferences(&p, func(_, _ string, ref *ReferenceFile) error {
+		return add(ref.Path)
+	}); err != nil {
+		return err
+	}
+	// WalkDir never follows symlinks; expected files must be regular, and
+	// expected directory components must be actual directories.
+	return filepath.WalkDir(dir, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if entry.IsDir() {
+			if dirs[rel] {
+				return nil
+			}
+		} else if entry.Type().IsRegular() && files[rel] {
+			return nil
+		}
+		return fmt.Errorf("unexpected projection content %s", rel)
+	})
+}
+
 // Read validates a portable projection and returns its receipt. Every skill
 // file is checked against the profile's content hash and the profile against
 // its receipt hash before the projection is returned.
 func Read(dir string) (Projection, Receipt, error) {
-	pb, err := os.ReadFile(filepath.Join(dir, "profile.json"))
+	info, err := os.Lstat(dir)
+	if err != nil || !info.IsDir() {
+		return Projection{}, Receipt{}, errors.New("projection root is missing or not a directory")
+	}
+	pb, err := regularFile(dir, "profile.json")
 	if err != nil {
 		return Projection{}, Receipt{}, err
 	}
-	rb, err := os.ReadFile(filepath.Join(dir, "receipt.json"))
+	rb, err := regularFile(dir, "receipt.json")
 	if err != nil {
 		return Projection{}, Receipt{}, err
 	}
@@ -689,6 +763,9 @@ func Read(dir string) (Projection, Receipt, error) {
 	}
 	if (p.Schema != Schema && p.Schema != legacySchema) || r.Schema != p.Schema || p.ReceiptHash != digest(r) || r.ProjectionHash != projectionHash(p) {
 		return Projection{}, Receipt{}, errors.New("profile receipt hash mismatch")
+	}
+	if err := validateProjectionInventory(dir, p); err != nil {
+		return Projection{}, Receipt{}, err
 	}
 	if p.Name != r.Projection || p.Revision != r.Revision || p.SourceHash != r.SourceHash || !equalStrings(p.Conditions, r.Conditions) {
 		return Projection{}, Receipt{}, errors.New("profile receipt metadata mismatch")

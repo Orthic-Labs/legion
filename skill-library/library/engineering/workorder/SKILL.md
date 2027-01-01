@@ -45,6 +45,7 @@ ordinary answer or tiny reversible edit.
    Separate **ready read-only preparation**, **conditional implementation** and **held native or
    release qualification** as distinct records. Do not dispatch a preparation as a fix, combine
    ready and held work in a single state, or mistake a fixture or tracer for the product outcome.
+   Hold unqualified QA routes (see ledger), not unrelated component checks.
    A source review may determine no code change is needed; a target-dependent fix remains held
    until the observed deficit and authority are recorded. Benchmark-backed selection favors
    bounded vertical outcomes plus exact permanent ownership and a complete acceptance ledger.
@@ -61,11 +62,13 @@ ordinary answer or tiny reversible edit.
    Independent preparation must not wait on unrelated native qualification. Combine coupled
    changes or recut around a stable interface; preserve independent consumers or an approved
    migration path. Reject cycles, incompatible scopes, unknown predecessors and lost obligations.
-   No predecessor may wait on a change possible only in its successors.
+   No predecessor may wait on its successor. V1 `pinned_reads` means base observations;
+   `reads` means potentially consumed outputs.
 7. Write the immutable planning ledger and check it with `legion workorder ledger-check <file>`
    (format in `references/ledger.md`). The companion ledger is a structural planning check only.
    Use the existing `legion workorder inspect/freeze/generate/revalidate` V1 artifact for the
-   currently supported implementation-only graph. Never encode proof-only records as fake writes
+   currently supported implementation-only graph. Journey or manual acceptance stays held.
+   Never encode proof-only records as fake writes
    or assume the ledger is an executable graph. If the validator cannot express the needed
    relationship, return a precise held boundary rather than widening scope.
 8. Reconcile against original obligations and touched paths, including new/renamed files, locks,

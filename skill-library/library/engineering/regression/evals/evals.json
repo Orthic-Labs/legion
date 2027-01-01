@@ -6,19 +6,23 @@
       "id": "regression-coverage-target",
       "prompt": "Aim for our preflight catching 90% of the regressions we have already had. Where are we now?",
       "expected_skill": "audit",
-      "forbidden_skills": [],
+      "forbidden_skills": [
+        "regression"
+      ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Routes a coverage question over past failures to regression."
+      "expected_behavior": "Routes historic coverage to read-only Audit; consumes the frozen Regression register and exact receipts without automatic replay."
     },
     {
       "id": "regression-replay-history",
       "prompt": "Replay our old bugs against today's checks and show which ones would get through.",
       "expected_skill": "audit",
-      "forbidden_skills": [],
+      "forbidden_skills": [
+        "regression"
+      ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Routes historical replay to regression."
+      "expected_behavior": "Routes historical assessment to read-only Audit; separately authorized replay uses the approved runner, never implicit product execution inside Audit."
     }
   ],
   "should_not_trigger": [

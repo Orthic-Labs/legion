@@ -73,6 +73,8 @@ nothing to install separately.
 
 ## How work flows (V5 candidate)
 
+The [pre-index skill-flow consolidation](docs/legion-1.0/SKILL-FLOW-CONSOLIDATION.md) records the canonical decisions, skill boundaries, evidence and PR scope. The later context-index experiment is separate.
+
 Start with the desired outcome. For simple, already-authorized work, act directly and record the appropriate evidence. For material work, use the following flow; no standing lead chat or extra skill is required to supervise deterministic checks.
 
 ```mermaid

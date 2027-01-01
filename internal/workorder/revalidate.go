@@ -42,26 +42,33 @@ func Revalidate(previous Graph, next Evidence, changedPaths []string) (Revalidat
 	slices.Sort(paths)
 	paths = slices.Compact(paths)
 	known := map[string]bool{}
-	for _, p := range append(append([]string{}, previous.Evidence.Matches...), previous.Evidence.GateReads...) {
-		known[key(p)] = true
-	}
 	for _, o := range previous.Plan.Orders {
-		for _, p := range append(append(append([]string{}, o.Source...), o.Reads...), o.Writes...) {
+		for _, p := range orderPaths(o) {
 			known[key(p)] = true
 		}
 	}
+	// A Gate input is shared by all orders in this workspace. A searched
+	// path without an explicit owner/read scope is also not evidence of
+	// independence. Do not whitelist either merely because it was observed.
 	outsideScope := false
+	gateInputChanged := false
 	for _, p := range paths {
 		if !known[p] {
 			outsideScope = true
-			break
+		}
+		if slices.ContainsFunc(previous.Evidence.GateReads, func(read string) bool { return key(read) == p }) ||
+			slices.ContainsFunc(next.GateReads, func(read string) bool { return key(read) == p }) {
+			gateInputChanged = true
 		}
 	}
+	graphInputsChanged := !samePaths(previous.Evidence.Matches, next.Matches)
+	gateInputsChanged := gateInputChanged || !samePaths(previous.Evidence.GateReads, next.GateReads) ||
+		previous.Evidence.GateDigest != next.GateDigest
 	result := Revalidation{Reasons: map[string]string{}}
 	for _, order := range previous.Plan.Orders {
 		material := outsideScope
 		reason := "changed path is outside frozen evidence scopes; possible new caller or dependency"
-		for _, path := range append(append(append([]string{}, order.Source...), order.Reads...), order.Writes...) {
+		for _, path := range orderPaths(order) {
 			if slices.Contains(paths, key(path)) {
 				material = true
 				reason = "changed path intersects source, read or write scope"
@@ -80,11 +87,15 @@ func Revalidate(previous Graph, next Evidence, changedPaths []string) (Revalidat
 		// unchanged. V5 explicitly keeps unchanged work eligible in that case.
 		// Generation is retained in the evidence record for audit and is compared
 		// only by a caller that has identified a changed dependency or input.
-		if previous.Evidence.GateDigest != next.GateDigest && previous.Evidence.GateDigest != "" {
+		if gateInputsChanged {
 			material = true
 			reason = "Gate input evidence changed"
 		}
-		if next.Blueprint != "fresh" || next.Gate != "observed" {
+		if graphInputsChanged {
+			material = true
+			reason = "Blueprint matched input set changed; review dependencies"
+		}
+		if next.Blueprint != "fresh" || next.Gate != "observed" || strings.TrimSpace(next.Generation) == "" {
 			material = true
 			reason = "required planning evidence is stale or unavailable"
 		}
@@ -94,9 +105,38 @@ func Revalidate(previous Graph, next Evidence, changedPaths []string) (Revalidat
 			result.Held = append(result.Held, order.ID)
 		}
 	}
+	// Orders that consume an invalidated predecessor need its new milestone.
+	for changed := true; changed; {
+		changed = false
+		for _, order := range previous.Plan.Orders {
+			if result.Reasons[order.ID] != "" {
+				continue
+			}
+			for _, edge := range order.After {
+				if result.Reasons[edge.Order] != "" {
+					result.Reasons[order.ID] = "prerequisite " + edge.Order + " lost eligibility"
+					result.Affected = append(result.Affected, order.ID)
+					result.Held = append(result.Held, order.ID)
+					changed = true
+					break
+				}
+			}
+		}
+	}
 	slices.Sort(result.Affected)
 	slices.Sort(result.Held)
 	return result, nil
+}
+
+func orderPaths(order Order) []string {
+	return append(append(append(append([]string{}, order.Source...), order.Reads...), order.PinnedReads...), order.Writes...)
+}
+
+func samePaths(a, b []string) bool {
+	x, y := slices.Clone(a), slices.Clone(b)
+	slices.Sort(x)
+	slices.Sort(y)
+	return slices.Equal(x, y)
 }
 
 // RevalidateGit derives the changed-path set from the two exact Git commits.
@@ -121,22 +161,19 @@ func RevalidateGit(root string, previous Graph, next Evidence) (Revalidation, er
 }
 
 func gitChangedPaths(root, previous, next string) ([]string, error) {
-	raw, err := command(root, "git", "diff", "--name-status", "--no-renames", previous, next)
+	raw, err := command(root, "git", "diff", "--name-only", "-z", "--no-renames", previous, next)
 	if err != nil {
 		return nil, fmt.Errorf("read Git diff: %w", err)
 	}
 	paths := []string{}
-	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
+	for _, p := range strings.Split(string(raw), "\x00") {
+		if p == "" {
 			continue
 		}
-		for _, p := range fields[1:] {
-			if !exact(p) {
-				return nil, fmt.Errorf("Git diff contains invalid path %q", p)
-			}
-			paths = append(paths, p)
+		if !exact(p) {
+			return nil, fmt.Errorf("Git diff contains invalid path %q", p)
 		}
+		paths = append(paths, p)
 	}
 	slices.Sort(paths)
 	return slices.Compact(paths), nil

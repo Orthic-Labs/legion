@@ -253,8 +253,21 @@ func (s *FileLandingStore) PutReceipt(ctx context.Context, receipt LandingReceip
 		if existing == receipt {
 			return nil
 		}
-		if existing.Status == LandingUnknown && receipt.Status == LandingApplied && receipt.AncestryVerified && receipt.AppliedTip != "" {
-			return atomicJSON(s.receiptPath(receipt.IntentID), receipt)
+		if existing.Status == LandingUnknown {
+			// A repeated ambiguous readback retains the first durable unknown
+			// observation. It must not stop recovery of other pending intents.
+			if receipt.Status == LandingUnknown {
+				return nil
+			}
+			if receipt.Status == LandingApplied && receipt.AncestryVerified && receipt.AppliedTip != "" {
+				return atomicJSON(s.receiptPath(receipt.IntentID), receipt)
+			}
+			// Both conclusions merely hold further effects. Neither asserts
+			// that an ambiguous original effect was applied or did not happen.
+			if !receipt.AncestryVerified && receipt.AppliedTip == "" && (receipt.Status == LandingSuperseded ||
+				(receipt.Status == LandingHeld && receipt.ObservedTip != "" && receipt.ObservedTip != in.ExpectedTip)) {
+				return atomicJSON(s.receiptPath(receipt.IntentID), receipt)
+			}
 		}
 		return ErrLandingConflict
 	} else if err != ErrMissing {

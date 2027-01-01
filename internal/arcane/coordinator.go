@@ -759,7 +759,10 @@ func (c *Coordinator) Submit(ctx context.Context, r Receipt) (bool, error) {
 	if r.Commit != commit || r.Tree != tree || r.Target != target || r.Policy != policy {
 		return false, ErrConflict
 	}
-	if status != "leased" && status != "running" {
+	// A returned, exact cancelled attempt may settle its own pending
+	// cancellation; no other receipt can cross that fence.
+	stopped := status == "cancel_pending" && r.Result == "cancelled" && r.Candidate == "" && r.Milestone == ""
+	if status != "leased" && status != "running" && !stopped {
 		return false, ErrAlreadySettled
 	}
 	if leaseUntil <= millis(c.now().UTC()) {

@@ -7,10 +7,10 @@ metadata:
   legion:
     domain: engineering
     tier: user-only
-    triggers: [vague request, product-level work, high stakes]
+    triggers: []
     version: 1.1.0
     effects: [source-read, artifact-write, process-exec]
-    host_requirements: [lg-ctx]
+    host_requirements: []
     phone_capable: false
 ---
 # grill: compatibility entry to Architect intake

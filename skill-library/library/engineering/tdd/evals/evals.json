@@ -6,10 +6,13 @@
       "id": "tdd-fix-bug-test-first",
       "prompt": "Fix the off-by-one in the date-range helper, test first.",
       "expected_skill": "workorder",
-      "forbidden_skills": [],
+      "forbidden_skills": [
+        "tdd",
+        "build"
+      ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Routes the request to tdd."
+      "expected_behavior": "Routes settled implementation to Workorder, with TDD as an internal test-first procedure tied to frozen checks."
     }
   ],
   "should_not_trigger": [

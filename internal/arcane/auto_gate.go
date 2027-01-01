@@ -138,7 +138,7 @@ func (c *Coordinator) BindGateQualification(ctx context.Context, b GateQualifica
 	if err != nil {
 		return err
 	}
-	if run.Mode == "scratch" || run.RequestID == "" || run.Repo != b.Contract.Repository || run.Commit != b.Contract.Commit || run.Tree != b.Contract.Tree || run.Target != b.Contract.Target || run.Policy != b.Contract.Policy || (run.Status != RunReady && run.Status != RunRunning) {
+	if run.Mode == "scratch" || run.RequestID == "" || run.Repo != b.Contract.Repository || run.Commit != b.Contract.Commit || run.Tree != b.Contract.Tree || run.Target != b.Contract.Target || run.Policy != b.Contract.Policy {
 		return ErrConflict
 	}
 	if !existing && run.PlanDigest != b.Contract.PlanDigest {
@@ -176,7 +176,28 @@ func (c *Coordinator) BindGateQualification(ctx context.Context, b GateQualifica
 		if old.RunID != b.RunID || old.OrderID != b.OrderID || old.OrderRevision != b.OrderRevision || old.Attempt != b.Attempt || old.Generation != b.Generation || old.Milestone != b.Milestone || old.ContractDigest != contractDigest || oldJSON != string(contractJSON) {
 			return ErrConflict
 		}
+		if status == "passed" {
+			// The acknowledgement is a separate durable write. Allow an exact
+			// accepted Gate receipt to be read back after run closure, but do
+			// not admit new Gate evidence for an order settled by another path.
+			var gateReceipt string
+			if err := tx.QueryRowContext(ctx, `SELECT receipt_id FROM gate_completion_receipts WHERE request_id=?`, b.RequestID).Scan(&gateReceipt); err != nil {
+				return ErrConflict
+			}
+			receiptID, eventID := gateQualificationIDs(b, gateReceipt)
+			var accepted int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM arcane_receipts WHERE receipt_id=? AND event_id=? AND run_id=? AND order_id=? AND order_revision=? AND attempt=? AND generation=? AND result='pass' AND milestone=? AND candidate_sha=? AND commit_sha=? AND tree_sha=? AND target=? AND policy=?`, receiptID, eventID, b.RunID, b.OrderID, b.OrderRevision, b.Attempt, b.Generation, b.Milestone, b.Contract.ArtifactID, b.Contract.Commit, b.Contract.Tree, b.Contract.Target, b.Contract.Policy).Scan(&accepted); err != nil || accepted != 1 {
+				return ErrConflict
+			}
+			return tx.Commit()
+		}
+		if run.Status != RunReady && run.Status != RunRunning {
+			return ErrConflict
+		}
 		return tx.Commit()
+	}
+	if run.Status != RunReady && run.Status != RunRunning {
+		return ErrConflict
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO arcane_gate_qualification_bindings(request_id,run_id,order_id,order_revision,attempt,generation,milestone,contract_digest,contract_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`, b.RequestID, b.RunID, b.OrderID, b.OrderRevision, b.Attempt, b.Generation, b.Milestone, contractDigest, string(contractJSON), millis(c.now().UTC())); err != nil {
 		return err
@@ -232,13 +253,18 @@ func (c *Coordinator) ConsumeGateQualification(ctx context.Context, b GateQualif
 		Event          gatecompletion.CompletionEvent `json:"event"`
 	}{gateBindingSchema, b.Contract, b.Contract.digest(), receipt, event})
 	proof := Digest(evidence)
-	receiptID := "gateq-receipt-" + strings.TrimPrefix(digestGate(b.RequestID+"\x00"+imported.ReceiptID), "sha256:")
-	eventID := "gateq-event-" + strings.TrimPrefix(digestGate(b.RequestID+"\x00"+imported.ReceiptID+"\x00"+b.OrderID), "sha256:")
+	receiptID, eventID := gateQualificationIDs(b, imported.ReceiptID)
 	ok, err := c.Submit(ctx, Receipt{EventID: eventID, ReceiptID: receiptID, RunID: b.RunID, OrderID: b.OrderID, OrderRevision: b.OrderRevision, Attempt: b.Attempt, Generation: b.Generation, Commit: b.Contract.Commit, Tree: b.Contract.Tree, Target: b.Contract.Target, Policy: b.Contract.Policy, Result: "pass", Milestone: b.Milestone, Candidate: receipt.ArtifactID, ProofDigest: proof, Evidence: string(evidence)})
 	if err != nil || !ok {
 		return ok, err
 	}
 	return true, store.Ack(ctx, "arcane:delivery", event.EventID)
+}
+
+func gateQualificationIDs(b GateQualificationBinding, gateReceiptID string) (string, string) {
+	receiptID := "gateq-receipt-" + strings.TrimPrefix(digestGate(b.RequestID+"\x00"+gateReceiptID), "sha256:")
+	eventID := "gateq-event-" + strings.TrimPrefix(digestGate(b.RequestID+"\x00"+gateReceiptID+"\x00"+b.OrderID), "sha256:")
+	return receiptID, eventID
 }
 
 // HandleGateCompletion is the host event callback. It resolves the persisted

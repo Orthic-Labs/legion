@@ -215,3 +215,80 @@ func TestCheckRulesAcceptsShippedRules(t *testing.T) {
 		t.Errorf("LoadRules accepted malformed JSON")
 	}
 }
+
+// The lead must choose the qualification method rather than diagnose an old
+// unrelated task/branch failure. This is advisory; QA is not a role.
+func TestQualificationIntentBeatsFailureHistory(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, prompt := range []string{
+		"No, you will test and close the 238.",
+		"Please qualify the installed build on both machines.",
+		"Qualify the 238.",
+		"Run declared Go journeys through right-ctl.",
+		"QA the actual app against the accepted journeys.",
+		"Test the integrated app and verify the observed UX.",
+		"/qa",
+		"/legion:qa",
+		"<command-name>/legion:qa</command-name>declared journeys",
+		"/test",
+	} {
+		for _, facts := range []Facts{{}, {Failure: true}} {
+			got, err := Classify(prompt, Config{}, rules, facts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			line := RouteLine(got)
+			if MethodHint(got) != qaSkill || !strings.Contains(line, "skill=legion:qa") ||
+				strings.Contains(line, "skill=legion:debug") || got.Role != "" || got.Intent != "do" ||
+				got.Conditions.Domain != "engineering" || got.Conditions.Failure != facts.Failure {
+				t.Errorf("prompt %q facts %+v: %+v; %q", prompt, facts, got, line)
+			}
+			if problems := CheckRoute(got); len(problems) != 0 {
+				t.Errorf("invalid QA route: %v", problems)
+			}
+		}
+	}
+}
+
+func TestQualificationRoutingDoesNotSwallowDiagnosisOrOtherWork(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, prompt := range []string{
+		"Debug why the login test is flaky on CI.",
+		"Diagnose why the declared QA journey failed.",
+		"The QA tests are red on main after the merge.",
+		"QA keeps failing on the test profile.",
+		"/legion:debug why the QA build failed?",
+	} {
+		got, err := Classify(prompt, Config{}, rules, Facts{Failure: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if MethodHint(got) != failureSkill || !strings.Contains(RouteLine(got), "skill=legion:debug") {
+			t.Errorf("diagnosis %q: %+v", prompt, got)
+		}
+	}
+	for _, prompt := range []string{
+		"Add unit tests for the invoice rounding logic.",
+		"Write QA documentation and update the README.",
+		"Explain the QA skill.",
+		"Qualify these marketing leads.",
+		"Don't run QA; just review the code.",
+		"No QA for this app.",
+		"Compare the QA and debugging approaches.",
+		"/oracle Review the QA tests.",
+	} {
+		got, err := Classify(prompt, Config{}, rules, Facts{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if MethodHint(got) == qaSkill {
+			t.Errorf("non-execution request %q incorrectly routes QA: %+v", prompt, got)
+		}
+	}
+}
