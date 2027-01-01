@@ -494,14 +494,17 @@ func requestedMethod(text string) string {
 			return ""
 		}
 	}
-	head := methodHead(text)
+	head := methodClause(methodHead(text))
+	if methodNegation.MatchString(head) {
+		return ""
+	}
 	if approvedWorkorderExecution.MatchString(head) {
 		return "legion:workorder"
 	}
 	if strings.HasPrefix(head, "investigate why ") && failSignals.MatchString(head) {
 		return failureSkill
 	}
-	if qaRequest.MatchString(head) {
+	if qaRequest.MatchString(head) && !methodQAComponent.MatchString(head) {
 		return qaSkill
 	}
 	for _, candidate := range directMethodRequests {
@@ -509,7 +512,7 @@ func requestedMethod(text string) string {
 			return candidate.skill
 		}
 	}
-	return ""
+	return conjunctiveMethod(head)
 }
 
 func methodHead(text string) string {
@@ -523,6 +526,57 @@ func methodHead(text string) string {
 		head = next
 	}
 	return head
+}
+
+// A later report-only qualification or negation is not the primary action.
+// Use the leading clause, with a cap so stray terms in a long brief cannot
+// create an otherwise unsupported method request.
+func methodClause(head string) string {
+	if i := strings.IndexAny(head, ";\n"); i >= 0 {
+		head = head[:i]
+	}
+	return strings.TrimSpace(RunePrefixOf(head, 350))
+}
+
+// conjunctiveMethod handles direct requests whose object does not immediately
+// follow the verb. The action, object and any necessary scope are independent
+// evidence, not a phrase list. Abstain on missing or competing evidence.
+func conjunctiveMethod(head string) string {
+	var matches []string
+	add := func(skill string, eligible bool) {
+		if eligible {
+			matches = append(matches, skill)
+		}
+	}
+	broadAudit := methodAuditScope.MatchString(head) && methodAuditObject.MatchString(head)
+	add("legion:workorder", methodDecompose.MatchString(head) && methodSettled.MatchString(head) &&
+		methodPlan.MatchString(head) && methodInto.MatchString(head) && methodOutput.MatchString(head))
+	add("legion:review", !broadAudit && methodReviewObject.MatchString(head) &&
+		(methodReviewAction.MatchString(head) || methodReviewAsk.MatchString(head) && methodReviewFocus.MatchString(head)))
+	add("legion:audit", broadAudit && methodAuditAction.MatchString(head) && methodAuditFocus.MatchString(head))
+	add(qaSkill, !methodQAComponent.MatchString(head) && !methodQAUnit.MatchString(head) && methodQAScope.MatchString(head) &&
+		(methodQAAction.MatchString(head) && (methodQAArtifact.MatchString(head) || methodQAJourney.MatchString(head)) ||
+			methodQAObserve.MatchString(head) && methodQAJourney.MatchString(head) && methodQAPath.MatchString(head)))
+	add("legion:designer", methodVisualAction.MatchString(head) && methodVisualObject.MatchString(head))
+	add("legion:writing", methodTextAction.MatchString(head) && methodTextObject.MatchString(head) &&
+		!methodCodeObject.MatchString(head))
+	add("legion:architect", methodTechnicalAction.MatchString(head) && methodTechnicalObject.MatchString(head) &&
+		!methodCodeObject.MatchString(head))
+	if len(matches) == 1 {
+		return matches[0]
+	}
+	return ""
+}
+
+// A diagnostic method needs evidence of an actual current fault. Merely
+// mentioning regression coverage or a trailing "don't fix" is not diagnosis.
+func currentDiagnosticRequest(text string) bool {
+	head := methodClause(methodHead(text))
+	if methodNegation.MatchString(head) {
+		return false
+	}
+	return failSignals.MatchString(head) ||
+		(brk.MatchString(head) && (diag.MatchString(head) || methodFixAction.MatchString(head)))
 }
 
 // tier0 is classify._tier0: the deterministic route and whether it was ambiguous.
@@ -706,8 +760,7 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 		// A directly requested method does not need a second model to choose
 		// a helper. The existing role, intent, domain, risk and authority stand.
 		ambiguous = false
-	} else if rule == "diagnosis" && !route.noMethodHint &&
-		(diag.MatchString(low) || failSignals.MatchString(low) || (brk.MatchString(low) && fixVerb.MatchString(low))) {
+	} else if rule == "diagnosis" && !route.noMethodHint && currentDiagnosticRequest(body) {
 		// The recorded branch failure remains a condition and may affect the
 		// role/risk, but it is not evidence that this prompt asks for Debug.
 		route.Skill = failureSkill

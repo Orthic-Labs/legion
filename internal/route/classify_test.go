@@ -426,3 +426,46 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 		}
 	}
 }
+
+func TestV5ConjunctiveMethodScope(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct{ prompt, skill string }{
+		{"Partition the agreed requirements into independently testable tickets.", "legion:workorder"},
+		{"Give the latest change patch an independent code review.", "legion:review"},
+		{"Exercise our integrated signup sequence in the native app and record the outcome.", "legion:qa"},
+		{"Survey the whole repository for gaps in regression coverage; report only, never fix.", "legion:audit"},
+		{"Revise the short customer announcement to make it clear.", "legion:writing"},
+		{"Mock up a compact tablet account settings screen.", "legion:designer"},
+		{"Settle our background synchronization storage model.", "legion:architect"},
+		{"The tests are failing in CI; find the cause.", "legion:debug"},
+		{"Apply this frozen work order.", "legion:workorder"},
+		{"Apply this draft work order.", ""},
+		{"Check PR status.", ""},
+		{"Inspect the entire repository layout.", ""},
+		{"Check the installed app version.", ""},
+		{"Exercise the native app's unit tests.", ""},
+		{"Write code to assemble the customer email.", ""},
+		{"Polish the customer's dashboard announcement.", ""},
+		{"Build the API handler.", ""},
+		{"Locate missing regression coverage; don't fix it.", ""},
+		{"Explain how the QA journey works.", ""},
+		{"Don't review or audit; rename the helper.", ""},
+	}
+	for _, tc := range cases {
+		for _, facts := range []Facts{{}, {Failure: true}} {
+			got, err := Classify(tc.prompt, Config{}, rules, facts)
+			if err != nil || MethodHint(got) != tc.skill {
+				t.Errorf("%q facts %+v: got %q want %q / %v", tc.prompt, facts, MethodHint(got), tc.skill, err)
+			}
+			if facts.Failure && !got.Conditions.Failure {
+				t.Errorf("%q lost historical failure fact", tc.prompt)
+			}
+			if strings.HasPrefix(tc.prompt, "Apply this frozen") && (got.Role != "alchemist" || got.Intent != "do") {
+				t.Errorf("approved execution lost Alchemist role: %+v", got)
+			}
+		}
+	}
+}

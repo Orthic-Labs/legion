@@ -47,6 +47,44 @@ var (
 		{"legion:architect", ci(`^(?:(?:architect|design|redesign|propose|settle|choose)\s+(?:(?:the|this|that|our|my|an?|new|technical|system|software)\s+){0,4}(?:architecture|technical shape|service boundary|module boundaries|api contract|storage model|migration strategy|engineering design)\b|(?:write|draft|prepare)\s+(?:(?:the|this|our|an?)\s+){0,2}(?:engineering spec(?:ification)?|technical design|architecture decision|adr|observable acceptance criteria)\b|how should (?:we|i)\s+(?:architect|structure|design)\s+(?:(?:the|this|our|an?)\s+){0,3}(?:api|engine|system|service|subsystem|storage|module)\b)`)},
 	}
 
+	// Fallback signals are independent of adjective order. Require an action
+	// at the start of the positive clause AND distinguishing object/scope
+	// evidence. Never choose between competing candidates.
+	methodDecompose = ci(`^(?:turn|convert|break|split|decompose|partition|translate)\b`)
+	methodSettled   = ci(`\b(?:approved|locked|frozen|settled|agreed)\b`)
+	methodPlan      = ci(`\b(?:plan|architecture|spec(?:ification)?|backlog|requirements?)\b`)
+	methodOutput    = ci(`\b(?:work[ -]orders?|tickets?|tasks?|slices)\b`)
+	methodInto      = ci(`\b(?:into|as)\b`)
+
+	methodReviewAction = ci(`^(?:review|inspect|examine|check over|look over)\b`)
+	methodReviewAsk    = ci(`^(?:give|check|look|evaluate)\b`)
+	methodReviewObject = ci(`\b(?:diff|pr|pull request|patch|commits?|branch|staged changes|changed files)\b`)
+	methodReviewFocus  = ci(`\b(?:review|correctness|defects?)\b`)
+
+	methodAuditAction = ci(`^(?:audit|assess|inspect|evaluate|survey|examine|look|check)\b`)
+	methodAuditScope  = ci(`\b(?:whole|entire|across|repo-wide|project-wide|system-wide|historical)\b`)
+	methodAuditObject = ci(`\b(?:repo(?:sitory)?|codebase|subsystem|architecture|regression coverage)\b`)
+	methodAuditFocus  = ci(`\b(?:coverage|health|defects?|regressions?|gaps?|quality|risk|technical debt)\b`)
+
+	methodQAAction    = ci(`^(?:run|test|exercise|qualify|requalify|walk through)\b`)
+	methodQAObserve   = ci(`^(?:check|verify|validate)\b`)
+	methodQAScope     = ci(`\b(?:customer|user|end-to-end|installed|integrated|native|actual)\b`)
+	methodQAArtifact  = ci(`\b(?:app(?:lication)?|build|artifact|release candidate)\b`)
+	methodQAJourney   = ci(`\b(?:journeys?|flows?)\b`)
+	methodQAPath      = ci(`\b(?:from|through|capture|observe|installed|actual)\b`)
+	methodQAComponent = ci(`\b(?:unit tests?|component tests?|build scripts?|test fixtures?|test code)\b`)
+	methodQAUnit      = ci(`\b(?:mock(?:ed|up)?|requirements|design)\b`)
+
+	methodVisualAction = ci(`^(?:design|redesign|restyle|mock up|critique|polish|sketch)\b`)
+	methodVisualObject = ci(`\b(?:screens?|pages?|dashboards?|wireframes?|mockups?|mock-ups?|logos?|posters?|layouts?|ui|slides?|banners?)\b`)
+	methodTextAction   = ci(`^(?:draft|write|rewrite|edit|proofread|polish|revise)\b`)
+	methodTextObject   = ci(`\b(?:announcement|emails?|letters?|blog posts?|articles?|copy|release notes|changelogs?|documentation|prose|speech|paragraphs?)\b`)
+	methodCodeObject   = ci(`^(?:write|create|edit|rewrite)\s+(?:(?:the|this|that|our|my|an?|new)\s+){0,3}(?:code|function|script|test|api|query)\b`)
+
+	methodTechnicalAction = ci(`^(?:architect|design|redesign|propose|settle|choose|decide|specify|draft|write|prepare)\b`)
+	methodTechnicalObject = ci(`\b(?:architecture|technical shape|service boundaries?|module boundaries|api contract|storage model|migration strategy|engineering spec(?:ification)?|technical design|acceptance criteria|adr)\b`)
+	methodFixAction       = ci(`^(?:fix|patch|repair|resolve|handle|stop|prevent|correct)\b`)
+
 	softCue  = ci(`^(should|which|what|how|is it|would it|was it|worth|options|decide)`)
 	askVerb  = ci(`^(write|draft|prepare|create|make|put together|sketch|outline|produce|come up with|give me|tell me|show me|recommend|suggest|advise|explain|list|help me|help us|tell us|look at|think about|consider|build|develop)\b`)
 	forceDo  = ci(`\b(just do it|no jury|no council|skip (the )?(design|planning|plan|jury|council)|don'?t (design|plan) (it|this)|no design needed|without (a )?(plan|design))\b`)
