@@ -4,6 +4,15 @@ All notable changes to Legion are recorded here.
 
 ## [Unreleased]
 
+## [1.0.40] — 2027-01-01
+
+- Consolidated engineering methods into the evidence-backed Architect, Workorder, Review and QA flow; preserved compatibility and specialist boundaries.
+- Added bounded, explicitly authorized scratch Workorder and Arcane scheduling, interruption, recovery, cancellation and receipt handling. Live autonomous host delegation, general semantic skill loading and typed Gate/Pulse integration remain held; this release does not activate them.
+- Corrected direct routing and stale-failure exclusions; general natural-language routing remains a measured limitation.
+- Fixed Windows landing receipt replacement and native scheduler fixture teardown; focused native lifecycle and landing checks passed on both platforms at the recorded source revisions.
+- Refreshed RightKit dependency locks through Gate and verified the previously timing-failed Windows launcher/hook cases in focused serial checks; full release qualification remains separate.
+
+
 ## [1.0.39] — 2026-12-31
 
 - The stop nudge no longer makes an agent repeat its whole answer. Since 1.0.38 it said "give your full answer
