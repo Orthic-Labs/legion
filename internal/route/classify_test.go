@@ -164,12 +164,17 @@ func TestRouteLine(t *testing.T) {
 		t.Errorf("RouteLine = %q, want %q", got, want)
 	}
 	r = Route{Role: "scout", Intent: "do", Risk: "L0", Conditions: Conditions{Domain: "engineering", CriticalPath: true, Failure: true}}
-	if got := RouteLine(r); !strings.HasSuffix(got, "; critical_path; failure; skill=legion:debug") {
-		t.Errorf("RouteLine flags missing: %q", got)
+	if got, want := RouteLine(r), "legion route: role=scout; intent=do; risk=L0; domain=engineering; critical_path; failure"; got != want {
+		t.Errorf("historical failure must report flags without selecting Debug: %q, want %q", got, want)
 	}
+	r.Skill = failureSkill
+	if got, want := RouteLine(r), "legion route: role=scout; intent=do; risk=L0; domain=engineering; critical_path; failure; skill=legion:debug"; got != want {
+		t.Errorf("explicitly selected Debug must be preserved: %q, want %q", got, want)
+	}
+	r.Skill = ""
 	r.Conditions.Domain = "writing"
-	if got := RouteLine(r); !strings.HasSuffix(got, "; failure") {
-		t.Errorf("only an engineering failure names the debug skill: %q", got)
+	if got := RouteLine(r); !strings.HasSuffix(got, "; failure") || strings.Contains(got, "skill=") {
+		t.Errorf("historical writing failure must not select a method: %q", got)
 	}
 }
 
@@ -323,6 +328,17 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 		{"Write a release announcement.", "legion:writing"},
 		{"Design a desktop settings screen.", "legion:designer"},
 		{"hello", ""},
+		{"Apply this approved work order.", "legion:workorder"},
+		{"Exercise the installed desktop app.", "legion:qa"},
+		{"Check the customer onboarding flow from sign-in to home screen.", "legion:qa"},
+		{"Investigate why the build failed.", "legion:debug"},
+		{"Apply this draft work order", ""},
+		{"Exercise the desktop UI design", ""},
+		{"Check the customer onboarding design", ""},
+		{"Check the customer onboarding flow requirements", ""},
+		{"Design an onboarding flow", ""},
+		{"Investigate how the build works", ""},
+		{"Compare the installed desktop app with the mockup", ""},
 		{"Please write an engineering spec for the service.", "legion:architect"},
 		{"Prepare independent work orders for these issues.", "legion:workorder"},
 		{"Inspect the staged changes before merging.", "legion:review"},
@@ -359,6 +375,9 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if tc.prompt == "Apply this approved work order." && (got.Role != "alchemist" || got.Intent != "do") {
+				t.Fatalf("approved execution was not a bounded Alchemist action: %+v", got)
+			}
 			if MethodHint(got) != tc.skill {
 				t.Fatalf("got method %q want %q: %+v", MethodHint(got), tc.skill, got)
 			}
@@ -375,6 +394,9 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 			continue
 		}
 		got, err := Classify(tc.prompt, Config{}, rules, Facts{Failure: true})
+		if tc.prompt == "Apply this approved work order." && (got.Role != "alchemist" || got.Intent != "do") {
+			t.Fatalf("stale failure displaced approved execution: %+v", got)
+		}
 		if err != nil || MethodHint(got) != tc.skill {
 			t.Errorf("unrelated failure displaced method for %q: %+v / %v", tc.prompt, got, err)
 		}

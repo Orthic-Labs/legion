@@ -27,17 +27,19 @@ var (
 	// targets. Explicit QA commands are handled separately in classify.go.
 	qaCorrection = ci(`^(?:(?:no[,!]|you will|we will|i want you to|i need you to|please|now|then|just|can you|could you|will you|you should|let'?s|go ahead and)\s+)+`)
 	qaRequest    = ci(`^(?:qa\b(?:\s*$|\s+(?:the|this|that|these|those|our|all|both|on|for)\s+|\s+now\b|\s+[a-z0-9-]+\s+(?:app|build|journeys?)\b)|(?:run|start|perform|do|execute)\s+(?:the |a |an )?(?:qa\b|(?:declared |native |go |desktop |integration |customer |user |end-to-end |e2e ){0,3}journeys?\b|(?:customer|user|integrated)\s+(?:onboarding|checkout|sign-in|login)\s+journeys?\b)|` +
-		`test\s+and\s+close\b|(?:test|exercise)\s+(?:and verify\s+)?(?:the |this |that |these |those |all (?:the )?|both )?(?:installed |signed |native |integrated |desktop |mobile |candidate |actual )?(?:app|application|build|artifact|customer journeys?|user journeys?|ui flows?|issues?|[0-9]+\s+issues?)\b|` +
+		`test\s+and\s+close\b|(?:test|exercise)\s+(?:and verify\s+)?(?:the |this |that |these |those |all (?:the )?|both )?(?:installed |signed |native |integrated |desktop |mobile |candidate |actual ){0,2}(?:app|application|build|artifact|customer journeys?|user journeys?|ui flows?|issues?|[0-9]+\s+issues?)\b|` +
+		`check\s+(?:the |this |that |our )?(?:customer|user)\s+(?:onboarding|checkout|sign-in|login)\s+(?:flow|journey)\b\s+(?:from|through)\s+\S|` +
 		`(?:qualify|requalify)\s+(?:the |this |that |these |those |all (?:the )?|both )?(?:installed |signed |native |integrated |desktop |mobile |candidate |actual )?(?:app|application|build|artifact|release candidate|journeys?|issues?|[0-9]+(?:\s+issues?)?|pr|pull request|[a-z0-9-]+\s+(?:app|build|journeys?))\b)`)
 
 	// Match direct actions and their distinguishing objects, not mentions of
 	// skill names, comparisons, generic coding verbs, or generic "design".
-	methodNegation       = ci(`^(?:don't|do not|never|skip|no)\s+(?:(?:run|start|perform|do|execute)\s+)?(?:the\s+)?(?:qa|test|debug|diagnose|review|audit|design|architect|work[ -]orders?|write|draft)\b`)
-	directMethodRequests = []struct {
+	methodNegation             = ci(`^(?:don't|do not|never|skip|no)\s+(?:(?:run|start|perform|do|execute)\s+)?(?:the\s+)?(?:qa|test|debug|diagnose|review|audit|design|architect|work[ -]orders?|write|draft)\b`)
+	approvedWorkorderExecution = ci(`^(?:implement|execute|apply)\s+(?:(?:the|this|that|an?|our)\s+)?(?:approved|frozen|settled)\s+work[ -]orders?\b`)
+	directMethodRequests       = []struct {
 		skill   string
 		pattern *regexp.Regexp
 	}{
-		{"legion:workorder", ci(`^(?:(?:create|prepare|generate|draft|write)\s+(?:(?:the|a|our|these|independent|executable|testable)\s+){0,4}work[ -]orders?\b|(?:implement|execute)\s+(?:(?:the|this|that|an?|our)\s+)?(?:approved|frozen|settled)\s+work[ -]orders?\b|(?:turn|convert|break|split|decompose)\s+.{1,120}\b(?:into|down into)\s+(?:(?:small|independent|executable|testable|implementation)\s+){0,3}(?:work[ -]orders?|tasks|slices)\b)`)},
+		{"legion:workorder", ci(`^(?:(?:create|prepare|generate|draft|write)\s+(?:(?:the|a|our|these|independent|executable|testable)\s+){0,4}work[ -]orders?\b|(?:turn|convert|break|split|decompose)\s+.{1,120}\b(?:into|down into)\s+(?:(?:small|independent|executable|testable|implementation)\s+){0,3}(?:work[ -]orders?|tasks|slices)\b)`)},
 		{"legion:review", ci(`^(?:review|inspect|check over|look over)\s+(?:(?:the|this|that|our|my|staged|current|changed|proposed|latest|combined|code)\s+){0,4}(?:diff|pr|pull request|patch|commits?|branch|changes?)\b`)},
 		{"legion:audit", ci(`^(?:audit\s+(?:(?:the|this|our|my|entire|whole|full|current|existing)\s+){0,4}(?:repo(?:sitory)?|codebase|subsystem|architecture)\b|(?:assess|measure|audit)\s+(?:the |our )?(?:historical|project-wide|repo-wide)\s+regression\s+coverage\b)`)},
 		{"legion:designer", ci(`^(?:design|redesign|restyle|mock up|critique|polish|create|build)\s+(?:(?:the|this|that|our|my|an?|new|visual|mobile|desktop|web|onboarding|settings|responsive)\s+){0,5}(?:screen|page|dashboard|wireframe|mockup|mock-up|logo|poster|layout|ui|slide|banner)\b`)},

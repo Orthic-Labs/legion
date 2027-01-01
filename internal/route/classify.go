@@ -495,6 +495,12 @@ func requestedMethod(text string) string {
 		}
 	}
 	head := methodHead(text)
+	if approvedWorkorderExecution.MatchString(head) {
+		return "legion:workorder"
+	}
+	if strings.HasPrefix(head, "investigate why ") && failSignals.MatchString(head) {
+		return failureSkill
+	}
 	if qaRequest.MatchString(head) {
 		return qaSkill
 	}
@@ -529,9 +535,10 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	cmdName, cmdRole, body, hasCommand := explicitRole(text, rules)
 	low := strings.ToLower(body)
 	method := requestedMethod(text)
+	approvedExecution := method == "legion:workorder" && approvedWorkorderExecution.MatchString(methodHead(text))
 	paths := pathTokens(body)
 	domain, pathDomain := domainOf(low, paths, body)
-	if method == qaSkill || method == failureSkill {
+	if method == qaSkill || method == failureSkill || approvedExecution {
 		domain = "engineering"
 	}
 	critical, criticalWhy := criticalOf(low, domain, paths, cfg, facts)
@@ -575,6 +582,11 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 		role, rule, intent = "", "qualification method", "do"
 	case method == failureSkill:
 		role, rule, intent = "legion", "diagnosis", "do"
+	case approvedExecution:
+		role, rule, intent = "alchemist", "bounded change", "do"
+		if critical {
+			role, rule = "alchemist-specialist", "critical path change"
+		}
 	case sentry.MatchString(low):
 		role, rule = "sentry", "schedule or monitor wording"
 	case council.MatchString(low) && !forceDo.MatchString(low):
