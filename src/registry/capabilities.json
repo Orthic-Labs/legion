@@ -8,6 +8,26 @@
     "HISTORICAL_EVIDENCE": "A record of a past run kept for provenance. Never executed and never resolved as a live path."
   },
   "capabilities": {
+    "membrane": {
+      "kind": "tool",
+      "summary": "Host Membrane service for Ledger history, Cortex context and governed Adapt workflows.",
+      "degradation": "Report unavailable methods. Never infer saved, synced or applied state from an unavailable service.",
+      "remedy": "Connect the authorized Membrane service and verify the required method before use.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Unavailable unless the embedding host supplies this capability."
+      }
+    },
+    "right-ctl": {
+      "kind": "tool",
+      "summary": "Host test controller for declared app behavior and runtime checks.",
+      "degradation": "Mark controller-dependent checks blocked. Keep available independent evidence separate.",
+      "remedy": "Provide the project-approved controller on the target host.",
+      "grok-bot": {
+        "provider": null,
+        "fallback": "Unavailable unless the embedding host supplies this capability."
+      }
+    },
     "github-read": {
       "kind": "credentialed-network-provider",
       "summary": "Trusted-host-authorized read-only GitHub API access for one bounded native Delivery observation of explicitly selected repository/PR identity, revisions, checks, reviews, threads and supported branch policy. Network is restricted to api.github.com; credential access uses the provider SDK/Guard boundary, never an implicit login or ambient token scrape.",

@@ -17,7 +17,7 @@ func routeObject(r route.Route) repoctx.Object {
 	if r.Role != "" {
 		role = r.Role
 	}
-	return repoctx.Object{
+	out := repoctx.Object{
 		{Key: "role", Value: role},
 		{Key: "intent", Value: r.Intent},
 		{Key: "risk", Value: r.Risk},
@@ -30,6 +30,10 @@ func routeObject(r route.Route) repoctx.Object {
 		{Key: "tier_used", Value: r.TierUsed},
 		{Key: "abstained", Value: r.Abstained},
 	}
+	if method := route.MethodHint(r); method != "" {
+		out = append(out, repoctx.Field{Key: "skill", Value: method})
+	}
+	return out
 }
 
 // RunRoute is bin/lg-route: route one prompt and print it as JSON or one line.
@@ -112,6 +116,9 @@ func RunRouteWith(args []string, stdin io.Reader, stdout, stderr io.Writer, deps
 		data := map[string]any{"role": routeRole(r.Role), "intent": r.Intent, "risk": r.Risk,
 			"conditions": map[string]any{"domain": r.Conditions.Domain, "critical_path": r.Conditions.CriticalPath, "failure": r.Conditions.Failure},
 			"why":        r.Why, "tier_used": r.TierUsed, "abstained": r.Abstained}
+		if method := route.MethodHint(r); method != "" {
+			data["skill"] = method
+		}
 		if deps.Record == nil || !deps.Record(proj, data) {
 			fmt.Fprintln(stderr, "route event not recorded")
 		}

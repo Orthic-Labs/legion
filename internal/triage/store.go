@@ -113,8 +113,18 @@ CREATE TABLE IF NOT EXISTS items (
 	verified_result TEXT NOT NULL DEFAULT 'pending',
 	notes TEXT NOT NULL DEFAULT '',
 	blocker TEXT NOT NULL DEFAULT '',
+	feedback TEXT NOT NULL DEFAULT '',
+	waiting INTEGER NOT NULL DEFAULT 0,
 	updated_at INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (repo, issue_number)
+);
+CREATE TABLE IF NOT EXISTS issue_deps (
+	repo TEXT NOT NULL,
+	issue_number INTEGER NOT NULL,
+	dep_repo TEXT NOT NULL,
+	dep_number INTEGER NOT NULL,
+	dep_state TEXT NOT NULL,
+	PRIMARY KEY (repo, issue_number, dep_repo, dep_number)
 );
 CREATE TABLE IF NOT EXISTS edges (
 	from_repo TEXT NOT NULL,
@@ -183,6 +193,8 @@ CREATE TABLE IF NOT EXISTS quality_reviews (
 		`ALTER TABLE items ADD COLUMN body TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE items ADD COLUMN content_digest TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE items ADD COLUMN reviewed_content_digest TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE items ADD COLUMN feedback TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE items ADD COLUMN waiting INTEGER NOT NULL DEFAULT 0`,
 	} {
 		_, _ = s.db.Exec(alter)
 	}
@@ -497,6 +509,10 @@ func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, 
 	if nowMs <= 0 {
 		nowMs = time.Now().UnixMilli()
 	}
+	deps, err := s.loadDependencies(ctx)
+	if err != nil {
+		return WorkerBatch{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return WorkerBatch{}, err
@@ -506,6 +522,7 @@ func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, 
 	if _, err := reclaimExpiredTx(ctx, tx, nowMs); err != nil {
 		return WorkerBatch{}, err
 	}
+	behind := waitingBehind(deps)
 	var runID string
 	var nextAttempt int64
 	if err := tx.QueryRowContext(ctx, `SELECT run_id, next_attempt_id FROM run_meta WHERE id = 1`).Scan(&runID, &nextAttempt); err != nil {
@@ -513,10 +530,9 @@ func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, 
 	}
 
 	rows, err := tx.QueryContext(ctx,
-		`SELECT repo, issue_number, title, body, content_digest, labels_json, linked_prs_json, url
-		 FROM items WHERE state = 'ready'
-		 ORDER BY repo ASC, issue_number ASC LIMIT ?`,
-		batchSize,
+		`SELECT repo, issue_number, title, body, content_digest, labels_json, linked_prs_json, url, attempts + 1, feedback
+		 FROM items WHERE state = 'ready' AND NOT `+unmetDepSQL+`
+		 ORDER BY repo ASC, issue_number ASC`,
 	)
 	if err != nil {
 		return WorkerBatch{}, err
@@ -525,7 +541,7 @@ func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, 
 	for rows.Next() {
 		var it AssignedItem
 		var lb, pb string
-		if err := rows.Scan(&it.Repo, &it.IssueNumber, &it.Title, &it.Body, &it.IssueContentDigest, &lb, &pb, &it.URL); err != nil {
+		if err := rows.Scan(&it.Repo, &it.IssueNumber, &it.Title, &it.Body, &it.IssueContentDigest, &lb, &pb, &it.URL, &it.Attempt, &it.Feedback); err != nil {
 			rows.Close()
 			return WorkerBatch{}, err
 		}
@@ -537,6 +553,10 @@ func (s *Store) LeaseBatch(ctx context.Context, workerID string, batchSize int, 
 	if err := rows.Err(); err != nil {
 		return WorkerBatch{}, err
 	}
+	sort.SliceStable(candidates, func(i, j int) bool {
+		return len(behind[nodeKey{candidates[i].Repo, candidates[i].IssueNumber}]) > len(behind[nodeKey{candidates[j].Repo, candidates[j].IssueNumber}])
+	})
+	candidates = candidates[:min(batchSize, len(candidates))]
 	if len(candidates) == 0 {
 		return WorkerBatch{RunID: runID, WorkerID: workerID, ContractVersion: WorkerContractV2DigestRequired, IndexPath: s.IndexPath()}, tx.Commit()
 	}
@@ -684,6 +704,19 @@ func (s *Store) SubmitBatch(ctx context.Context, leased []AssignedItem, receipts
 			return SubmitOutcome{}, err
 		}
 		returned[itemKey{r.Repo, r.IssueNumber}] = true
+		if r.CheckedBy != "" {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT OR REPLACE INTO quality_reviews (repo, issue_number, reviewer, category, agreed, notes, reviewed_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+				r.Repo, r.IssueNumber, fmt.Sprintf("%s#%d", r.CheckedBy, r.AttemptID), r.Disposition, !strings.HasPrefix(r.Rejection, r.CheckedBy+":"), r.Rejection, nowMs); err != nil {
+				return SubmitOutcome{}, err
+			}
+		}
+		if r.Rejection != "" {
+			if err := requeueOrBlockTx(ctx, tx, r.Repo, r.IssueNumber, r.AttemptID, r.Rejection, nowMs, &out); err != nil {
+				return SubmitOutcome{}, err
+			}
+			continue
+		}
 
 		effect, verified, verr := validateReceipt(r)
 		if verr != nil {
@@ -814,9 +847,9 @@ func requeueOrBlockTx(ctx context.Context, tx *sql.Tx, repo string, issueNum int
 	}
 	if attempts >= maxAttempts {
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE items SET state = 'blocked', disposition = 'blocked', verified_result = 'blocked', blocker = ?, lease_expires_at = 0, updated_at = ?
+			`UPDATE items SET state = 'blocked', disposition = 'blocked', verified_result = 'blocked', blocker = ?, feedback = ?, lease_expires_at = 0, updated_at = ?
 			 WHERE repo = ? AND issue_number = ? AND attempt_id = ? AND state = 'leased'`,
-			reason, nowMs, repo, issueNum, attemptID,
+			reason, reason, nowMs, repo, issueNum, attemptID,
 		); err != nil {
 			return err
 		}
@@ -824,9 +857,9 @@ func requeueOrBlockTx(ctx context.Context, tx *sql.Tx, repo string, issueNum int
 		return nil
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE items SET state = 'ready', lease_expires_at = 0, worker_id = '', updated_at = ?
+		`UPDATE items SET state = 'ready', feedback = ?, lease_expires_at = 0, worker_id = '', updated_at = ?
 		 WHERE repo = ? AND issue_number = ? AND attempt_id = ? AND state = 'leased'`,
-		nowMs, repo, issueNum, attemptID,
+		reason, nowMs, repo, issueNum, attemptID,
 	); err != nil {
 		return err
 	}
@@ -859,7 +892,7 @@ func (s *Store) ListItems(ctx context.Context) ([]ItemRow, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT repo, issue_number, title, body, content_digest, reviewed_content_digest, labels_json, linked_prs_json, url, state, attempt_id, attempts, max_attempts,
 		        lease_expires_at, disposition, evidence_url, proposed_target, pr_head_sha, pr_checks_green,
-		        required_effect, verified_result, notes, blocker, updated_at
+		        required_effect, verified_result, notes, blocker, feedback, waiting, updated_at
 		 FROM items ORDER BY repo ASC, issue_number ASC`,
 	)
 	if err != nil {
@@ -875,7 +908,7 @@ func (s *Store) ListItems(ctx context.Context) ([]ItemRow, error) {
 			&r.Repo, &r.IssueNumber, &r.Title, &r.Body, &r.IssueContentDigest, &r.ReviewedContentDigest,
 			&lb, &pb, &r.URL, &r.State, &r.AttemptID, &r.Attempts, &r.MaxAttempts,
 			&r.LeaseExpiresAt, &r.Disposition, &r.EvidenceURL, &r.ProposedTarget, &r.PRHeadSHA, &checks,
-			&r.RequiredEffect, &r.VerifiedResult, &r.Notes, &r.Blocker, &r.UpdatedAt,
+			&r.RequiredEffect, &r.VerifiedResult, &r.Notes, &r.Blocker, &r.Feedback, &r.Waiting, &r.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}

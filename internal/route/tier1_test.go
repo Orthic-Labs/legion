@@ -102,3 +102,21 @@ func TestClassifyModelTracedReturnsTheShadowAnswer(t *testing.T) {
 		t.Fatalf("the model tier must not run with use_model off: %+v", answer)
 	}
 }
+
+// Explicit qualification is deterministic even if a model route tier exists.
+func TestQualificationBypassesOptionalModelTier(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs := RouterSettings{Enabled: true, UseModel: true, Shadow: false, MinP: 0.7}
+	called := false
+	ask := func(map[string]any, map[string]any, string) (map[string]any, error) {
+		called = true
+		return nil, nil
+	}
+	got, shadow, err := ClassifyModelTraced("No, you will test and close the 238.", Config{}, rules, Facts{Failure: true}, rs, ask, false)
+	if err != nil || called || shadow != nil || got.TierUsed != 0 || MethodHint(got) != qaSkill {
+		t.Fatalf("QA unexpectedly routed through model: route %+v, shadow %+v, called %v, err %v", got, shadow, called, err)
+	}
+}

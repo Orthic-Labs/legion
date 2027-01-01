@@ -116,3 +116,128 @@ func TestPromptRouterRoutesAMessageFromAnotherChatByItsBody(t *testing.T) {
 		}
 	}
 }
+
+// Exercise the actual live hook with a recorded branch failure (as in the
+// Prana run), not just a classifier fixture. The same hint repeats silently;
+// a subsequent real diagnosis switches back to Debug.
+func TestLivePromptRouterQualificationWithRecentFailure(t *testing.T) {
+	db := hgGuardDB(t)
+	env := Envelope{Host: HostClaude, Session: "qa", ProjectRoot: hgTestRepo(t)}
+	cfg := DefaultHookConfig()
+	branch := strings.TrimSpace(hgLadderEnvFor(cfg).CurrentBranch(env.ProjectRoot))
+	if _, err := db.Exec("INSERT INTO failures (task_key, sig, n, first_ts, last_ts) VALUES (?, 'qa-old', 1, ?, ?)", "branch:"+branch, time.Now().Unix(), time.Now().Unix()); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(prompt string) string {
+		t.Helper()
+		env.Prompt = &prompt
+		got, err := livePromptRouterCfg(context.Background(), db, env, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Context
+	}
+	for i, prompt := range []string{"No, you will test and close the 238.", "/legion:qa"} {
+		line := ask(prompt)
+		if i == 0 && line == "" {
+			t.Fatal("first QA route hint must be shown")
+		}
+		// The second prompt can intentionally deduplicate the identical hint.
+		if line != "" && (!strings.Contains(line, "failure; skill=legion:qa") || strings.Contains(line, "skill=legion:debug")) {
+			t.Fatalf("qualification route: %q", line)
+		}
+		var hint string
+		if err := db.QueryRow("SELECT data_json FROM events WHERE kind = 'route' ORDER BY id DESC LIMIT 1").Scan(&hint); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(hint, `"skill":"legion:qa"`) {
+			t.Fatalf("qualification hint missing recorded QA method: %s", hint)
+		}
+	}
+	if line := ask("Diagnose why the declared QA journey failed."); !strings.Contains(line, "skill=legion:debug") {
+		t.Fatalf("genuine diagnosis did not get Debug: %q", line)
+	}
+	if line := ask("Diagnose why the declared QA journey failed."); line != "" {
+		t.Fatalf("repeated diagnostic hint is not silent: %q", line)
+	}
+	if line := ask("No, you will test and close the 238."); !strings.Contains(line, "skill=legion:qa") {
+		t.Fatalf("switching back to QA was hidden: %q", line)
+	}
+	if line := ask("Add unit tests for the invoice rounding logic."); strings.Contains(line, "skill=legion:debug") || strings.Contains(line, "Load legion:debug") {
+		t.Fatalf("unrelated recorded failure selected Debug: %q", line)
+	}
+	if line := ask("Diagnose why the declared QA journey failed."); !strings.Contains(line, "Load legion:debug") {
+		t.Fatalf("genuine current diagnosis lost its method: %q", line)
+	}
+}
+
+func TestLivePromptRouterV5MethodRequirementIsNotALoadReceipt(t *testing.T) {
+	db := hgGuardDB(t)
+	cfg := DefaultHookConfig()
+	cases := []struct{ prompt, skill string }{
+		{"Design the architecture for a new onboarding flow.", "architect"},
+		{"Turn this approved plan into work orders.", "workorder"},
+		{"Implement this approved work order.", "workorder"},
+		{"Review this PR for code quality and correctness.", "review"},
+		{"Run the customer onboarding journey and visually check the UI.", "qa"},
+		{"Audit the codebase for regression coverage.", "audit"},
+		{"Diagnose why the declared QA journey failed.", "debug"},
+		{"Write a release announcement.", "writing"},
+		{"Design a desktop settings screen.", "designer"},
+		{"Partition the agreed requirements into independently testable tickets.", ""},
+		{"Give the latest patch an independent code review.", ""},
+		{"Exercise our integrated signup sequence in the native app.", ""},
+		{"Survey the whole repository for gaps in coverage; report only, never fix.", ""},
+		{"Revise the short customer announcement to make it clear.", ""},
+		{"Mock up a compact tablet settings screen.", ""},
+		{"Polish the customer's dashboard announcement.", ""},
+		{"Exercise the native app's unit tests.", ""},
+		{"Locate missing regression coverage; don't fix it.", ""},
+		{"Review the architecture proposal, not the code diff.", ""},
+		{"The earlier build failed, but do not debug or rerun it.", ""},
+		{"Review this PR; do not review the diff yet.", ""},
+		{"Run the customer onboarding journey; do not test it yet.", ""},
+		{"Prepare independent work orders for these issues; do not implement them.", "workorder"},
+		{"Diagnose why the build failed; do not rerun it.", "debug"},
+		{"Apply this approved work order.", "workorder"},
+		{"Exercise the installed desktop app.", "qa"},
+		{"Check the customer onboarding flow from sign-in to home screen.", "qa"},
+		{"Investigate why the build failed.", "debug"},
+		{"Apply this draft work order", ""},
+		{"Exercise the desktop UI design", ""},
+		{"Check the customer onboarding design", ""},
+		{"Investigate how the build works", ""},
+		{"Don't run QA; just review the code.", ""},
+		{"Explain the QA skill.", ""},
+		{"hello", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.prompt, func(t *testing.T) {
+			got, err := livePromptRouterCfg(context.Background(), db, Envelope{Host: HostClaude, Session: tc.prompt, Prompt: &tc.prompt}, cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.skill == "" {
+				if strings.Contains(got.Context, "Load legion:") {
+					t.Fatalf("unrequested method load: %q", got.Context)
+				}
+				return
+			}
+			full := "legion:" + tc.skill
+			if !strings.Contains(got.Context, "skill="+full) || !strings.Contains(got.Context, "Load "+full+" through the host's skill mechanism") {
+				t.Fatalf("missing exact selected method requirement: %q", got.Context)
+			}
+			if got.Decision != "" || got.ReplaceOutput != nil {
+				t.Fatalf("method requirement became an authorization or effect: %+v", got)
+			}
+			var hint string
+			if err := db.QueryRow("SELECT data_json FROM events WHERE kind = 'route' AND session = ? ORDER BY id DESC LIMIT 1", tc.prompt).Scan(&hint); err != nil || !strings.Contains(hint, `"skill":"`+full+`"`) {
+				t.Fatalf("missing route receipt: %q / %v", hint, err)
+			}
+		})
+	}
+	var calls int
+	if err := db.QueryRow("SELECT COUNT(*) FROM events WHERE kind = 'skill_call'").Scan(&calls); err != nil || calls != 0 {
+		t.Fatalf("routing fabricated skill-load evidence: %d / %v", calls, err)
+	}
+}

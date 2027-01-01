@@ -23,7 +23,7 @@ func TestCompareEntryMetadataRealSources(t *testing.T) {
 		phone                    bool
 	}{
 		{"engineering", "audit", "always", "Diagnose a whole repository or subsystem read-only through Legion's frozen Audit plan. Use for /audit or repo-wide health and security; never for diffs, PRs, or commits.", false},
-		{"engineering", "build", "always", "Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.", false},
+		{"engineering", "build", "user-only", "Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices.", false},
 	}
 	for _, c := range cases {
 		src := entrySource(t, c.domain, c.name)
@@ -44,11 +44,11 @@ func TestCompareEntryMetadataMismatchAndTypes(t *testing.T) {
 		want  string
 	}{
 		"tier":         {`{"description":"x","tier":"paths","phone_capable":false}`, "tier"},
-		"phone":        {`{"tier":"always","phone_capable":true,"description":"Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices."}`, "phone_capable true differs"},
-		"phone string": {`{"description":"x","tier":"always","phone_capable":"false"}`, "phone_capable is not a boolean"},
+		"phone":        {`{"tier":"user-only","phone_capable":true,"description":"Execute a settled plan slice by slice, test first, one commit per slice; parallel Alchemists only for independent slices."}`, "phone_capable true differs"},
+		"phone string": {`{"description":"x","tier":"user-only","phone_capable":"false"}`, "phone_capable is not a boolean"},
 		"tier number":  {`{"description":"x","tier":1,"phone_capable":false}`, "tier is not a string"},
-		"desc null":    {`{"description":null,"tier":"always","phone_capable":false}`, "description is not a string"},
-		"missing":      {`{"description":"x","tier":"always"}`, "phone_capable is missing"},
+		"desc null":    {`{"description":null,"tier":"user-only","phone_capable":false}`, "description is not a string"},
+		"missing":      {`{"description":"x","tier":"user-only"}`, "phone_capable is missing"},
 		"not object":   {`[]`, "not a JSON object"},
 	}
 	for name, c := range cases {

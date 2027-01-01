@@ -18,6 +18,8 @@ the method.
 
 ## 1. Status, scope, precedence
 
+Locked control-plane V5 governs Arcane Delivery, Workorder, skill experiments and the separation of operational state from history. See [Delivery](legion-1.0/DELIVERY.md) for the implementation boundary, evidence and rollout holds. Legion owns the coordinator and method library. Prana hosts supported surfaces. Membrane supplies repository intelligence and history services.
+
 **Scope.** Legion-wide system architecture, orchestration, capability/authority boundaries,
 execution substrate, deterministic effect enforcement, adversarial challenge, independent
 completion assurance, routing/discovery architecture, progressive context loading, and canonical

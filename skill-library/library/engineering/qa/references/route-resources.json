@@ -1,0 +1,11 @@
+{
+  "schema_version": 2,
+  "workflows": {
+    "declared-desktop-and-browser-interaction": [
+      {
+        "class": "HOST_CAPABILITY",
+        "capability": "right-ctl"
+      }
+    ]
+  }
+}

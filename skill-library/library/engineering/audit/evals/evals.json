@@ -28,9 +28,9 @@
     {
       "id": "audit-not-rendered-ui-review",
       "prompt": "This page looks broken in the browser — check how it renders.",
-      "expected_skill": "audit-visual",
+      "expected_skill": "qa",
       "forbidden_skills": ["audit"],
-      "expected_behavior": "Rendered frontend/UI review routes to /audit-visual. /audit reviews code and repo/runtime health, not how a surface renders.",
+      "expected_behavior": "Rendered frontend/UI verification routes to QA; read-only Audit consumes the resulting qualified evidence.",
       "severity": "error",
       "mode": "discovery",
       "assertions": [

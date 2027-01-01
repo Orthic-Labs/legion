@@ -164,12 +164,17 @@ func TestRouteLine(t *testing.T) {
 		t.Errorf("RouteLine = %q, want %q", got, want)
 	}
 	r = Route{Role: "scout", Intent: "do", Risk: "L0", Conditions: Conditions{Domain: "engineering", CriticalPath: true, Failure: true}}
-	if got := RouteLine(r); !strings.HasSuffix(got, "; critical_path; failure; skill=legion:debug") {
-		t.Errorf("RouteLine flags missing: %q", got)
+	if got, want := RouteLine(r), "legion route: role=scout; intent=do; risk=L0; domain=engineering; critical_path; failure"; got != want {
+		t.Errorf("historical failure must report flags without selecting Debug: %q, want %q", got, want)
 	}
+	r.Skill = failureSkill
+	if got, want := RouteLine(r), "legion route: role=scout; intent=do; risk=L0; domain=engineering; critical_path; failure; skill=legion:debug"; got != want {
+		t.Errorf("explicitly selected Debug must be preserved: %q, want %q", got, want)
+	}
+	r.Skill = ""
 	r.Conditions.Domain = "writing"
-	if got := RouteLine(r); !strings.HasSuffix(got, "; failure") {
-		t.Errorf("only an engineering failure names the debug skill: %q", got)
+	if got := RouteLine(r); !strings.HasSuffix(got, "; failure") || strings.Contains(got, "skill=") {
+		t.Errorf("historical writing failure must not select a method: %q", got)
 	}
 }
 
@@ -213,5 +218,268 @@ func TestCheckRulesAcceptsShippedRules(t *testing.T) {
 	}
 	if _, err := LoadRules([]byte("{not json")); err == nil {
 		t.Errorf("LoadRules accepted malformed JSON")
+	}
+}
+
+// The lead must choose the qualification method rather than diagnose an old
+// unrelated task/branch failure. This is advisory; QA is not a role.
+func TestQualificationIntentBeatsFailureHistory(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, prompt := range []string{
+		"No, you will test and close the 238.",
+		"Please qualify the installed build on both machines.",
+		"Qualify the 238.",
+		"Run declared Go journeys through right-ctl.",
+		"QA the actual app against the accepted journeys.",
+		"Test the integrated app and verify the observed UX.",
+		"/qa",
+		"/legion:qa",
+		"<command-name>/legion:qa</command-name>declared journeys",
+		"/test",
+	} {
+		for _, facts := range []Facts{{}, {Failure: true}} {
+			got, err := Classify(prompt, Config{}, rules, facts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			line := RouteLine(got)
+			if MethodHint(got) != qaSkill || !strings.Contains(line, "skill=legion:qa") ||
+				strings.Contains(line, "skill=legion:debug") || got.Role != "" || got.Intent != "do" ||
+				got.Conditions.Domain != "engineering" || got.Conditions.Failure != facts.Failure {
+				t.Errorf("prompt %q facts %+v: %+v; %q", prompt, facts, got, line)
+			}
+			if problems := CheckRoute(got); len(problems) != 0 {
+				t.Errorf("invalid QA route: %v", problems)
+			}
+		}
+	}
+}
+
+func TestQualificationRoutingDoesNotSwallowDiagnosisOrOtherWork(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, prompt := range []string{
+		"Debug why the login test is flaky on CI.",
+		"Diagnose why the declared QA journey failed.",
+		"The QA tests are red on main after the merge.",
+		"QA keeps failing on the test profile.",
+		"/legion:debug why the QA build failed?",
+	} {
+		got, err := Classify(prompt, Config{}, rules, Facts{Failure: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if MethodHint(got) != failureSkill || !strings.Contains(RouteLine(got), "skill=legion:debug") {
+			t.Errorf("diagnosis %q: %+v", prompt, got)
+		}
+	}
+	// A direct diagnosis of a declared QA journey needs no pre-existing
+	// failure record, and the journey itself is a recognised engineering artifact.
+	got, err := Classify("Diagnose why the declared QA journey failed.", Config{}, rules, Facts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Conditions.Domain != "engineering" || MethodHint(got) != failureSkill {
+		t.Errorf("fresh journey diagnosis: %+v", got)
+	}
+	for _, prompt := range []string{
+		"Add unit tests for the invoice rounding logic.",
+		"Write QA documentation and update the README.",
+		"Explain the QA skill.",
+		"Qualify these marketing leads.",
+		"Don't run QA; just review the code.",
+		"No QA for this app.",
+		"Compare the QA and debugging approaches.",
+		"/oracle Review the QA tests.",
+	} {
+		got, err := Classify(prompt, Config{}, rules, Facts{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if MethodHint(got) == qaSkill {
+			t.Errorf("non-execution request %q incorrectly routes QA: %+v", prompt, got)
+		}
+	}
+}
+
+// The frozen prompt baseline was routed through the actual CLI and Claude
+// prompt hook before this fix. Preserve those utterances and add held-out
+// actions, negations, distinctions and explicit compatibility commands.
+func TestV5DirectMethodRoutes(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct{ prompt, skill string }{
+		{"Design the architecture for a new onboarding flow.", "legion:architect"},
+		{"Turn this approved plan into work orders.", "legion:workorder"},
+		{"Implement this approved work order.", "legion:workorder"},
+		{"Review this PR for code quality and correctness.", "legion:review"},
+		{"Run the customer onboarding journey and visually check the UI.", "legion:qa"},
+		{"Audit the codebase for regression coverage.", "legion:audit"},
+		{"Diagnose why the declared QA journey failed.", "legion:debug"},
+		{"No, you will test and close the 238.", "legion:qa"},
+		{"/legion:qa", "legion:qa"},
+		{"Write a release announcement.", "legion:writing"},
+		{"Design a desktop settings screen.", "legion:designer"},
+		{"hello", ""},
+		{"Apply this approved work order.", "legion:workorder"},
+		{"Exercise the installed desktop app.", "legion:qa"},
+		{"Check the customer onboarding flow from sign-in to home screen.", "legion:qa"},
+		{"Investigate why the build failed.", "legion:debug"},
+		{"Apply this draft work order", ""},
+		{"Exercise the desktop UI design", ""},
+		{"Check the customer onboarding design", ""},
+		{"Check the customer onboarding flow requirements", ""},
+		{"Design an onboarding flow", ""},
+		{"Investigate how the build works", ""},
+		{"Compare the installed desktop app with the mockup", ""},
+		{"Please write an engineering spec for the service.", "legion:architect"},
+		{"Prepare independent work orders for these issues.", "legion:workorder"},
+		{"Inspect the staged changes before merging.", "legion:review"},
+		{"Assess project-wide regression coverage.", "legion:audit"},
+		{"Rewrite this email in plain language.", "legion:writing"},
+		{"Restyle the responsive dashboard.", "legion:designer"},
+		{"Run the user checkout journey.", "legion:qa"},
+		{"Add unit tests for the invoice rounding logic.", ""},
+		{"Explain the Architect skill.", ""},
+		{"Compare the QA and debugging approaches.", ""},
+		{"Don't run QA; just review the code.", ""},
+		{"Do not debug the code.", ""},
+		{"Review the whole repository.", ""},
+		{"Audit this PR.", ""},
+		{"Write code for the new API.", ""},
+		{"Design or test?", ""},
+		{"/oracle Review the QA tests.", ""},
+		{"/legion:grill", "legion:architect"},
+		{"/legion:spec", "legion:architect"},
+		{"/legion:plan", "legion:workorder"},
+		{"/legion:build", "legion:workorder"},
+		{"/legion:dispatch", "legion:workorder"},
+		{"/legion:tasklist", "legion:workorder"},
+		{"/legion:tdd", "legion:workorder"},
+		{"/legion:test", "legion:qa"},
+		{"/legion:audit-visual", "legion:qa"},
+		{"/legion:regression", "legion:audit"},
+		{"/legion:debugger", "legion:debug"},
+		{"/legion:delivery", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.prompt, func(t *testing.T) {
+			got, err := Classify(tc.prompt, Config{}, rules, Facts{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.prompt == "Apply this approved work order." && (got.Role != "alchemist" || got.Intent != "do") {
+				t.Fatalf("approved execution was not a bounded Alchemist action: %+v", got)
+			}
+			if MethodHint(got) != tc.skill {
+				t.Fatalf("got method %q want %q: %+v", MethodHint(got), tc.skill, got)
+			}
+			if problems := CheckRoute(got); len(problems) != 0 {
+				t.Fatalf("invalid route: %v", problems)
+			}
+			if tc.skill != "" && !strings.Contains(RouteLine(got), "skill="+tc.skill) {
+				t.Fatalf("method missing from route line: %s", RouteLine(got))
+			}
+		})
+	}
+	for _, tc := range cases {
+		if tc.skill == "" {
+			continue
+		}
+		got, err := Classify(tc.prompt, Config{}, rules, Facts{Failure: true})
+		if tc.prompt == "Apply this approved work order." && (got.Role != "alchemist" || got.Intent != "do") {
+			t.Fatalf("stale failure displaced approved execution: %+v", got)
+		}
+		if err != nil || MethodHint(got) != tc.skill {
+			t.Errorf("unrelated failure displaced method for %q: %+v / %v", tc.prompt, got, err)
+		}
+	}
+	for _, prompt := range []string{
+		"Do not debug the code.",
+		"Add unit tests for the invoice rounding logic.",
+		"Should I use QA or Review?",
+		"Explain the QA skill.",
+		"Compare the QA and debugging approaches.",
+		"Write code for the new API.",
+		"/oracle Review the QA tests.",
+	} {
+		got, err := Classify(prompt, Config{}, rules, Facts{Failure: true})
+		if err != nil || MethodHint(got) != "" || !got.Conditions.Failure {
+			t.Fatalf("unrelated failure selected Debug for %q: %+v / %v", prompt, got, err)
+		}
+	}
+	for _, prompt := range []string{
+		"Diagnose why the declared QA journey failed.",
+		"The tests failed in CI.",
+		"Fix the crash in the runtime.",
+	} {
+		got, err := Classify(prompt, Config{}, rules, Facts{})
+		if err != nil || MethodHint(got) != failureSkill {
+			t.Fatalf("current failure diagnosis missed Debug for %q: %+v / %v", prompt, got, err)
+		}
+	}
+}
+
+func TestV5ConservativeMethodScope(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct{ prompt, skill string }{
+		// These are meaningful requests, not successful automatic selections.
+		// The general selector failed negative blind cases; abstain honestly.
+		{"Partition the agreed requirements into independently testable tickets.", ""},
+		{"Give the latest change patch an independent code review.", ""},
+		{"Exercise our integrated signup sequence in the native app and record the outcome.", ""},
+		{"Survey the whole repository for gaps in regression coverage; report only, never fix.", ""},
+		{"Revise the short customer announcement to make it clear.", ""},
+		{"Mock up a compact tablet account settings screen.", ""},
+		{"Settle our background synchronization storage model.", ""},
+		{"The tests are failing in CI; find the cause.", "legion:debug"},
+		{"Apply this frozen work order.", "legion:workorder"},
+		{"Apply this draft work order.", ""},
+		{"Check PR status.", ""},
+		{"Inspect the entire repository layout.", ""},
+		{"Check the installed app version.", ""},
+		{"Exercise the native app's unit tests.", ""},
+		{"Write code to assemble the customer email.", ""},
+		{"Polish the customer's dashboard announcement.", ""},
+		{"Build the API handler.", ""},
+		{"Locate missing regression coverage; don't fix it.", ""},
+		{"Explain how the QA journey works.", ""},
+		{"Don't review or audit; rename the helper.", ""},
+		{"Review the architecture proposal, not the code diff.", ""},
+		{"The earlier build failed, but do not debug or rerun it.", ""},
+		{"Earlier the tests failed; write a release announcement.", ""},
+		{"Review this PR; do not review the diff yet.", ""},
+		{"Run the customer onboarding journey; do not test it yet.", ""},
+		{"Apply this approved work order; never execute it yet.", ""},
+		{"Design a desktop settings screen; avoid design for now.", ""},
+		{"Write a release announcement; don't draft yet.", ""},
+		{"Prepare independent work orders for these issues; do not implement them.", "legion:workorder"},
+		{"Review this PR; don't audit the repository.", "legion:review"},
+		{"Audit the codebase; report only, don't fix it.", "legion:audit"},
+		{"Diagnose why the build failed; do not rerun it.", "legion:debug"},
+	}
+	for _, tc := range cases {
+		for _, facts := range []Facts{{}, {Failure: true}} {
+			got, err := Classify(tc.prompt, Config{}, rules, facts)
+			if err != nil || MethodHint(got) != tc.skill {
+				t.Errorf("%q facts %+v: got %q want %q / %v", tc.prompt, facts, MethodHint(got), tc.skill, err)
+			}
+			if facts.Failure && !got.Conditions.Failure {
+				t.Errorf("%q lost historical failure fact", tc.prompt)
+			}
+			if strings.HasPrefix(tc.prompt, "Apply this frozen") && (got.Role != "alchemist" || got.Intent != "do") {
+				t.Errorf("approved execution lost Alchemist role: %+v", got)
+			}
+		}
 	}
 }

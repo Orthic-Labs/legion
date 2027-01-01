@@ -12,11 +12,11 @@ tests something that already holds, or nothing. Find out which before going on.
 
 ## Which test proves a criterion
 
-Prove a criterion with the first of these that can. An existing journey or public-interface test
-that already drives the path, extended. A new journey. An integration test at the boundary, when a
-journey cannot reach the case reliably: a failure path, a timeout, a race. A unit test, only where
-the repository's rules allow one or the owner approved it for a named invariant. The repository's
-own test rule comes before this list.
+Prove a criterion at the lowest layer that genuinely reproduces it, using the existing test runner
+and public interface; prefer a suitable existing check. A focused integration test can cover real
+boundaries, failure paths, timeouts and races. An installed or declared app journey is required for
+wiring, packaging, OS behavior or the user-visible surface. A project-specific E2E-only rule still
+controls its own scope. The repository's own test rule comes before this list.
 
 One journey may prove several criteria, and one negative case may guard several past failures. The
 plan maps criteria to tests, many to many. Add a test only for a criterion or a credible failure
@@ -33,8 +33,7 @@ Each of these is a finding in review and is not reported as coverage.
 - The assertion restates the implementation: the expected value is computed by the same function,
   or copied from its output without being checked against the requirement.
 - The only assertion is that a mock was called, or that nothing threw.
-- The system under test is replaced by a mock. Replace only what is outside it: network, clock,
-  filesystem, another service.
+- The system under test or required integration boundary is replaced by a mock. No mock is proof.
 - The fixture is special-cased in production code so that the test passes.
 - The test depends on run order, wall-clock time, a random seed it does not fix, or a shared
   resource another test also writes.
@@ -44,10 +43,10 @@ Each of these is a finding in review and is not reported as coverage.
 
 ## Doubles
 
-Prefer the real collaborator when it is fast and deterministic, then a fake with real behaviour (an
-in-memory store), then a stub. A double must fail the way the real thing fails; a fake that can
-never return an error hides every error path. When a boundary is doubled, one test at the
-integration level exercises the real boundary.
+Use the actual collaborator and disposable test data for evidence. A project that permits a double
+for development still requires a real independent check of the boundary before claiming proof; a
+project-wide no-mocks rule takes precedence. Never replace the behavior being tested. A synthetic
+input is not a fake production implementation.
 
 ## Legacy code with no tests
 
@@ -58,7 +57,7 @@ contradicts the contract is reported, and changed only when the task says so.
 ## When there is no cheap test
 
 Layout, infrastructure and exploratory work may have no fast test path. Say so, and verify by
-running the real artifact (`legion:verify`). Do not write a test that cannot fail in order to have
+running the real artifact through the project-required route. Do not write a test that cannot fail in order to have
 one.
 
 ## Reporting

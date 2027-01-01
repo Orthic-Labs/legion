@@ -1,13 +1,13 @@
 ---
 name: architect
-description: "Use when technical shape is unsettled: module or process boundaries, core types, migrations, tech choices, ADRs, or broken seams from debug. Not for slice plans, repo audits, or bug triage."
+description: "Clarify blocking engineering requirements, write observable acceptance, or settle technical shape: boundaries, types, migrations, tech choices, ADRs. Not settled task lists, audits or bug triage."
 metadata:
   legion:
     domain: engineering
     tier: always
-    triggers: [design, architecture, ADR, migration, choose a technology, how should I structure, broken seam]
+    triggers: [design, architecture, ADR, migration, choose a technology, how should I structure, broken seam, vague engineering request, write an engineering spec, acceptance criteria]
     roles: [sage]
-    version: 1.1.0
+    version: 1.2.0
     effects: [source-read, artifact-write]
     host_requirements: []
     phone_capable: true
@@ -15,7 +15,9 @@ metadata:
 # Architect: deep seams, named ceilings, caller first
 
 Settle boundaries, state authority, and types before code crosses one, or redesign a broken seam escalated from `legion:debug` or `legion:arch-audit`. Performs no product-source edits.
-**Not for:** current-state repo mapping (`legion:explore`), whole-repo audits (`legion:audit`), routine bug diagnosis (`legion:debug`), or slice task tables on a settled shape (`legion:spec`, `legion:plan`).
+**Not for:** current-state repo mapping (`legion:explore`), whole-repo audits (`legion:audit`), routine bug diagnosis (`legion:debug`), or implementation breakdown on a settled shape (`legion:workorder`; legacy `legion:plan` until Workorder is available).
+
+**Intake and acceptance:** run only the needed procedures in `references/intake-and-acceptance.md`: resolve blocking ambiguity, then write numbered observable acceptance. A brief-only or spec-only request stops at that artifact; clear local work needs neither an interview nor a formal design. Existing decisions are binding; no repeat approval.
 
 ## 1. Challenge & size first (zero forced ceremony)
 
@@ -57,3 +59,7 @@ Name the single assumption most likely to reverse the decision. Run the cheapest
 - **4-point self-review:** (1) every driver covered, (2) zero placeholders/TBD, (3) type/ID/field names consistent, (4) caller sketches and tables unambiguous.
 - **Fresh-reader `D2` check:** send *only* the doc + cited interfaces to one fresh reader (`legion:oracle`, or `egm-review` if installed) and stamp: `review: <reader|degraded-single-context> · N findings · X resolved · Y open`.
 - **Slim ADR (`docs/adr/NNNN-<slug>.md`, <=25 lines):** write *only* when hard to reverse, surprising without context, AND a real trade-off. Include `Status`, `Product outcome`, `Context` (`<=10` lines), `Decision & rejected alternative`, `Riskiest assumption + test`, and `Cutover / Rollback / Hidden coupling`.
+
+## 8. Exit to execution
+
+For requested decomposition, pass the settled decision and acceptance to `legion:workorder`; otherwise ordinary implementation stays ambient. Do not build a second task graph or auto-activate a contract. Use the legacy plan only until Workorder is available; no product edits here.

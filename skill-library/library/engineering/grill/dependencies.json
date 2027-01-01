@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "kind": "legion-skill-dependencies",
+  "resources": [
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "../architect/SKILL.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "../architect/references/intake-and-acceptance.md"
+    }
+  ]
+}

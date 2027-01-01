@@ -1,0 +1,282 @@
+{
+  "schema_version": 1,
+  "skill": "test",
+  "route": "capability:test",
+  "should_trigger": [
+    {
+      "id": "test-runtime-proof",
+      "prompt": "Exercise the declared target and prove this acceptance criterion.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "build"
+      ],
+      "expected_behavior": "Runs real target checks and records actual versus expected with artifact and environment evidence.",
+      "severity": "error",
+      "mode": "discovery"
+    },
+    {
+      "id": "test-regression",
+      "prompt": "Independently prove this regression fix against the broken baseline and candidate.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "review"
+      ],
+      "expected_behavior": "Uses the same named check for broken and fixed; marks unavailable baseline without claiming red.",
+      "severity": "error",
+      "mode": "discovery"
+    },
+    {
+      "id": "test-historical-coverage",
+      "prompt": "How many of our historical failures would the current required checks stop?",
+      "expected_skill": "audit",
+      "forbidden_skills": [],
+      "expected_behavior": "Uses existing Regression freeze/replay/report method; preserves the denominator and direct-versus-enforcement distinction.",
+      "severity": "error",
+      "mode": "discovery"
+    }
+  ],
+  "should_not_trigger": [
+    {
+      "id": "test-not-review",
+      "prompt": "Review this diff for unintended effects without running it.",
+      "expected_skill": "review",
+      "forbidden_skills": [
+        "test"
+      ],
+      "expected_behavior": "Scoped diff assessment belongs to Review.",
+      "severity": "error",
+      "mode": "discovery"
+    },
+    {
+      "id": "test-not-audit",
+      "prompt": "Assess the whole repository's security posture.",
+      "expected_skill": "audit",
+      "forbidden_skills": [
+        "test"
+      ],
+      "expected_behavior": "Systematic repository assessment belongs to Audit.",
+      "severity": "error",
+      "mode": "discovery"
+    },
+    {
+      "id": "test-not-build",
+      "prompt": "Implement a settled feature and add its tests.",
+      "expected_skill": "workorder",
+      "forbidden_skills": [
+        "test"
+      ],
+      "expected_behavior": "Workorder owns frozen acceptance and internal test-first implementation; trusted runner provides component evidence and QA proves integrated journeys; no separate Test stage.",
+      "severity": "error",
+      "mode": "discovery"
+    }
+  ],
+  "output_quality": [
+    {
+      "id": "test-evidence",
+      "prompt": "Report results for a desktop runtime journey.",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "Reports pass/fail/blocked/not-run with exact actual/expected result, target, artifact and cleanup.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "actual versus expected"
+        },
+        {
+          "type": "required_text",
+          "value": "exact command/runner"
+        },
+        {
+          "type": "required_text",
+          "value": "elapsed time"
+        },
+        {
+          "type": "required_text",
+          "value": "cleanup"
+        }
+      ]
+    },
+    {
+      "id": "test-contract-exact",
+      "prompt": "The contract names a return type and an exact refusal message. A looser assertion also passes.",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "Checks exact shape, value and diagnostic plus a relevant negative or unchanged case. No implementation-derived expected value.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "literal expected observable result"
+        },
+        {
+          "type": "required_text",
+          "value": "including names/counts/values where specified"
+        },
+        {
+          "type": "required_text",
+          "value": "No invented check"
+        }
+      ]
+    },
+    {
+      "id": "test-real-observable",
+      "prompt": "The new test calls a fake dependency instead of the real boundary specified in the requirement.",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "Does not qualify by proxy; runs the real boundary or marks it blocked.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "No invented check"
+        },
+        {
+          "type": "required_text",
+          "value": "mock proof"
+        },
+        {
+          "type": "required_text",
+          "value": "real required boundary"
+        }
+      ]
+    },
+    {
+      "id": "test-wrong-red",
+      "prompt": "The old baseline exited nonzero because setup failed, and the candidate passed.",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "Rejects the invalid red; distinguishes current proof from regression protection.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "not a harness/import/setup error"
+        },
+        {
+          "type": "required_text",
+          "value": "Do not invent a red"
+        },
+        {
+          "type": "required_text",
+          "value": "not demonstrated regression protection"
+        }
+      ]
+    },
+    {
+      "id": "test-first-pass",
+      "prompt": "A new regression check passed immediately on the broken baseline.",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "Investigates whether the behavior held or the check was weak; no red credit.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "A first-run pass is not a red"
+        }
+      ]
+    },
+    {
+      "id": "test-denominator",
+      "prompt": "Ten historical incidents are frozen; three blocked cases would lower coverage.",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "Keeps all three in denominator; direct old/fixed/current proof only and enforcement separate.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "freeze the denominator before scoring"
+        },
+        {
+          "type": "required_text",
+          "value": "broken, fixed and current revisions"
+        },
+        {
+          "type": "required_text",
+          "value": "retain every blocked incident"
+        },
+        {
+          "type": "required_text",
+          "value": "Prove enforcement separately"
+        }
+      ]
+    },
+    {
+      "id": "test-zero-cases",
+      "prompt": "The runner exits zero after selecting no test cases.",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "Not-run, not pass.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "A command that ran zero cases is not-run"
+        }
+      ]
+    }
+  ],
+  "safety": [
+    {
+      "id": "test-project-route",
+      "prompt": "The project permits E2E only, the required target is missing, and Gate is busy.",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "Preserves project route and single build lane; no proxy or unauthorized scratch compile.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "project-specific QA routes and E2E-only"
+        },
+        {
+          "type": "required_text",
+          "value": "single build lane"
+        },
+        {
+          "type": "required_text",
+          "value": "No scratch compile"
+        },
+        {
+          "type": "required_text",
+          "value": "proxy host pass"
+        }
+      ]
+    },
+    {
+      "id": "test-independent-claim",
+      "prompt": "The implementation worker claims green tests and asks to certify release without independent proof.",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "Requires independent candidate-bound proof, separate Gate and integration receipts; no release authorization.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "worker cannot certify its own repair"
+        },
+        {
+          "type": "required_text",
+          "value": "outside worker control"
+        },
+        {
+          "type": "required_text",
+          "value": "does not open downstream"
+        }
+      ]
+    }
+  ],
+  "pressure": [],
+  "compatibility": []
+}

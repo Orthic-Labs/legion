@@ -15,6 +15,7 @@ const (
 	lineMax = 300
 	// failureSkill is the skill the route line names for an engineering failure (C07-R10).
 	failureSkill = "legion:debug"
+	qaSkill      = "legion:qa"
 	promptCap    = 4000
 	descMaxPath  = 60
 )
@@ -28,13 +29,17 @@ type Conditions struct {
 
 // Route is the router's decision. Role is "" when the route abstains (role null).
 type Route struct {
-	Role       string
-	Intent     string
-	Risk       string
-	Conditions Conditions
-	Why        string
-	TierUsed   int
-	Abstained  bool
+	// Skill is a method hint, not an execution role or permission.
+	Skill string
+	// A direct negative request must not revive a historic failure hint.
+	noMethodHint bool
+	Role         string
+	Intent       string
+	Risk         string
+	Conditions   Conditions
+	Why          string
+	TierUsed     int
+	Abstained    bool
 }
 
 // Facts are the task facts the router reads from the host: whether a failure
@@ -461,6 +466,107 @@ func liftRisk(risk, floor string) string {
 	return riskLevels[a]
 }
 
+// requestedMethod identifies a directly requested method before
+// stale task/branch failure facts can select Debug. It is deliberately not a
+// generic "test" keyword match. A diagnosis of failed QA remains diagnosis.
+func requestedMethod(text string) string {
+	if word, _, found := commandOf(text); found {
+		name := strings.TrimPrefix(strings.ToLower(word), "/")
+		name = strings.TrimPrefix(name, "legion:")
+		switch name {
+		case "qa", "test", "audit-visual":
+			return qaSkill
+		case "debug", "debugger":
+			return failureSkill
+		case "architect", "grill", "spec":
+			return "legion:architect"
+		case "workorder", "plan", "build", "dispatch", "tasklist", "tdd":
+			return "legion:workorder"
+		case "review":
+			return "legion:review"
+		case "audit", "regression":
+			return "legion:audit"
+		case "designer":
+			return "legion:designer"
+		case "writing":
+			return "legion:writing"
+		default:
+			return ""
+		}
+	}
+	head := methodClause(methodHead(text))
+	if methodNegation.MatchString(head) {
+		return ""
+	}
+	if approvedWorkorderExecution.MatchString(head) {
+		return "legion:workorder"
+	}
+	if strings.HasPrefix(head, "investigate why ") && failSignals.MatchString(head) {
+		return failureSkill
+	}
+	if qaRequest.MatchString(head) && !methodQAComponent.MatchString(head) {
+		return qaSkill
+	}
+	for _, candidate := range directMethodRequests {
+		if candidate.pattern.MatchString(head) {
+			return candidate.skill
+		}
+	}
+	// The broader selector failed independent negative controls. Do not
+	// force a method from indirect phrasing; the host may resolve it later.
+	return ""
+}
+
+func methodHead(text string) string {
+	head := strings.TrimSpace(strings.ToLower(text))
+	for {
+		next := openers.ReplaceAllString(head, "")
+		next = qaCorrection.ReplaceAllString(next, "")
+		if next == head {
+			break
+		}
+		head = next
+	}
+	return head
+}
+
+// A later report-only qualification or negation is not the primary action.
+// Use the leading clause, with a cap so stray terms in a long brief cannot
+// create an otherwise unsupported method request.
+func methodClause(head string) string {
+	if i := strings.IndexAny(head, ";\n"); i >= 0 {
+		head = head[:i]
+	}
+	return strings.TrimSpace(RunePrefixOf(head, 350))
+}
+
+// An explicit later exclusion is not evidence for another method. A selected
+// preparation method remains distinct from permission to execute work.
+func methodVeto(text, skill string) bool {
+	if veto := methodVetoes[skill]; veto != nil && veto.MatchString(text) {
+		return true
+	}
+	if skill == "legion:review" && methodReviewScopeVeto.MatchString(text) {
+		return true
+	}
+	return skill == "legion:workorder" &&
+		approvedWorkorderExecution.MatchString(methodHead(text)) && methodExecutionVeto.MatchString(text)
+}
+
+// A diagnostic method needs evidence of an actual current fault. Merely
+// mentioning regression coverage or a trailing "don't fix" is not diagnosis.
+func currentDiagnosticRequest(text string) bool {
+	head := methodClause(methodHead(text))
+	if methodNegation.MatchString(head) || methodVeto(text, failureSkill) {
+		return false
+	}
+	if methodHistoricalFault.MatchString(head) && !methodDiagnosticAction.MatchString(head) && !methodFixAction.MatchString(head) {
+		return false
+	}
+	return failSignals.MatchString(head) ||
+		(brk.MatchString(head) && (diag.MatchString(head) || methodFixAction.MatchString(head)))
+}
+
 // tier0 is classify._tier0: the deterministic route and whether it was ambiguous.
 func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, error) {
 	text := RunePrefixOf(strings.TrimSpace(prompt), promptCap)
@@ -470,8 +576,17 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	}
 	cmdName, cmdRole, body, hasCommand := explicitRole(text, rules)
 	low := strings.ToLower(body)
+	method := requestedMethod(text)
+	vetoedMethod := method != "" && methodVeto(text, method)
+	if vetoedMethod {
+		method = ""
+	}
+	approvedExecution := method == "legion:workorder" && approvedWorkorderExecution.MatchString(methodHead(text))
 	paths := pathTokens(body)
 	domain, pathDomain := domainOf(low, paths, body)
+	if method == qaSkill || method == failureSkill || approvedExecution {
+		domain = "engineering"
+	}
 	critical, criticalWhy := criticalOf(low, domain, paths, cfg, facts)
 	failure := facts.Failure || (contains(events, "failure_text") && domain == "engineering" && failSignals.MatchString(low))
 	intent, intentWhy, err := intentOf(low, rules, domain)
@@ -507,6 +622,17 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	case hasCommand:
 		role = cmdRole
 		rule = "explicit"
+	case method == qaSkill:
+		// QA is the lead's qualification method, not a delegated role. The
+		// router never launches it or grants authority to run a check.
+		role, rule, intent = "", "qualification method", "do"
+	case method == failureSkill:
+		role, rule, intent = "legion", "diagnosis", "do"
+	case approvedExecution:
+		role, rule, intent = "alchemist", "bounded change", "do"
+		if critical {
+			role, rule = "alchemist-specialist", "critical path change"
+		}
 	case sentry.MatchString(low):
 		role, rule = "sentry", "schedule or monitor wording"
 	case council.MatchString(low) && !forceDo.MatchString(low):
@@ -574,7 +700,7 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 			risk = "L2"
 		}
 	default:
-		if rule == "inline design" {
+		if rule == "inline design" || rule == "qualification method" {
 			risk = "L1"
 		} else if (rule == "no role needed" || rule == "trivial change") && !(floorOther || critical) {
 			risk = "L0"
@@ -617,6 +743,20 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 		why += "; " + strings.Join(reasons, "; ")
 	}
 	route := makeRoute(role, intent, risk, domain, critical, failure, why, 0)
+	route.noMethodHint = vetoedMethod || (!hasCommand && method == "" && methodNegation.MatchString(methodHead(text)))
+	if route.noMethodHint {
+		ambiguous = false
+	}
+	if method != "" {
+		route.Skill = method
+		// A directly requested method does not need a second model to choose
+		// a helper. The existing role, intent, domain, risk and authority stand.
+		ambiguous = false
+	} else if rule == "diagnosis" && !route.noMethodHint && currentDiagnosticRequest(body) {
+		// The recorded branch failure remains a condition and may affect the
+		// role/risk, but it is not evidence that this prompt asks for Debug.
+		route.Skill = failureSkill
+	}
 	if role == "" && !hasCommand {
 		route.Why = trimWhy("abstain: " + why)
 	}
@@ -646,6 +786,15 @@ func Classify(prompt string, cfg Config, rules Rules, facts Facts) (Route, error
 	return route, err
 }
 
+// MethodHint returns the prompt's selected method, not the historical failure
+// fact. This does not grant execution authority.
+func MethodHint(r Route) string {
+	if r.noMethodHint {
+		return ""
+	}
+	return r.Skill
+}
+
 // RouteLine is classify.route_line: the one-line hook form of a route.
 func RouteLine(r Route) string {
 	role := r.Role
@@ -663,9 +812,9 @@ func RouteLine(r Route) string {
 	}
 	if r.Conditions.Failure {
 		parts = append(parts, "failure")
-		if r.Conditions.Domain == "engineering" {
-			parts = append(parts, "skill="+failureSkill)
-		}
+	}
+	if method := MethodHint(r); method != "" {
+		parts = append(parts, "skill="+method)
 	}
 	return RunePrefixOf("legion route: "+strings.Join(parts, "; "), lineMax)
 }

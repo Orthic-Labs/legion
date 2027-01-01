@@ -46,6 +46,9 @@ func livePromptRouterCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[
 		"why":        got.Why, "tier_used": got.TierUsed, "abstained": got.Abstained,
 		"session": env.Session, "harness": env.Host, "peer": peer,
 	}
+	if method := route.MethodHint(got); method != "" {
+		hint["skill"] = method
+	}
 	repeated := routeRepeated(ctx, db, env, hint)
 	_ = liveEmit(ctx, db, env, "route", hint)
 	if tier1 != nil && cfgBool(cfg, "router.shadow", true) {
@@ -56,10 +59,16 @@ func livePromptRouterCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[
 	if repeated {
 		return HookResult{}, nil
 	}
-	if got.Role == "" && got.Risk == "L0" && !got.Conditions.CriticalPath && !got.Conditions.Failure {
+	if got.Role == "" && got.Risk == "L0" && !got.Conditions.CriticalPath && !got.Conditions.Failure && route.MethodHint(got) == "" {
 		return HookResult{}, nil
 	}
-	return HookResult{Context: route.RouteLine(got)}, nil
+	line := route.RouteLine(got)
+	if method := route.MethodHint(got); method != "" {
+		// The prompt hook can request a specific method but cannot execute
+		// the host's Skill tool. Only host tool evidence counts as a call.
+		line += "\nLoad " + method + " through the host's skill mechanism before doing this work; if unavailable, report it. This grants no extra authority."
+	}
+	return HookResult{Context: line}, nil
 }
 
 // routeRepeated reports that the session's last route was the same one. The
@@ -77,7 +86,7 @@ func routeRepeated(ctx context.Context, db *sql.DB, env Envelope, hint map[strin
 		return false
 	}
 	key := func(m map[string]any) string {
-		b, _ := json.Marshal([]any{m["role"], m["intent"], m["risk"], m["conditions"]})
+		b, _ := json.Marshal([]any{m["role"], m["intent"], m["risk"], m["conditions"], m["skill"]})
 		return string(b)
 	}
 	return key(last) == key(hint)

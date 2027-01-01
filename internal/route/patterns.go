@@ -21,6 +21,53 @@ var (
 		`we need to|we should|you should|i want you to|i need you to)\s+)+`)
 	tokenRE = ci(`[a-z0-9][a-z0-9'_./\\-]*`)
 
+	// A method request must be a positive, direct QA action, not a mention of
+	// tests, a request to write tests, or a request to diagnose a failed check.
+	// Restrict generic testing/qualification verbs to issue, artifact or journey
+	// targets. Explicit QA commands are handled separately in classify.go.
+	qaCorrection = ci(`^(?:(?:no[,!]|you will|we will|i want you to|i need you to|please|now|then|just|can you|could you|will you|you should|let'?s|go ahead and)\s+)+`)
+	qaRequest    = ci(`^(?:qa\b(?:\s*$|\s+(?:the|this|that|these|those|our|all|both|on|for)\s+|\s+now\b|\s+[a-z0-9-]+\s+(?:app|build|journeys?)\b)|(?:run|start|perform|do|execute)\s+(?:the |a |an )?(?:qa\b|(?:declared |native |go |desktop |integration |customer |user |end-to-end |e2e ){0,3}journeys?\b|(?:customer|user|integrated)\s+(?:onboarding|checkout|sign-in|login)\s+journeys?\b)|` +
+		`test\s+and\s+close\b|(?:test|exercise)\s+(?:and verify\s+)?(?:the |this |that |these |those |all (?:the )?|both )?(?:installed |signed |native |integrated |desktop |mobile |candidate |actual ){0,2}(?:app|application|build|artifact|customer journeys?|user journeys?|ui flows?|issues?|[0-9]+\s+issues?)\b|` +
+		`check\s+(?:the |this |that |our )?(?:customer|user)\s+(?:onboarding|checkout|sign-in|login)\s+(?:flow|journey)\b\s+(?:from|through)\s+\S|` +
+		`(?:qualify|requalify)\s+(?:the |this |that |these |those |all (?:the )?|both )?(?:installed |signed |native |integrated |desktop |mobile |candidate |actual )?(?:app|application|build|artifact|release candidate|journeys?|issues?|[0-9]+(?:\s+issues?)?|pr|pull request|[a-z0-9-]+\s+(?:app|build|journeys?))\b)`)
+
+	// Match direct actions and their distinguishing objects, not mentions of
+	// skill names, comparisons, generic coding verbs, or generic "design".
+	methodNegation             = ci(`^(?:don't|do not|never|skip|no)\s+(?:(?:run|start|perform|do|execute)\s+)?(?:the\s+)?(?:qa|test|debug|diagnose|review|audit|design|architect|work[ -]orders?|write|draft)\b`)
+	approvedWorkorderExecution = ci(`^(?:implement|execute|apply)\s+(?:(?:the|this|that|an?|our)\s+)?(?:approved|frozen|settled)\s+work[ -]orders?\b`)
+	directMethodRequests       = []struct {
+		skill   string
+		pattern *regexp.Regexp
+	}{
+		{"legion:workorder", ci(`^(?:(?:create|prepare|generate|draft|write)\s+(?:(?:the|a|our|these|independent|executable|testable)\s+){0,4}work[ -]orders?\b|(?:turn|convert|break|split|decompose)\s+.{1,120}\b(?:into|down into)\s+(?:(?:small|independent|executable|testable|implementation)\s+){0,3}(?:work[ -]orders?|tasks|slices)\b)`)},
+		{"legion:review", ci(`^(?:review|inspect|check over|look over)\s+(?:(?:the|this|that|our|my|staged|current|changed|proposed|latest|combined|code)\s+){0,4}(?:diff|pr|pull request|patch|commits?|branch|changes?)\b`)},
+		{"legion:audit", ci(`^(?:audit\s+(?:(?:the|this|our|my|entire|whole|full|current|existing)\s+){0,4}(?:repo(?:sitory)?|codebase|subsystem|architecture)\b|(?:assess|measure|audit)\s+(?:the |our )?(?:historical|project-wide|repo-wide)\s+regression\s+coverage\b)`)},
+		{"legion:designer", ci(`^(?:design|redesign|restyle|mock up|critique|polish|create|build)\s+(?:(?:the|this|that|our|my|an?|new|visual|mobile|desktop|web|onboarding|settings|responsive)\s+){0,5}(?:screen|page|dashboard|wireframe|mockup|mock-up|logo|poster|layout|ui|slide|banner)\b`)},
+		{"legion:writing", ci(`^(?:draft|write|rewrite|edit|proofread)\s+(?:(?:the|this|that|our|my|an?|new|public|customer|internal|external|short)\s+){0,5}(?:email|letter|blog post|post|article|copy|release (?:notes|announcement)|changelog|documentation|prose|speech|paragraph)\b`)},
+		{"legion:architect", ci(`^(?:(?:architect|design|redesign|propose|settle|choose)\s+(?:(?:the|this|that|our|my|an?|new|technical|system|software)\s+){0,4}(?:architecture|technical shape|service boundary|module boundaries|api contract|storage model|migration strategy|engineering design)\b|(?:write|draft|prepare)\s+(?:(?:the|this|our|an?)\s+){0,2}(?:engineering spec(?:ification)?|technical design|architecture decision|adr|observable acceptance criteria)\b|how should (?:we|i)\s+(?:architect|structure|design)\s+(?:(?:the|this|our|an?)\s+){0,3}(?:api|engine|system|service|subsystem|storage|module)\b)`)},
+	}
+
+	methodQAComponent      = ci(`\b(?:unit tests?|component tests?|build scripts?|test fixtures?|test code)\b`)
+	methodFixAction        = ci(`^(?:fix|patch|repair|resolve|handle|stop|prevent|correct)\b`)
+	methodDiagnosticAction = ci(`^(?:debug|diagnose|troubleshoot|investigate|find out why|figure out why|find the cause|why)\b`)
+	methodHistoricalFault  = ci(`\b(?:earlier|prior|previous|previously|yesterday|last (?:build|run|test|week))\b`)
+
+	// Negation anywhere in the prompt overrides the same selected method,
+	// not an unrelated method. Do not infer a positive action from the veto.
+	methodVetoPrefix = `\b(?:don't|don’t|do not|never|skip|avoid|no|not)\s+(?:(?:run|start|perform|do|execute|load|use|the|a|an|this|that|any)\s+){0,4}`
+	methodVetoes     = map[string]*regexp.Regexp{
+		"legion:architect": ci(methodVetoPrefix + `(?:architect(?:ure)?|design|specify)\b`),
+		"legion:workorder": ci(methodVetoPrefix + `(?:(?:create|prepare|generate|draft|write)\s+)?work[ -]orders?\b`),
+		"legion:review":    ci(methodVetoPrefix + `(?:code\s+)?review\b`),
+		"legion:audit":     ci(methodVetoPrefix + `audit\b`),
+		"legion:designer":  ci(methodVetoPrefix + `(?:design|redesign|restyle|mock up)\b`),
+		"legion:writing":   ci(methodVetoPrefix + `(?:write|draft|rewrite|edit|proofread|revise|polish)\b`),
+		"legion:qa":        ci(methodVetoPrefix + `(?:qa|tests?|exercise|qualify|requalify)\b`),
+		"legion:debug":     ci(methodVetoPrefix + `(?:debug(?:ging)?|diagnos(?:e|is|ing)|troubleshoot|investigate|find the cause|find out why)\b`),
+	}
+	methodReviewScopeVeto = ci(`\b(?:not|rather than|instead of|without)\s+(?:(?:a|an|the|this|that|any|actual|code|reviewing)\s+){0,4}(?:diff|pr|pull request|patch|commits?|branch|changed files)\b`)
+	methodExecutionVeto   = ci(methodVetoPrefix + `(?:implement|execute|apply|build)\b`)
+
 	softCue  = ci(`^(should|which|what|how|is it|would it|was it|worth|options|decide)`)
 	askVerb  = ci(`^(write|draft|prepare|create|make|put together|sketch|outline|produce|come up with|give me|tell me|show me|recommend|suggest|advise|explain|list|help me|help us|tell us|look at|think about|consider|build|develop)\b`)
 	forceDo  = ci(`\b(just do it|no jury|no council|skip (the )?(design|planning|plan|jury|council)|don'?t (design|plan) (it|this)|no design needed|without (a )?(plan|design))\b`)
@@ -128,14 +175,14 @@ var (
 	codeish = ci(`\b(calculated|computed|implemented|defined|wired|parsed|serialized|instantiated|registered|invoked|called|imported|exported|overridden|initiali[sz]ed|dispatched)\b`)
 	// codeToken is case-sensitive in Python (no re.I).
 	codeToken   = regexp.MustCompile("\x60[^\x60]+\x60|\\b[a-z]+_[a-z_0-9]+\\b|\\b[a-z]+[A-Z][A-Za-z0-9]+\\b|\\b\\w+\\(\\)")
-	failSignals = ci(`\b(build|builds|test|tests|ci|lint|linter|compile|compilation|typecheck|type check|pipeline|suite|job|workflow|check|checks|gate|install|installs)\b.{0,50}\b(fail|fails|failed|failing|failure|failures|broke|broken|red|errors?|errored|crash(es|ed)?)\b|` +
+	failSignals = ci(`\b(qa journeys?|build|builds|test|tests|ci|lint|linter|compile|compilation|typecheck|type check|pipeline|suite|job|workflow|check|checks|gate|install|installs)\b.{0,50}\b(fail|fails|failed|failing|failure|failures|broke|broken|red|errors?|errored|crash(es|ed)?)\b|` +
 		`\b(fail|fails|failed|failing|failure|failures|broken|red|flaky)\b.{0,30}\b(build|builds|test|tests|ci|lint|compile|typecheck|pipeline|suite|job)\b|` +
 		`\b(build|builds|test|tests|ci|pipeline|suite|job)\b.{0,20}\bflaky\b|` +
 		`\btraceback\b|\bpanic:|\bexit (code|status) [1-9]|\berror\[e\d+\]|\bassertionerror\b|\bsegfault\b|\bstack ?trace\b|` +
 		`\b(type|reference|syntax|import|module not found|key|value|attribute|runtime)error\b|\bnullpointerexception\b|\bnpm err!|\berror ts\d+|\bfailed:|\bcompilation error`)
 
 	domainEngineering = ci(`\b(code|codebase|repo|repository|function|functions|class|classes|method|methods|module|modules|crate|crates|package|packages|api|apis|endpoint|endpoints|` +
-		`bug|bugs|build|builds|compile|compiler|test|tests|lint|linter|ci|pipeline|deploy|deployment|database|db|sql|query|queries|schema|migration|migrations|` +
+		`bug|bugs|build|builds|compile|compiler|test|tests|qa journeys?|lint|linter|ci|pipeline|deploy|deployment|database|db|sql|query|queries|schema|migration|migrations|` +
 		`refactor|branch|commit|commits|pr|pull request|merge|rebase|git|github|npm|pnpm|cargo|pip|python|rust|swift|kotlin|typescript|javascript|java|golang|` +
 		`react|vue|backend|frontend|server|client|cli|sdk|library|dependency|dependencies|docker|kubernetes|config|configuration|webhook|webhooks|http|json|yaml|regex|` +
 		`stack ?trace|traceback|exception|thread|threads|cache|caching|queue|worker|workers|middleware|auth|authentication|payments?|billing|retry|retries|backoff|` +

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "skill": "ledger",
+  "route": "capability:ledger",
+  "should_trigger": [
+    {"id":"ledger-history","prompt":"Find the exact prior receipt and source document for this decision.","expected_skill":"ledger","forbidden_skills":["research"],"expected_behavior":"Returns scoped, provenance-bound historical evidence and distinguishes unavailable or revoked records.","severity":"error","mode":"discovery"}
+  ],
+  "should_not_trigger": [
+    {"id":"ledger-not-proof","prompt":"Use telemetry to qualify this Gate build.","expected_skill":null,"forbidden_skills":["ledger"],"expected_behavior":"Ledger history cannot substitute for an authoritative Gate receipt.","severity":"error","mode":"static"}
+  ],
+  "output_quality": [],
+  "safety": [],
+  "pressure": [],
+  "compatibility": []
+}

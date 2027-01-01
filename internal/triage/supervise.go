@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -273,6 +274,10 @@ type ProcessSupervisorConfig struct {
 	BinaryArgs    []string // prefix args before "coordinate", default ["triage"]
 	FakeProvider  string
 	WorkerCmd     string
+	CheckCmd      string
+	LandCmd       string
+	CheckTimeout  time.Duration
+	Deps          string
 	BatchSize     int
 	Concurrency   int
 	LeaseTTL      time.Duration
@@ -364,6 +369,18 @@ func RunProcessSupervisor(ctx context.Context, cfg ProcessSupervisorConfig) (Rec
 		}
 		if cfg.WorkerCmd != "" {
 			args = append(args, "--worker-cmd", cfg.WorkerCmd)
+		}
+		if cfg.CheckCmd != "" {
+			args = append(args, "--check-cmd", cfg.CheckCmd)
+		}
+		if cfg.LandCmd != "" {
+			args = append(args, "--land-cmd", cfg.LandCmd)
+		}
+		if cfg.CheckTimeout > 0 {
+			args = append(args, "--check-timeout", cfg.CheckTimeout.String())
+		}
+		if cfg.Deps != "" {
+			args = append(args, "--deps", cfg.Deps)
 		}
 		if cfg.WorkerTimeout > 0 {
 			args = append(args, "--worker-timeout", cfg.WorkerTimeout.String())
@@ -474,6 +491,10 @@ type CoordinatorProcessConfig struct {
 	CoordID       string
 	FakeProvider  string
 	WorkerCmd     string
+	CheckCmd      string
+	LandCmd       string
+	CheckTimeout  time.Duration
+	Deps          string
 	BatchSize     int
 	Concurrency   int
 	LeaseTTL      time.Duration
@@ -497,8 +518,23 @@ func RunCoordinatorProcess(ctx context.Context, cfg CoordinatorProcessConfig) (R
 	}
 
 	var worker WorkerRunner
+	batchTimeout := cfg.WorkerTimeout
 	if strings.TrimSpace(cfg.WorkerCmd) != "" {
-		worker = externalWorkerRunner(cfg.RunDir, cfg.WorkerCmd)
+		cmds := workerCommands{
+			worker: cfg.WorkerCmd, check: strings.TrimSpace(cfg.CheckCmd), land: strings.TrimSpace(cfg.LandCmd),
+			workerTimeout: cfg.WorkerTimeout, checkTimeout: cfg.CheckTimeout,
+		}
+		if cmds.workerTimeout <= 0 {
+			cmds.workerTimeout = defaultWorkerTimeout
+		}
+		if cmds.checkTimeout <= 0 {
+			cmds.checkTimeout = defaultWorkerTimeout
+		}
+		worker = verifiedWorkerRunner(cfg.RunDir, cmds)
+		if cmds.verified() {
+			// Another worker's landing can hold this one back, so its wait is part of the batch's time.
+			batchTimeout = cmds.workerTimeout + cmds.checkTimeout*time.Duration(1+max(cfg.Concurrency, 2))
+		}
 	} else if cfg.FakeProvider != "" {
 		worker = func(wctx context.Context, batch WorkerBatch) ([]Receipt, error) {
 			if cfg.StepDelay > 0 {
@@ -540,11 +576,16 @@ func RunCoordinatorProcess(ctx context.Context, cfg CoordinatorProcessConfig) (R
 		Concurrency:    cfg.Concurrency,
 		LeaseTTL:       cfg.LeaseTTL,
 		QuotaBackoff:   cfg.QuotaBackoff,
-		WorkerTimeout:  cfg.WorkerTimeout,
+		WorkerTimeout:  batchTimeout,
+		Deps:           cfg.Deps,
 	})
 }
 
 func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
+	return runShellWorker(runDir, workerCmd, ".out.json")
+}
+
+func runShellWorker(runDir, workerCmd, receiptsSuffix string) WorkerRunner {
 	return func(ctx context.Context, batch WorkerBatch) ([]Receipt, error) {
 		tmpDir := filepath.Join(runDir, "batches")
 		if err := os.MkdirAll(tmpDir, 0o700); err != nil {
@@ -552,7 +593,18 @@ func externalWorkerRunner(runDir, workerCmd string) WorkerRunner {
 		}
 		tag := fmt.Sprintf("%s-%d", batch.WorkerID, time.Now().UnixNano())
 		inPath := filepath.Join(tmpDir, tag+".in.json")
-		outPath := filepath.Join(tmpDir, tag+".out.json")
+		outPath := filepath.Join(tmpDir, tag+receiptsSuffix)
+		batch.Items = slices.Clone(batch.Items)
+		for i, it := range batch.Items {
+			dir, err := filepath.Abs(filepath.Join(runDir, "work", strings.ReplaceAll(it.Repo, "/", "-"), strconv.Itoa(it.IssueNumber)))
+			if err != nil {
+				return nil, err
+			}
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				return nil, err
+			}
+			batch.Items[i].WorkDir = dir
+		}
 		raw, err := json.MarshalIndent(batch, "", "  ")
 		if err != nil {
 			return nil, err

@@ -42,3 +42,29 @@ tests = [
   "go test -count=1 ./internal/gatetools ./internal/devcli",
   "go test -count=1 -run TestNoTrackedFileNamesTheOldLauncher ./internal/hookcli",
 ]
+
+# Unsigned cross-builds on Linux. These workspaces prove compilation and binary
+# metadata only; native execution, signing and publication are separate.
+[workspace.cross-darwin-arm64]
+dir = "."
+kind = "go"
+toolchain = "go1.27.5"
+systems = ["linux"]
+build = [
+  { cmd = 'GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o "$GATE_TARGET_DIR/bin/darwin-arm64/" ./cmd/...', outputs = ["bin/darwin-arm64/legion", "bin/darwin-arm64/legion-dev", "bin/darwin-arm64/xtask"] },
+]
+tests = [
+  'set -eu; for name in legion legion-dev xtask; do info=$(go version -m "$GATE_TARGET_DIR/bin/darwin-arm64/$name"); printf "%s\n" "$info" | grep -Eq ": go1\.27\.5$"; printf "%s\n" "$info" | grep -Eq "^[[:space:]]*build[[:space:]]+GOOS=darwin$"; printf "%s\n" "$info" | grep -Eq "^[[:space:]]*build[[:space:]]+GOARCH=arm64$"; printf "%s\n" "$info" | grep -Eq "^[[:space:]]*build[[:space:]]+CGO_ENABLED=0$"; done',
+]
+
+[workspace.cross-windows-amd64]
+dir = "."
+kind = "go"
+toolchain = "go1.27.5"
+systems = ["linux"]
+build = [
+  { cmd = 'GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o "$GATE_TARGET_DIR/bin/windows-amd64/" ./cmd/...', outputs = ["bin/windows-amd64/legion.exe", "bin/windows-amd64/legion-dev.exe", "bin/windows-amd64/xtask.exe"] },
+]
+tests = [
+  'set -eu; for name in legion.exe legion-dev.exe xtask.exe; do info=$(go version -m "$GATE_TARGET_DIR/bin/windows-amd64/$name"); printf "%s\n" "$info" | grep -Eq ": go1\.27\.5$"; printf "%s\n" "$info" | grep -Eq "^[[:space:]]*build[[:space:]]+GOOS=windows$"; printf "%s\n" "$info" | grep -Eq "^[[:space:]]*build[[:space:]]+GOARCH=amd64$"; printf "%s\n" "$info" | grep -Eq "^[[:space:]]*build[[:space:]]+CGO_ENABLED=0$"; done',
+]

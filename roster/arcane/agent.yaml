@@ -1,7 +1,7 @@
 schema: 3
 id: legion:arcane
 kind: module
-revision: 1
+revision: 2
 name: Arcane
 summary: The router. Reports role, intent, risk and task conditions for each request and shapes the response.
 lifecycle: task

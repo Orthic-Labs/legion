@@ -53,16 +53,17 @@ func TestInventoryEvalsRealSharedLibrary(t *testing.T) {
 		t.Fatal("inventory must never claim execution")
 	}
 	tot := inv.Totals()
-	if tot.Skills != 46 {
-		t.Fatalf("skills = %d, want 46", tot.Skills)
+	if tot.Skills != 51 {
+		t.Fatalf("skills = %d, want 51", tot.Skills)
 	}
-	if tot.Cases != 1055 || tot.SuiteCases != 878 || tot.PatternCases != 177 || tot.Malformed != 0 || tot.UnknownShape != 0 {
-		t.Fatalf("expected 878 suite cases plus 177 audit patterns, got %+v", tot)
+	// Six additional QA declarations cover explicit qualification routing and five admission states.
+	if tot.Cases != 1100 || tot.SuiteCases != 923 || tot.PatternCases != 177 || tot.Malformed != 0 || tot.UnknownShape != 0 {
+		t.Fatalf("expected 923 suite cases plus 177 audit patterns, got %+v", tot)
 	}
-	if tot.Files != 66 {
-		t.Fatalf("eval files = %d, want 66", tot.Files)
+	if tot.Files != 71 {
+		t.Fatalf("eval files = %d, want 71", tot.Files)
 	}
-	if tot.Modes["human"] != 3 || tot.Modes["runtime"] != 17 || len(tot.UnknownModes) != 0 {
+	if tot.Modes["discovery"] != 458 || tot.Modes["static"] != 442 || tot.Modes["human"] != 3 || tot.Modes["runtime"] != 17 || len(tot.UnknownModes) != 0 {
 		t.Fatalf("modes = %v unknown = %v", tot.Modes, tot.UnknownModes)
 	}
 	modeSum := tot.NoMode

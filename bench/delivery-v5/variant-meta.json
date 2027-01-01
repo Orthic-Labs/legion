@@ -1,0 +1,16 @@
+{
+  "arm": "variant",
+  "planner": "frozen-example-adapter",
+  "model": "none-offline",
+  "host": "fixture-only",
+  "permissions_digest": "not-applicable-fixture-only",
+  "context_digest": "v5-fixture-context",
+  "fixture_revision": "sha256:c1e8e05fa8e33d77e62eb387a5367df1828952d808c0f29bc22e5d25821783ed",
+  "cache_mode": "none",
+  "attempts": 1,
+  "retries": 0,
+  "interventions": 0,
+  "candidate": "fail",
+  "qualified": "fail",
+  "exclusion": "Deliberately malformed plan to exercise rejection paths; not a production planner run."
+}

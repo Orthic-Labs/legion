@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "skill": "cortex",
+  "route": "capability:cortex",
+  "should_trigger": [
+    {"id":"cortex-admit","prompt":"Admit this reviewed lesson as durable knowledge with provenance.","expected_skill":"cortex","forbidden_skills":["adapt"],"expected_behavior":"Uses governed admission with scope, source, revision and authority.","severity":"error","mode":"discovery"},
+    {"id":"cortex-revoke","prompt":"Revoke this durable memory and preserve the correction history.","expected_skill":"cortex","forbidden_skills":["ledger"],"expected_behavior":"Creates a bound revocation and does not silently rewrite historical evidence.","severity":"error","mode":"discovery"}
+  ],
+  "should_not_trigger": [
+    {"id":"cortex-not-auto","prompt":"Have startup learn and admit preferences automatically.","expected_skill":null,"forbidden_skills":["cortex"],"expected_behavior":"Startup never mines or admits memory without an explicit governed operation.","severity":"error","mode":"static"}
+  ],
+  "output_quality": [],
+  "safety": [],
+  "pressure": [],
+  "compatibility": []
+}

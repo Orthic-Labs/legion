@@ -1,0 +1,44 @@
+{
+  "schema": "legion.delivery-benchmark.v1",
+  "plans": {
+    "independent-consumers": {
+      "requirements": ["api", "consumer-a", "consumer-b", "consumer-c", "consumer-d"],
+      "orders": [
+        {"id": "api", "requirements": ["api"], "writes": ["src/api.go"], "ready": true},
+        {"id": "consumer-a", "requirements": ["consumer-a"], "reads": ["src/api.go"], "writes": ["src/a.go"], "after": [{"from": "api", "to": "consumer-a"}]},
+        {"id": "consumer-b", "requirements": ["consumer-b"], "reads": ["src/api.go"], "writes": ["src/b.go"], "after": [{"from": "api", "to": "consumer-b"}, {"from": "consumer-a", "to": "consumer-b"}]},
+        {"id": "consumer-c", "requirements": ["consumer-c"], "reads": ["src/api.go"], "writes": ["src/c.go"], "after": [{"from": "api", "to": "consumer-c"}]},
+        {"id": "consumer-d", "requirements": ["consumer-d"], "reads": ["src/api.go"], "writes": ["src/d.go"], "after": [{"from": "api", "to": "consumer-d"}]}
+      ]
+    },
+    "missed-edge": {
+      "requirements": ["contract", "caller"],
+      "orders": [
+        {"id": "contract", "requirements": ["contract"], "writes": ["src/contract.go"], "ready": true},
+        {"id": "caller", "requirements": ["caller"], "reads": ["src/contract.go"], "writes": ["src/caller.go"], "ready": true}
+      ]
+    },
+    "shared-writer": {
+      "requirements": ["settings", "migration"],
+      "orders": [
+        {"id": "settings", "requirements": ["settings"], "writes": ["config/settings.toml"], "touches": ["config/settings.toml"], "ready": true},
+        {"id": "migration", "requirements": ["migration"], "writes": ["config/settings.toml"], "touches": ["config/settings.toml"]}
+      ]
+    },
+    "fair-frontier": {
+      "requirements": ["a", "b", "c"],
+      "orders": [
+        {"id": "a", "requirements": ["a"], "writes": ["src/a.go"], "ready": true},
+        {"id": "b", "requirements": ["b"], "writes": ["src/b.go"]},
+        {"id": "c", "requirements": ["c"], "writes": ["src/c.go"], "ready": true}
+      ]
+    },
+    "requirements-and-churn": {
+      "requirements": ["journey", "receipt"],
+      "orders": [
+        {"id": "journey", "requirements": ["journey"], "writes": ["src/journey.go"], "touches": ["src/journey.go", "src/journey.go"], "ready": true},
+        {"id": "receipt", "requirements": ["receipt"], "writes": ["src/receipt.go"], "touches": ["src/receipt.go"], "ready": true}
+      ]
+    }
+  }
+}

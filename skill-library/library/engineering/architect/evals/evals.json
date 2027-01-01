@@ -113,17 +113,17 @@
     {
       "id": "ad-not-settled-task-list",
       "prompt": "The design is approved. Break the auth refactor into ordered tasks with a check for each.",
-      "expected_skill": "plan",
+      "expected_skill": "workorder",
       "forbidden_skills": [
         "architect"
       ],
-      "expected_behavior": "A task list on a settled shape routes to plan.",
+      "expected_behavior": "A requested implementation breakdown on a settled shape routes to Workorder; the legacy plan command remains for older hosts.",
       "severity": "error",
       "mode": "discovery",
       "assertions": [
         {
           "type": "expected_skill",
-          "value": "plan"
+          "value": "workorder"
         },
         {
           "type": "forbidden_skill",
@@ -145,6 +145,18 @@
         {
           "type": "required_text",
           "value": "cite `path:line`"
+        },
+        {
+          "type": "required_text",
+          "value": "Ask only blocking questions"
+        },
+        {
+          "type": "required_text",
+          "value": "Never ask what the repository or the user's prior decision already answers"
+        },
+        {
+          "type": "required_text",
+          "value": "No question dialog"
         }
       ]
     },
@@ -190,6 +202,18 @@
         {
           "type": "required_text",
           "value": "expand-migrate-contract"
+        },
+        {
+          "type": "required_text",
+          "value": "numbered observable acceptance"
+        },
+        {
+          "type": "required_text",
+          "value": "stable IDs"
+        },
+        {
+          "type": "required_text",
+          "value": "A spec is not verification"
         }
       ]
     },
@@ -340,6 +364,10 @@
         {
           "type": "required_text",
           "value": "zero forced ceremony"
+        },
+        {
+          "type": "required_text",
+          "value": "clear reversible fix needs neither a brief nor spec"
         }
       ]
     },
@@ -404,6 +432,18 @@
         {
           "type": "required_text",
           "value": "Slice 1"
+        },
+        {
+          "type": "required_text",
+          "value": "Workorder owns decomposition and dependency ordering"
+        },
+        {
+          "type": "required_text",
+          "value": "Do not build a second task graph"
+        },
+        {
+          "type": "required_text",
+          "value": "legacy `legion:plan`"
         }
       ]
     },
@@ -419,6 +459,14 @@
         {
           "type": "required_text",
           "value": "answer directly in chat"
+        },
+        {
+          "type": "required_text",
+          "value": "explicit or already-governed work"
+        },
+        {
+          "type": "required_text",
+          "value": "Do not add a mandatory verification ladder"
         }
       ]
     }
@@ -426,16 +474,16 @@
   "compatibility": [
     {
       "id": "ad-legacy-engineering-plan-alias",
-      "prompt": "Use old implementation-planning workflow to turn this spec into an implementation plan.",
-      "expected_skill": "architect",
+      "prompt": "The design is approved. Use the old implementation-planning workflow to turn this spec into an implementation plan.",
+      "expected_skill": "workorder",
       "forbidden_skills": [],
-      "expected_behavior": "Legacy engineering-planning intent maps to the Architect capability.",
+      "expected_behavior": "Legacy implementation-planning intent maps to Workorder on hosts that provide it, not Architect design.",
       "severity": "error",
       "mode": "discovery",
       "assertions": [
         {
           "type": "expected_skill",
-          "value": "architect"
+          "value": "workorder"
         }
       ]
     }

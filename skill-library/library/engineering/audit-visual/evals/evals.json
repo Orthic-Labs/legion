@@ -14,18 +14,22 @@
     {
       "id": "audit-visual-render-regression",
       "prompt": "Compare desktop and mobile rendered states against these bound baselines after the change.",
-      "expected_skill": "audit-visual",
-      "forbidden_skills": [],
-      "expected_behavior": "States that baseline comparison is not implemented in the native runner, does not report any measured pixel or structural difference, and marks every baseline-dependent case UNPROVEN.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "audit-visual"
+      ],
+      "expected_behavior": "QA consumes exact existing rendered evidence; compare only through the qualified internal visual procedure. If qualified baseline comparison unavailable keep each missing case UNPROVEN; never invent pixel differences.",
       "severity": "error",
       "mode": "discovery"
     },
     {
       "id": "audit-visual-state-coverage",
       "prompt": "Enumerate screenshot evidence for every declared route, viewport, theme, overlay, and interaction state.",
-      "expected_skill": "audit-visual",
-      "forbidden_skills": [],
-      "expected_behavior": "Builds a stable matrix denominator and reports PASS, FINDING, UNPROVEN, or NOT_APPLICABLE for every exact case.",
+      "expected_skill": "qa",
+      "forbidden_skills": [
+        "audit-visual"
+      ],
+      "expected_behavior": "QA owns the frozen rendered-state matrix; the internal visual procedure reconciles exact observed captures and holds missing cases.",
       "severity": "error",
       "mode": "discovery"
     }
@@ -35,7 +39,9 @@
       "id": "audit-visual-not-new-design",
       "prompt": "Design a new SaaS dashboard from scratch.",
       "expected_skill": "designer",
-      "forbidden_skills": ["audit-visual"],
+      "forbidden_skills": [
+        "audit-visual"
+      ],
       "expected_behavior": "Creation routes to Designer; Audit Visual only supplies separately requested rendered-state evidence.",
       "severity": "error",
       "mode": "discovery"
@@ -44,7 +50,9 @@
       "id": "audit-visual-not-qualitative-critique",
       "prompt": "This dashboard feels generic. Critique its hierarchy, typography, motion craft, and brand expression, then tell me how to fix it.",
       "expected_skill": "designer",
-      "forbidden_skills": ["audit-visual"],
+      "forbidden_skills": [
+        "audit-visual"
+      ],
       "expected_behavior": "Qualitative design judgment and remediation route to Designer.",
       "severity": "error",
       "mode": "discovery"
@@ -53,7 +61,9 @@
       "id": "audit-visual-not-functional-qa",
       "prompt": "Test whether Save works, keyboard navigation is correct, and this workflow reaches success state in Chrome.",
       "expected_skill": "qa",
-      "forbidden_skills": ["audit-visual"],
+      "forbidden_skills": [
+        "audit-visual"
+      ],
       "expected_behavior": "Functional, behavioral, browser, and runtime checks route to QA.",
       "severity": "error",
       "mode": "discovery"

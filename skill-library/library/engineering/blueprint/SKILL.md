@@ -47,6 +47,32 @@ complete.
 - Audit → Blueprint supplies frozen audit projection & generation binding; Audit owns diagnosis,
   provider execution, findings, & report reconciliation.
 
+### Workorder planning contract
+
+Every code-change Workorder invokes `/blueprint graph` before it freezes an execution graph. The
+repository graph answers current dependencies. Workorder owns the separate execution graph, which
+records order IDs, revisions, source evidence, read/write scopes, required milestones, and reasons
+for every dependency or deliberate parallel edge.
+
+Workorder must query the graph at the exact base commit, record generation, freshness, coverage and
+omissions, then verify uncertain relationships against source, tests, manifests and Gate's native
+workspace inputs. A stale, incomplete, unsupported or unavailable graph is typed evidence of
+degradation. It never means that no dependency exists. Workorder may continue independent work, but
+holds any order whose safety cannot be established and records the condition that releases it.
+
+Arcane dispatches from the frozen execution graph. It does not call a model or live Blueprint query
+to rediscover dependencies on every dispatch, retry or restart. A material base, contract, caller,
+manifest, generated input or acceptance change revalidates only affected orders and edges before
+admission. This method does not grant execution authority, release authority or permission to edit.
+
+### Submethods
+
+`/blueprint graph` covers repository structure, symbols, references, impact, paths, architecture,
+freshness, coverage and known omissions. `/blueprint docs` maps selected documentation claims to
+source evidence and preserves contradictions as unresolved findings. Graph and Docs share the same
+revision and generation receipt, but Docs does not silently turn a documentation claim into code
+truth. Read relevant source directly before making a behavior claim.
+
 Use resident Blueprint transport when available, otherwise bounded one-shot CLI regardless of
 enrollment. Preserve packet bytes, generation, freshness, manifest digest, source revision, &
 receipt when forwarding. Never substitute ad-hoc grep for graph evidence or call partial output
