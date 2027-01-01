@@ -1,5 +1,7 @@
 # C07: Router (Arcane): role, intent, risk and conditions
 
+> Current ownership amendment: the [canonical ownership boundary](../docs/LEGION-CANONICAL-SSOT.md#current-product-ownership-boundary) supersedes historical skill-library transfer, manifest ownership and Membrane selection proposals in this contract. Legion retains the pinned library and qualified host discovery interfaces. Existing schemas, route output, permission, invocation and release boundaries are unchanged; no new automatic selection is introduced.
+
 Status: frozen at tag `contracts-1.0.1`; amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (`docs/architecture/unified-agent-architecture-handoff.md` LG-5, LG-6; pack sections 4.5 and 8). The amendment is a proposal (assumed, pack recommendation; ruling pending) [ruling 4]. Base: `ee742afb`.
 Sources: `ARCHITECTURE.md` §6, §7, §15, `IMPLEMENTATION-PLAN.md` §3 (C07) and §4 (L04), `docs/plans/2026-12-04-legion-1.0.1-final-plan.md` (section 4, L04; section 8), and the R5.2 pack. The ScaleDown rules are the final plan's and are unchanged.
 
@@ -12,7 +14,7 @@ C07 changes what the router decides. Before R5.2 Arcane classified a prompt into
 3. the **risk**: `L0` to `L3`,
 4. the **task conditions** that switch on the conditional skills of an agent (C03).
 
-Membrane resolves skills from those conditions (pack section 4.5). Skill selection, `catalog.json` and domain tiers stop being Legion's: the router never reads a skill description or `library/manifest.json`, and never names a skill.
+R5.2 proposed that Membrane resolve skills from those conditions; that ownership proposal is superseded. Legion retains its packaged method library; the qualified host discovery surface consumes pinned methods. This ownership update does not change the historical router shape: it never reads a skill description or `library/manifest.json`, and never names a skill.
 
 ## Shape: the route
 

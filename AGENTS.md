@@ -1,6 +1,6 @@
 # Legion repository
 
-The workspace rules and the Legion identity apply here; this file adds only the rules for developing the Legion package. Role doctrine lives in `roster/<role>/` (`agent.yaml`, `SOUL.md`, `DOCTRINE.md`) and agent-command method in `skills/<name>/`. During the Go port shared skill development lives in `skill-library/`. See `docs/architecture/GO-MIGRATION.md` for current ownership. The 1.0.1 architecture is `docs/legion-1.0/ARCHITECTURE.md`.
+The workspace rules and the Legion identity apply here; this file adds only the rules for developing the Legion package. Role doctrine lives in `roster/<role>/` (`agent.yaml`, `SOUL.md`, `DOCTRINE.md`) and agent-command method in `skills/<name>/`. Shared skill development remains in `skill-library/`. See `docs/LEGION-CANONICAL-SSOT.md` for current ownership. The 1.0.1 architecture is `docs/legion-1.0/ARCHITECTURE.md`.
 
 > `docs/agent-rules.md` mirrors the Package Rules section below. Edit both together.
 
@@ -36,7 +36,7 @@ Legion provides shared routing, execution, and independent semantic validation a
   `HISTORICAL_EVIDENCE`. A reference that fits none of them is a leak.
 - Declare each host capability in the registry with its degradation behaviour, and never ship a
   fallback the package does not contain.
-- Keep skill development in Legion until the full Go port passes Z1. Only then move all skills, executable implementations, tests, hooks & packaging together to Membrane under Z2. Keep Legion for role cards, authority, SOUL & doctrine. See `docs/architecture/GO-MIGRATION.md`.
+- Keep skill development, implementations, tests, hooks, packaging and role doctrine in Legion. The historical Go migration Z2 skill transfer to Membrane is superseded; do not execute or prepare it. See the canonical product ownership boundary in `docs/LEGION-CANONICAL-SSOT.md`.
 - The shared release stays pinned by `adapters/plugin/library.lock.json`. The root `library/` is a generated projection only. Keep it separate from `skill-library/library/`. No symlinks or junctions.
 - Every skill file, script, hook, doctrine file, agent-rule file, or native CLI command module deleted after `c1d80c9d` gets a row naming its path (or a parent or glob) and its successor or why it was dropped. The row goes in the owning lane's fragment `docs/provenance/retirements.d/<lane>.md`, and `docs/provenance/retirements.md` indexes the fragments; `legion-dev check-retirements` enforces it.
 - Generated files (`adapters/cards/`, `adapters/catalog/manifest.json`, the plugin manifests, the generated agents) are written only at integration, by `legion-dev generate-adapters`. `adapters/plugin/library.lock.json` is re-pinned only by `legion-dev generate-adapters --library <library source>`. Never edit them by hand.

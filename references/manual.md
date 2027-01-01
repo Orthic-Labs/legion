@@ -12,7 +12,7 @@ recommendation; ruling pending)" and a `[ruling N]` tag. They are proposals unti
 
 Legion is one product, one repository and one plugin. It is the agent system: domain-neutral roles, the router, the
 review processes, Guard (the hook engine) and the tools. Its engineering core was tightloop's Python code, hardened and
-renamed; that Python was retired on 18 December 2026 and the core is Go. Skills are grouped by domain in a skill library. Skill selection is Membrane's, not Legion's `[ruling 4]`.
+renamed; that Python was retired on 18 December 2026 and the core is Go. Skills are grouped by domain in a skill library. Legion retains the skill library and its qualified host discovery surfaces; the old Membrane selection proposal is superseded. See the [canonical product ownership boundary](../docs/LEGION-CANONICAL-SSOT.md#current-product-ownership-boundary).
 
 Legion is self-contained. Anything optional (Blueprint, the decision model, the owner signer) reports `unavailable`
 instead of passing. Nothing stays running: no MCP server, no monitors, no background process.

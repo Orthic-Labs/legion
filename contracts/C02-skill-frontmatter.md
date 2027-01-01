@@ -1,5 +1,7 @@
 # C02: Skill frontmatter and the library manifest
 
+> Current ownership amendment: the [canonical ownership boundary](../docs/LEGION-CANONICAL-SSOT.md#current-product-ownership-boundary) supersedes historical skill-library transfer, manifest ownership and Membrane selection proposals in this contract. Legion retains the pinned library and qualified host discovery interfaces. Existing schemas, route output, permission, invocation and release boundaries are unchanged; no new automatic selection is introduced.
+
 Status: frozen at tag `contracts-1.0.1`; amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (`docs/architecture/unified-agent-architecture-handoff.md` LG-3, LG-4, LG-5). The amendment is a proposal (assumed, pack recommendation; ruling pending) [ruling 4]. Base: `ee742afb`.
 Sources: `ARCHITECTURE.md` §6 (frontmatter, exposure), `IMPLEMENTATION-PLAN.md` §3 (C02 row), `MIGRATION-LEDGER.csv`, the R5.2 pack (sections 4 and 6), and the current files `skills/commit/SKILL.md`, `skills/calendar-work/SKILL.md`, `skills/research/SKILL.md`.
 
@@ -55,7 +57,7 @@ Top-level keys are only these nine (`name`, `description`, `disable-model-invoca
 | Field | Enumeration or limit |
 | --- | --- |
 | `domain` | `core`, `engineering`, `design`, `writing`, `research`, `marketing`, `operations`. A library skill's folder is `library/<domain>/`; an agent command has domain `core` |
-| `tier` | `always`, `domain`, `paths`, `user-only`, `alias` (defined here). It is the exposure class that the Legion plugin projection uses (which descriptions are listed, which are user-only). It is not skill selection: Membrane selects skills, Arcane does not (C07). Membrane ignores it |
+| `tier` | `always`, `domain`, `paths`, `user-only`, `alias` (defined here). It is the exposure class that the Legion plugin projection uses (which descriptions are listed, which are user-only). It is not a route selection: Arcane does not select a skill by this field (C07). The former Membrane selection proposal is superseded by Legion ownership |
 | `description` | One string after YAML parsing. Quoting is allowed. Length counted in characters after parsing. `always`: at most 200. Every other tier: at most 140 (defined here for `paths`, `user-only` and `alias`; §6 states only the always and domain limits). |
 | `name` | Equals the folder name. Lowercase letters, digits and hyphens. |
 | `allowed-tools` entries | A harness tool name, or a bare `lg-*` name from C10 (including the skill-helper tools: `Bash(legion designer *)`, `legion council`, `legion foundation`, `legion brand-identity`, `legion seo`, `legion mobile-build`, `legion route`) |

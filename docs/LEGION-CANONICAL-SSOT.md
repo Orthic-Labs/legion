@@ -35,6 +35,8 @@ Legion remains one independently versioned product, repository, CLI and plugin. 
 
 Operational work-order/run SQL owns current delivery state and evidence, including leases and settlements. Local telemetry capture and run-history ingestion are separate observational stores. Membrane ingests observations and Prana synchronizes supported downstream history; no history copy, sync event, or telemetry record may advance work, create authority or substitute for the required immutable Gate/qualification evidence. Preserve existing recorders and compatibility contracts until replacement parity is demonstrated.
 
+The R5.2 common proposal (docs/architecture/unified-agent-architecture.md) and its handoff, earlier implementation plan and earlier Cognition proposal remain historical decision evidence; their conflicting skill or graph ownership directions are superseded, not pending actions. Preserve the common pack byte-for-byte as provenance, and use the current ownership boundary plus the final Cognition and skill-flow documents. The ownership amendment does not change the frozen tagged contract schemas or grant authority.
+
 All product effects continue to obey host-owned permissions and explicit approved scope. No install, ordinary prompt, message, hook, graph refresh or history import activates delivery. The supported rollout and evidence boundaries remain in [Delivery](legion-1.0/DELIVERY.md); independent engine hosting or source-ownership changes do not change release authority or enable unqualified routes.
 
 **Scope.** Legion-wide system architecture, orchestration, capability/authority boundaries,

@@ -15,7 +15,7 @@ CodeRight is a client of Legion. It does not parse Legion's Markdown and it does
 - The manifest is a stand-in for RightKit's package format. `compat.min_host_schema` is `null` until that format exists.
 
 ## Library manifest
-`library/manifest.json` has one entry per library skill: `id`, `version`, `path`, `digest`, `domain`, `tier`, `description`, `paths`, `triggers`, `roles`, `disable_model_invocation`, `effects`, `host_requirements`, `phone_capable` and `files`. Read the manifest; do not read the skill folders for these keys. The skill choice for a task belongs to Membrane: Legion's router reports the role, the intent, the risk and the task conditions, and selects no skill.
+`library/manifest.json` has one entry per library skill: `id`, `version`, `path`, `digest`, `domain`, `tier`, `description`, `paths`, `triggers`, `roles`, `disable_model_invocation`, `effects`, `host_requirements`, `phone_capable` and `files`. Read the manifest; do not read the skill folders for these keys. Legion owns the packaged skill library; CodeRight is an independent host consumer. The router reports role, intent, risk and task conditions. Use the supported, qualified host discovery surface and pinned manifest; this ownership clarification does not enable new automatic selection or grant authority. See the [canonical product ownership boundary](../../docs/LEGION-CANONICAL-SSOT.md#current-product-ownership-boundary).
 
 ## iPhone bundle
 CodeRight's iPhone bundle takes exactly the entries with `phone_capable: true`. A skill is phone capable only when its `effects` has no `process-exec` and its `host_requirements` is empty (C02-R14), because a phone runs no commands.
