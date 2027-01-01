@@ -75,6 +75,97 @@ func Rows(ctx context.Context, db *sql.DB) ([]parity.Row, error) {
 	return all, nil
 }
 
+// CheckMembrane compares equal event sets. The shared parity contract checks the
+// latest pass. The recovery time shown to users can be an earlier pass.
+func CheckMembrane(ctx context.Context, old string, homes Homes, input io.Reader, out io.Writer) error {
+	h, err := readHistory(ctx, homes, input, false)
+	if err != nil {
+		return err
+	}
+	defer h.db.Close()
+	before, err := Open(Homes{old}, nil).Read(ctx)
+	if err != nil {
+		return err
+	}
+	defer before.Close()
+	if before.Snapshot {
+		return errors.New("expected the exact legacy database, got a snapshot")
+	}
+	want, err := Rows(ctx, before.DB)
+	if err != nil {
+		return err
+	}
+	got, err := Rows(ctx, h.db)
+	if err != nil {
+		return err
+	}
+	differences := len(parity.Compare(want, got))
+	fmt.Fprintf(out, "Reference rows %d, Membrane rows %d, differences %d\n", len(want), len(got), differences)
+	for _, q := range []struct{ name, sql string }{
+		{"events", "select event_id from events order by event_id"},
+		{"recoveries", "select signature,repo,device,module,first_at,last_at,count,recovered_at from faults order by signature,repo,device"},
+		{"passes", "select module,repo,device,last_at from passes order by module,repo,device"},
+	} {
+		n, original, err := tableDigest(ctx, before.DB, q.sql)
+		if err != nil {
+			return err
+		}
+		m, migrated, err := tableDigest(ctx, h.db, q.sql)
+		if err != nil {
+			return err
+		}
+		same := n == m && original == migrated
+		fmt.Fprintf(out, "%s: %d vs %d, exact %t\n", q.name, n, m, same)
+		if !same {
+			differences++
+		}
+	}
+	if differences != 0 || len(want) == 0 {
+		return errors.New("Membrane parity not established")
+	}
+	return nil
+}
+
+func tableDigest(ctx context.Context, db *sql.DB, query string) (int, string, error) {
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		return 0, "", err
+	}
+	defer rows.Close()
+	cols, err := rows.Columns()
+	if err != nil {
+		return 0, "", err
+	}
+	values := make([]string, len(cols))
+	args := make([]any, len(cols))
+	for i := range values {
+		args[i] = &values[i]
+	}
+	sum := sha256.New()
+	encoder := json.NewEncoder(sum)
+	n := 0
+	for rows.Next() {
+		if err := rows.Scan(args...); err != nil {
+			return 0, "", err
+		}
+		if err := encoder.Encode(values); err != nil {
+			return 0, "", err
+		}
+		n++
+	}
+	return n, hex.EncodeToString(sum.Sum(nil)), rows.Err()
+}
+
+// MembraneRows checks a captured stream through the same projection as a live question.
+func MembraneRows(ctx context.Context, homes Homes, input io.Reader) ([]parity.Row, error) {
+	h, err := readHistory(ctx, homes, input, false)
+	if err != nil {
+		return nil, err
+	}
+	defer h.db.Close()
+	return Rows(ctx, h.db)
+}
+
 // LiveRows are the rows of a home's database as the last sync left it.
 func LiveRows(ctx context.Context, home string) (rows []parity.Row, err error) {
 	s, err := Open(Homes{home}, nil).Read(ctx)

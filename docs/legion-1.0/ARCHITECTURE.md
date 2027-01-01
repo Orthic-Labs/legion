@@ -540,7 +540,8 @@ no lost updates, no persistent process.
 | --- | --- |
 | `<git-common-dir>/legion/state.db` (shared by every agent working in the repository) | tasks and lifecycle, evidence, failure history, after-failure records, approvals, review findings, events |
 | `~/.legion/user.db` | standing orders, prompt records, hook error counts |
-| `~/.legion/telemetry/journal/`, `~/.legion/telemetry.db` | what every hook and command did: hooks append to the journal, and only `legion telemetry sync` fills the database from it. Once a day, and only when two snapshots hold them, a sync removes single runs older than 14 days from the database; daily totals, open problems and the whole journal stay, until Membrane confirms that it holds the journal. Legion uploads none of it: Membrane collects the journal and Prana syncs it (L15) |
+| `~/.legion/telemetry/journal/` | Hooks append to the journal. Membrane imports it. On enrolled hosts `legion telemetry` reads the local Membrane worker’s complete `legion-events` stream. The reader checks enrolled origins, record count and closing receipt before answering from memory. `sync` reports the current snapshot and pending journal bytes. An isolated home outside the account reads its own journal in memory. Prana handles sync between devices. Keep journals intact (L15–L16). |
+| Legacy `~/.legion/telemetry.db` | Before retirement, import the old run order and repository labels into Membrane once. Compare the same event IDs, runs, handovers, faults, recovery times and passes on each device. Retain the original until the installed reader passes and retirement is authorized. The diagnostic reader is available through `legion-dev telemetry-rows --live`. |
 | `~/.legion/trace.db` | the tool calls of past sessions that `legion trace` was asked to read; none of their words |
 
 State lives under `~/.legion/` on every platform, including Windows. Skills stay Markdown, configuration stays JSON,
