@@ -394,7 +394,7 @@ func (s *Store) admitIntake(ctx context.Context, p intakePolicy, e verifiedIntak
 		admitted = 1
 	}
 	raw, _ := json.Marshal(packet)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO intake_events VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, packet.ID, scope, packet.Subject, family, e.Revision, packet.InputDigest, packet.PolicyDigest, packet.SourceDigest, now, status, reason, admitted, string(raw)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO intake_events(id,scope,subject,family,revision,content_digest,policy_digest,source_digest,recorded_ms,status,reason,admitted,packet) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, packet.ID, scope, packet.Subject, family, e.Revision, packet.InputDigest, packet.PolicyDigest, packet.SourceDigest, now, status, reason, admitted, string(raw)); err != nil {
 		return result, err
 	}
 	if settle {
