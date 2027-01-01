@@ -73,6 +73,22 @@ func stopTimeoutWarning(timedOut, notRun []string) string {
 // check that did not finish yields no result (it never reopens the turn), is
 // named in the returned error, and adds one warning to the merged result.
 func RunStop(ctx context.Context, env Envelope, disabled string, handler StopHandler, arbiter StopArbiter) (HookResult, error) {
+	result, err, _ := runStop(ctx, env, disabled, handler, arbiter)
+	return result, err
+}
+
+// stopRecordWindow is the exact reserve allocated outside the stop checks.
+// It is passed back to Dispatch so an early failure cannot borrow more time.
+type stopRecordWindow struct {
+	deadline time.Time
+	reserve  time.Duration
+}
+
+func allocateStopRecordWindow(deadline, now time.Time) stopRecordWindow {
+	return stopRecordWindow{deadline: deadline, reserve: max(0, min(stopReserve, deadline.Sub(now)/4))}
+}
+
+func runStop(ctx context.Context, env Envelope, disabled string, handler StopHandler, arbiter StopArbiter) (HookResult, error, stopRecordWindow) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -85,12 +101,14 @@ func RunStop(ctx context.Context, env Envelope, disabled string, handler StopHan
 	}
 	checkCtx := runCtx
 	var checkLimit time.Duration
+	var window stopRecordWindow
 	if deadline, ok := runCtx.Deadline(); ok {
-		if reserve := min(stopReserve, time.Until(deadline)/4); reserve > 0 {
+		window = allocateStopRecordWindow(deadline, time.Now())
+		if window.reserve > 0 {
 			var cancel context.CancelFunc
-			checkCtx, cancel = context.WithDeadline(runCtx, deadline.Add(-reserve))
+			checkCtx, cancel = context.WithDeadline(runCtx, deadline.Add(-window.reserve))
 			defer cancel()
-			checkLimit = time.Until(deadline.Add(-reserve))
+			checkLimit = time.Until(deadline.Add(-window.reserve))
 		}
 	}
 
@@ -155,7 +173,7 @@ func RunStop(ctx context.Context, env Envelope, disabled string, handler StopHan
 		merged.UserMessage += warning
 	}
 	if len(failures) == 0 {
-		return merged, nil
+		return merged, nil, window
 	}
-	return merged, errors.Join(failures...)
+	return merged, errors.Join(failures...), window
 }
