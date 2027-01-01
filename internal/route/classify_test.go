@@ -273,6 +273,15 @@ func TestQualificationRoutingDoesNotSwallowDiagnosisOrOtherWork(t *testing.T) {
 			t.Errorf("diagnosis %q: %+v", prompt, got)
 		}
 	}
+	// A direct diagnosis of a declared QA journey needs no pre-existing
+	// failure record, and the journey itself is a recognised engineering artifact.
+	got, err := Classify("Diagnose why the declared QA journey failed.", Config{}, rules, Facts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Conditions.Domain != "engineering" || MethodHint(got) != failureSkill {
+		t.Errorf("fresh journey diagnosis: %+v", got)
+	}
 	for _, prompt := range []string{
 		"Add unit tests for the invoice rounding logic.",
 		"Write QA documentation and update the README.",

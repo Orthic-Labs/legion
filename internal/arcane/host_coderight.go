@@ -6,8 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -32,16 +34,26 @@ type CodeRightHostAdapter struct {
 }
 
 type CodeRightQualification struct {
-	Executable    string
-	ContractHash  string
-	AppVersion    string
-	Target        string
-	OrderID       string
-	OrderRevision int
-	AttemptID     string
-	RequestID     string
-	Candidate     string
-	Tree          string
+	Executable     string
+	ExecutableHash string
+	Authority      string
+	Provider       string
+	Model          string
+	Toolset        string
+	MaxTurns       uint32
+	BudgetMicros   int64
+	SessionID      string
+	Workspace      string
+	PromptDigest   string
+	ContractHash   string
+	AppVersion     string
+	Target         string
+	OrderID        string
+	OrderRevision  int
+	AttemptID      string
+	RequestID      string
+	Candidate      string
+	Tree           string
 }
 
 type CodeRightRun struct {
@@ -50,10 +62,14 @@ type CodeRightRun struct {
 }
 
 type CodeRightHostReceipt struct {
-	Qualification CodeRightQualification `json:"qualification"`
-	Status        string                 `json:"status"` // pass, fail, cancelled, unknown
-	ExitCode      int                    `json:"exit_code"`
-	OutputDigest  string                 `json:"output_digest,omitempty"`
+	Qualification    CodeRightQualification `json:"qualification"`
+	Status           string                 `json:"status"` // pass, fail, cancelled, unknown
+	ExitCode         int                    `json:"exit_code"`
+	OutputDigest     string                 `json:"output_digest,omitempty"`
+	SessionID        string                 `json:"session_id"`
+	RequestID        string                 `json:"request_id"`
+	SettlementDigest string                 `json:"settlement_digest"`
+	SpendMicros      *int64                 `json:"spend_micros"`
 }
 
 // ContractArgv is the only host probe required before a model-bearing run.
@@ -114,8 +130,35 @@ func (a CodeRightHostAdapter) BindRun(workspace, prompt string, q CodeRightQuali
 	if strings.TrimSpace(workspace) == "" || strings.TrimSpace(prompt) == "" || strings.TrimSpace(q.AppVersion) == "" || strings.TrimSpace(q.Target) == "" || strings.TrimSpace(q.OrderID) == "" || q.OrderRevision < 1 || strings.TrimSpace(q.AttemptID) == "" || !safeToken(q.RequestID) || !digest(q.ContractHash) || !treeID(q.Tree) || !objectID(q.Candidate) {
 		return CodeRightRun{}, fmt.Errorf("incomplete CodeRight host qualification binding")
 	}
-	q.Executable = exe
-	return CodeRightRun{Argv: []string{exe, "run", "--workspace", workspace, "--print", "--output-format", "json", "--request-id", q.RequestID, "--permission-mode", "auto-safe", prompt}, Qualification: q}, nil
+	if !safeToken(q.Authority) || !safeToken(q.Provider) || !safeToken(q.Model) || !safeToken(q.Toolset) || q.MaxTurns == 0 || q.BudgetMicros <= 0 || len(q.RequestID) > 256 {
+		return CodeRightRun{}, fmt.Errorf("direct CodeRight CLI requires explicit authority, route, toolset and limits")
+	}
+	workspace, err = filepath.Abs(workspace)
+	if err != nil {
+		return CodeRightRun{}, err
+	}
+	file, err := os.Open(exe)
+	if err != nil {
+		return CodeRightRun{}, err
+	}
+	defer file.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, file); err != nil {
+		return CodeRightRun{}, err
+	}
+	actual := "sha256:" + hex.EncodeToString(h.Sum(nil))
+	if q.ExecutableHash != actual {
+		return CodeRightRun{}, fmt.Errorf("CodeRight executable digest changed or absent")
+	}
+	sessionID := coderightRequestSessionID(q.RequestID)
+	if (q.SessionID != "" && q.SessionID != sessionID) || (q.Workspace != "" && q.Workspace != workspace) || (q.PromptDigest != "" && q.PromptDigest != Digest([]byte(prompt))) {
+		return CodeRightRun{}, fmt.Errorf("CodeRight run identity changed")
+	}
+	q.Executable, q.Workspace, q.PromptDigest, q.SessionID = exe, workspace, Digest([]byte(prompt)), sessionID
+	budget := fmt.Sprintf("%d.%06d", q.BudgetMicros/1000000, q.BudgetMicros%1000000)
+	// This packet is for an explicitly authorized disposable direct invocation,
+	// not Prana delegation. It does not confer actual trust or execute anything.
+	return CodeRightRun{Argv: []string{exe, "run", "--workspace", workspace, "--print", "--output-format", "json", "--request-id", q.RequestID, "--permission-mode", "auto-safe", "--provider", q.Provider, "--model", q.Model, "--toolset", q.Toolset, "--no-mcp", "--max-turns", strconv.FormatUint(uint64(q.MaxTurns), 10), "--max-budget-usd", budget, "--", prompt}, Qualification: q}, nil
 }
 
 // BindQualifiedRun performs manifest/target qualification and argv binding in
@@ -132,14 +175,35 @@ func (a CodeRightHostAdapter) BindQualifiedRun(raw []byte, workspace, prompt str
 	return a.BindRun(workspace, prompt, q)
 }
 
+// ValidateCodeRightReceipt checks the binding and shape of a trusted host receipt.
+// The external host still must authenticate and read back actual output and spend;
+// this function cannot turn caller-supplied digests into authoritative evidence.
 func ValidateCodeRightReceipt(r CodeRightHostReceipt, q CodeRightQualification) error {
-	if r.Qualification.Executable != q.Executable || r.Qualification.ContractHash != q.ContractHash || r.Qualification.AppVersion != q.AppVersion || r.Qualification.Target != q.Target || r.Qualification.OrderID != q.OrderID || r.Qualification.OrderRevision != q.OrderRevision || r.Qualification.AttemptID != q.AttemptID || r.Qualification.RequestID != q.RequestID || r.Qualification.Candidate != q.Candidate || r.Qualification.Tree != q.Tree {
+	if r.Qualification != q || r.RequestID != q.RequestID || r.SessionID != q.SessionID || q.SessionID != coderightRequestSessionID(q.RequestID) || q.OrderRevision < 1 {
 		return fmt.Errorf("CodeRight receipt qualification mismatch")
 	}
-	if r.Status != "pass" && r.Status != "fail" && r.Status != "cancelled" && r.Status != "unknown" {
-		return fmt.Errorf("invalid CodeRight receipt status %q", r.Status)
+	if !digest(r.OutputDigest) || !digest(r.SettlementDigest) || r.SpendMicros == nil || *r.SpendMicros < 0 || *r.SpendMicros > q.BudgetMicros {
+		return fmt.Errorf("CodeRight receipt lacks terminal output or bounded settlement")
+	}
+	switch r.Status {
+	case "pass":
+		if r.ExitCode != 0 {
+			return fmt.Errorf("CodeRight pass has nonzero exit")
+		}
+	case "fail", "cancelled":
+		if r.ExitCode == 0 {
+			return fmt.Errorf("CodeRight non-pass has successful exit")
+		}
+	default:
+		return fmt.Errorf("unsettled CodeRight receipt status %q", r.Status)
 	}
 	return nil
+}
+
+// The supported direct CLI derives its durable session from the request ID.
+func coderightRequestSessionID(requestID string) string {
+	h := sha256.Sum256([]byte("coderight-run-request\n" + requestID))
+	return "req-" + hex.EncodeToString(h[:])[:32]
 }
 
 func (a CodeRightHostAdapter) executable() (string, error) {

@@ -299,18 +299,36 @@ func TestIngestRejectsUntrustedReceiptReferenceAndUnknownState(t *testing.T) {
 func TestIngestLocalBuildReceiptUsesGateRunIdentity(t *testing.T) {
 	s := testCompletionStore(t)
 	ctx := context.Background()
-	repo := "/Volumes/D/claude/legion"
-	commitRaw, err := exec.Command("git", "-C", repo, "rev-parse", "HEAD").Output()
-	if err != nil {
+	// The local importer must resolve the bound commit's real tree. Use a
+	// disposable repository instead of assuming an owner's checkout exists.
+	repo := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", repo}, args...)...)
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_DATE=2026-12-31T00:00:00Z",
+			"GIT_COMMITTER_DATE=2026-12-31T00:00:00Z",
+			"GIT_AUTHOR_NAME=Gate Fixture", "GIT_AUTHOR_EMAIL=fixture@example.invalid",
+			"GIT_COMMITTER_NAME=Gate Fixture", "GIT_COMMITTER_EMAIL=fixture@example.invalid")
+		raw, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, raw)
+		}
+		return strings.TrimSpace(string(raw))
+	}
+	git("init", "--quiet", "--object-format=sha1")
+	if err := os.WriteFile(filepath.Join(repo, "fixture.txt"), []byte("local gate fixture\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	commit := strings.TrimSpace(string(commitRaw))
-	treeRaw, err := exec.Command("git", "-C", repo, "rev-parse", "HEAD^{tree}").Output()
-	if err != nil {
-		t.Fatal(err)
+	git("add", "fixture.txt")
+	git("-c", "commit.gpgsign=false", "-c", "core.hooksPath="+t.TempDir(), "commit", "--quiet", "-m", "fixture")
+	commit := git("rev-parse", "HEAD")
+	tree := git("rev-parse", "HEAD^{tree}")
+	target := runtime.GOOS
+	if target == "darwin" {
+		target = "macos"
 	}
-	tree := strings.TrimSpace(string(treeRaw))
-	req := Request{RequestID: "local-request", Origin: Origin{Principal: "adrian", SessionID: "chat-local", Host: runtime.GOOS, Authenticated: true}, Repository: repo, Route: "local", Target: "macos", SourceRevision: commit, SourceTree: tree, PlanDigest: "sha256:plan", PolicyDigest: "sha256:policy", ArtifactID: "artifact", RequiredProof: "gate-pass"}
+	req := Request{RequestID: "local-request", Origin: Origin{Principal: "adrian", SessionID: "chat-local", Host: runtime.GOOS, Authenticated: true}, Repository: repo, Route: "local", Target: target, SourceRevision: commit, SourceTree: tree, PlanDigest: "sha256:plan", PolicyDigest: "sha256:policy", ArtifactID: "artifact", RequiredProof: "gate-pass"}
 	if _, err := s.BindRequest(ctx, req); err != nil {
 		t.Fatal(err)
 	}

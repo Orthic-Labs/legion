@@ -31,10 +31,11 @@ func (a CodeRightAdapter) WorkerCommand(workspace, prompt string) ([]string, err
 
 // WorkerSpec packages an already-constructed CodeRight argv as a normal
 // bounded worker. It does not broaden scope or grant trust to the executable.
-func (a CodeRightAdapter) WorkerSpec(base, dir, attemptID, orderID, lease, prompt string, allowed []string, timeout time.Duration) (WorkerSpec, error) {
-	argv, err := a.WorkerCommand(dir, prompt)
-	if err != nil {
-		return WorkerSpec{}, err
+func (a CodeRightAdapter) WorkerSpec(base, dir, attemptID, orderID string, orderRevision int, lease, prompt string, allowed []string, timeout time.Duration) (WorkerSpec, error) {
+	if orderRevision < 1 || attemptID == "" || orderID == "" || lease == "" {
+		return WorkerSpec{}, fmt.Errorf("incomplete CodeRight worker identity")
 	}
-	return WorkerSpec{Base: base, Dir: dir, AttemptID: attemptID, OrderID: orderID, Lease: lease, Command: argv, AllowedWrites: allowed, Timeout: timeout}, nil
+	// The ephemeral legacy command cannot bind a durable request, a model
+	// route, or spend limits. Do not produce an executable worker packet.
+	return WorkerSpec{}, fmt.Errorf("legacy CodeRight worker is unqualified; use an explicitly authorized, qualified direct host contract")
 }

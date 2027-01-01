@@ -137,14 +137,14 @@ var (
 	codeish = ci(`\b(calculated|computed|implemented|defined|wired|parsed|serialized|instantiated|registered|invoked|called|imported|exported|overridden|initiali[sz]ed|dispatched)\b`)
 	// codeToken is case-sensitive in Python (no re.I).
 	codeToken   = regexp.MustCompile("\x60[^\x60]+\x60|\\b[a-z]+_[a-z_0-9]+\\b|\\b[a-z]+[A-Z][A-Za-z0-9]+\\b|\\b\\w+\\(\\)")
-	failSignals = ci(`\b(build|builds|test|tests|ci|lint|linter|compile|compilation|typecheck|type check|pipeline|suite|job|workflow|check|checks|gate|install|installs)\b.{0,50}\b(fail|fails|failed|failing|failure|failures|broke|broken|red|errors?|errored|crash(es|ed)?)\b|` +
+	failSignals = ci(`\b(qa journeys?|build|builds|test|tests|ci|lint|linter|compile|compilation|typecheck|type check|pipeline|suite|job|workflow|check|checks|gate|install|installs)\b.{0,50}\b(fail|fails|failed|failing|failure|failures|broke|broken|red|errors?|errored|crash(es|ed)?)\b|` +
 		`\b(fail|fails|failed|failing|failure|failures|broken|red|flaky)\b.{0,30}\b(build|builds|test|tests|ci|lint|compile|typecheck|pipeline|suite|job)\b|` +
 		`\b(build|builds|test|tests|ci|pipeline|suite|job)\b.{0,20}\bflaky\b|` +
 		`\btraceback\b|\bpanic:|\bexit (code|status) [1-9]|\berror\[e\d+\]|\bassertionerror\b|\bsegfault\b|\bstack ?trace\b|` +
 		`\b(type|reference|syntax|import|module not found|key|value|attribute|runtime)error\b|\bnullpointerexception\b|\bnpm err!|\berror ts\d+|\bfailed:|\bcompilation error`)
 
 	domainEngineering = ci(`\b(code|codebase|repo|repository|function|functions|class|classes|method|methods|module|modules|crate|crates|package|packages|api|apis|endpoint|endpoints|` +
-		`bug|bugs|build|builds|compile|compiler|test|tests|lint|linter|ci|pipeline|deploy|deployment|database|db|sql|query|queries|schema|migration|migrations|` +
+		`bug|bugs|build|builds|compile|compiler|test|tests|qa journeys?|lint|linter|ci|pipeline|deploy|deployment|database|db|sql|query|queries|schema|migration|migrations|` +
 		`refactor|branch|commit|commits|pr|pull request|merge|rebase|git|github|npm|pnpm|cargo|pip|python|rust|swift|kotlin|typescript|javascript|java|golang|` +
 		`react|vue|backend|frontend|server|client|cli|sdk|library|dependency|dependencies|docker|kubernetes|config|configuration|webhook|webhooks|http|json|yaml|regex|` +
 		`stack ?trace|traceback|exception|thread|threads|cache|caching|queue|worker|workers|middleware|auth|authentication|payments?|billing|retry|retries|backoff|` +

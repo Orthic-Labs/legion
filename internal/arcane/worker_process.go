@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 )
@@ -171,7 +172,8 @@ func captureCandidateContext(ctx context.Context, dir, base string, allowed []st
 	if err != nil {
 		return Candidate{}, fmt.Errorf("candidate commit: %w", err)
 	}
-	files, err := gitContext(ctx, dir, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+	rawStatus, err := gitBytesContext(ctx, dir, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+	files := string(rawStatus)
 	if err != nil {
 		return Candidate{}, fmt.Errorf("candidate scope: %w", err)
 	}
@@ -179,6 +181,21 @@ func captureCandidateContext(ctx context.Context, dir, base string, allowed []st
 	if err != nil {
 		return Candidate{}, err
 	}
+	committed, err := gitBytesContext(ctx, dir, "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", base, commit, "--")
+	if err != nil {
+		return Candidate{}, fmt.Errorf("candidate committed scope: %w", err)
+	}
+	seen := make(map[string]bool)
+	for _, path := range append(changed, strings.Split(string(committed), "\x00")...) {
+		if path != "" {
+			seen[filepath.ToSlash(path)] = true
+		}
+	}
+	changed = changed[:0]
+	for path := range seen {
+		changed = append(changed, path)
+	}
+	sort.Strings(changed)
 	if err := checkScope(changed, allowed); err != nil {
 		return Candidate{}, err
 	}
@@ -239,14 +256,14 @@ func statusPaths(raw string) ([]string, error) {
 		if len(part) < 4 {
 			continue
 		}
-		path := strings.TrimSpace(part[3:])
+		path := part[3:]
 		if path == "" {
 			continue
 		}
 		// Porcelain rename entries carry the old path in the following NUL
 		// field. Include both ends so scope cannot be evaded by a rename.
 		out = append(out, filepath.ToSlash(path))
-		if strings.HasPrefix(part, "R") || strings.HasPrefix(part, "C") {
+		if strings.ContainsAny(part[:2], "RC") {
 			if i+1 < len(parts) && parts[i+1] != "" {
 				out = append(out, filepath.ToSlash(parts[i+1]))
 				i++

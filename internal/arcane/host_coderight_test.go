@@ -32,7 +32,7 @@ func TestCodeRightContractProbeIsNoModelAndBindsDigest(t *testing.T) {
 	if _, _, err := a.QualifyContract(raw, "linux"); err != nil {
 		t.Fatal(err)
 	}
-	q := CodeRightQualification{ContractHash: digest, AppVersion: "1.0.0", Target: "linux", OrderID: "o1", OrderRevision: 2, AttemptID: "a1", RequestID: "req-1", Candidate: strings.Repeat("a", 40), Tree: digest}
+	q := CodeRightQualification{ExecutableHash: Digest([]byte("fixture")), Authority: "fixture-grant", Provider: "fixture-provider", Model: "fixture-model", Toolset: "fixture-tools", MaxTurns: 3, BudgetMicros: 100000, ContractHash: digest, AppVersion: "1.0.0", Target: "linux", OrderID: "o1", OrderRevision: 2, AttemptID: "a1", RequestID: "req-1", Candidate: strings.Repeat("a", 40), Tree: digest}
 	run, err := a.BindRun(t.TempDir(), "bounded prompt", q)
 	if err != nil {
 		t.Fatal(err)
@@ -45,13 +45,40 @@ func TestCodeRightContractProbeIsNoModelAndBindsDigest(t *testing.T) {
 	if err != nil || run.Qualification.AppVersion != "1.0.0" {
 		t.Fatalf("qualified run=%+v err=%v", run, err)
 	}
-	if err := ValidateCodeRightReceipt(CodeRightHostReceipt{Qualification: run.Qualification, Status: "pass"}, run.Qualification); err != nil {
+	if !containsAny(run.Argv, "--max-turns", "--max-budget-usd") || !contains(run.Argv, "--no-mcp") {
+		t.Fatal("missing bounds")
+	}
+	spend := int64(123)
+	receipt := CodeRightHostReceipt{Qualification: run.Qualification, Status: "pass", OutputDigest: Digest([]byte("output")), SettlementDigest: Digest([]byte("settlement")), SpendMicros: &spend, RequestID: run.Qualification.RequestID, SessionID: run.Qualification.SessionID}
+	if err := ValidateCodeRightReceipt(receipt, run.Qualification); err != nil {
 		t.Fatal(err)
 	}
 	bad := run.Qualification
 	bad.OrderRevision++
-	if err := ValidateCodeRightReceipt(CodeRightHostReceipt{Qualification: run.Qualification, Status: "pass"}, bad); err == nil {
+	if err := ValidateCodeRightReceipt(receipt, bad); err == nil {
 		t.Fatal("accepted stale receipt")
+	}
+	for name, mutate := range map[string]func(*CodeRightHostReceipt){
+		"missing output": func(r *CodeRightHostReceipt) { r.OutputDigest = "" },
+		"wrong request":  func(r *CodeRightHostReceipt) { r.RequestID = "other" },
+		"wrong session":  func(r *CodeRightHostReceipt) { r.SessionID = "other" },
+		"unsettled":      func(r *CodeRightHostReceipt) { r.SpendMicros = nil },
+		"nonterminal":    func(r *CodeRightHostReceipt) { r.Status = "unknown" },
+		"wrong exit":     func(r *CodeRightHostReceipt) { r.ExitCode = 1 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			bad := receipt
+			mutate(&bad)
+			if ValidateCodeRightReceipt(bad, run.Qualification) == nil {
+				t.Fatal("accepted invalid host receipt")
+			}
+		})
+	}
+	if err := os.WriteFile(exe, []byte("replacement"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.BindQualifiedRun(raw, t.TempDir(), "bounded prompt", q); err == nil {
+		t.Fatal("accepted replaced executable")
 	}
 }
 
