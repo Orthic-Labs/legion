@@ -9,6 +9,37 @@ import (
 	"time"
 )
 
+func TestAtomicLandingJSONReplacementAndFailedDestination(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "record.json")
+	for _, value := range []string{"first", "replacement"} {
+		if err := atomicJSON(path, value); err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		if err := readJSON(path, &got); err != nil || got != value {
+			t.Fatalf("replacement readback: %q, %v", got, err)
+		}
+	}
+	blocked := filepath.Join(dir, "existing-directory")
+	if err := os.Mkdir(blocked, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(blocked, "keep")
+	if err := os.WriteFile(marker, []byte("preserve"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := atomicJSON(blocked, "must not replace directory"); err == nil {
+		t.Fatal("invalid replacement reported success")
+	}
+	if got, err := os.ReadFile(marker); err != nil || string(got) != "preserve" {
+		t.Fatalf("existing destination changed: %q, %v", got, err)
+	}
+	if leftovers, err := filepath.Glob(filepath.Join(dir, ".landing-*")); err != nil || len(leftovers) != 0 {
+		t.Fatalf("temporary files left over: %v, %v", leftovers, err)
+	}
+}
+
 type landingFake struct {
 	state      TargetState
 	afterApply TargetState

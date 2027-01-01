@@ -74,21 +74,7 @@ func atomicJSON(path string, value any) error {
 	if err != nil {
 		return err
 	}
-	if err = os.Rename(tmpName, path); err != nil {
-		return err
-	}
-	dir, err := os.Open(filepath.Dir(path))
-	if err != nil {
-		return err
-	}
-	if err = dir.Sync(); err != nil {
-		_ = dir.Close()
-		return err
-	}
-	if err = dir.Close(); err != nil {
-		return err
-	}
-	return nil
+	return durableLandingReplace(tmpName, path)
 }
 
 func readJSON(path string, dst any) error {
