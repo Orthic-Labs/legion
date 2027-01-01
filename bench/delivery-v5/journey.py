@@ -13,6 +13,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -92,9 +93,13 @@ def make_repo(root: Path) -> tuple[Path, str, str]:
     git(repo, "init", "--quiet")
     git(repo, "config", "user.name", "delivery-v5-journey")
     git(repo, "config", "user.email", "delivery-v5-journey@example.invalid")
-    (repo / "first.txt").write_text("first-base\n", encoding="utf-8")
-    (repo / "second.txt").write_text("second-base\n", encoding="utf-8")
-    git(repo, "add", "first.txt", "second.txt")
+    git(repo, "config", "core.autocrlf", "false")
+    # The checked-in attributes apply in disposable successor clones as well.
+    # Hashes in the fixture refer to these LF bytes, not native text encoding.
+    (repo / ".gitattributes").write_bytes(b"*.txt text eol=lf\n")
+    (repo / "first.txt").write_bytes(b"first-base\n")
+    (repo / "second.txt").write_bytes(b"second-base\n")
+    git(repo, "add", ".gitattributes", "first.txt", "second.txt")
     git(repo, "commit", "--quiet", "-m", "synthetic base")
     commit = git(repo, "rev-parse", "HEAD").strip()
     tree = git(repo, "rev-parse", "HEAD^{tree}").strip()
@@ -104,7 +109,7 @@ def make_repo(root: Path) -> tuple[Path, str, str]:
 def make_patch(repo: Path, relative: str, replacement: str) -> tuple[bytes, str]:
     path = repo / relative
     original = path.read_bytes()
-    path.write_text(replacement, encoding="utf-8")
+    path.write_bytes(replacement.encode("utf-8"))
     try:
         patch = git(repo, "diff", "--binary", "--", relative).encode("utf-8")
     finally:
@@ -275,6 +280,127 @@ def supervise(binary: Path, repo: Path, run_id: str, coordinator: Path) -> dict[
     return cli(binary, repo, "delivery", "supervise", run_id, "--dir", str(coordinator))
 
 
+def windows_argv(command_line: str) -> list[str]:
+    """Use Windows' own quoting rules, not POSIX shell splitting."""
+    import ctypes
+    from ctypes import wintypes
+
+    parse = ctypes.windll.shell32.CommandLineToArgvW
+    parse.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_int)]
+    parse.restype = ctypes.POINTER(wintypes.LPWSTR)
+    free = ctypes.windll.kernel32.LocalFree
+    free.argtypes = [ctypes.c_void_p]
+    free.restype = ctypes.c_void_p
+    count = ctypes.c_int()
+    argv = parse(command_line, ctypes.byref(count))
+    if not argv:
+        raise JourneyError("BLOCKED: Windows command-line identity unavailable")
+    try:
+        return [argv[i] for i in range(count.value)]
+    finally:
+        free(argv)
+
+
+def windows_supervisors(binary: Path, run_id: str, coordinator: Path) -> list[dict[str, Any]]:
+    """Read only candidates whose exact executable and unique run ID match."""
+    shell = shutil.which("powershell.exe")
+    if not shell:
+        raise JourneyError("BLOCKED: Windows process identity requires PowerShell CIM")
+    env = dict(os.environ, LEGION_FIXTURE_BINARY=str(binary), LEGION_FIXTURE_RUN=run_id)
+    result = subprocess.run(
+        [shell, "-NoProfile", "-NonInteractive", "-Command",
+         "$ErrorActionPreference='Stop';"
+         "$name=[IO.Path]::GetFileName($env:LEGION_FIXTURE_BINARY);"
+         "$filter=\"Name='$name'\";"
+         "$rows=@(Get-CimInstance Win32_Process -Filter $filter | Where-Object {"
+         "$_.ExecutablePath -ieq $env:LEGION_FIXTURE_BINARY -and "
+         "$_.CommandLine -and $_.CommandLine.Contains($env:LEGION_FIXTURE_RUN)"
+         "} | ForEach-Object { @{pid=$_.ProcessId; command=$_.CommandLine;"
+         "created=[string]$_.CreationDate.ToFileTimeUtc()} });"
+         "ConvertTo-Json -InputObject $rows -Compress"],
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        check=False, timeout=10, env=env,
+    )
+    if result.returncode != 0:
+        raise JourneyError(f"BLOCKED: Windows supervisor identity inspection failed: {result.stderr.strip()}")
+    try:
+        rows = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise JourneyError("BLOCKED: Windows process identity response unavailable") from exc
+    found = []
+    for row in rows:
+        argv = windows_argv(row["command"])
+        if (len(argv) == 6 and Path(argv[0]).resolve() == binary
+                and argv[1:4] == ["delivery", "supervise", run_id]
+                and argv[4] == "--dir" and Path(argv[5]).resolve() == coordinator.resolve()):
+            found.append(row)
+    return found
+
+
+class WindowsOwnedProcess:
+    """Hold a native process handle after verifying image and creation identity."""
+
+    def __init__(self, pid: int, image: Path, created: int, *, terminate: bool, tolerance: int = 0):
+        import ctypes
+        from ctypes import wintypes
+
+        self.ctypes = ctypes
+        self.k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k = self.k32
+        k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k.OpenProcess.restype = wintypes.HANDLE
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        k.CloseHandle.restype = wintypes.BOOL
+        k.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+        k.GetProcessTimes.restype = wintypes.BOOL
+        k.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD,
+                                                 wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+        k.QueryFullProcessImageNameW.restype = wintypes.BOOL
+        k.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        k.TerminateProcess.restype = wintypes.BOOL
+        k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k.WaitForSingleObject.restype = wintypes.DWORD
+        rights = 0x1000 | 0x100000 | (0x0001 if terminate else 0)
+        self.handle = k.OpenProcess(rights, False, pid)
+        if not self.handle:
+            raise JourneyError("BLOCKED: cannot open fixture-owned process handle")
+        try:
+            times = [wintypes.FILETIME() for _ in range(4)]
+            if not k.GetProcessTimes(self.handle, *(ctypes.byref(t) for t in times)):
+                raise JourneyError("BLOCKED: cannot verify process creation identity")
+            actual = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+            length = wintypes.DWORD(32768)
+            buffer = ctypes.create_unicode_buffer(length.value)
+            if not k.QueryFullProcessImageNameW(self.handle, 0, buffer, ctypes.byref(length)):
+                raise JourneyError("BLOCKED: cannot verify process image")
+            if abs(actual - created) > tolerance or Path(buffer.value).resolve() != image.resolve():
+                raise JourneyError("BLOCKED: fixture process identity changed; no signal sent")
+            if self.exited(0):
+                raise JourneyError("fixture process exited before interruption")
+        except BaseException:
+            self.close()
+            raise
+
+    def exited(self, milliseconds: int) -> bool:
+        return self.k32.WaitForSingleObject(self.handle, milliseconds) == 0
+
+    def kill(self) -> None:
+        # 137 is distinguishable from the watcher's normal refuse (1/2).
+        if not self.k32.TerminateProcess(self.handle, 137) or not self.exited(5000):
+            raise JourneyError("fixture process did not terminate")
+
+    def close(self) -> None:
+        if self.handle:
+            self.k32.CloseHandle(self.handle)
+            self.handle = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self.close()
+
+
 def supervisor_pids(binary: Path, run_id: str, coordinator: Path) -> list[int]:
     """Return only detached supervisors for this fixture run."""
     result = subprocess.run(
@@ -303,17 +429,33 @@ def supervisor_pids(binary: Path, run_id: str, coordinator: Path) -> list[int]:
 
 
 def kill_fixture_supervisors(binary: Path, run_id: str, coordinator: Path) -> list[int]:
+    if os.name == "nt":
+        rows = windows_supervisors(binary, run_id, coordinator)
+        if len(rows) != 1:
+            raise JourneyError("BLOCKED: cannot identify exactly one detached Windows fixture supervisor")
+        row = rows[0]
+        pid = int(row["pid"])
+        # CIM timestamps may be rounded to a microsecond; the kernel process
+        # handle checks that creation time (within one microsecond) and exact
+        # executable before a signal is sent. The handle pins the identity.
+        with WindowsOwnedProcess(pid, binary, int(row["created"]), terminate=True, tolerance=10) as process:
+            process.kill()
+        return [pid]
+
     pids = supervisor_pids(binary, run_id, coordinator)
     if len(pids) != 1:
         raise JourneyError(
             "could not observe a detached supervisor for the leased fixture run; "
             "the run may have completed before interruption"
         )
-    for pid in pids:
-        try:
-            os.kill(pid, signal.SIGKILL)
-        except ProcessLookupError:
-            continue
+    pid = pids[0]
+    # Recheck the exact unique fixture identity immediately before signalling.
+    if supervisor_pids(binary, run_id, coordinator) != pids:
+        raise JourneyError("fixture supervisor identity changed before interruption")
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except ProcessLookupError as exc:
+        raise JourneyError("fixture supervisor exited before interruption") from exc
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline and pid in supervisor_pids(binary, run_id, coordinator):
         time.sleep(0.02)
@@ -444,13 +586,101 @@ def run_operator_controls(
         raise JourneyError(f"cancelled replay changed terminal state: {json.dumps(cancelled_replay, sort_keys=True)}")
 
 
+def windows_delay_wrapper(root: Path, tools: Path, marker: Path, repo: Path, real_git: str) -> None:
+    """Use an already installed console launcher; no tool install or compile."""
+    try:
+        from pip._vendor.distlib.scripts import ScriptMaker
+    except ImportError as exc:
+        raise JourneyError("BLOCKED: installed Python has no Windows console launcher for the fixture") from exc
+    # Go's direct process launcher needs an executable, not a .cmd wrapper.
+    # The vendored console stub starts this synthetic Python script in its
+    # own child process; its exact creation identity is recorded before waiting.
+    source = root / "git.py"
+    source.write_bytes((
+        "#!/usr/bin/env python3\n"
+        "import ctypes, json, os, subprocess, sys, time\n"
+        "from ctypes import wintypes\n"
+        "from pathlib import Path\n"
+        f"ROOT = Path({str(root)!r})\n"
+        f"MARKER = Path({str(marker)!r})\n"
+        f"REPO = Path({str(repo)!r})\n"
+        f"GIT = {real_git!r}\n"
+        "args = sys.argv[1:]\n"
+        "if 'clone' in args and len(args) >= 3 and Path(args[-2]).resolve() == REPO.resolve() "
+        "and Path(args[-1]).resolve().is_relative_to(ROOT.resolve()):\n"
+        "    try:\n"
+        "        MARKER.mkdir()\n"
+        "    except FileExistsError:\n"
+        "        pass\n"
+        "    else:\n"
+        "        k32 = ctypes.WinDLL('kernel32', use_last_error=True)\n"
+        "        k32.GetCurrentProcess.restype = wintypes.HANDLE\n"
+        "        k32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4\n"
+        "        k32.GetProcessTimes.restype = wintypes.BOOL\n"
+        "        times = [wintypes.FILETIME() for _ in range(4)]\n"
+        "        if not k32.GetProcessTimes(k32.GetCurrentProcess(), *(ctypes.byref(t) for t in times)):\n"
+        "            sys.exit(2)\n"
+        "        created = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime\n"
+        "        tmp = MARKER / 'owned.tmp'\n"
+        "        tmp.write_text(json.dumps({'pid': os.getpid(), 'created': created, 'image': sys.executable, "
+        "'source': args[-2], 'destination': args[-1]}), encoding='utf-8')\n"
+        "        tmp.replace(MARKER / 'owned.json')\n"
+        "        time.sleep(60)\n"
+        "        sys.exit(1)\n"
+        "sys.exit(subprocess.call([GIT, *args]))\n"
+    ).encode("utf-8"))
+    maker = ScriptMaker(str(root), str(tools))
+    maker.executable = sys.executable
+    try:
+        maker.make(source.name)
+    except Exception as exc:
+        raise JourneyError("BLOCKED: Windows fixture console launcher generation failed") from exc
+    exe = tools / "git.exe"
+    if not exe.is_file():
+        raise JourneyError("BLOCKED: Windows fixture console launcher was not produced")
+
+
+def marker_ready(marker: Path) -> bool:
+    return (marker / "owned.json").is_file() if os.name == "nt" else marker.exists()
+
+
+@contextmanager
+def observe_owned_windows_clone(marker: Path, repo: Path, root: Path):
+    if os.name != "nt":
+        yield
+        return
+    try:
+        record = json.loads((marker / "owned.json").read_text(encoding="utf-8"))
+        image = Path(record["image"]).resolve()
+        if (image != Path(sys.executable).resolve()
+                or Path(record["source"]).resolve() != repo.resolve()
+                or not Path(record["destination"]).resolve().is_relative_to(root.resolve())):
+            raise JourneyError("BLOCKED: interrupted clone does not identify the synthetic fixture")
+        process = WindowsOwnedProcess(int(record["pid"]), image, int(record["created"]), terminate=True)
+    except (OSError, ValueError, KeyError) as exc:
+        raise JourneyError("BLOCKED: cannot verify the exact delayed Windows clone child") from exc
+    with process:
+        started_at = time.monotonic()
+        try:
+            yield
+            # The worker deadline is 20s and the shim sleeps for 60s. A
+            # timeout or normal sleep exit cannot count as prompt cancellation.
+            if not process.exited(5000) or time.monotonic() - started_at >= 15:
+                raise JourneyError("Windows fixture clone child survived prompt interruption/cancellation")
+        finally:
+            # Cleanup only via the already verified, held native handle. A
+            # failed assertion stays failed, not a claimed runtime cleanup.
+            if not process.exited(0):
+                process.kill()
+
+
 def run_kill_recovery(binary: Path, root: Path) -> None:
     """Kill the real detached supervisor while its patch lease is active."""
     recovery_root = root / "recovery-fixture"
     recovery_root.mkdir()
     repo, _, _ = make_repo(recovery_root)
     before, after = "base\n", "changed\n"
-    (repo / "slow.txt").write_text(before, encoding="utf-8")
+    (repo / "slow.txt").write_bytes(before.encode("utf-8"))
     git(repo, "add", "slow.txt")
     git(repo, "commit", "--quiet", "-m", "synthetic recovery base")
     commit = git(repo, "rev-parse", "HEAD").strip()
@@ -473,14 +703,17 @@ def run_kill_recovery(binary: Path, root: Path) -> None:
     real_git = shutil.which("git")
     if not real_git:
         raise JourneyError("missing Git")
-    wrapper = tools / "git"
-    wrapper.write_text(
-        "#!/bin/sh\n"
-        f'if [ "$5" = clone ] && mkdir {shlex.quote(str(marker))} 2>/dev/null; then\n'
-        '  sleep 3\n  exit 1\nfi\n'
-        f'exec {shlex.quote(real_git)} "$@"\n', encoding="utf-8",
-    )
-    wrapper.chmod(0o700)
+    if os.name == "nt":
+        windows_delay_wrapper(root, tools, marker, repo, real_git)
+    else:
+        wrapper = tools / "git"
+        wrapper.write_text(
+            "#!/bin/sh\n"
+            f'if [ "$5" = clone ] && mkdir {shlex.quote(str(marker))} 2>/dev/null; then\n'
+            '  sleep 3\n  exit 1\nfi\n'
+            f'exec {shlex.quote(real_git)} "$@"\n', encoding="utf-8",
+        )
+        wrapper.chmod(0o700)
     old_path = os.environ["PATH"]
     try:
         os.environ["PATH"] = str(tools) + os.pathsep + old_path
@@ -496,8 +729,9 @@ def run_kill_recovery(binary: Path, root: Path) -> None:
     while time.monotonic() < deadline:
         observed = status(binary, repo, run_id, coordinator)
         order_reports = observed.get("orders", [])
-        if marker.exists() and order_reports and order_reports[0].get("status") in {"leased", "running"}:
-            kill_fixture_supervisors(binary, run_id, coordinator)
+        if marker_ready(marker) and order_reports and order_reports[0].get("status") in {"leased", "running"}:
+            with observe_owned_windows_clone(marker, repo, root):
+                kill_fixture_supervisors(binary, run_id, coordinator)
             interrupted = observed
             break
         if observed.get("run", {}).get("status") == "closed":
@@ -554,6 +788,8 @@ def run_kill_recovery(binary: Path, root: Path) -> None:
 
     # An order is cancelled while the first order still owns the integration
     # lock. Cancelling the whole run must then settle both without admission.
+    if os.name == "nt":
+        (marker / "owned.json").unlink()
     marker.rmdir()
     state = root / "active-cancel"
     save_input(state, patch)
@@ -568,10 +804,11 @@ def run_kill_recovery(binary: Path, root: Path) -> None:
         active_id = start(binary, repo, graph_path, state, "active-cancel")["run"]["id"]
     finally:
         os.environ["PATH"] = old_path
-    wait_for(binary, repo, active_id, state, lambda report: marker.exists()
-             and any(o["id"] == "active" and o["status"] == "leased" for o in report["orders"]))
-    cli(binary, repo, "delivery", "cancel", active_id, "--order", "waiting", "--dir", str(state))
-    cancel(binary, repo, active_id, state)
+    wait_for(binary, repo, active_id, state, lambda report: marker_ready(marker)
+             and any(o["id"] == "active" and o["status"] in {"leased", "running"} for o in report["orders"]))
+    with observe_owned_windows_clone(marker, repo, root):
+        cli(binary, repo, "delivery", "cancel", active_id, "--order", "waiting", "--dir", str(state))
+        cancel(binary, repo, active_id, state)
     final = status(binary, repo, active_id, state)
     # The deliberately interrupted clone may retain a refusal receipt.
     # Neither order can have a passing milestone or an accepted candidate.
@@ -586,8 +823,33 @@ def run_kill_recovery(binary: Path, root: Path) -> None:
     assert_owner_unchanged(repo, commit)
 
 
+@contextmanager
+def fixture_git_environment():
+    """Do not inherit user Git hooks, config or environment into fixture Git."""
+    original = {key: value for key, value in os.environ.items() if key.upper().startswith("GIT_")}
+    try:
+        for key in original:
+            os.environ.pop(key, None)
+        os.environ.update({
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
+            "GIT_TEMPLATE_DIR": os.devnull,
+            "GIT_TERMINAL_PROMPT": "0",
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "core.autocrlf",
+            "GIT_CONFIG_VALUE_0": "false",
+        })
+        yield
+    finally:
+        for key in list(os.environ):
+            if key.upper().startswith("GIT_"):
+                del os.environ[key]
+        os.environ.update(original)
+
+
 def run_journey(binary: Path) -> None:
-    with tempfile.TemporaryDirectory(prefix="legion-delivery-v5-") as temp:
+    with fixture_git_environment(), tempfile.TemporaryDirectory(prefix="legion-delivery-v5-") as temp:
         root = Path(temp)
         repo, commit, tree = make_repo(root)
         evidence = inspect(binary, repo)
@@ -627,8 +889,9 @@ def run_journey(binary: Path) -> None:
         assert_closed_with_two_proofs(closed)
         assert_owner_unchanged(repo, commit)
         run_operator_controls(binary, repo, root, evidence, commit, first_patch, first_hash)
-        if os.name == "posix":
-            run_kill_recovery(binary, root)
+        if os.name not in {"posix", "nt"}:
+            raise JourneyError("BLOCKED: fixture process interruption is not supported on this host")
+        run_kill_recovery(binary, root)
 
         # Read the actual local journal from the detached supervisor. Two
         # imports must recover one receipt from the disposable history sink.
@@ -698,8 +961,8 @@ def run_journey(binary: Path) -> None:
     print(
         "delivery-v5 offline journey passed: two integrated proofs, idempotent start, "
         "pause/amend/resume, cancel, supervisor replay, local history parity, "
-        + ("detached supervisor kill/automatic restart with one settlement, live cancellation, " if os.name == "posix" else "")
-        + "wrong digest and failed check refused"
+        "detached supervisor kill/automatic restart with one settlement, live cancellation, "
+        "wrong digest and failed check refused"
     )
 
 
