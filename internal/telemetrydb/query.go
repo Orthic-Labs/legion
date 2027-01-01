@@ -251,11 +251,6 @@ func sizes(homes Homes) (journal, database int64, err error) {
 	for _, f := range files {
 		journal += f.Size
 	}
-	for _, side := range []string{"", "-wal"} {
-		if info, statErr := os.Stat(Open(homes, nil).Path + side); statErr == nil {
-			database += info.Size()
-		}
-	}
 	return journal, database, err
 }
 

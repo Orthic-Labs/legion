@@ -91,10 +91,61 @@ func hookRun(home, session, name string, end func(*telemetry.Run)) {
 	}
 }
 
+// askLegacy is the journal reader kept as a reference for the original command cases.
+func askLegacy(ctx context.Context, homes Homes, what, id string, scope Scope, first, all bool) (a answer, err error) {
+	defer func() {
+		if err != nil {
+			err = store.Explain(Open(homes, nil).Path, err)
+		}
+	}()
+	a.Rules, a.Scope = rundb.Version, scope
+	var took Took
+	db := Open(homes, &took)
+	var opened *store.Session
+	if first {
+		var report store.Report
+		if opened, report, err = db.Sync(ctx); err != nil {
+			return a, err
+		}
+		a.Synced = &synced{Took: took, Recovered: report.Recovered, Restored: report.Restored, SnapshotMade: report.SnapshotMade}
+		if report.SnapshotProblem != nil {
+			a.Synced.SnapshotProblem = report.SnapshotProblem.Error()
+		}
+		if report.SnapshotMade { // once a day
+			cleaned, err := cleanUp(ctx, opened.DB, db, homes, time.Now())
+			if err != nil {
+				a.Synced.CleanupProblem = err.Error()
+			}
+			a.Synced.Cleaned = &cleaned
+		}
+	} else if opened, err = db.Read(ctx); err != nil {
+		return a, err
+	}
+	defer func() { err = errors.Join(err, opened.Close()) }()
+	if opened.Snapshot {
+		a.Snapshot = rundb.Stamp(opened.At)
+	}
+	if a.SyncedAt, err = lastSync(ctx, opened.DB); err != nil {
+		return a, err
+	}
+	if a.Detail, err = detailFrom(ctx, opened.DB); err != nil {
+		return a, err
+	}
+	if a.Waiting, err = Waiting(ctx, opened.DB, homes); err != nil {
+		return a, err
+	}
+	if s := a.Synced; s != nil && s.Restored != nil {
+		if err = opened.DB.QueryRowContext(ctx, "select coalesce(min(at), '') from runs").Scan(&s.FirstAt); err != nil {
+			return a, err
+		}
+	}
+	return a.query(ctx, opened.DB, homes, what, id, all)
+}
+
 func ask1(t *testing.T, home string, code int, args ...string) string {
 	t.Helper()
 	var out, diag bytes.Buffer
-	if got := Run(context.Background(), Homes{home}, args, &out, &diag); got != code {
+	if got := runWith(context.Background(), Homes{home}, args, &out, &diag, askLegacy); got != code {
 		t.Fatalf("%v: exit %d, not %d: %s", args, got, code, diag.String())
 	}
 	return out.String() + diag.String()
@@ -155,7 +206,7 @@ func TestRunsOfEveryHomeAreInOneDatabase(t *testing.T) {
 	hookRun(account, "one", "stop", func(r *telemetry.Run) { r.End(telemetry.None, "", 0, nil) })
 	hookRun(profile, "one", "stop", nil)
 	var out, diag bytes.Buffer
-	if code := Run(context.Background(), Homes{account, profile}, []string{"--sync"}, &out, &diag); code != 0 {
+	if code := runWith(context.Background(), Homes{account, profile}, []string{"--sync"}, &out, &diag, askLegacy); code != 0 {
 		t.Fatal(diag.String())
 	}
 	if got := out.String(); !strings.Contains(got, "Read 3 new records") || !strings.Contains(got, "2 runs since") || !strings.Contains(got, "1 running") || !strings.Contains(got, "; 0 KB of the journal is waiting") {

@@ -254,6 +254,9 @@ func TestEveryHookRunHasOneStartAndOneEnd(t *testing.T) {
 	if got := query("problems", "--sync", "--repo", below); !strings.Contains(got, "1 x controls, open") || !strings.Contains(got, "exit code 2") {
 		t.Error(got)
 	}
+	if _, err := os.Stat(filepath.Join(home, ".legion", "telemetry.db")); !os.IsNotExist(err) {
+		t.Fatal("telemetry queries created a persistent history database")
+	}
 }
 
 // The stores cannot be opened, and a request cannot be read: both runs are

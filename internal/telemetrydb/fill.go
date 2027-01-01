@@ -258,10 +258,14 @@ func fill(ctx context.Context, db *sql.DB, from sources, origins map[string]bool
 	if err := work.commit(); err != nil {
 		return err
 	}
+	return finishHistory(ctx, db, origins)
+}
+
+func finishHistory(ctx context.Context, db *sql.DB, origins map[string]bool) error {
 	if err := errors.Join(countOnce(ctx, db), markInterrupted(ctx, db, origins), saveCoverage(ctx, db)); err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, "insert into synced (one, at) values (1, ?) on conflict do update set at = excluded.at", rundb.Stamp(time.Now()))
+	_, err := db.ExecContext(ctx, "insert into synced (one, at) values (1, ?) on conflict do update set at = excluded.at", rundb.Stamp(time.Now()))
 	return err
 }
 

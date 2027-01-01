@@ -29,12 +29,45 @@ func export(ctx context.Context, db *sql.DB, homes Homes, s Scope, folder string
 	if detail != "" && s.Since < detail {
 		missing = append(missing, "runs before "+detail+": only their daily totals are kept")
 	}
-	return rundb.Export(folder, m, homes.records(ctx, s, &torn), func() []string {
+	records := homes.records(ctx, s, &torn)
+	if homes == nil {
+		records = storedRecords(ctx, db, s)
+	}
+	return rundb.Export(folder, m, records, func() []string {
 		if torn > 0 {
 			missing = append(missing, fmt.Sprintf("%d lines of the journal cannot be read", torn))
 		}
 		return missing
 	})
+}
+
+func storedRecords(ctx context.Context, db *sql.DB, s Scope) iter.Seq2[rundb.Record, error] {
+	return func(yield func(rundb.Record, error) bool) {
+		rows, err := db.QueryContext(ctx, "select line from export_records order by rowid")
+		if err != nil {
+			yield(rundb.Record{}, err)
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var line []byte
+			if err := rows.Scan(&line); err != nil {
+				yield(rundb.Record{}, err)
+				return
+			}
+			r, err := rundb.Decode(line)
+			if err != nil {
+				yield(rundb.Record{}, err)
+				return
+			}
+			if r.At >= s.Since && (s.Repo == "" || s.Repo == r.Repo) && !yield(r, nil) {
+				return
+			}
+		}
+		if err := rows.Err(); err != nil {
+			yield(rundb.Record{}, err)
+		}
+	}
 }
 
 func (h Homes) records(ctx context.Context, s Scope, torn *int) iter.Seq2[rundb.Record, error] {

@@ -17,11 +17,20 @@ import (
 // two such files: Legion's and another reader's, or those of two machines.
 //
 //	telemetry-rows --live HOME          the database of a home
+//	telemetry-rows --membrane HOME...   read legion-events --with-legacy from stdin
+//	telemetry-rows --check-membrane OLD HOME...  compare the same events without printing them
 //	telemetry-rows EXPORT...            exports read one after the other; each folder is a device
 //	telemetry-compare FIRST SECOND      exit 1 and the differences when they do not agree
 func telemetryParity(args []string, out, errOut io.Writer) int {
 	code, err := 0, error(nil)
 	switch {
+	case args[0] == "telemetry-rows" && len(args) >= 4 && args[1] == "--check-membrane":
+		err = telemetrydb.CheckMembrane(context.Background(), args[2], args[3:], os.Stdin, out)
+	case args[0] == "telemetry-rows" && len(args) >= 3 && args[1] == "--membrane":
+		var rows []parity.Row
+		if rows, err = telemetrydb.MembraneRows(context.Background(), args[2:], os.Stdin); err == nil {
+			err = parity.Write(out, rows)
+		}
 	case args[0] == "telemetry-rows" && len(args) == 3 && args[1] == "--live":
 		var rows []parity.Row
 		if rows, err = telemetrydb.LiveRows(context.Background(), args[2]); err == nil {

@@ -4,6 +4,10 @@ All notable changes to Legion are recorded here.
 
 ## [Unreleased]
 
+## [1.0.41] — 2027-01-01
+
+- Legion reads enrolled telemetry from Membrane. Reports preserve historical problem and recovery ordering without rebuilding a local telemetry database.
+
 ## [1.0.40] — 2027-01-01
 
 - Consolidated engineering methods into the evidence-backed Architect, Workorder, Review and QA flow; preserved compatibility and specialist boundaries.

@@ -2,6 +2,7 @@ package telemetrydb
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -27,13 +28,14 @@ const usage = `usage: legion telemetry [problems|slow|session <id>|skills|find <
   legion telemetry skills     skills asked for, hinted at, held back and called, by harness
   legion telemetry find       a text in codes, reasons, examples and programs
   legion telemetry export     the records themselves, with a manifest and without absolute paths
-  legion telemetry sync       read new records into the database; --sync does it before a question
+  legion telemetry sync       read Membrane's latest snapshot and report journal bytes waiting
 `
 
 const large = 1 << 30 // bytes of journal or database that are worth a warning
 
 // answer is what every question returns, in JSON as it is.
 type answer struct {
+	Source    string          `json:"source,omitempty"`
 	Rules     string          `json:"rundb_version"`
 	Scope     Scope           `json:"scope"`
 	SyncedAt  string          `json:"synced_at"`
@@ -64,6 +66,12 @@ type synced struct {
 
 // Run is `legion telemetry` for the homes of this machine.
 func Run(ctx context.Context, homes Homes, args []string, out, errOut io.Writer) int {
+	return runWith(ctx, homes, args, out, errOut, askMembrane)
+}
+
+type question func(context.Context, Homes, string, string, Scope, bool, bool) (answer, error)
+
+func runWith(ctx context.Context, homes Homes, args []string, out, errOut io.Writer, ask question) int {
 	what := "overview"
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		what, args = args[0], args[1:]
@@ -108,7 +116,7 @@ func Run(ctx context.Context, homes Homes, args []string, out, errOut io.Writer)
 	}
 	a, err := ask(ctx, homes, what, id, scope, *first || what == "sync", *all)
 	if err != nil {
-		fmt.Fprintln(errOut, "legion telemetry:", store.Explain(Open(homes, nil).Path, err))
+		fmt.Fprintln(errOut, "legion telemetry:", err)
 		return 1
 	}
 	if *asJSON {
@@ -124,69 +132,53 @@ func Run(ctx context.Context, homes Homes, args []string, out, errOut io.Writer)
 	return 0
 }
 
-func ask(ctx context.Context, homes Homes, what, id string, scope Scope, first, all bool) (a answer, err error) {
-	a.Rules, a.Scope = rundb.Version, scope
-	var took Took
-	db := Open(homes, &took)
-	var opened *store.Session
+func askMembrane(ctx context.Context, homes Homes, what, id string, scope Scope, first, all bool) (a answer, err error) {
+	h, err := installedHistory(ctx, homes, what == "export")
+	if err != nil {
+		return a, err
+	}
+	defer func() { err = errors.Join(err, h.db.Close()) }()
+	a.Rules, a.Scope, a.Source, a.Waiting = rundb.Version, scope, "membrane", h.waiting
+	if h.standalone {
+		a.Source = "standalone journal"
+	}
 	if first {
-		var report store.Report
-		if opened, report, err = db.Sync(ctx); err != nil {
-			return a, err
-		}
-		a.Synced = &synced{Took: took, Recovered: report.Recovered, Restored: report.Restored, SnapshotMade: report.SnapshotMade}
-		if report.SnapshotProblem != nil {
-			a.Synced.SnapshotProblem = report.SnapshotProblem.Error()
-		}
-		if report.SnapshotMade { // once a day
-			cleaned, err := cleanUp(ctx, opened.DB, db, homes, time.Now())
-			if err != nil {
-				a.Synced.CleanupProblem = err.Error()
-			}
-			a.Synced.Cleaned = &cleaned
-		}
-	} else if opened, err = db.Read(ctx); err != nil {
+		a.Synced = &synced{Took: h.took}
+	}
+	if a.SyncedAt, err = lastSync(ctx, h.db); err != nil {
 		return a, err
 	}
-	defer func() { err = errors.Join(err, opened.Close()) }()
-	if opened.Snapshot {
-		a.Snapshot = rundb.Stamp(opened.At)
-	}
-	if a.SyncedAt, err = lastSync(ctx, opened.DB); err != nil {
-		return a, err
-	}
-	if a.Detail, err = detailFrom(ctx, opened.DB); err != nil {
-		return a, err
-	}
-	if a.Waiting, err = Waiting(ctx, opened.DB, homes); err != nil {
-		return a, err
-	}
-	if s := a.Synced; s != nil && s.Restored != nil {
-		if err = opened.DB.QueryRowContext(ctx, "select coalesce(min(at), '') from runs").Scan(&s.FirstAt); err != nil {
-			return a, err
-		}
-	}
+	return a.query(ctx, h.db, homes, what, id, all)
+}
+
+func (a answer) query(ctx context.Context, db *sql.DB, homes Homes, what, id string, all bool) (answer, error) {
+	var err error
+	scope := a.Scope
 	switch what {
 	case "overview":
 		var o Overview
-		o, err = Look(ctx, opened.DB, homes, projectState(homes[0]), scope)
+		o, err = Look(ctx, db, homes, projectState(homes[0]), scope)
 		a.Overview = &o
 	case "problems":
-		a.Problems, err = problems(ctx, opened.DB, scope, all)
+		a.Problems, err = problems(ctx, db, scope, all)
 	case "slow":
 		var days daily
-		days, err = finished(ctx, opened.DB, scope)
+		days, err = finished(ctx, db, scope)
 		a.Slow = days.slowest(40)
 	case "session":
 		a.SessionID = id
-		a.Session, err = session(ctx, opened.DB, id)
+		a.Session, err = session(ctx, db, id)
 	case "skills":
-		a.Skills, err = skills(ctx, opened.DB, scope)
+		a.Skills, err = skills(ctx, db, scope)
 	case "find":
-		a.Found, err = find(ctx, opened.DB, scope, id)
+		a.Found, err = find(ctx, db, scope, id)
 	case "export":
 		var m rundb.Manifest
-		m, err = export(ctx, opened.DB, homes, scope, id)
+		if a.Source == "membrane" {
+			m, err = export(ctx, db, nil, scope, id)
+		} else {
+			m, err = export(ctx, db, homes, scope, id)
+		}
 		a.Export = &m
 	}
 	return a, err
@@ -246,7 +238,9 @@ func named(all []Count) string {
 func (a answer) print(out io.Writer, what string) error {
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	say := func(format string, args ...any) { fmt.Fprintf(w, format+"\n", args...) }
-	if s := a.Synced; s != nil {
+	if a.Source != "" && a.Synced != nil {
+		say("Read %d records from %s. Quarantined: %d.", a.Synced.Records, a.Source, a.Synced.Quarantined)
+	} else if s := a.Synced; s != nil {
 		say("Read %d new records; %d were known, %d torn, %d of a newer version, %d quarantined.", s.Records-s.Known-s.Quarantined, s.Known, s.Torn, s.Newer, s.Quarantined)
 		if s.Recovered != "" {
 			say("Before that, %s.", s.Recovered)
@@ -365,7 +359,11 @@ func (a answer) overview(say func(string, ...any)) {
 	} else {
 		say("\nNo open problems%s.", map[bool]string{true: " are known, and without a run nothing is"}[o.Runs == 0])
 	}
-	say("\nJournal %s, database %s.", size(o.Journal), size(o.Database))
+	if a.Source == "membrane" {
+		say("\nJournal %s. Membrane holds run history.", size(o.Journal))
+	} else {
+		say("\nJournal %s, database %s.", size(o.Journal), size(o.Database))
+	}
 	if o.Journal > large || o.Database > large {
 		say("Telemetry takes over 1 GB. The journal is kept whole until Membrane confirms that it holds it.")
 	}
