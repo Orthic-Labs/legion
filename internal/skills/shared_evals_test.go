@@ -56,14 +56,14 @@ func TestInventoryEvalsRealSharedLibrary(t *testing.T) {
 	if tot.Skills != 51 {
 		t.Fatalf("skills = %d, want 51", tot.Skills)
 	}
-	// Six additional QA declarations cover explicit qualification routing and five admission states.
-	if tot.Cases != 1100 || tot.SuiteCases != 923 || tot.PatternCases != 177 || tot.Malformed != 0 || tot.UnknownShape != 0 {
-		t.Fatalf("expected 923 suite cases plus 177 audit patterns, got %+v", tot)
+	// Blueprint adds one discovery case and four static workflow cases.
+	if tot.Cases != 1105 || tot.SuiteCases != 928 || tot.PatternCases != 177 || tot.Malformed != 0 || tot.UnknownShape != 0 {
+		t.Fatalf("expected 928 suite cases plus 177 audit patterns, got %+v", tot)
 	}
 	if tot.Files != 71 {
 		t.Fatalf("eval files = %d, want 71", tot.Files)
 	}
-	if tot.Modes["discovery"] != 458 || tot.Modes["static"] != 442 || tot.Modes["human"] != 3 || tot.Modes["runtime"] != 17 || len(tot.UnknownModes) != 0 {
+	if tot.Modes["discovery"] != 459 || tot.Modes["static"] != 446 || tot.Modes["human"] != 3 || tot.Modes["runtime"] != 17 || len(tot.UnknownModes) != 0 {
 		t.Fatalf("modes = %v unknown = %v", tot.Modes, tot.UnknownModes)
 	}
 	modeSum := tot.NoMode

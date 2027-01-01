@@ -143,3 +143,50 @@ func TestCommandCompanionProbeNeedsTheFilesTheLauncherRuns(t *testing.T) {
 		t.Errorf("a probe with no companion: %s", got)
 	}
 }
+
+func TestInstalledBlueprintProbeRequiresHostQualification(t *testing.T) {
+	root := t.TempDir()
+	data := root
+	if runtime.GOOS == "darwin" {
+		data = filepath.Join(root, "Library", "Application Support")
+	}
+	bin := filepath.Join(data, "Orthic Labs", "Blueprint", "current", "bin")
+	if err := os.MkdirAll(bin, 0755); err != nil {
+		t.Fatal(err)
+	}
+	name := "blueprint"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	if err := os.WriteFile(filepath.Join(bin, name), []byte("cli"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	environment := env.New(map[string]string{
+		"HOME":          root,
+		"LOCALAPPDATA":  root,
+		"XDG_DATA_HOME": root,
+		"PATH":          filepath.Join(root, "misleading-path"),
+	})
+	if got := probeAvailability(object{"kind": "installed-cli", "product": "blueprint"}, environment); got != "unknown" {
+		t.Fatalf("installed Blueprint probe: %s", got)
+	}
+}
+
+func TestInstalledBlueprintProbeDoesNotUsePATH(t *testing.T) {
+	root := t.TempDir()
+	name := "blueprint"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	if err := os.WriteFile(filepath.Join(root, name), []byte("shim"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if got := probeAvailability(object{"kind": "installed-cli", "product": "blueprint"}, env.New(map[string]string{
+		"HOME":          root,
+		"LOCALAPPDATA":  filepath.Join(root, "missing"),
+		"XDG_DATA_HOME": filepath.Join(root, "missing"),
+		"PATH":          root,
+	})); got != "unavailable" {
+		t.Fatalf("PATH-only Blueprint probe: %s", got)
+	}
+}
