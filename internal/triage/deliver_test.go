@@ -154,6 +154,8 @@ func TestTicketsBecomeADeliveryRunThatFinishes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if rep.AcceptedCount != 1 || rep.BlockedCount != 1 || rep.Effects.MutationsIssued != 0 {
-		t.Fatalf("want one done, one blocked and no GitHub change: %+v", rep)
+		rows, rowsErr := store.ListItems(context.Background())
+		log, logErr := os.ReadFile(filepath.Join(runDir, "supervisor.jsonl"))
+		t.Fatalf("want one done, one blocked and no GitHub change: %+v; rows=%+v (%v); supervisor=%s (%v)", rep, rows, rowsErr, log, logErr)
 	}
 }
