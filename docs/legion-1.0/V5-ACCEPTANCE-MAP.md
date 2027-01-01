@@ -89,6 +89,42 @@ candidate should address general action/object/scope separation, not tune
 against these individual phrases. The product QA benchmark and app
 inventory are separate work, not part of these V5 route results.
 
+### General action/object/scope follow-up
+
+The next runtime source revision
+`527251cd7c35560f47c3b1aa2d927cba17e526ab` added a bounded leading-clause,
+conjunctive action/object/scope selector. Focused Linux Gate passed at its
+diagnostic configuration-only revision
+`0d734eb10049d15c219a7e129c9ba9792d7488a0` (run
+`01798782271544295046-efe6f5`, build digest
+`9dd15da0ee91e71f1b0f16f53fdf8bd0781170df7bf56eac5d03c38377ecd7de`,
+test digest `b7bacd5f35ee5c650ba87eaddf5175bb98f31d07f60f96230f31fa0b9f111d31`,
+stored CLI SHA-256
+`cc7511c499b3b11824ad9a63a755eb9d80b4630b8825dbf0440dbee3f6496efe`).
+This is a scoped compiled check, not the prior full hosted CI run reused
+as if it tested the new source.
+
+| Measured set | Prior/original result | General selector | Verdict |
+| --- | --- | --- | --- |
+| All three earlier sets, now disclosed regression material | 34/40 on preceding runtime | 40/40 | Retained previous direct action and negative regression behavior. |
+| New sixteen-case independent sealed blind set | 7/16 | 9/16 | Four of nine positive requests selected correctly; five of seven negative controls abstained. Five omissions and two wrong selections remain. |
+
+Wrong selections were a technical-architecture assessment expressly not a
+code diff (incorrect Review) and a historical failure with an express
+instruction not to diagnose or rerun (incorrect Debug). Five other clear
+method requests were omitted. This is a **material HOLD for automatic
+natural-language routing**; the generalized selector does not solve
+semantic scope and negation. Preserve the measured misses and stop
+phrase-by-phrase tuning against disclosed cases. Opt-in/direct invocation
+remains separate. A host-integrated semantic selector needs a typed
+selection/abstention decision against the trusted available profile and
+observed method-load/use evidence, never effect authority merely from
+selection. The hook's instruction is still not a Skill call.
+
+The next product QA benchmark, app inventory and native target journeys
+remain separate; no full workflow, actual host model wake, publication or
+live landing is claimed.
+
 ## Scheduler state and effect coverage
 
 Actual Linux scratch and compiled tests cover the durable mechanical state,
