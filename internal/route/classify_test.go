@@ -427,19 +427,21 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 	}
 }
 
-func TestV5ConjunctiveMethodScope(t *testing.T) {
+func TestV5ConservativeMethodScope(t *testing.T) {
 	rules, err := DefaultRules()
 	if err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct{ prompt, skill string }{
-		{"Partition the agreed requirements into independently testable tickets.", "legion:workorder"},
-		{"Give the latest change patch an independent code review.", "legion:review"},
-		{"Exercise our integrated signup sequence in the native app and record the outcome.", "legion:qa"},
-		{"Survey the whole repository for gaps in regression coverage; report only, never fix.", "legion:audit"},
-		{"Revise the short customer announcement to make it clear.", "legion:writing"},
-		{"Mock up a compact tablet account settings screen.", "legion:designer"},
-		{"Settle our background synchronization storage model.", "legion:architect"},
+		// These are meaningful requests, not successful automatic selections.
+		// The general selector failed negative blind cases; abstain honestly.
+		{"Partition the agreed requirements into independently testable tickets.", ""},
+		{"Give the latest change patch an independent code review.", ""},
+		{"Exercise our integrated signup sequence in the native app and record the outcome.", ""},
+		{"Survey the whole repository for gaps in regression coverage; report only, never fix.", ""},
+		{"Revise the short customer announcement to make it clear.", ""},
+		{"Mock up a compact tablet account settings screen.", ""},
+		{"Settle our background synchronization storage model.", ""},
 		{"The tests are failing in CI; find the cause.", "legion:debug"},
 		{"Apply this frozen work order.", "legion:workorder"},
 		{"Apply this draft work order.", ""},
@@ -453,6 +455,18 @@ func TestV5ConjunctiveMethodScope(t *testing.T) {
 		{"Locate missing regression coverage; don't fix it.", ""},
 		{"Explain how the QA journey works.", ""},
 		{"Don't review or audit; rename the helper.", ""},
+		{"Review the architecture proposal, not the code diff.", ""},
+		{"The earlier build failed, but do not debug or rerun it.", ""},
+		{"Earlier the tests failed; write a release announcement.", ""},
+		{"Review this PR; do not review the diff yet.", ""},
+		{"Run the customer onboarding journey; do not test it yet.", ""},
+		{"Apply this approved work order; never execute it yet.", ""},
+		{"Design a desktop settings screen; avoid design for now.", ""},
+		{"Write a release announcement; don't draft yet.", ""},
+		{"Prepare independent work orders for these issues; do not implement them.", "legion:workorder"},
+		{"Review this PR; don't audit the repository.", "legion:review"},
+		{"Audit the codebase; report only, don't fix it.", "legion:audit"},
+		{"Diagnose why the build failed; do not rerun it.", "legion:debug"},
 	}
 	for _, tc := range cases {
 		for _, facts := range []Facts{{}, {Failure: true}} {

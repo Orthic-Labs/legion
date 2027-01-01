@@ -512,7 +512,9 @@ func requestedMethod(text string) string {
 			return candidate.skill
 		}
 	}
-	return conjunctiveMethod(head)
+	// The broader selector failed independent negative controls. Do not
+	// force a method from indirect phrasing; the host may resolve it later.
+	return ""
 }
 
 func methodHead(text string) string {
@@ -538,41 +540,27 @@ func methodClause(head string) string {
 	return strings.TrimSpace(RunePrefixOf(head, 350))
 }
 
-// conjunctiveMethod handles direct requests whose object does not immediately
-// follow the verb. The action, object and any necessary scope are independent
-// evidence, not a phrase list. Abstain on missing or competing evidence.
-func conjunctiveMethod(head string) string {
-	var matches []string
-	add := func(skill string, eligible bool) {
-		if eligible {
-			matches = append(matches, skill)
-		}
+// An explicit later exclusion is not evidence for another method. A selected
+// preparation method remains distinct from permission to execute work.
+func methodVeto(text, skill string) bool {
+	if veto := methodVetoes[skill]; veto != nil && veto.MatchString(text) {
+		return true
 	}
-	broadAudit := methodAuditScope.MatchString(head) && methodAuditObject.MatchString(head)
-	add("legion:workorder", methodDecompose.MatchString(head) && methodSettled.MatchString(head) &&
-		methodPlan.MatchString(head) && methodInto.MatchString(head) && methodOutput.MatchString(head))
-	add("legion:review", !broadAudit && methodReviewObject.MatchString(head) &&
-		(methodReviewAction.MatchString(head) || methodReviewAsk.MatchString(head) && methodReviewFocus.MatchString(head)))
-	add("legion:audit", broadAudit && methodAuditAction.MatchString(head) && methodAuditFocus.MatchString(head))
-	add(qaSkill, !methodQAComponent.MatchString(head) && !methodQAUnit.MatchString(head) && methodQAScope.MatchString(head) &&
-		(methodQAAction.MatchString(head) && (methodQAArtifact.MatchString(head) || methodQAJourney.MatchString(head)) ||
-			methodQAObserve.MatchString(head) && methodQAJourney.MatchString(head) && methodQAPath.MatchString(head)))
-	add("legion:designer", methodVisualAction.MatchString(head) && methodVisualObject.MatchString(head))
-	add("legion:writing", methodTextAction.MatchString(head) && methodTextObject.MatchString(head) &&
-		!methodCodeObject.MatchString(head))
-	add("legion:architect", methodTechnicalAction.MatchString(head) && methodTechnicalObject.MatchString(head) &&
-		!methodCodeObject.MatchString(head))
-	if len(matches) == 1 {
-		return matches[0]
+	if skill == "legion:review" && methodReviewScopeVeto.MatchString(text) {
+		return true
 	}
-	return ""
+	return skill == "legion:workorder" &&
+		approvedWorkorderExecution.MatchString(methodHead(text)) && methodExecutionVeto.MatchString(text)
 }
 
 // A diagnostic method needs evidence of an actual current fault. Merely
 // mentioning regression coverage or a trailing "don't fix" is not diagnosis.
 func currentDiagnosticRequest(text string) bool {
 	head := methodClause(methodHead(text))
-	if methodNegation.MatchString(head) {
+	if methodNegation.MatchString(head) || methodVeto(text, failureSkill) {
+		return false
+	}
+	if methodHistoricalFault.MatchString(head) && !methodDiagnosticAction.MatchString(head) && !methodFixAction.MatchString(head) {
 		return false
 	}
 	return failSignals.MatchString(head) ||
@@ -589,6 +577,10 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	cmdName, cmdRole, body, hasCommand := explicitRole(text, rules)
 	low := strings.ToLower(body)
 	method := requestedMethod(text)
+	vetoedMethod := method != "" && methodVeto(text, method)
+	if vetoedMethod {
+		method = ""
+	}
 	approvedExecution := method == "legion:workorder" && approvedWorkorderExecution.MatchString(methodHead(text))
 	paths := pathTokens(body)
 	domain, pathDomain := domainOf(low, paths, body)
@@ -751,7 +743,7 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 		why += "; " + strings.Join(reasons, "; ")
 	}
 	route := makeRoute(role, intent, risk, domain, critical, failure, why, 0)
-	route.noMethodHint = !hasCommand && method == "" && methodNegation.MatchString(methodHead(text))
+	route.noMethodHint = vetoedMethod || (!hasCommand && method == "" && methodNegation.MatchString(methodHead(text)))
 	if route.noMethodHint {
 		ambiguous = false
 	}
