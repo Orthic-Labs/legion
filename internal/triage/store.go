@@ -177,7 +177,7 @@ CREATE TABLE IF NOT EXISTS quality_reviews (
 	reviewed_at_ms INTEGER NOT NULL,
 	PRIMARY KEY (repo, issue_number, reviewer)
 );`
-	_, err := s.db.Exec(ddl)
+	_, err := s.db.Exec(ddl + intakeSchema)
 	if err != nil {
 		return err
 	}
