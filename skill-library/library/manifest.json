@@ -956,12 +956,12 @@
     },
     {
       "id": "blueprint",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "path": "library/engineering/blueprint",
-      "digest": "f103055d17534fe86ecbf7fa334b82dedcb57fda66018287cb84e1cfdc5e9eca",
+      "digest": "a42f8a50131b11ef135d60cc47d1b3ee89fd294971011bf842317b82ebc88576",
       "domain": "engineering",
       "tier": "always",
-      "description": "Query or reconcile the repository graph or current-state map (optional blueprint-graph capability): onboarding, flows, impact, docs drift. Returns NO_CAPABILITY if absent.",
+      "description": "Run Blueprint to understand a repository, trace flows and impact, or reconcile documentation with code. Quick maps stay bounded. Requires optional blueprint-graph, otherwise returns NO_CAPABILITY.",
       "paths": [],
       "triggers": [
         "blueprint",
@@ -984,23 +984,28 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "53d872f94b3eeed3a812fbd84c615e4dd11fed6de2d20e4c56a8c1bb39055578",
-          "size": 5031
+          "sha256": "64584ccaa5a56cf259d25151998f4175ce4165e1de39447d6948441d16afb14a",
+          "size": 6545
         },
         {
           "path": "agents/openai.yaml",
-          "sha256": "463ad722eb2b2bf29042c55e67fcb64767eb15178172c09775a797ec49714ea6",
-          "size": 1018
+          "sha256": "0fc74a430dda6887b27747e846c10893084a670ab0b4ddffd7eb34e67991d470",
+          "size": 273
         },
         {
           "path": "dependencies.json",
-          "sha256": "c1688b89deba2724b4fd41e0c446370441c8ee1b0c2a6987a5b13bc75c5acb07",
-          "size": 170
+          "sha256": "ea27fd8429f8a6e225508be268d857559d07b74dfdd1b15ad245cb261e78e9f9",
+          "size": 252
         },
         {
           "path": "evals/evals.json",
-          "sha256": "400c48dc425fd60ef0bb394529ca8324f1d3ef10b6919f594a6c0c2172a7b56a",
-          "size": 3023
+          "sha256": "a71ff66336a4fe880e8576aecf05894de6533d27b6352215ae1c9b96355794cc",
+          "size": 4736
+        },
+        {
+          "path": "references/cli.md",
+          "sha256": "5435b0ca2f377b3df44def348ddeb1d62df20e2be79e7c0a5ca71859ddeb377a",
+          "size": 6610
         }
       ]
     },

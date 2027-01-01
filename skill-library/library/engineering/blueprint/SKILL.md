@@ -1,53 +1,93 @@
 ---
 name: blueprint
-description: "Query or reconcile the repository graph or current-state map (optional blueprint-graph capability): onboarding, flows, impact, docs drift. Returns NO_CAPABILITY if absent."
+description: "Run Blueprint to understand a repository, trace flows and impact, or reconcile documentation with code. Quick maps stay bounded. Requires optional blueprint-graph, otherwise returns NO_CAPABILITY."
 metadata:
   legion:
     domain: engineering
     tier: always
     triggers: [blueprint, map this repo, onboard, impact analysis, docs reconcile]
-    version: 1.0.1
+    version: 1.1.0
     effects: [source-read, process-exec, artifact-write]
     host_requirements: [blueprint-graph]
     phone_capable: false
 ---
 # Blueprint
 
-This skill queries and reconciles current repository truth that the Blueprint host capability
-(`blueprint-graph`) provides: source identity, graph structure, symbols, references, flows, impact,
-freshness, doc truth, contradictions, coverage gaps, & re-anchoring. The package does not build the
-graph itself.
+## Choose the scope
 
-The Blueprint host capability is optional; this package does not ship it. When it is unavailable,
-this skill does not build or fake a graph: it returns the typed `NO_CAPABILITY` result naming
-`blueprint-graph`, and the caller continues with ordinary bounded file inspection while stating that
-no graph evidence was produced.
+- **Full** — “run Blueprint”, “use Blueprint” or a request for a complete understanding of a
+  repository runs all four phases below. Continue through final verification without asking
+  between phases. A successful map alone is a partial result.
+- **Map** — an explicit quick map, Phase 1 only, task brief, onboarding overview or
+  `/blueprint graph` stops after the requested graph evidence. A flow, caller or impact
+  question needs only the relevant paths. Label the result with its scope.
+- **Docs** — `/blueprint docs` checks selected claims against the same graph using phases 1,
+  2 and 4. Return the comparison directly unless documentation changes were requested.
+- Routine maintenance never starts synthesis or publishes documents. A read-only request
+  stays read-only, including planning, sealing and file output. Name any phases left out.
 
-Use this skill for a repository graph or current-state map, or to resolve material relationships.
-Chat transcripts, supplied prose, & ordinary bounded file inspection stay direct, with no graph.
-Never substitute ad-hoc grep for graph evidence, and never present partial graph output as
-complete.
+Blueprint owns the graph, store, extraction and deterministic outputs. Legion owns the
+investigation, judgment and explanation. Architect decides target design, tradeoffs and
+migration. Audit owns diagnosis and findings from the frozen audit projection. Read isolated files and transcripts directly.
 
-## Entry routes
+## 1. Map the current checkout
 
-- Explicit `/blueprint`, “map/onboard to this repo,” or current-state architecture requiring a map →
-  `blueprint doctor --json`. `state: ready` means query on. `state: degraded` carries `reasons` (for
-  example `stale_graph`): query, and say the graph is stale. A missing graph is returned to the caller
-  as `blueprint refresh` (incremental; `blueprint build` for the first graph) rather than built here.
-  Then `blueprint architecture`, & bounded `blueprint search|resolve|expand|impact|path|recall <text>`
-  as needed. Pass `--deadline-ms 30000` on a repository with tens of thousands of nodes. `graph <verb>`
-  names still work for a native verb; `graph flows` and other views do not exist and are refused, so
-  use `blueprint architecture` and `blueprint impact`.
-- Current documentation truth, drift, or reconciliation → same fresh graph plus
-  `blueprint documentTruth` (`blueprint reconcile` is the same call); report the claims and their
-  grounding counts from the generated evidence. An empty `claims` list means no document claims were
-  recorded for that graph, not that the documents are true.
-- Architecture judgment or design → Blueprint produces current state; Architect owns target-state
-  choices, quality attributes, tradeoffs, ADRs, migrations, & acceptance.
-- Audit → Blueprint supplies frozen audit projection & generation binding; Audit owns diagnosis,
-  provider execution, findings, & report reconciliation.
+Read `references/cli.md` for installed paths, commands and request schemas. Use the
+absolute installed CLI and explicit state and repository roots. Never search PATH or
+start a service. Missing CLI or state configuration returns
+`{"status":"NO_CAPABILITY","capability":"blueprint-graph"}`. Distinguish query errors,
+missing graphs and empty results. Label any direct inspection as source-only.
 
-### Workorder planning contract
+Check revision, checkout changes, generation, freshness, provider coverage, confidence,
+parse failures, truncation and omissions. Preserve packet bytes, manifest digest and receipt
+when forwarding. Label stale evidence and hold conclusions that depend on freshness.
+Refer missing graphs to Blueprint's explicit `build` and ordinary changes to incremental
+`refresh` only within authorized maintenance. Recheck status after maintenance.
+
+Trace entry to outcome. Separate measured behaviour, static links and inference. Name unsupported components and unlinked tests.
+
+## 2. Verify claims and synthesize
+
+Use `docs` for claims. Check each statement against its source spans, configuration
+and tests. Distinguish plans from shipped behaviour. For a full run use `phase2_plan`
+(which can write), reusing only fingerprint matches. Follow `references/cli.md` for
+submission. Cover architecture, interfaces, health, contract, security and SOLID.
+Show actual flows, missing edges and what would prove them.
+
+## 3. Generate the human map
+
+Submit verdicts and understanding bound to the exact source generation through Blueprint's
+supported artifact contract. Use `phase2_seal` and `phase2_verify` to check the result.
+Preview `generate-docs` before authorized `--write`. Stop on edited or unverified targets,
+even with an empty conflict list. Preserve history and README prose. Report conflicts and
+fallback paths. Explain entry points, facts and gaps with source links.
+
+## 4. Reconcile and prove completion
+
+Lead with **RECONCILE** when decisions remain. Give each claim's document span, actual
+behaviour and source span, verdict, proposed fix and open decision. Check authority and explicit supersession.
+
+- **SUPERSEDED-BY** — cite the authoritative replacement and the scope it replaces.
+- **CODE-FELL-SHORT** — a promised outcome is missing or partial. Check whether a TODO
+  really lies on the delivery path before treating a “shipped” claim as contradicted.
+- **CODE-IS-BETTER** — demonstrate the improvement against the original requirement.
+  Otherwise leave the judgement unresolved.
+
+Propose changes. Never silently rewrite decisions or mark a discrepancy settled. Preserve
+each claim ID and copy its sealed reconciliation fingerprint into the decision input.
+Reopen changed evidence. Put unresolved decisions above the map in the response and in
+supported generated reports. Emit the portable OKF bundle through Blueprint when supported,
+including coverage risks and missed commitments. Durable memory ingestion is separate.
+
+After emission recheck freshness, replan affected claims and dimensions, reseal and run
+`CLI --state-root STATE doctor --repo-root REPO --full --json`. Report full completion only
+with a current `completion.state=complete`, verified artifacts, all six dimensions, flow
+evidence, current reconciliation and OKF output. Exit zero, `checked: true` or a ready graph
+alone is insufficient. If a step is unsupported, return the useful evidence, label the
+result incomplete and name the missing capability or outstanding decision. Never fabricate
+an artifact or treat an unavailable check as a pass.
+
+## Workorder planning contract
 
 Every code-change Workorder invokes `/blueprint graph` before it freezes an execution graph. The
 repository graph answers current dependencies. Workorder owns the separate execution graph, which
@@ -64,16 +104,3 @@ Arcane dispatches from the frozen execution graph. It does not call a model or l
 to rediscover dependencies on every dispatch, retry or restart. A material base, contract, caller,
 manifest, generated input or acceptance change revalidates only affected orders and edges before
 admission. This method does not grant execution authority, release authority or permission to edit.
-
-### Submethods
-
-`/blueprint graph` covers repository structure, symbols, references, impact, paths, architecture,
-freshness, coverage and known omissions. `/blueprint docs` maps selected documentation claims to
-source evidence and preserves contradictions as unresolved findings. Graph and Docs share the same
-revision and generation receipt, but Docs does not silently turn a documentation claim into code
-truth. Read relevant source directly before making a behavior claim.
-
-Use resident Blueprint transport when available, otherwise bounded one-shot CLI regardless of
-enrollment. Preserve packet bytes, generation, freshness, manifest digest, source revision, &
-receipt when forwarding. Never substitute ad-hoc grep for graph evidence or call partial output
-complete. If both transports fail, return the typed `NO_CAPABILITY` result naming `blueprint-graph`.

@@ -16,6 +16,34 @@ func commandPresent(command string, environment *env.Env) bool {
 	return ok
 }
 
+func installedBlueprintPath(environment *env.Env) (string, bool) {
+	var base string
+	switch runtime.GOOS {
+	case "windows":
+		base, _ = environment.Value("LOCALAPPDATA")
+	case "darwin":
+		base, _ = environment.ExistingInHome(filepath.Join("Library", "Application Support"))
+	default:
+		base, _ = environment.Value("XDG_DATA_HOME")
+		if base == "" {
+			base, _ = environment.ExistingInHome(filepath.Join(".local", "share"))
+		}
+	}
+	if !filepath.IsAbs(base) {
+		return "", false
+	}
+	name := "blueprint"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	path := filepath.Join(base, "Orthic Labs", "Blueprint", "current", "bin", name)
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode().Perm()&0111 == 0) {
+		return "", false
+	}
+	return path, true
+}
+
 // commandPath finds the file a shell would run for command, by PATH in the
 // captured environment, or the file itself when command is a path.
 func commandPath(command string, environment *env.Env) (string, bool) {
@@ -89,6 +117,17 @@ func probeAvailability(raw any, environment *env.Env) string {
 			}
 		}
 		if !found {
+			return "unknown"
+		}
+	case "installed-cli":
+		product, ok := probe["product"].(string)
+		if !ok || product != "blueprint" {
+			return "unknown"
+		}
+		_, available = installedBlueprintPath(environment)
+		// This probe never launches an unverified file. Only the host can
+		// establish the signed release identity and query the CLI version.
+		if available {
 			return "unknown"
 		}
 	case "path":
