@@ -163,4 +163,58 @@ func TestLivePromptRouterQualificationWithRecentFailure(t *testing.T) {
 	if line := ask("No, you will test and close the 238."); !strings.Contains(line, "skill=legion:qa") {
 		t.Fatalf("switching back to QA was hidden: %q", line)
 	}
+	if line := ask("Add unit tests for the invoice rounding logic."); strings.Contains(line, "skill=legion:debug") || strings.Contains(line, "Load legion:debug") {
+		t.Fatalf("unrelated recorded failure selected Debug: %q", line)
+	}
+	if line := ask("Diagnose why the declared QA journey failed."); !strings.Contains(line, "Load legion:debug") {
+		t.Fatalf("genuine current diagnosis lost its method: %q", line)
+	}
+}
+
+func TestLivePromptRouterV5MethodRequirementIsNotALoadReceipt(t *testing.T) {
+	db := hgGuardDB(t)
+	cfg := DefaultHookConfig()
+	cases := []struct{ prompt, skill string }{
+		{"Design the architecture for a new onboarding flow.", "architect"},
+		{"Turn this approved plan into work orders.", "workorder"},
+		{"Implement this approved work order.", "workorder"},
+		{"Review this PR for code quality and correctness.", "review"},
+		{"Run the customer onboarding journey and visually check the UI.", "qa"},
+		{"Audit the codebase for regression coverage.", "audit"},
+		{"Diagnose why the declared QA journey failed.", "debug"},
+		{"Write a release announcement.", "writing"},
+		{"Design a desktop settings screen.", "designer"},
+		{"Don't run QA; just review the code.", ""},
+		{"Explain the QA skill.", ""},
+		{"hello", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.prompt, func(t *testing.T) {
+			got, err := livePromptRouterCfg(context.Background(), db, Envelope{Host: HostClaude, Session: tc.prompt, Prompt: &tc.prompt}, cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.skill == "" {
+				if strings.Contains(got.Context, "Load legion:") {
+					t.Fatalf("unrequested method load: %q", got.Context)
+				}
+				return
+			}
+			full := "legion:" + tc.skill
+			if !strings.Contains(got.Context, "skill="+full) || !strings.Contains(got.Context, "Load "+full+" through the host's skill mechanism") {
+				t.Fatalf("missing exact selected method requirement: %q", got.Context)
+			}
+			if got.Decision != "" || got.ReplaceOutput != nil {
+				t.Fatalf("method requirement became an authorization or effect: %+v", got)
+			}
+			var hint string
+			if err := db.QueryRow("SELECT data_json FROM events WHERE kind = 'route' AND session = ? ORDER BY id DESC LIMIT 1", tc.prompt).Scan(&hint); err != nil || !strings.Contains(hint, `"skill":"`+full+`"`) {
+				t.Fatalf("missing route receipt: %q / %v", hint, err)
+			}
+		})
+	}
+	var calls int
+	if err := db.QueryRow("SELECT COUNT(*) FROM events WHERE kind = 'skill_call'").Scan(&calls); err != nil || calls != 0 {
+		t.Fatalf("routing fabricated skill-load evidence: %d / %v", calls, err)
+	}
 }

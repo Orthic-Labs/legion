@@ -301,3 +301,106 @@ func TestQualificationRoutingDoesNotSwallowDiagnosisOrOtherWork(t *testing.T) {
 		}
 	}
 }
+
+// The frozen prompt baseline was routed through the actual CLI and Claude
+// prompt hook before this fix. Preserve those utterances and add held-out
+// actions, negations, distinctions and explicit compatibility commands.
+func TestV5DirectMethodRoutes(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct{ prompt, skill string }{
+		{"Design the architecture for a new onboarding flow.", "legion:architect"},
+		{"Turn this approved plan into work orders.", "legion:workorder"},
+		{"Implement this approved work order.", "legion:workorder"},
+		{"Review this PR for code quality and correctness.", "legion:review"},
+		{"Run the customer onboarding journey and visually check the UI.", "legion:qa"},
+		{"Audit the codebase for regression coverage.", "legion:audit"},
+		{"Diagnose why the declared QA journey failed.", "legion:debug"},
+		{"No, you will test and close the 238.", "legion:qa"},
+		{"/legion:qa", "legion:qa"},
+		{"Write a release announcement.", "legion:writing"},
+		{"Design a desktop settings screen.", "legion:designer"},
+		{"hello", ""},
+		{"Please write an engineering spec for the service.", "legion:architect"},
+		{"Prepare independent work orders for these issues.", "legion:workorder"},
+		{"Inspect the staged changes before merging.", "legion:review"},
+		{"Assess project-wide regression coverage.", "legion:audit"},
+		{"Rewrite this email in plain language.", "legion:writing"},
+		{"Restyle the responsive dashboard.", "legion:designer"},
+		{"Run the user checkout journey.", "legion:qa"},
+		{"Add unit tests for the invoice rounding logic.", ""},
+		{"Explain the Architect skill.", ""},
+		{"Compare the QA and debugging approaches.", ""},
+		{"Don't run QA; just review the code.", ""},
+		{"Do not debug the code.", ""},
+		{"Review the whole repository.", ""},
+		{"Audit this PR.", ""},
+		{"Write code for the new API.", ""},
+		{"Design or test?", ""},
+		{"/oracle Review the QA tests.", ""},
+		{"/legion:grill", "legion:architect"},
+		{"/legion:spec", "legion:architect"},
+		{"/legion:plan", "legion:workorder"},
+		{"/legion:build", "legion:workorder"},
+		{"/legion:dispatch", "legion:workorder"},
+		{"/legion:tasklist", "legion:workorder"},
+		{"/legion:tdd", "legion:workorder"},
+		{"/legion:test", "legion:qa"},
+		{"/legion:audit-visual", "legion:qa"},
+		{"/legion:regression", "legion:audit"},
+		{"/legion:debugger", "legion:debug"},
+		{"/legion:delivery", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.prompt, func(t *testing.T) {
+			got, err := Classify(tc.prompt, Config{}, rules, Facts{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if MethodHint(got) != tc.skill {
+				t.Fatalf("got method %q want %q: %+v", MethodHint(got), tc.skill, got)
+			}
+			if problems := CheckRoute(got); len(problems) != 0 {
+				t.Fatalf("invalid route: %v", problems)
+			}
+			if tc.skill != "" && !strings.Contains(RouteLine(got), "skill="+tc.skill) {
+				t.Fatalf("method missing from route line: %s", RouteLine(got))
+			}
+		})
+	}
+	for _, tc := range cases {
+		if tc.skill == "" {
+			continue
+		}
+		got, err := Classify(tc.prompt, Config{}, rules, Facts{Failure: true})
+		if err != nil || MethodHint(got) != tc.skill {
+			t.Errorf("unrelated failure displaced method for %q: %+v / %v", tc.prompt, got, err)
+		}
+	}
+	for _, prompt := range []string{
+		"Do not debug the code.",
+		"Add unit tests for the invoice rounding logic.",
+		"Should I use QA or Review?",
+		"Explain the QA skill.",
+		"Compare the QA and debugging approaches.",
+		"Write code for the new API.",
+		"/oracle Review the QA tests.",
+	} {
+		got, err := Classify(prompt, Config{}, rules, Facts{Failure: true})
+		if err != nil || MethodHint(got) != "" || !got.Conditions.Failure {
+			t.Fatalf("unrelated failure selected Debug for %q: %+v / %v", prompt, got, err)
+		}
+	}
+	for _, prompt := range []string{
+		"Diagnose why the declared QA journey failed.",
+		"The tests failed in CI.",
+		"Fix the crash in the runtime.",
+	} {
+		got, err := Classify(prompt, Config{}, rules, Facts{})
+		if err != nil || MethodHint(got) != failureSkill {
+			t.Fatalf("current failure diagnosis missed Debug for %q: %+v / %v", prompt, got, err)
+		}
+	}
+}

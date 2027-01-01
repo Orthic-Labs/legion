@@ -30,14 +30,16 @@ type Conditions struct {
 // Route is the router's decision. Role is "" when the route abstains (role null).
 type Route struct {
 	// Skill is a method hint, not an execution role or permission.
-	Skill      string
-	Role       string
-	Intent     string
-	Risk       string
-	Conditions Conditions
-	Why        string
-	TierUsed   int
-	Abstained  bool
+	Skill string
+	// A direct negative request must not revive a historic failure hint.
+	noMethodHint bool
+	Role         string
+	Intent       string
+	Risk         string
+	Conditions   Conditions
+	Why          string
+	TierUsed     int
+	Abstained    bool
 }
 
 // Facts are the task facts the router reads from the host: whether a failure
@@ -464,20 +466,47 @@ func liftRisk(risk, floor string) string {
 	return riskLevels[a]
 }
 
-// requestedEngineeringMethod identifies a directly requested method before
+// requestedMethod identifies a directly requested method before
 // stale task/branch failure facts can select Debug. It is deliberately not a
 // generic "test" keyword match. A diagnosis of failed QA remains diagnosis.
-func requestedEngineeringMethod(text string) string {
+func requestedMethod(text string) string {
 	if word, _, found := commandOf(text); found {
-		switch strings.ToLower(word) {
-		case "/qa", "/legion:qa", "/test", "/legion:test":
+		name := strings.TrimPrefix(strings.ToLower(word), "/")
+		name = strings.TrimPrefix(name, "legion:")
+		switch name {
+		case "qa", "test", "audit-visual":
 			return qaSkill
-		case "/debug", "/legion:debug":
+		case "debug", "debugger":
 			return failureSkill
+		case "architect", "grill", "spec":
+			return "legion:architect"
+		case "workorder", "plan", "build", "dispatch", "tasklist", "tdd":
+			return "legion:workorder"
+		case "review":
+			return "legion:review"
+		case "audit", "regression":
+			return "legion:audit"
+		case "designer":
+			return "legion:designer"
+		case "writing":
+			return "legion:writing"
 		default:
 			return ""
 		}
 	}
+	head := methodHead(text)
+	if qaRequest.MatchString(head) {
+		return qaSkill
+	}
+	for _, candidate := range directMethodRequests {
+		if candidate.pattern.MatchString(head) {
+			return candidate.skill
+		}
+	}
+	return ""
+}
+
+func methodHead(text string) string {
 	head := strings.TrimSpace(strings.ToLower(text))
 	for {
 		next := openers.ReplaceAllString(head, "")
@@ -487,10 +516,7 @@ func requestedEngineeringMethod(text string) string {
 		}
 		head = next
 	}
-	if qaRequest.MatchString(head) {
-		return qaSkill
-	}
-	return ""
+	return head
 }
 
 // tier0 is classify._tier0: the deterministic route and whether it was ambiguous.
@@ -502,10 +528,10 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	}
 	cmdName, cmdRole, body, hasCommand := explicitRole(text, rules)
 	low := strings.ToLower(body)
-	method := requestedEngineeringMethod(text)
+	method := requestedMethod(text)
 	paths := pathTokens(body)
 	domain, pathDomain := domainOf(low, paths, body)
-	if method != "" {
+	if method == qaSkill || method == failureSkill {
 		domain = "engineering"
 	}
 	critical, criticalWhy := criticalOf(low, domain, paths, cfg, facts)
@@ -659,9 +685,19 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 		why += "; " + strings.Join(reasons, "; ")
 	}
 	route := makeRoute(role, intent, risk, domain, critical, failure, why, 0)
+	route.noMethodHint = !hasCommand && method == "" && methodNegation.MatchString(methodHead(text))
+	if route.noMethodHint {
+		ambiguous = false
+	}
 	if method != "" {
 		route.Skill = method
-	} else if rule == "diagnosis" {
+		// A directly requested method does not need a second model to choose
+		// a helper. The existing role, intent, domain, risk and authority stand.
+		ambiguous = false
+	} else if rule == "diagnosis" && !route.noMethodHint &&
+		(diag.MatchString(low) || failSignals.MatchString(low) || (brk.MatchString(low) && fixVerb.MatchString(low))) {
+		// The recorded branch failure remains a condition and may affect the
+		// role/risk, but it is not evidence that this prompt asks for Debug.
 		route.Skill = failureSkill
 	}
 	if role == "" && !hasCommand {
@@ -693,17 +729,13 @@ func Classify(prompt string, cfg Config, rules Rules, facts Facts) (Route, error
 	return route, err
 }
 
-// MethodHint returns the advisory skill actually shown in a route. Preserve
-// the historic failure hint for other engineering requests; an explicit QA
-// selection takes precedence. It does not grant execution authority.
+// MethodHint returns the prompt's selected method, not the historical failure
+// fact. This does not grant execution authority.
 func MethodHint(r Route) string {
-	if r.Skill != "" {
-		return r.Skill
+	if r.noMethodHint {
+		return ""
 	}
-	if r.Conditions.Failure && r.Conditions.Domain == "engineering" {
-		return failureSkill
-	}
-	return ""
+	return r.Skill
 }
 
 // RouteLine is classify.route_line: the one-line hook form of a route.

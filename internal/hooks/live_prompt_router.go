@@ -62,7 +62,13 @@ func livePromptRouterCfg(ctx context.Context, db *sql.DB, env Envelope, cfg map[
 	if got.Role == "" && got.Risk == "L0" && !got.Conditions.CriticalPath && !got.Conditions.Failure && route.MethodHint(got) == "" {
 		return HookResult{}, nil
 	}
-	return HookResult{Context: route.RouteLine(got)}, nil
+	line := route.RouteLine(got)
+	if method := route.MethodHint(got); method != "" {
+		// The prompt hook can request a specific method but cannot execute
+		// the host's Skill tool. Only host tool evidence counts as a call.
+		line += "\nLoad " + method + " through the host's skill mechanism before doing this work; if unavailable, report it. This grants no extra authority."
+	}
+	return HookResult{Context: line}, nil
 }
 
 // routeRepeated reports that the session's last route was the same one. The
