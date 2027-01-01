@@ -4,7 +4,7 @@
 
 **Execution plan · 12 December 2026 · [#175](https://github.com/Orthic-Labs/legion/issues/175) · [#176](https://github.com/Orthic-Labs/legion/issues/176)**
 
-**Order of work** — Bring the complete skill library back under Legion development now. Finish the whole Go port here. Move every skill & its implementation to Membrane together, last. Legion ends with agent roles, identity, authority, SOUL & doctrine. Rust projects remain first-class Audit targets.
+**Historical order of work — amended.** Bring the complete skill library back under Legion development and finish the Go port here. The proposed final skill transfer to Membrane is superseded; Legion retains the skill library, CLI/plugin, roles and doctrine. See the [canonical product ownership boundary](../LEGION-CANONICAL-SSOT.md#current-product-ownership-boundary). Retain port parity and rollback evidence; Rust projects remain first-class Audit targets.
 
 **During the port** — Edit shared skills in `skill-library/library/` with package metadata & tools in `skill-library/`. Keep commands in `skills/` & their implementations in this checkout. Pulse's former source is frozen. Keep the released lock, installed copies & projections intact. A source move grants no release permission.
 
@@ -42,11 +42,11 @@ Letters identify outcomes. Dependencies determine order. Keep independent work m
 | X | Compare old/new behavior & investigate every loss | L–U per affected surface | No useful check, severity, independence, availability or validated detection lost |
 | Y | Retire replaced code, Cargo plumbing & unused dependencies incrementally | W, X per surface | No remaining consumer, old reports readable, ledger & reversible commits |
 | Z1 | Independently verify complete Go port in Legion | A–Y complete | Zero Rust implementation or Cargo dependency. Installed Go commands, hooks, tooling, deterministic & model coverage, rollback & supported hosts verified |
-| Z2 | Transfer all skill ownership to Membrane once | Z1 passed | Destination passes identical checks. Consumers resolve once, rollback works & Legion contains only role material plus its own maintenance files |
+| Z2 | Historical transfer to Membrane — **superseded; do not execute or prepare** | — | Legion retains skill ownership. Consumer parity and rollback still govern changes to the Legion package. |
 
-## Final handoff
+## Historical final handoff (skill transfer superseded; preserve port evidence)
 
-Freeze source revisions & record per-file hashes, versions, permissions, dependencies, host bindings & consumer paths. Include Audit, Dispatch, review, aliases, agent-facing commands, prompts, skill-specific hooks, scripts, Go executables & source, provider adapters, schemas, fixtures, evals, packaging, installers & skill projections. Keep skill procedures out of role doctrine. Prana runs persistent jobs.
+The destination-transfer instructions below are archival, not current implementation direction. Freeze source revisions & record per-file hashes, versions, permissions, dependencies, host bindings & consumer paths. Include Audit, Dispatch, review, aliases, agent-facing commands, prompts, skill-specific hooks, scripts, Go executables & source, provider adapters, schemas, fixtures, evals, packaging, installers & skill projections. Keep skill procedures out of role doctrine. Prana runs persistent jobs.
 
 Verify destination against the frozen source before switching any reader. Exercise standalone & persistent jobs, including missing dependencies, cancellations & incomplete evidence. Switch each consumer once. Restore prior pins on failure. Retire the former source with a retirement ledger only after every consumer & recovery path passes. No permanent Legion runner, forwarding shim or second skill catalog.
 

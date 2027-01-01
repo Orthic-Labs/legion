@@ -7,7 +7,7 @@ ordinary prompt, generated hook, history import or routed message starts work.
 Keep legacy Commit aliases separate. Existing Git delivery checks remain in force.
 See the [pre-index skill-flow consolidation](SKILL-FLOW-CONSOLIDATION.md) for the
 updated skill ownership decisions and their evidence. The original V5 authority
-and rollout boundaries remain binding.
+and rollout boundaries remain binding. The [canonical product ownership boundary](../LEGION-CANONICAL-SSOT.md#current-product-ownership-boundary) specifies the distinct method, graph, host and history owners without enabling any additional route.
 
 ## From a reviewed change to a run
 
@@ -61,8 +61,11 @@ target, an authorized adapter and independent read-back. Never infer a release.
   unacknowledged events while a host is offline. A wake carries no authority.
 * The coordinator database owns run state, leases, costs and settlements.
   History export and replay are observations only. Preserve the existing
-  recorder, original journal and query store. Local import, archive durable
-  storage and second-device commit require separate receipts.
+  recorder, original journal and query store: delivery-state SQL stays separate
+  from local telemetry and Membrane history ingestion. Prana owns the supported
+  downstream sync. Local import, archive durable storage and second-device
+  commit require separate receipts; none advances a work order. Blueprint is
+  a planning evidence input, not an execution coordinator.
 * `skill-profile` renders reversible experiments in a separate directory.
   Keep the deployed library and substantive methods until measured discovery,
   matched outcomes and rollback qualify their replacement.
