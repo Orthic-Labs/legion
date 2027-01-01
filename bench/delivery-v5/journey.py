@@ -306,7 +306,9 @@ def windows_argv(command_line: str) -> list[str]:
         free(argv)
 
 
-def windows_supervisors(binary: Path, run_id: str, coordinator: Path) -> list[dict[str, Any]]:
+def windows_supervisors(binary: Path, run_id: str, coordinator: Path, *,
+                        verbs: tuple[str, ...] = ("supervise",),
+                        timeout: float = 10) -> list[dict[str, Any]]:
     """Read only candidates whose exact executable and unique run ID match."""
     shell = shutil.which("powershell.exe")
     if not shell:
@@ -324,7 +326,7 @@ def windows_supervisors(binary: Path, run_id: str, coordinator: Path) -> list[di
          "created=[string]$_.CreationDate.ToFileTimeUtc()} });"
          "ConvertTo-Json -InputObject $rows -Compress"],
         text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        check=False, timeout=10, env=env,
+        check=False, timeout=timeout, env=env,
     )
     if result.returncode != 0:
         raise JourneyError(f"BLOCKED: Windows supervisor identity inspection failed: {result.stderr.strip()}")
@@ -336,10 +338,57 @@ def windows_supervisors(binary: Path, run_id: str, coordinator: Path) -> list[di
     for row in rows:
         argv = windows_argv(row["command"])
         if (len(argv) == 6 and Path(argv[0]).resolve() == binary
-                and argv[1:4] == ["delivery", "supervise", run_id]
+                and argv[1] == "delivery" and argv[2] in verbs and argv[3] == run_id
                 and argv[4] == "--dir" and Path(argv[5]).resolve() == coordinator.resolve()):
             found.append(row)
     return found
+
+
+def windows_db_released(path: Path) -> bool:
+    """Nonmutating exclusive-open probe: sharing violations are not success."""
+    import ctypes
+    from ctypes import wintypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    open_file = k32.CreateFileW
+    open_file.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                          ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    open_file.restype = wintypes.HANDLE
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    k32.CloseHandle.restype = wintypes.BOOL
+    # GENERIC_READ, no sharing, OPEN_EXISTING; do not change the DB or its data.
+    handle = open_file(str(path), 0x80000000, 0, None, 3, 0x80, None)
+    if handle == ctypes.c_void_p(-1).value:
+        code = ctypes.get_last_error()
+        if code in (32, 33):  # ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION
+            return False
+        raise JourneyError(f"cannot verify fixture DB release: Windows error {code}")
+    if not k32.CloseHandle(handle):
+        raise JourneyError("cannot close fixture DB release probe")
+    return True
+
+
+def wait_windows_fixture_exit(binary: Path, run_id: str, coordinator: Path) -> None:
+    """Terminal SQL state may precede watcher exit and Windows handle release."""
+    if os.name != "nt":
+        return
+    deadline = time.monotonic() + 10
+    last = []
+    while time.monotonic() < deadline:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        try:
+            # The watcher can spawn one replacement supervisor. Wait for both,
+            # matched by exact binary, command, run ID and fixture directory.
+            last = windows_supervisors(binary, run_id, coordinator,
+                                       verbs=("watch", "supervise"), timeout=remaining)
+        except subprocess.TimeoutExpired as exc:
+            raise JourneyError("fixture watcher/supervisor exit inspection timed out") from exc
+        if not last and windows_db_released(coordinator / "delivery.db"):
+            return
+        time.sleep(min(0.05, max(0, deadline - time.monotonic())))
+    raise JourneyError(f"fixture watcher/supervisor or DB handle did not exit/release: {last}")
 
 
 class WindowsOwnedProcess:
@@ -789,6 +838,7 @@ def run_kill_recovery(binary: Path, root: Path) -> None:
         raise JourneyError(f"recovery accepted duplicate settlement: {settled}")
     if git(repo, "status", "--porcelain") != "" or git(repo, "rev-parse", "HEAD").strip() != commit:
         raise JourneyError("kill/recovery changed the owner checkout")
+    wait_windows_fixture_exit(binary, run_id, coordinator)
 
 
     # An order is cancelled while the first order still owns the integration
@@ -826,6 +876,7 @@ def run_kill_recovery(binary: Path, root: Path) -> None:
             or orders["waiting"].get("receipt")):
         raise JourneyError(f"active cancellation left work outstanding: {final}")
     assert_owner_unchanged(repo, commit)
+    wait_windows_fixture_exit(binary, active_id, state)
 
 
 @contextmanager
