@@ -9,6 +9,10 @@ See the [pre-index skill-flow consolidation](SKILL-FLOW-CONSOLIDATION.md) for th
 updated skill ownership decisions and their evidence. The original V5 authority
 and rollout boundaries remain binding.
 
+## Automatic intake (V5 amendment)
+
+[Automatic intake architecture](V5-AUTOMATIC-INTAKE.md) describes two typed, read-only investigation sources. It extends intake only; it cannot authorize a change, qualify a result or bypass the frozen Workorder/Arcane gate. Live host adapters remain held. The existing original V5 rollout limits below still apply.
+
 ## From a reviewed change to a run
 
 Use a disposable repository, a private state directory outside the checkout and

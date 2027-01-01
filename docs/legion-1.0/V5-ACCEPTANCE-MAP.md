@@ -7,6 +7,8 @@ Linux Gate qualification at `05787f6b36bbef223f4e7a171ad64e87358c5c68`.
 This is an evidence map, not a new specification, release authorization,
 or blanket qualification. Later source changes need their own bound receipts.
 
+The [V5 automatic intake amendment](V5-AUTOMATIC-INTAKE.md) adds its own INT acceptance map. It is initially source-design only: existing authenticated host, read-only method, live anomaly feeder, calibrated threshold policy, and hands-off soak remain HOLD. Prior V5 receipts do not qualify these new boundaries.
+
 **Current disposition: PASS exact shared Linux software qualification at
 `05787f6b`; HOLD complete live workflow qualification.** Gate reports three
 preflight checks and four test stages passed in 27.281 seconds (run
