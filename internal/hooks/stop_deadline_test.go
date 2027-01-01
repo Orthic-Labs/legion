@@ -154,3 +154,52 @@ func TestRunStopDoesNotWarnForACancellation(t *testing.T) {
 		t.Fatalf("a canceled stop is not a timed-out check: %+v, %v", got, err)
 	}
 }
+
+func TestFailureRecordUsesOnlyRemainingStopReserve(t *testing.T) {
+	now := time.Now()
+	caller, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	long := allocateStopRecordWindow(now.Add(10*time.Second), now)
+	short := allocateStopRecordWindow(now.Add(time.Second), now)
+	for _, tc := range []struct {
+		name   string
+		event  string
+		window stopRecordWindow
+		now    time.Time
+		want   time.Duration
+	}{
+		{"long reserve is capped", "stop", long, now, stopReserve},
+		{"early error on short deadline cannot borrow time", "stop", short, now, 250 * time.Millisecond},
+		{"remaining reserve is used", "stop", short, now.Add(850 * time.Millisecond), 150 * time.Millisecond},
+		{"spent reserve keeps bounded fallback", "stop", short, now.Add(time.Second), failureRecordFallback},
+		{"other hooks do not get more time", "pre_tool", long, now, failureRecordFallback},
+		{"missing deadline keeps fallback", "stop", stopRecordWindow{}, now, failureRecordFallback},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := failureRecordBudget(tc.event, caller, tc.window, tc.now); got != tc.want {
+				t.Fatalf("record budget = %s, want %s", got, tc.want)
+			}
+		})
+	}
+	cancel()
+	if got := failureRecordBudget("stop", caller, long, now); got != failureRecordFallback {
+		t.Fatalf("cancelled caller acquired a larger recording reserve: %s", got)
+	}
+}
+
+func TestFailureRecordContextLateCancellation(t *testing.T) {
+	now := time.Now()
+	caller, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	window := allocateStopRecordWindow(now.Add(10*time.Second), now)
+	recordCtx, done := failureRecordContext("stop", caller, window, now)
+	defer done()
+	if recordCtx.Err() != nil {
+		t.Fatal("recording ended before caller cancellation")
+	}
+	cancel()
+	<-recordCtx.Done()
+	if !errors.Is(recordCtx.Err(), context.Canceled) {
+		t.Fatalf("late cancellation waited for the recording deadline: %v", recordCtx.Err())
+	}
+}
