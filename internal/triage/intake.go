@@ -549,10 +549,10 @@ func (s *Store) registerIntakeIssueLink(ctx context.Context, p intakePolicy, v v
 		return err
 	}
 	defer tx.Rollback()
-	var prior, priorPolicy, priorContent, priorAnchor string
+	var prior, priorPolicy, priorContent, priorAnchor, priorReceipt string
 	var priorAt int64
 	revalidation := false
-	err = tx.QueryRowContext(ctx, `SELECT binding_digest,policy_digest,content_digest,anchor_id,recorded_ms FROM intake_issue_links WHERE repo_id=? AND issue_number=? AND issue_revision=?`, p.RepoID, v.IssueNumber, v.IssueRevision).Scan(&prior, &priorPolicy, &priorContent, &priorAnchor, &priorAt)
+	err = tx.QueryRowContext(ctx, `SELECT binding_digest,policy_digest,content_digest,anchor_id,receipt_digest,recorded_ms FROM intake_issue_links WHERE repo_id=? AND issue_number=? AND issue_revision=?`, p.RepoID, v.IssueNumber, v.IssueRevision).Scan(&prior, &priorPolicy, &priorContent, &priorAnchor, &priorReceipt, &priorAt)
 	if err == nil {
 		if priorContent != v.IssueContentDigest || priorAnchor != v.AnchorEventID {
 			return errIntakeRefused
@@ -578,6 +578,19 @@ func (s *Store) registerIntakeIssueLink(ctx context.Context, p intakePolicy, v v
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
+		}
+		// One exact association receipt binds one policy epoch. An earlier
+		// receipt cannot establish a new policy merely by changing the fields
+		// supplied to this (still unexposed) trusted adapter boundary.
+		if priorReceipt == v.AssociationReceiptDigest {
+			return errIntakeRefused
+		}
+		var used int
+		if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM intake_issue_link_revalidations WHERE repo_id=? AND issue_number=? AND issue_revision=? AND receipt_digest=?`, p.RepoID, v.IssueNumber, v.IssueRevision, v.AssociationReceiptDigest).Scan(&used); err != nil {
+			return err
+		}
+		if used != 0 {
+			return errIntakeRefused
 		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err

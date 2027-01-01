@@ -737,7 +737,9 @@ func TestAutomaticIntakePolicyRotationDoesNotSuppressMismatchedOrSensitive(t *te
 	if r.Status != intakeHeld || r.Reason != "maintainer_review" {
 		t.Fatal("stale policy link changed security disposition")
 	}
-	if err = s.registerIntakeIssueLink(context.Background(), current, fixtureAssociation(current, sensitive, f), intakeClock+2); err != nil {
+	sensitiveRevalidation := fixtureAssociation(current, sensitive, f)
+	sensitiveRevalidation.AssociationReceiptDigest = ih("new independently bound sensitive association receipt")
+	if err = s.registerIntakeIssueLink(context.Background(), current, sensitiveRevalidation, intakeClock+2); err != nil {
 		t.Fatal(err)
 	}
 	r = admitOK(t, s, current, sensitive, intakeClock+2)
@@ -834,5 +836,55 @@ func TestAutomaticIntakePreviouslyObservedIssuePolicyReplayAndContinuity(t *test
 				t.Fatal("immutable old policy rewritten")
 			}
 		})
+	}
+}
+
+func TestAutomaticIntakePolicyRevalidationRequiresDistinctProof(t *testing.T) {
+	s, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	gate := gatePolicy("queue", "ms")
+	v1 := issuePolicy(gate.RepoID, gate.Repo)
+	v2 := v1
+	v2.Version = "v2"
+	v2.AuthorityDigest = ih("policy 2")
+	v3 := v2
+	v3.Version = "v3"
+	v3.AuthorityDigest = ih("policy 3")
+	anchor := admitOK(t, s, gate, gateEvent(gate, 1, 1, intakeClock), intakeClock)
+	f := confirmedIntake(t, s, anchor, intakeClock)
+	link := func(p intakePolicy, receipt string) verifiedIntakeIssueLink {
+		v := fixtureAssociation(p, issueEvent(p, 1, 1, 99, intakeClock, "benign", "same projection"), f)
+		v.AssociationReceiptDigest = ih(receipt)
+		return v
+	}
+	old := link(v1, "policy 1 association proof")
+	if err = s.registerIntakeIssueLink(context.Background(), v1, old, intakeClock); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.registerIntakeIssueLink(context.Background(), v2, link(v2, "policy 1 association proof"), intakeClock+1); err == nil {
+		t.Fatal("old association receipt authorized new epoch")
+	}
+	second := link(v2, "policy 2 association proof")
+	if err = s.registerIntakeIssueLink(context.Background(), v2, second, intakeClock+1); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.registerIntakeIssueLink(context.Background(), v2, second, intakeClock+1); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.registerIntakeIssueLink(context.Background(), v3, link(v3, "policy 2 association proof"), intakeClock+2); err == nil {
+		t.Fatal("previous revalidation receipt authorized later epoch")
+	}
+	third := link(v3, "policy 3 association proof")
+	if err = s.registerIntakeIssueLink(context.Background(), v3, third, intakeClock+2); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.registerIntakeIssueLink(context.Background(), v3, third, intakeClock+2); err != nil {
+		t.Fatal(err)
+	}
+	if drainIntake(t, s, "intake_issue_links") != 1 || drainIntake(t, s, "intake_issue_link_revalidations") != 2 {
+		t.Fatal("receipt reuse changed durable association history")
 	}
 }
