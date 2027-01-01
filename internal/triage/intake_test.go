@@ -626,3 +626,213 @@ func TestAutomaticIntakeExpiredDeliverySettlementAndReopen(t *testing.T) {
 		t.Fatal("expiry history replaced")
 	}
 }
+
+func TestAutomaticIntakePolicyRotationBothOrderings(t *testing.T) {
+	for _, webhookFirst := range []bool{false, true} {
+		t.Run(map[bool]string{false: "revalidate-first", true: "webhook-first"}[webhookFirst], func(t *testing.T) {
+			dir := t.TempDir()
+			s, err := OpenStore(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gate := gatePolicy("queue", "ms")
+			old := issuePolicy(gate.RepoID, gate.Repo)
+			current := old
+			current.Version = "v2"
+			current.AuthorityDigest = ih("new approved policy")
+			a := admitOK(t, s, gate, gateEvent(gate, 1, 1, intakeClock), intakeClock)
+			f := confirmedIntake(t, s, a, intakeClock)
+			oldIssue := issueEvent(old, 1, 1, 42, intakeClock, "benign", "exact projected issue")
+			issue := issueEvent(current, 1, 1, 42, intakeClock, "benign", "exact projected issue")
+			original := fixtureAssociation(old, oldIssue, f)
+			if err = s.registerIntakeIssueLink(context.Background(), old, original, intakeClock); err != nil {
+				t.Fatal(err)
+			}
+			priorPacket, _, _, _, err := prepareIntake(old, oldIssue, intakeClock)
+			if err != nil {
+				t.Fatal(err)
+			}
+			currentPacket, _, _, _, err := prepareIntake(current, issue, intakeClock)
+			if err != nil || priorPacket.ID != currentPacket.ID {
+				t.Fatal("policy epoch changed stable provider identity")
+			}
+			if webhookFirst {
+				r := admitOK(t, s, current, issue, intakeClock+1)
+				if r.Status != intakeHeld || r.Reason != "linked_policy_revalidation" || r.LinkDisposition != "linked_policy_revalidation" || r.LinkedInvestigationID != a.Packet.ID || countCandidates(t, s) != 1 {
+					t.Fatalf("stale policy silently authorized or duplicated: %+v", r)
+				}
+				again := admitOK(t, s, current, issue, intakeClock+1)
+				if !again.Duplicate || again.Packet.ID != r.Packet.ID || again.Reason != r.Reason {
+					t.Fatal("pre-revalidation replay changed hold")
+				}
+			}
+			if err = s.Close(); err != nil {
+				t.Fatal(err)
+			}
+			s, err = OpenStore(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			revalidation := fixtureAssociation(current, issue, f)
+			revalidation.AssociationReceiptDigest = ih("verified renewed policy receipt")
+			if err = s.registerIntakeIssueLink(context.Background(), current, original, intakeClock+2); err == nil {
+				t.Fatal("old authority accepted as current")
+			}
+			for _, bad := range []verifiedIntakeIssueLink{func() verifiedIntakeIssueLink { x := revalidation; x.AnchorEventID = ih("other anchor"); return x }(), func() verifiedIntakeIssueLink {
+				x := revalidation
+				x.IssueContentDigest = ih("different source")
+				return x
+			}(), func() verifiedIntakeIssueLink {
+				x := revalidation
+				x.FindingReceiptDigest = ih("wrong confirmed finding")
+				return x
+			}()} {
+				if err = s.registerIntakeIssueLink(context.Background(), current, bad, intakeClock+2); err == nil {
+					t.Fatal("conflicting revalidation accepted")
+				}
+			}
+			if err = s.registerIntakeIssueLink(context.Background(), current, revalidation, intakeClock+2); err != nil {
+				t.Fatal(err)
+			}
+			if err = s.registerIntakeIssueLink(context.Background(), current, revalidation, intakeClock+2); err != nil {
+				t.Fatal(err)
+			}
+			conflict := revalidation
+			conflict.AssociationReceiptDigest = ih("different proof")
+			if err = s.registerIntakeIssueLink(context.Background(), current, conflict, intakeClock+2); err == nil {
+				t.Fatal("changed proof overwrote revalidation")
+			}
+			r := admitOK(t, s, current, issue, intakeClock+2)
+			if r.Packet.ID != priorPacket.ID || r.Status != intakeHeld || r.Reason != "linked_investigation" || r.LinkDisposition != "linked_investigation" || r.LinkedInvestigationID != a.Packet.ID || countCandidates(t, s) != 1 || drainIntake(t, s, "intake_events") != 2 || drainIntake(t, s, "intake_issue_links") != 1 || drainIntake(t, s, "intake_issue_link_revalidations") != 1 {
+				t.Fatalf("revalidation created duplicate: %+v", r)
+			}
+			var originalBinding, originalPolicy string
+			if err = s.db.QueryRow(`SELECT binding_digest,policy_digest FROM intake_issue_links`).Scan(&originalBinding, &originalPolicy); err != nil || originalBinding != intakeDigest(original) || originalPolicy != intakeDigest(old) {
+				t.Fatal("prior policy evidence rewritten")
+			}
+		})
+	}
+}
+
+func TestAutomaticIntakePolicyRotationDoesNotSuppressMismatchedOrSensitive(t *testing.T) {
+	s, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	g := gatePolicy("queue", "ms")
+	old := issuePolicy(g.RepoID, g.Repo)
+	current := old
+	current.Version = "v2"
+	current.AuthorityDigest = ih("changed approval")
+	a := admitOK(t, s, g, gateEvent(g, 1, 1, intakeClock), intakeClock)
+	f := confirmedIntake(t, s, a, intakeClock)
+	sensitiveOld := issueEvent(old, 1, 1, 1, intakeClock, "sensitive", "sensitive fixture")
+	if err = s.registerIntakeIssueLink(context.Background(), old, fixtureAssociation(old, sensitiveOld, f), intakeClock); err != nil {
+		t.Fatal(err)
+	}
+	sensitive := issueEvent(current, 1, 1, 1, intakeClock, "sensitive", "sensitive fixture")
+	r := admitOK(t, s, current, sensitive, intakeClock+1)
+	if r.Status != intakeHeld || r.Reason != "maintainer_review" {
+		t.Fatal("stale policy link changed security disposition")
+	}
+	if err = s.registerIntakeIssueLink(context.Background(), current, fixtureAssociation(current, sensitive, f), intakeClock+2); err != nil {
+		t.Fatal(err)
+	}
+	r = admitOK(t, s, current, sensitive, intakeClock+2)
+	if r.Reason != "maintainer_review" || r.Status != intakeHeld {
+		t.Fatal("revalidation overrode security HOLD")
+	}
+	oldIssue := issueEvent(old, 2, 1, 2, intakeClock, "benign", "projected content")
+	if err = s.registerIntakeIssueLink(context.Background(), old, fixtureAssociation(old, oldIssue, f), intakeClock); err != nil {
+		t.Fatal(err)
+	}
+	actual := issueEvent(current, 2, 1, 2, intakeClock, "benign", "different immutable source digest")
+	b := admitOK(t, s, current, actual, intakeClock+2)
+	if b.Status != intakeCandidate || b.LinkedInvestigationID != "" {
+		t.Fatal("old-policy mismatched association suppressed new report")
+	}
+	if err = s.registerIntakeIssueLink(context.Background(), current, fixtureAssociation(current, actual, f), intakeClock+3); err == nil {
+		t.Fatal("changed content laundered through policy revision")
+	}
+}
+
+func TestAutomaticIntakePreviouslyObservedIssuePolicyReplayAndContinuity(t *testing.T) {
+	for _, revalidateFirst := range []bool{false, true} {
+		t.Run(map[bool]string{false: "replay-first", true: "revalidate-first"}[revalidateFirst], func(t *testing.T) {
+			dir := t.TempDir()
+			s, err := OpenStore(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gate := gatePolicy("queue", "ms")
+			old := issuePolicy(gate.RepoID, gate.Repo)
+			current := old
+			current.Version = "v2"
+			current.AuthorityDigest = ih("rotated policy")
+			anchor := admitOK(t, s, gate, gateEvent(gate, 1, 1, intakeClock), intakeClock)
+			finding := confirmedIntake(t, s, anchor, intakeClock)
+			oldIssue := issueEvent(old, 1, 1, 55, intakeClock, "benign", "same exact previously observed issue")
+			originalLink := fixtureAssociation(old, oldIssue, finding)
+			if err = s.registerIntakeIssueLink(context.Background(), old, originalLink, intakeClock); err != nil {
+				t.Fatal(err)
+			}
+			prior := admitOK(t, s, old, oldIssue, intakeClock)
+			if prior.Status != intakeHeld || prior.Reason != "linked_investigation" {
+				t.Fatal(prior)
+			}
+			issue := issueEvent(current, 2, 1, 55, intakeClock, "benign", "same exact previously observed issue")
+			revalidation := fixtureAssociation(current, issue, finding)
+			revalidation.AssociationReceiptDigest = ih("new policy verified association")
+			if revalidateFirst {
+				if err = s.registerIntakeIssueLink(context.Background(), current, revalidation, intakeClock+1); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r := admitOK(t, s, current, issue, intakeClock+1)
+			want := "linked_policy_revalidation"
+			if revalidateFirst {
+				want = "linked_investigation"
+			}
+			if !r.Duplicate || r.Packet.ID != prior.Packet.ID || r.Packet.PolicyDigest != intakeDigest(old) || r.DeliveryPolicyDigest != intakeDigest(current) || r.Status != intakeHeld || r.Reason != want || r.LinkedInvestigationID != anchor.Packet.ID || countCandidates(t, s) != 1 {
+				t.Fatalf("policy-only replay lost source continuity or authority: %+v", r)
+			}
+			var seq int64
+			var envelope string
+			if err = s.db.QueryRow(`SELECT sequence FROM intake_cursors WHERE scope=?`, intakeDigest([]string{current.Adapter, current.Source, current.RepoID})).Scan(&seq); err != nil || seq != 2 {
+				t.Fatal("known source replay wedged trusted cursor")
+			}
+			if err = s.db.QueryRow(`SELECT envelope FROM intake_deliveries WHERE scope=? AND sequence=2`, intakeDigest([]string{current.Adapter, current.Source, current.RepoID})).Scan(&envelope); err != nil || envelope != intakeDigest(issue) {
+				t.Fatal("current-policy envelope not retained")
+			}
+			// This acknowledges only the known source observation, not work. A fresh
+			// unrelated source sequence can progress even before link revalidation.
+			fresh := admitOK(t, s, current, issueEvent(current, 3, 1, 56, intakeClock+2, "benign", "ordinary new issue"), intakeClock+2)
+			if fresh.Status != intakeCandidate || fresh.LinkedInvestigationID != "" {
+				t.Fatal("unrelated sequence stalled or suppressed")
+			}
+			if err = s.Close(); err != nil {
+				t.Fatal(err)
+			}
+			s, err = OpenStore(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			if !revalidateFirst {
+				if err = s.registerIntakeIssueLink(context.Background(), current, revalidation, intakeClock+3); err != nil {
+					t.Fatal(err)
+				}
+			}
+			again := admitOK(t, s, current, issue, intakeClock+3)
+			if !again.Duplicate || again.Reason != "linked_investigation" || again.Packet.PolicyDigest != intakeDigest(old) || again.DeliveryPolicyDigest != intakeDigest(current) || countCandidates(t, s) != 2 || drainIntake(t, s, "intake_events") != 3 || drainIntake(t, s, "intake_deliveries") != 4 {
+				t.Fatalf("revalidation replay rewrote prior event or duplicated work: %+v", again)
+			}
+			var storedPolicy string
+			if err = s.db.QueryRow(`SELECT policy_digest FROM intake_events WHERE id=?`, prior.Packet.ID).Scan(&storedPolicy); err != nil || storedPolicy != intakeDigest(old) {
+				t.Fatal("immutable old policy rewritten")
+			}
+		})
+	}
+}

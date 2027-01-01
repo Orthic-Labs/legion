@@ -45,6 +45,13 @@ CREATE TABLE IF NOT EXISTS intake_issue_links (
  receipt_digest TEXT NOT NULL, recorded_ms INTEGER NOT NULL,
  PRIMARY KEY(repo_id,issue_number,issue_revision)
 );
+CREATE TABLE IF NOT EXISTS intake_issue_link_revalidations (
+ repo_id TEXT NOT NULL, issue_number INTEGER NOT NULL, issue_revision INTEGER NOT NULL,
+ policy_digest TEXT NOT NULL, binding_digest TEXT NOT NULL, receipt_digest TEXT NOT NULL,
+ recorded_ms INTEGER NOT NULL,
+ PRIMARY KEY(repo_id,issue_number,issue_revision,policy_digest),
+ FOREIGN KEY(repo_id,issue_number,issue_revision) REFERENCES intake_issue_links(repo_id,issue_number,issue_revision)
+);
 CREATE TABLE IF NOT EXISTS intake_findings (
  event_id TEXT PRIMARY KEY REFERENCES intake_events(id), receipt_digest TEXT NOT NULL,
  source_digest TEXT NOT NULL, result TEXT NOT NULL, recorded_ms INTEGER NOT NULL
@@ -168,10 +175,10 @@ type intakePacket struct {
 	ExecutionHold                                                                            string
 }
 type intakeResult struct {
-	Packet                                 intakePacket
-	Status, Reason                         string
-	Duplicate                              bool
-	LinkedInvestigationID, LinkDisposition string
+	Packet                                                       intakePacket
+	Status, Reason                                               string
+	Duplicate                                                    bool
+	LinkedInvestigationID, LinkDisposition, DeliveryPolicyDigest string
 }
 
 func boundedInt(v *int64) bool { return v != nil && *v >= 0 && *v <= intakeMaxBound }
@@ -281,6 +288,40 @@ func prepareIntake(p intakePolicy, e verifiedIntake, now int64) (intakePacket, s
 	return out, scope, family, reason, nil
 }
 
+// A policy-only replay of an already observed linked issue acknowledges the
+// exact source delivery, not an investigation or current execution authority.
+// The immutable packet and its original policy remain unchanged. The verified
+// current envelope binds the new delivery; its current link disposition is
+// derived separately, so lack of revalidation never wakes a duplicate.
+func projectIntakePolicyReplay(ctx context.Context, tx *sql.Tx, existing intakeResult, current intakePacket) (intakeResult, bool, error) {
+	a, b := existing.Packet, current
+	if a.Source != intakeGitHub || a.PolicyDigest == b.PolicyDigest || (existing.Status != intakeHeld && existing.Status != intakeSuperseded) || existing.Reason == "expired_delivery" || existing.Reason == "stale_revision" || existing.Reason == "conflicting_revision" {
+		return existing, false, nil
+	}
+	a.PolicyDigest, b.PolicyDigest = "", ""
+	a.Policy, b.Policy = intakePolicy{}, intakePolicy{}
+	a.Target, b.Target = "", ""
+	if intakeDigest(a) != intakeDigest(b) {
+		return existing, false, nil
+	}
+	linked, disposition, err := lookupIntakeIssueLink(ctx, tx, current)
+	if err != nil {
+		return existing, false, err
+	}
+	if linked == "" {
+		return existing, false, nil
+	}
+	existing.Status = intakeHeld
+	existing.Reason = disposition
+	existing.LinkedInvestigationID = linked
+	existing.LinkDisposition = disposition
+	existing.DeliveryPolicyDigest = current.PolicyDigest
+	if current.Classification != "benign" {
+		existing.Reason = "maintainer_review"
+	}
+	return existing, true, nil
+}
+
 // admitIntake writes only the existing manifest. Every observed event and
 // verified delivery keeps its immutable binding; source identity or cursor
 // failure cannot advance it. The caller supplies trusted receiver time.
@@ -315,6 +356,13 @@ func (s *Store) admitIntake(ctx context.Context, p intakePolicy, e verifiedIntak
 			return result, errIntakeRefused
 		}
 		result, err = read(deliveryID)
+		if err == nil && intakeDigest(result.Packet) != intakeDigest(packet) {
+			var projected bool
+			result, projected, err = projectIntakePolicyReplay(ctx, tx, result, packet)
+			if err == nil && !projected {
+				return result, errIntakeRefused
+			}
+		}
 		if err == nil {
 			result.Duplicate = true
 			err = tx.Commit()
@@ -350,9 +398,23 @@ func (s *Store) admitIntake(ctx context.Context, p intakePolicy, e verifiedIntak
 		return nil
 	}
 	if existing, err := read(packet.ID); err == nil {
-		// A changed classification or policy cannot launder an immutable report.
+		// A changed classification or policy cannot launder an immutable
+		// report. The only exception is an exact, already held linked source
+		// observation under a new verified policy: acknowledge its contiguous
+		// envelope as inert replay, preserving the old packet and authority.
 		if intakeDigest(existing.Packet) != intakeDigest(packet) {
-			return result, errIntakeRefused
+			projected, ok, err := projectIntakePolicyReplay(ctx, tx, existing, packet)
+			if err != nil {
+				return result, err
+			}
+			if !ok {
+				return result, errIntakeRefused
+			}
+			if err = recordDelivery(true); err != nil {
+				return result, err
+			}
+			projected.Duplicate = true
+			return projected, tx.Commit()
 		}
 		if err = recordDelivery(existing.Reason != "stale_revision" && existing.Reason != "conflicting_revision" && existing.Reason != "expired_delivery"); err != nil {
 			return result, err
@@ -453,13 +515,19 @@ func lookupIntakeIssueLink(ctx context.Context, tx *sql.Tx, packet intakePacket)
 	if packet.Source != intakeGitHub || packet.IssueNumber <= 0 {
 		return "", "", nil
 	}
-	var id, status, head string
-	err := tx.QueryRowContext(ctx, `SELECT l.anchor_id,e.status,COALESCE(h.id,'') FROM intake_issue_links l JOIN intake_events e ON e.id=l.anchor_id LEFT JOIN intake_heads h ON h.subject=e.subject WHERE l.repo_id=? AND l.issue_number=? AND l.issue_revision=? AND l.content_digest=? AND l.policy_digest=?`, packet.RepoID, packet.IssueNumber, packet.Revision, packet.SourceDigest, packet.PolicyDigest).Scan(&id, &status, &head)
+	var id, status, head, originalPolicy, revalidatedPolicy string
+	// First find the stable, exact observed issue, independent of the policy
+	// epoch. An older verified association is not current authorization, but
+	// it is enough evidence to prohibit a duplicate wake pending revalidation.
+	err := tx.QueryRowContext(ctx, `SELECT l.anchor_id,e.status,COALESCE(h.id,''),l.policy_digest,COALESCE(r.policy_digest,'') FROM intake_issue_links l JOIN intake_events e ON e.id=l.anchor_id LEFT JOIN intake_heads h ON h.subject=e.subject LEFT JOIN intake_issue_link_revalidations r ON r.repo_id=l.repo_id AND r.issue_number=l.issue_number AND r.issue_revision=l.issue_revision AND r.policy_digest=? WHERE l.repo_id=? AND l.issue_number=? AND l.issue_revision=? AND l.content_digest=?`, packet.PolicyDigest, packet.RepoID, packet.IssueNumber, packet.Revision, packet.SourceDigest).Scan(&id, &status, &head, &originalPolicy, &revalidatedPolicy)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", "", nil
 	}
 	if err != nil {
 		return "", "", err
+	}
+	if originalPolicy != packet.PolicyDigest && revalidatedPolicy != packet.PolicyDigest {
+		return id, "linked_policy_revalidation", nil
 	}
 	if status != intakeCandidate || head != id {
 		return id, "linked_anchor_not_current", nil
@@ -481,15 +549,37 @@ func (s *Store) registerIntakeIssueLink(ctx context.Context, p intakePolicy, v v
 		return err
 	}
 	defer tx.Rollback()
-	var prior string
-	err = tx.QueryRowContext(ctx, `SELECT binding_digest FROM intake_issue_links WHERE repo_id=? AND issue_number=? AND issue_revision=?`, p.RepoID, v.IssueNumber, v.IssueRevision).Scan(&prior)
+	var prior, priorPolicy, priorContent, priorAnchor string
+	var priorAt int64
+	revalidation := false
+	err = tx.QueryRowContext(ctx, `SELECT binding_digest,policy_digest,content_digest,anchor_id,recorded_ms FROM intake_issue_links WHERE repo_id=? AND issue_number=? AND issue_revision=?`, p.RepoID, v.IssueNumber, v.IssueRevision).Scan(&prior, &priorPolicy, &priorContent, &priorAnchor, &priorAt)
 	if err == nil {
-		if prior != binding {
+		if priorContent != v.IssueContentDigest || priorAnchor != v.AnchorEventID {
 			return errIntakeRefused
 		}
-		return tx.Commit()
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
+		if priorPolicy == v.IssuePolicyDigest {
+			if prior != binding {
+				return errIntakeRefused
+			}
+			return tx.Commit()
+		}
+		// Append an explicit new-policy receipt, never rewrite the original
+		// association. The same stable anchor must be independently current.
+		if now < priorAt {
+			return errIntakeRefused
+		}
+		revalidation = true
+		err = tx.QueryRowContext(ctx, `SELECT binding_digest FROM intake_issue_link_revalidations WHERE repo_id=? AND issue_number=? AND issue_revision=? AND policy_digest=?`, p.RepoID, v.IssueNumber, v.IssueRevision, v.IssuePolicyDigest).Scan(&prior)
+		if err == nil {
+			if prior != binding {
+				return errIntakeRefused
+			}
+			return tx.Commit()
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
 	var source, policy, status, head, raw, receipt, findingResult string
@@ -512,13 +602,13 @@ func (s *Store) registerIntakeIssueLink(ctx context.Context, p intakePolicy, v v
 	// independently verified exact target revision; never infer from report text.
 	scope := intakeDigest([]string{p.Adapter, p.Source, p.RepoID})
 	subject := intakeDigest([]any{scope, v.IssueNumber})
-	var issueID, issueStatus, issueDigest, issuePolicy string
-	var issueRev int64
-	err = tx.QueryRowContext(ctx, `SELECT e.id,e.status,e.source_digest,e.policy_digest,e.revision FROM intake_heads h JOIN intake_events e ON e.id=h.id WHERE h.subject=?`, subject).Scan(&issueID, &issueStatus, &issueDigest, &issuePolicy, &issueRev)
+	var issueID, issueStatus, issueDigest, issuePolicy, issueReason string
+	var issueRev, issueAt int64
+	err = tx.QueryRowContext(ctx, `SELECT e.id,e.status,e.source_digest,e.policy_digest,e.revision,e.reason,e.recorded_ms FROM intake_heads h JOIN intake_events e ON e.id=h.id WHERE h.subject=?`, subject).Scan(&issueID, &issueStatus, &issueDigest, &issuePolicy, &issueRev, &issueReason, &issueAt)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	if err == nil && issueRev == v.IssueRevision && (issueDigest != v.IssueContentDigest || issuePolicy != v.IssuePolicyDigest) {
+	if err == nil && issueRev == v.IssueRevision && (issueDigest != v.IssueContentDigest || (!revalidation && issuePolicy != v.IssuePolicyDigest) || now < issueAt) {
 		return errIntakeRefused
 	}
 	if err == nil && issueRev == v.IssueRevision && issueDigest == v.IssueContentDigest && issuePolicy == v.IssuePolicyDigest && issueStatus == intakeCandidate {
@@ -533,7 +623,19 @@ func (s *Store) registerIntakeIssueLink(ctx context.Context, p intakePolicy, v v
 			return err
 		}
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO intake_issue_links(repo_id,issue_number,issue_revision,content_digest,policy_digest,anchor_id,binding_digest,receipt_digest,recorded_ms) VALUES(?,?,?,?,?,?,?,?,?)`, p.RepoID, v.IssueNumber, v.IssueRevision, v.IssueContentDigest, v.IssuePolicyDigest, v.AnchorEventID, binding, v.AssociationReceiptDigest, now)
+	// If the current-policy webhook arrived before verified revalidation,
+	// settle only its linkage-specific HOLD. Sensitive or independently held
+	// events remain untouched and no candidate or source authorization opens.
+	if revalidation && issueRev == v.IssueRevision && issueDigest == v.IssueContentDigest && issuePolicy == v.IssuePolicyDigest && issueStatus == intakeHeld && issueReason == "linked_policy_revalidation" {
+		if _, err = tx.ExecContext(ctx, `UPDATE intake_events SET reason='linked_investigation' WHERE id=? AND status='held' AND reason='linked_policy_revalidation'`, issueID); err != nil {
+			return err
+		}
+	}
+	if revalidation {
+		_, err = tx.ExecContext(ctx, `INSERT INTO intake_issue_link_revalidations(repo_id,issue_number,issue_revision,policy_digest,binding_digest,receipt_digest,recorded_ms) VALUES(?,?,?,?,?,?,?)`, p.RepoID, v.IssueNumber, v.IssueRevision, v.IssuePolicyDigest, binding, v.AssociationReceiptDigest, now)
+	} else {
+		_, err = tx.ExecContext(ctx, `INSERT INTO intake_issue_links(repo_id,issue_number,issue_revision,content_digest,policy_digest,anchor_id,binding_digest,receipt_digest,recorded_ms) VALUES(?,?,?,?,?,?,?,?,?)`, p.RepoID, v.IssueNumber, v.IssueRevision, v.IssueContentDigest, v.IssuePolicyDigest, v.AnchorEventID, binding, v.AssociationReceiptDigest, now)
+	}
 	if err != nil {
 		return err
 	}
