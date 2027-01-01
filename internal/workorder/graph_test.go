@@ -12,7 +12,7 @@ func example() (Plan, Evidence) {
 	e := Evidence{Commit: strings.Repeat("a", 40), Tree: strings.Repeat("b", 40), Workspace: "root", Query: "contract", Blueprint: "fresh", Generation: "g1", Gate: "observed", GateReads: []string{"src"}}
 	p := Plan{Schema: "legion.workorder.v1", Batch: "settings", Revision: 1, Target: "linux", Host: "linux-runner", Mode: "scratch", Authority: "owner", SourceCommit: e.Commit, SourceTree: e.Tree, Resources: Resources{CPUSeconds: 600, MemoryMB: 512, DiskMB: 512, CompileSlots: 1}, Time: TimeBounds{SoftSeconds: 300, HardSeconds: 600, NoProgressSeconds: 120}, Cost: CostBounds{Estimated: 1, Maximum: 5, PerAttemptEstimated: .2, PerAttemptMaximum: 1}, EvidenceID: digest(e), Requirements: []string{"interface"}}
 	common := func(id string, writes []string, reads []string, req string) Order {
-		return Order{Schema: "legion.workorder.v1", ID: id, Revision: 1, Goal: "Apply " + id, Scope: "bounded source change", Base: "base", Ref: "head", Target: "linux", Host: "linux-runner", AllowedFiles: writes, Method: Method{Type: "implementation", InputHash: "sha256:" + strings.Repeat("c", 64)}, Acceptance: []Check{{ID: id + "-check", Kind: "command", Command: "check", Target: "linux"}}, Resources: Resources{CPUSeconds: 300, MemoryMB: 256, DiskMB: 256, CompileSlots: 1}, Time: TimeBounds{SoftSeconds: 120, HardSeconds: 300, NoProgressSeconds: 60}, Cost: CostBounds{Estimated: .5, Maximum: 2, PerAttemptEstimated: .1, PerAttemptMaximum: .5}, Attempts: AttemptBounds{MaxAttempts: 2, Cost: CostBounds{Estimated: .1, Maximum: .5, PerAttemptEstimated: .1, PerAttemptMaximum: .5}, Time: TimeBounds{SoftSeconds: 60, HardSeconds: 120, NoProgressSeconds: 30}}, Priority: 1, Authority: "owner", Writes: writes, Reads: reads, Source: []string{"src/api.go"}, Requirements: []string{req}, Check: "check"}
+		return Order{Schema: "legion.workorder.v1", ID: id, Revision: 1, Goal: "Apply " + id, Scope: "bounded source change", Base: "base", Ref: "head", Target: "linux", Host: "linux-runner", AllowedFiles: writes, Method: Method{Type: "patch", InputHash: "sha256:" + strings.Repeat("c", 64)}, Acceptance: []Check{{ID: id + "-check", Kind: "sha256", Command: strings.Repeat("d", 64) + " " + writes[0], Target: "linux"}}, Resources: Resources{CPUSeconds: 300, MemoryMB: 256, DiskMB: 256, CompileSlots: 1}, Time: TimeBounds{SoftSeconds: 120, HardSeconds: 300, NoProgressSeconds: 60}, Cost: CostBounds{Estimated: .5, Maximum: 2, PerAttemptEstimated: .1, PerAttemptMaximum: .5}, Attempts: AttemptBounds{MaxAttempts: 2, Cost: CostBounds{Estimated: .1, Maximum: .5, PerAttemptEstimated: .1, PerAttemptMaximum: .5}, Time: TimeBounds{SoftSeconds: 60, HardSeconds: 120, NoProgressSeconds: 30}}, Priority: 1, Authority: "owner", Writes: writes, Reads: reads, Source: []string{"src/api.go"}, Requirements: []string{req}, Check: "check"}
 	}
 	p.Orders = []Order{common("api", []string{"src/api.go"}, nil, "interface")}
 	p.Orders[0].Goal = "Add the interface"
@@ -293,5 +293,68 @@ func TestRevalidationHoldsConsumersOfChangedPredecessor(t *testing.T) {
 	r, err := Revalidate(g, next, []string{"src/apiprivate.go"})
 	if err != nil || !slices.Equal(r.Held, []string{"api", "client1", "client3", "client4"}) {
 		t.Fatalf("incorrect dependency revalidation: %+v %v", r, err)
+	}
+}
+
+func TestScratchAdmissionHoldsUnsupportedChecksWithoutWideningScope(t *testing.T) {
+	cases := []struct {
+		name, reason string
+		edit         func(*Order)
+	}{
+		{"unqualified method", "qualified host adapter", func(o *Order) { o.Method.Type = "implementation" }},
+		{"command without approved adapter", "approved executable judge adapter", func(o *Order) { o.Acceptance[0].Kind = "command"; o.Acceptance[0].Command = "python3 check.py" }},
+		{"untrusted shell text", "approved executable judge adapter", func(o *Order) { o.Acceptance[0].Kind = "exec"; o.Acceptance[0].Command = "echo done" }},
+		{"unknown kind", "approved executable judge adapter", func(o *Order) { o.Acceptance[0].Kind = "future-proof" }},
+		{"unsupported quick check", "approved executable judge adapter", func(o *Order) { o.QuickCheck = &Check{ID: "quick", Kind: "command", Command: "true", Target: o.Target} }},
+		{"invalid hash", "SHA-256 digest", func(o *Order) { o.Acceptance[0].Command = strings.Repeat("z", 64) + " src/api.go" }},
+		{"path escape", "exact repository file path", func(o *Order) { o.Acceptance[0].Command = strings.Repeat("d", 64) + " ../api.go" }},
+		{"not allowed", "outside exact allowed files", func(o *Order) { o.Acceptance[0].Command = strings.Repeat("d", 64) + " src/client1.go" }},
+		{"uncovered write", "no independent hash check", func(o *Order) {
+			o.Writes = append(o.Writes, "src/extra.go")
+			o.AllowedFiles = append(o.AllowedFiles, "src/extra.go")
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p, e := example()
+			p.Orders[2].PinnedReads = p.Orders[2].Reads
+			p.Orders[2].Reads, p.Orders[2].After = nil, nil
+			tc.edit(&p.Orders[0])
+			g, err := freeze(p, e)
+			if err != nil || !slices.Equal(g.Ready, []string{"client2"}) || !strings.Contains(g.Held["api"], tc.reason) || g.Held["client1"] == "" {
+				t.Fatalf("unsupported admission or unrelated hold: %+v %v", g, err)
+			}
+			// An old or worker-edited graph claiming this unsupported order is ready
+			// cannot enter the runtime merely by changing its derived fields.
+			delete(g.Held, "api")
+			g.Ready = append(g.Ready, "api")
+			data, _ := json.Marshal(g)
+			if _, err := DecodeGraph(data); err == nil {
+				t.Fatal("accepted forged readiness")
+			}
+		})
+	}
+}
+
+func TestScratchCapabilityHoldDoesNotChangeOtherPlanningModes(t *testing.T) {
+	for _, mode := range []string{"offline", "live"} {
+		t.Run(mode, func(t *testing.T) {
+			p, e := example()
+			p.Mode = mode
+			p.Orders[0].Method.Type = "implementation"
+			p.Orders[0].Acceptance[0].Kind = "command"
+			p.Orders[0].Acceptance[0].Command = "approved runner check"
+			p.Orders[0].QuickCheck = &Check{ID: "gate", Kind: "gate", Target: p.Target, Command: "required Gate workspace"}
+			g, err := freeze(p, e)
+			if err != nil || !slices.Equal(g.Ready, []string{"api"}) || len(g.Waiting) != 4 || len(g.Held) != 0 {
+				t.Fatalf("scratch-only capability rule changed other planning modes: %+v %v", g, err)
+			}
+		})
+	}
+	p, e := example()
+	p.Orders[0].QuickCheck = &Check{ID: "hash", Kind: "sha256", Target: p.Target, Command: p.Orders[0].Acceptance[0].Command}
+	g, err := freeze(p, e)
+	if err != nil || !slices.Equal(g.Ready, []string{"api"}) || len(g.Waiting) != 4 || len(g.Held) != 0 {
+		t.Fatalf("supported quick hash check was not admitted: %+v %v", g, err)
 	}
 }

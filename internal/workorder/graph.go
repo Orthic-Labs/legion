@@ -262,7 +262,8 @@ func validateCheck(name string, c Check) error {
 
 // V1 only schedules implementation candidates. A journey or manual acceptance
 // is not a mechanical implementation check; a qualified route and its receipts
-// must be handled separately. Generic lower-layer checks remain eligible.
+// must be handled separately. Scratch admission also checks the runner’s
+// actual mechanical capabilities; unsupported commands never become ready.
 func requiresExternalProof(c Check) bool {
 	if c.Manual {
 		return true
@@ -273,6 +274,46 @@ func requiresExternalProof(c Check) bool {
 	default:
 		return false
 	}
+}
+
+// ScratchAdmissionProblem describes why this order cannot enter the currently
+// supported patch runner. A declared command is not an approved executable
+// adapter; neither the graph nor a worker can grant that authority. This check
+// does not execute anything or prove the hash matches a candidate.
+func ScratchAdmissionProblem(o Order) string {
+	if o.Method.Type != "patch" {
+		return fmt.Sprintf("method %s requires a qualified host adapter outside the V1 scratch runner", o.Method.Type)
+	}
+	checks := append([]Check(nil), o.Acceptance...)
+	if o.QuickCheck != nil {
+		checks = append(checks, *o.QuickCheck)
+	}
+	covered := map[string]bool{}
+	for _, check := range checks {
+		if requiresExternalProof(check) {
+			return fmt.Sprintf("check %s requires an independently qualified QA or manual proof route", check.ID)
+		}
+		if check.Kind != "sha256" {
+			return fmt.Sprintf("check %s kind %q requires an approved executable judge adapter; V1 scratch accepts only sha256", check.ID, check.Kind)
+		}
+		if check.Target != o.Target {
+			return fmt.Sprintf("check %s has a mismatched target", check.ID)
+		}
+		fields := strings.Fields(check.Command)
+		if len(fields) != 2 || len(fields[0]) != 64 || !digestPattern.MatchString(fields[0]) || !exact(fields[1]) {
+			return fmt.Sprintf("check %s requires a SHA-256 digest and exact repository file path", check.ID)
+		}
+		if !slices.Contains(o.AllowedFiles, fields[1]) {
+			return fmt.Sprintf("check %s path %q is outside exact allowed files", check.ID, fields[1])
+		}
+		covered[fields[1]] = true
+	}
+	for _, file := range o.Writes {
+		if !covered[file] {
+			return fmt.Sprintf("no independent hash check for %s", file)
+		}
+	}
+	return ""
 }
 
 func validateOrder(p Plan, o Order) error {
@@ -460,6 +501,9 @@ func freeze(p Plan, e Evidence) (graph, error) {
 		}
 		if reason == "" && o.QuickCheck != nil && requiresExternalProof(*o.QuickCheck) {
 			reason = "quick check " + o.QuickCheck.ID + " requires a qualified route outside the V1 implementation graph"
+		}
+		if reason == "" && p.Mode == "scratch" {
+			reason = ScratchAdmissionProblem(*o)
 		}
 		if reason == "" && !IsFreshEvidence(e) && strings.TrimSpace(o.Fallback) == "" {
 			reason = "review source and record fallback evidence for missing or incomplete planning inputs"

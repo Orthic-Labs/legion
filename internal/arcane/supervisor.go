@@ -337,8 +337,8 @@ func (c *Coordinator) clearPatchOrder(ctx context.Context, runID, orderID string
 
 func (c *Coordinator) proveOrder(ctx context.Context, r Run, g workorder.Graph, w workorder.Order, l Lease, dir string) (ScratchProof, error) {
 	var empty ScratchProof
-	if w.Method.Type != "patch" {
-		return empty, fmt.Errorf("method %s awaits a qualified host adapter", w.Method.Type)
+	if reason := workorder.ScratchAdmissionProblem(w); reason != "" {
+		return empty, errors.New(reason)
 	}
 	if l.Attempt > int64(w.Attempts.MaxAttempts) {
 		return empty, errors.New("attempt limit reached")
