@@ -9,7 +9,7 @@ Lines marked "(defined here)" are not in the base plan or the pack. Lines marked
 
 C02 now covers two kinds of skill file and one manifest:
 
-- **Library skills** are Legion's domain and method skills. They move to the skill library's source, the directory `library/` of this repository, which is a directory move now and a package later (assumed, pack recommendation; ruling pending) [ruling 1: public repository, public package, personal learned skills and proprietary procedures never enter it]. Membrane's library format does not exist yet, so the library's manifest is defined here (stand-in).
+- **Library skills** are Legion's domain and method skills. Their authored source is `skill-library/library/`; the repository root `library/` is a generated projection only. The public repository and package exclude personal learned skills and proprietary procedures. Existing manifest formats and pins are unchanged; the historical Membrane library-format proposal is superseded.
 - **Agent commands** are the skills that call an agent or Legion itself: the five role-entry skills `alchemist`, `oracle`, `council`, `watchdog`, `wake`, and the five alias stubs. They stay in the Legion plugin at `skills/<name>/` and are not in the library (R5.2 section 4.1).
 - **The library manifest**, `library/manifest.json`, one entry per library skill, replaces 1.0.1's `catalog.json` (C07).
 
@@ -209,7 +209,7 @@ Sidecar files stay beside their `SKILL.md`. They move or are deleted with it, as
 - C02-R14. `phone_capable: true` requires no `process-exec` in `effects` and an empty `host_requirements`. The iPhone bundle takes exactly the entries marked `true` (R5.2 section 17, "iPhone skills").
 - C02-R15. The library holds instructions and data only. No executable file is under `library/` except under an `assets/` folder; a helper is a tool in `tools/<name>/` with a launcher in `bin/` (R5.2 section 20: no executable code inside the skill library). The manifest tool refuses a violation.
 - C02-R16. Skill source is public, including the reusable health & brand procedures. Health & brand input data are private. Keep those inputs out of tracked examples, fixtures, generated outputs, packages & published history [Adrian, 13 Dec 2026, Orthic #41]. It holds no personal learned skill and no proprietary procedure. A skill whose folder has `RIGHTS.json` is listed in the manifest only after its rights are confirmed; until then it is marked in `library/README.md` as not yet cleared. Not verified: the rights status of any skill.
-- C02-R17. Once the library ships as a package, Legion holds no copy of a skill beside it except the plugin's generated, digest-pinned copy (R5.2 "Not to do"). Until then `library/` is the source.
+- C02-R17. The canonical authored skill source remains `skill-library/library/` in Legion. The repository root `library/` is a generated, digest-pinned projection only; it is never the authored source. The packaged manifest and compatibility lock retain their existing verification requirements.
 
 ## Not verified
 
