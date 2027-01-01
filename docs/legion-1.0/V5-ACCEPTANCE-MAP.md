@@ -22,18 +22,102 @@ run. This is not a demonstrated root-cause fix or proof that it never recurs.
 The shared binary evidence does not justify repeating the full suite on
 each native host, or promoting unqualified subsequent source changes.
 
+**Later exact source and routing evidence.** The owner-authorized Linux-only
+[official CI run 53095403160](https://github.com/Orthic-Labs/legion/actions/runs/53095403160)
+passed at exact source revision `55d275af8ebf7eee1c020a8b8d58266df4495236`.
+All four Linux jobs (checks, qualify, go, journeys) succeeded; archive,
+native systems, signing, packaging and release jobs were skipped.
+No publication or owner-machine build occurred. The focused local Linux
+Gate probe initially failed registry admission without compiling; after
+recovery it passed four targeted packages on that runtime plus a diagnostic
+configuration-only revision (`6c0db5b33749da4b1e2772588705ab4c1ca253be`),
+Gate run `01798781841443963629-b6a837`, build digest
+`74248a2abdb1a5c2cf253b74473246dcbfd3be18fd3e67e0614a8120747c3bde`,
+test digest `a4f9bf1a5beda2743a7473c603822a193a87352274eda70ded79e0b8d02400b9`,
+and stored CLI SHA-256
+`c5b2c9045e8eb0cac58286f6d199fda35480b6bf41e014aaf2175e61165416b9`.
+This is targeted Gate evidence, not an additional exact final-source full
+root Gate receipt. The hosted run is the exact source qualification for
+this revision; it does not establish a real app or live model session.
+
 | Boundary | Minimum sufficient acceptance | Evidence and present limit |
 | --- | --- | --- |
 | LSF-01 Architect | Preserve clarification, research/options, settled behavioral contract and numbered observable criteria; Grill and Spec remain available through the consolidated family. | [Architect](../../skill-library/library/engineering/architect/SKILL.md), [eval cases](../../skill-library/library/engineering/architect/evals/evals.json), historical blind 298/300 tie in the consolidation record. Check actual rendering and invocation; matching source/eval structure is not proof of model discovery or a superior design. |
 | LSF-02 Workorder / TDD | Freeze exact revision, requirements, one permanent writer per file, scope, prerequisites, host/authority/budget and pass/fail checks before implementation. Reject missing, stale or worker-mutated checks. Hold irreducible dependencies until accepted predecessors land; preserve unaffected work. | [Graph/revalidation tests](../../internal/workorder/graph_test.go), [generation tests](../../internal/workorder/generate_test.go), [judge tests](../../internal/arcane/worker_judge_test.go), [scratch journey](../../bench/delivery-v5/journey.py). The historical combined planner scored 29/30 held-out compared with 23/22/21, and TDD approaches tied 9/9; neither is final executable qualification. Exact shared tests passed at the recorded revision; real disposable consumer calibrations below exercise frozen graphs and patch checks, not autonomous execution of all acceptance kinds. |
 | Scheduler / Alchemist | Explicit authorized start only; scheduler schedules, fences revisions and records state, not semantic judgment. Implementation role supplies candidate and work evidence; budget, stop/isolation, stale-receipt rejection and interrupted-run recovery stay mechanical. | [Coordinator tests](../../internal/arcane/coordinator_test.go), [owned-process tests](../../internal/arcane/scratch_process_test.go), [disposable journey](../../bench/delivery-v5/journey.py). Full Linux disposable runtime journey observed passing in 2.804 s at `be8527f3`. Earlier native process-primitive checks on Linux, macOS and Windows prove only host behavior; native Legion process-tree/lifecycle path needs its own exact binary evidence. Live provider sessions, spend and actual Alchemist PR submission remain held, not inferred. |
-| LSF-03 Debug | Actual unknown-cause engineering fault selects diagnosis; explicit qualification/test-and-close selects QA even when failure history exists. Advisory routing is not authority to execute. | [Classifier tests](../../internal/route/classify_test.go), [live hook fixture](../../internal/hooks/live_prompt_router_cfg_test.go), [tier routing tests](../../internal/route/tier1_test.go). The initial real-hook diagnosis failed; narrow QA-journey domain repair passed the later compiled root Gate run. The complete eight-family routing and handoff exercise remains separate and unqualified. |
+| LSF-03 Debug | Actual unknown-cause engineering fault selects diagnosis; explicit qualification/test-and-close selects QA even when failure history exists. Advisory routing is not authority to execute. | [Classifier tests](../../internal/route/classify_test.go), [live hook fixture](../../internal/hooks/live_prompt_router_cfg_test.go), [tier routing tests](../../internal/route/tier1_test.go). The initial real-hook diagnosis failed; narrow QA-journey domain repair passed the later compiled root Gate run. See the later measured route/hook probe below: direct selection improved; robust natural-language selection and live skill consumption remain held. |
 | LSF-04 Review / integration | Review scoped changes/PR, contract fidelity, defects and simplification; own combined candidate, required Gate and QA evidence, and authorized merge decision. Reject isolated-green combined regression and a changed landing target; no effects in scratch. | [Review method](../../skill-library/library/engineering/review/SKILL.md), [combined-judge test](../../internal/triage/scratch_delivery_unix_test.go), [landing intent/read-back tests](../../internal/arcane/landing_test.go). Historic review comparison 5/5 known defects plus two supported extras. Scratch integration and landing-adapter fixtures do not prove actual PR creation, provider authorization, or production merge. The historical triage assertion is preserved and passed the later root Gate run; it is not waived. The cause of the nonreproducing earlier failure remains unknown. |
 | LSF-05 QA | Validate exact frozen test integrity, scope and trusted receipts; reuse matching results and run only missing/invalidated proof. Use actual declared integrated journey, synthetic isolated profile and target-specific artifact for applicable UX/UI. Missing manifest, profile, controller or native artifact holds only affected proof. | [QA method](../../skill-library/library/engineering/qa/SKILL.md), [QA manual](../../skill-library/library/engineering/qa/references/manual.md), [qualification policy tests](../../internal/arcane/qualification_test.go). Historical evidence-admission comparison tied 24/27 fields; it was not a native product journey. No actual app/customer experience or app-specific closure qualifies from a Legion-only fixture. |
 | LSF-06 Audit / regression | Broad, read-only assessment with denominator and historical coverage; report gaps as findings. Corrective tests belong to Workorder; journey regression belongs to QA; PR diff belongs to Review. | [Audit method](../../skill-library/library/engineering/audit/SKILL.md) and [regression procedure](../../skill-library/library/engineering/regression/SKILL.md) retained. Verify their references/method visibility in the compact profile. Retention is not a claim of new audit efficacy or historical defect coverage for a target. |
 | LSF-07 Writing, LSF-08 Designer | Preserve directly invocable, optional specialists and project-specific target/brief; no new compulsory stages or unauthorized external effects. | [Writing](../../skill-library/library/writing/writing/SKILL.md), [Designer](../../skill-library/library/design/designer/SKILL.md) and respective evals. Existing methods retained; relevant manifest/contract/profile parity is sufficient for this source change. No new quality claim or context-index comparison. |
 | Host contracts and profile/rollback | Exact origin and artifact/target, durable Gate event and separate consumer acknowledgment, fail-closed CodeRight adapter, one qualified named checkout/lane where required. Eight-family rendering with intact internal references, supported legacy invocations, byte-identical rollback, no installation/activation on source merge. | [Gate consumers](../../internal/arcane/auto_gate_test.go), [CodeRight probe](../../internal/arcane/host_coderight_test.go), [profile CLI/rollback](../../internal/skillprofile/profile_cli_test.go), [profile families](../../internal/skillprofile/profile_test.go), [qualification record](../../bench/delivery-v5/ACCEPTANCE.md). An actual earlier profile rollback fixture is reported; rebind to current source or run the final candidate check. Actual host discovery, name collision/equivalent invocation, authenticated chat wake, native host adapter and approved live model integration remain unqualified. |
 | History / Stage 0 / RightKit | Preserve local original journal, authenticated authority and exact import/replay; Stage 2 held until Stage 0 and Stage 1 evidence. Gate owns mechanical proof, independent of telemetry. | [Qualification record](../../bench/delivery-v5/ACCEPTANCE.md) lists disposable import/archive parity, blocked dependency-program fixture and separate Gate/CI obligations. Actual cross-device durable ledger/archive, hosted Gate recovery, safe CI replacement, published Gate version and native RightKit campaigns remain distinct live prerequisites. No migration, deletion or publication claim. |
+
+## Measured route selection, not skill invocation
+
+The route CLI and actual Claude prompt-hook entry were probed using fixed
+prompts, with no model or external effect. After the first repair, the
+original paired 12 passed while the first held-out set scored 10/14; the
+four misses then became named regression fixtures. A new independently
+authored fourteen-case blind set was frozen separately before the final
+repair and was not disclosed to the routing repair agent.
+
+| Frozen set | Original binary | Final focused diagnostic binary | Interpretation |
+| --- | --- | --- | --- |
+| Original direct-method paired prompts | 4/12 | 12/12 | Direct named methods and original qualification correction are supported. |
+| First held-out set, subsequently repaired regressions | 5/14 | 14/14 | Regression evidence only; not a fresh generalization result. |
+| New independent blind set | 7/14 | 8/14 | Six of six negative controls correctly abstained; two of eight intended actions selected the expected method. Five intended actions abstained; one broad audit intent incorrectly selected Debug. General natural-language automatic selection is **not qualified**. |
+
+The two fresh positive selections were architecture and a direct build
+failure diagnosis. Work-order decomposition phrased as tickets, PR code
+review, installed customer signup, writing polish and native screen mockup
+were missed. A broad regression coverage audit selected Debug incorrectly.
+Raw inputs and outputs remain in the private evidence archive.
+
+The legacy stale-failure test constructed a route with only a historical
+failure flag but required a Debug method. That assertion was replaced with
+an exact unchanged role/intent/risk/domain/flags check, plus a separately
+selected Debug assertion. The focused current-diagnosis, unrelated stale
+history, explicit negation, legacy alias and actual hook tests passed.
+The hook emits a specific request to load the chosen method through the
+host's skill mechanism; it does not itself execute a Skill tool, establish
+a trusted active profile digest, or record a skill invocation. A route
+selection or instruction is not a load or use receipt. Explicit invocation
+remains supported; do not activate universal automatic routing or infer
+model consumption. The independent blind misses are retained; a next
+candidate should address general action/object/scope separation, not tune
+against these individual phrases. The product QA benchmark and app
+inventory are separate work, not part of these V5 route results.
+
+## Scheduler state and effect coverage
+
+Actual Linux scratch and compiled tests cover the durable mechanical state,
+not production provider or GitHub effects:
+
+- Live per-order amendment, unrelated lease preservation, late-receipt
+  refusal, exact predecessor milestones, expiry, cancellation, and budgets:
+  `TestCoordinator935AmendmentAndMilestoneAdmission`,
+  `TestCoordinatorExpiryCancellationAndBudgetReservations`,
+  `TestCoordinatorAmendPausedOrderResetsAttemptKeepsGeneration`,
+  `TestPausedScratchResumeFencesOldWorkerWithoutLosingOnlyTry`.
+- Actual local worker/descendant termination and isolation:
+  `TestScratchCancellationStopsAndSettlesOwnedAttempt`,
+  `TestScratchWatchDoesNotStopUnrelatedLeaseOnAmendment`. The earlier full
+  CLI journey independently observed restart/automatic reattachment,
+  cancellation, journal parity, bad digest and failed-check refusal.
+- Triage before any live write: `TestSixtyIssueFaultInjectedQualificationSuite`,
+  `TestExpiredLeaseReclaimAndLateReturnFenced`,
+  `TestRealProcessSuperviseKillAndRestart`,
+  `TestReceiptsCountOnlyAfterTheCheckAndTheLanding`,
+  `TestRunApplyCLIDryRunCapAndConfirmIdempotency`,
+  `TestApprovedIssueModifiedImmediatelyBeforePatchAbortsWithZeroWrites`,
+  `TestOmittedOrBlankWorkerDigestYieldsZeroAcceptedCloseTargets`.
+  These use test processes, fake providers and/or dry-run/read-back
+  controls, not a live issue, tag or label mutation.
+- [Landing intent/read-back](../../internal/arcane/landing_test.go) verifies
+  persistence before an effect, changed-target hold, stale-epoch fencing and
+  recovery without replay of ambiguous effects. Adapter fixtures remain
+  separate from actual authorized remote landing and merge.
 
 ## Actual consumer delivery calibrations (Linux)
 
@@ -68,7 +152,8 @@ patch and SHA-256 result. A work order previously could reach a ready state
 with a generic acceptance command that this runtime could not execute. A
 scoped Workorder/Arcane admission correction prevents unsupported methods
 and commands from leasing and validates frozen patch checks again at
-runtime; this correction requires its own exact Gate evidence. The existing
+runtime; the correction passed the targeted diagnostic-configuration Gate
+probe and exact hosted Linux source checks noted above. The existing
 detached executable judge is not an approved general execution lane:
 a pathname-only allowlist and inherited environment are not an immutable,
 authenticated host-owned runner/effect policy. Do not wire arbitrary order
