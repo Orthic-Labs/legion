@@ -9,7 +9,7 @@ anything is called done.
 Legion 1.0.1 is one product, one repository and one plugin. Its roles are domain neutral and written as three files each.
 Its skills are grouped by domain. Hooks enforce the rules of the host; Gate owns mechanical qualification. Arcane Delivery is a recoverable scheduling mechanism, not another AI role or skill.
 
-**Status:** Install only the [latest published release](https://github.com/Orthic-Labs/legion/releases/latest). The V5 execution and simplified skill-profile changes described below are development candidates pending qualification; the current release is not silently replaced. See [architecture](docs/legion-1.0/ARCHITECTURE.md) and [Delivery](docs/legion-1.0/DELIVERY.md) for implementation status.
+**Status:** Install only the [latest published release](https://github.com/Orthic-Labs/legion/releases/latest). The V5 execution and simplified skill-profile changes described below are development candidates pending qualification; the current release is not silently replaced. See the [canonical product ownership boundary](docs/LEGION-CANONICAL-SSOT.md#current-product-ownership-boundary), [architecture](docs/legion-1.0/ARCHITECTURE.md) and [Delivery](docs/legion-1.0/DELIVERY.md) for scope and implementation status.
 
 ## Install
 

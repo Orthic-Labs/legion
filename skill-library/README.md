@@ -1,6 +1,6 @@
 # Skill library
 
-Edit the shared skill library here during the [Go port](../docs/architecture/GO-MIGRATION.md). The source came from Pulse `7059d7475` with the pending A3 Build changes. Keep the existing release pinned. After full Go parity, move the library, all ten command entries & all skill implementations into Membrane together. Legion retains agent roles & doctrine.
+Edit the shared skill library here. The source came from Pulse `7059d7475` with the pending A3 Build changes. Keep the existing release pinned. Legion retains the library, command entries, tooling, roles and doctrine; the historical transfer to Membrane is superseded. See the [canonical product ownership boundary](../docs/LEGION-CANONICAL-SSOT.md#current-product-ownership-boundary).
 
 ## What is here
 

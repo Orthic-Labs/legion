@@ -1,6 +1,6 @@
 # Legion 1.0.1 — Architecture
 
-**12 December ownership amendment** — [Go migration](../architecture/GO-MIGRATION.md) supersedes the source locations below. Develop shared skills in Legion `skill-library/` through full Go parity. Keep installed consumers pinned. Only then transfer all skill assets & execution to Membrane together. Retain role cards, authority & doctrine in Legion.
+**Current ownership amendment** — the [canonical product ownership boundary](../LEGION-CANONICAL-SSOT.md#current-product-ownership-boundary) and [skill-flow consolidation](SKILL-FLOW-CONSOLIDATION.md) govern here. Legion keeps shared skills in `skill-library/`, its CLI/plugin and role doctrine. The historical [Go migration](../architecture/GO-MIGRATION.md) remains provenance for the port; its proposed later skill transfer to Membrane is superseded. No preparatory skill-library transfer or new activation is specified.
 
 As of 2026-12-04. Base: `Orthic-Labs/legion` at `ee742afb` (0.3.23 plus 26 local commits, unpushed) and tightloop 1.2.0.
 Companion files:
@@ -18,7 +18,7 @@ reports "unavailable" instead of pretending to pass.
 
 **Amended 4 Dec 2026 for Unified Agent Architecture R5.2** (`docs/architecture/unified-agent-architecture.md` and its
 handoff LG-1 to LG-9). Legion is the agent system: domain-neutral roles, the router, the review processes, Guard and
-the tools. The skill library and skill selection are Membrane's. Every line below that depends on a section 18 ruling
+the tools. The former proposal that the skill library and selection were Membrane's is superseded by the current boundary above. Every line below that depends on a section 18 ruling
 of the R5.2 pack carries "(assumed, pack recommendation; ruling pending)" and a `[ruling N]` tag. The amendment is a
 proposal until Adrian rules.
 
@@ -60,7 +60,7 @@ flowchart TB
   BROKER[Your build broker] -->|tree-bound receipts, read later| EV
   GUARD -.optional.-> SIGNER[Owner signer: external command]
   RUN -.optional.-> MEM[Membrane status line]
-  ARC -->|route: role, intent, risk, conditions| MEMB[Membrane: skill selection, not Legion]
+  ARC -->|route: role, intent, risk, conditions| MEMB[Legion method library: qualified host projection]
   subgraph Content
     LIB[library: core · engineering · design · writing · research · marketing · operations]
     RO[roster: agent.yaml + SOUL.md + DOCTRINE.md per role]
@@ -203,7 +203,7 @@ The engineering rules that the role cards carried at 1.0.1 (workers run no build
 
 **Library and agent commands (LG-3, LG-4; assumed, pack recommendation; ruling pending) [ruling 1].** A domain or method skill is a library skill: it lives in `library/<domain>/<name>/`, the source of the skill library, and the library's manifest, `library/manifest.json`, is generated at integration. A skill that calls an agent or Legion itself (the five role-entry skills `alchemist`, `oracle`, `council`, `watchdog`, `wake`, and the five alias stubs) is an agent command and stays in the plugin at `skills/<name>/`. A helper script is a tool in `tools/<name>/` called by a bare `bin/lg-*` name; the library holds no executable file except under `assets/` (C02-R15). Membrane's library format does not exist, so the manifest and the move are a stand-in: a directory now, a package later. A machine with only the Legion plugin gets a digest-pinned generated copy of the library (`adapters/plugin/library.lock.json`) and needs neither Membrane nor Pulse.
 
-**Handed to Membrane (9 December 2026; rulings L1 and P2; LG-4, LG-5).** The library's source is no longer in this repository. It is `membrane/skill-library/` in `bogusyogi/pulse`, with its manifest builder and package tool, and Membrane serves it (`membrane memory ingest-skills`, `skill-read`). Where this document says `library/<domain>/<name>/`, read that source. Legion keeps: the ten agent commands in `skills/`; `adapters/plugin/library.lock.json`, which pins the library version, the manifest digest and each skill's id, version, digest and path; the tools the skills call, in `bin/`; and the library loader `tools/library/manifest.py` (retired on 18 December 2026; successor `LibFlavorTools` in `internal/gatetools/libmanifest.go`), which checked agent-command frontmatter (C02) and built a manifest for test fixtures. Delivery is one shared install per machine at `<suite>/tools/skill-library/current`. `legion install library` detects it, verifies every file against the pinned manifest, installs it from a package when asked, fetches it when the lock names a download address (none until the package is published), and writes a generated projection into the plugin's `library/` folder for harnesses that read skills from the plugin. The projection is ignored by git and is never a link (C10-R07). The router already decides no skill (section 7): it reports role, intent, risk and conditions, and Membrane resolves skills from those.
+**Historical handoff (9 December 2026; rulings L1 and P2; LG-4, LG-5; superseded as source ownership by the current amendment above).** The library's source is no longer in this repository. It is `membrane/skill-library/` in `bogusyogi/pulse`, with its manifest builder and package tool, and Membrane serves it (`membrane memory ingest-skills`, `skill-read`). Where this document says `library/<domain>/<name>/`, read that source. Legion keeps: the ten agent commands in `skills/`; `adapters/plugin/library.lock.json`, which pins the library version, the manifest digest and each skill's id, version, digest and path; the tools the skills call, in `bin/`; and the library loader `tools/library/manifest.py` (retired on 18 December 2026; successor `LibFlavorTools` in `internal/gatetools/libmanifest.go`), which checked agent-command frontmatter (C02) and built a manifest for test fixtures. Delivery is one shared install per machine at `<suite>/tools/skill-library/current`. `legion install library` detects it, verifies every file against the pinned manifest, installs it from a package when asked, fetches it when the lock names a download address (none until the package is published), and writes a generated projection into the plugin's `library/` folder for harnesses that read skills from the plugin. The projection is ignored by git and is never a link (C10-R07). The router already decides no skill (section 7): it reports role, intent, risk and conditions, and Membrane resolves skills from those.
 
 **Aliases** keep your old commands working. `/legion:debugger` loads a stub that routes to `debug`. The stubs are
 agent commands, user-invoked only (`disable-model-invocation: true`), so they never appear in the model's context.
@@ -217,11 +217,11 @@ agent commands, user-invoked only (`disable-model-invocation: true`), so they ne
 
 | Harness | How the right skills are offered | Fidelity |
 | --- | --- | --- |
-| CodeRight | Arcane's route, then Membrane selects skills from the library manifest; only those descriptions are in the prompt | Exact |
+| CodeRight | Independent harness consuming Legion's packaged methods via the supported host integration; actual discovery requires qualification | Host-dependent |
 | Claude Code | Short always-listed descriptions, `paths:` globs, a one-line router hint | High |
 | Codex, Antigravity, Muse | Harness-native install; router line through the prompt hook | Medium |
 
-Skill selection is not Legion's: Arcane reports the task's conditions and Membrane resolves skills from them. Until Membrane takes the route, the Legion plugin projection lists skills by `tier` and `paths`.
+The previous proposed Membrane selection route is superseded. Legion owns the packaged methods and current qualified host projection; the host's permissions still govern effects. Arcane's reported conditions do not grant new authority or activate a delivery run.
 
 ### Event-driven procedures
 
@@ -586,8 +586,7 @@ diagnostics(paths, tree) -> {"status": "ok" | "unavailable", "items": [{"path", 
 
 ### Blueprint status line (optional pass-through)
 
-Legion carries Blueprint's status line. It does not own Blueprint: the graph, its refresh and the block's content
-belong to Membrane in Pulse (ADR-BP-0001), and the launchers belong to RightKit's build-control-policy. One optional
+Legion can carry an optional Blueprint status line. It does not own Blueprint: the graph and its refresh belong to the independent Blueprint product, and shared launchers remain RightKit infrastructure. The historical delivery path via Membrane/Pulse described below is not a claim of the new direct integration being qualified. One optional
 module, `blueprint_status` in `internal/hooks/live_session_blueprint_status.go` (the Python `core/hooks/blueprint_status.py` was retired on 18 December 2026), runs at session start and subagent start, calls Membrane's own hook output
 and passes it through. Its contract:
 
@@ -652,7 +651,7 @@ hosts.
 ## 16. Non-goals (to keep Legion from bloating again)
 
 - No new agent roles beyond this roster, and no role per domain.
-- No skill selection inside Legion, and no skill catalog: Membrane owns both.
+- No transfer of Legion's method library to another product, and no new catalog or automatic intake route introduced by an ownership change.
 - No executable code inside the skill library.
 - No mandatory MCP server and no mandatory persistent process.
 - No orchestration framework.

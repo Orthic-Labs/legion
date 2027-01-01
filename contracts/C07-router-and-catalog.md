@@ -1,5 +1,7 @@
 # C07: Router (Arcane): role, intent, risk and conditions
 
+> Current ownership amendment: the [canonical ownership boundary](../docs/LEGION-CANONICAL-SSOT.md#current-product-ownership-boundary) supersedes historical skill-library transfer, manifest ownership and Membrane selection proposals in this contract. Legion retains the pinned library and qualified host discovery interfaces. Existing schemas, route output, permission, invocation and release boundaries are unchanged; no new automatic selection is introduced.
+
 Status: frozen at tag `contracts-1.0.1`; amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (`docs/architecture/unified-agent-architecture-handoff.md` LG-5, LG-6; pack sections 4.5 and 8). The amendment is a proposal (assumed, pack recommendation; ruling pending) [ruling 4]. Base: `ee742afb`.
 Sources: `ARCHITECTURE.md` §6, §7, §15, `IMPLEMENTATION-PLAN.md` §3 (C07) and §4 (L04), `docs/plans/2026-12-04-legion-1.0.1-final-plan.md` (section 4, L04; section 8), and the R5.2 pack. The ScaleDown rules are the final plan's and are unchanged.
 
@@ -12,7 +14,7 @@ C07 changes what the router decides. Before R5.2 Arcane classified a prompt into
 3. the **risk**: `L0` to `L3`,
 4. the **task conditions** that switch on the conditional skills of an agent (C03).
 
-Membrane resolves skills from those conditions (pack section 4.5). Skill selection, `catalog.json` and domain tiers stop being Legion's: the router never reads a skill description or `library/manifest.json`, and never names a skill.
+R5.2 proposed that Membrane resolve skills from those conditions; that ownership proposal is superseded. Legion retains its packaged method library; the qualified host discovery surface consumes pinned methods. This ownership update does not change the historical router shape: it never reads a skill description or `library/manifest.json`, and never names a skill.
 
 ## Shape: the route
 
@@ -48,7 +50,7 @@ Task conditions, the closed vocabulary that C03's `when` grammar uses together w
 | `critical_path` | boolean | A path of `depth.critical_paths` (C08) is named or edited |
 | `failure` | boolean | A build or test failure is in the turn (`loop_guard` and `skill_records` record it) |
 
-A new task condition is a C07 amendment. The route is printed by the tool `legion route <prompt>` and written to the state store `events` as a `route` record, so that Membrane or any host can read the conditions without importing Legion code (defined here: the smallest local stand-in, because Membrane's interface for receiving conditions does not exist yet).
+A new task condition is a C07 amendment. The route is printed by the tool `legion route <prompt>` and written to the state store `events` as a `route` record, so a supported host can read the conditions without importing Legion code. The historical Membrane-specific selection proposal is superseded; the route record grants no authority.
 
 ## Shape: intent and risk, two dimensions
 
@@ -123,7 +125,7 @@ The thresholds are in `rules.json.depth`. `critical_paths` comes from the config
 - C07-R08. The commit classifier starts in shadow mode. It turns on only after the accuracy test passes: 40 labelled commits, 20 repeats and 20 non-repeats. Pass means at least 18 of the 20 repeats flagged and at most 2 of the 20 non-repeats flagged.
 - C07-R09. Tier 1 and the ScaleDown backend are separate settings. The ScaleDown backend is not a tier-1 router model (defined here).
 - C07-R10. The router output on a hook is one context line of at most 300 characters per turn (`ARCHITECTURE.md` §7), of the form `legion route: role=<role or none>; intent=<design|do>; risk=<L0..L3>; domain=<domain>`, with `critical_path` and `failure` appended only when true. A failure in the engineering domain also appends `skill=legion:debug`; the line names no other skill. CodeRight and `legion route` get the structured route.
-- C07-R11. The routing test set has at least 200 labelled prompts, 30% of them needing no role (`role` null). Each row is `{"prompt", "role", "intent", "risk", "conditions"}`. Pass means at least 90% top-1 role, at least 90% intent, at least 90% correct abstention, at least 90% of risk within one level of the label, and no prompt that names a critical-path term labelled `L2` or higher is answered `L0` or `L1` (Q25, amended). The skill-choice labels of the 1.0.1 set are not Legion's and are not in the file; they go to Membrane (LG-5).
+- C07-R11. The routing test set has at least 200 labelled prompts, 30% of them needing no role (`role` null). Each row is `{"prompt", "role", "intent", "risk", "conditions"}`. Pass means at least 90% top-1 role, at least 90% intent, at least 90% correct abstention, at least 90% of risk within one level of the label, and no prompt that names a critical-path term labelled `L2` or higher is answered `L0` or `L1` (Q25, amended). The routing fixture does not include skill-choice labels. Retain any separate skill-choice evaluation evidence with Legion's method ownership; do not transfer it to Membrane or introduce automatic skill selection through C07. The route schema and scoring criteria remain unchanged.
 - C07-R12. The router function is `classify.classify` in `core/router/classify.py`, retired on 18 December 2026; its successor is `Classify` in `internal/route`. The ScaleDown client is `scaledown.classify` in `core/lib/scaledown.py` (C13), retired on 18 December 2026; its successor is `Classify` in `internal/scaledown`. The two are never imported under one name.
 - C07-R13. The `decide` ScaleDown backend uses the Classify call (C13). The Decisions endpoint that tightloop's `scaledown` backend calls (`tl.py:669`) is not carried into the commit classifier (defined here).
 - C07-R14. The commit classifier is the tool `legion decide`. Legion's `post-commit` git hook starts it detached after every commit, so it never delays or blocks the commit. It is off by default and then makes no external call. It runs only when turned on (`decide.commit_classifier` `on`, with an approved corpus file in `decide.commit_corpus` and a ScaleDown key) or when `decide.backend` is `scaledown`, and it stays in shadow mode until `commit-accuracy` passes. When it is on, it sends the commit's diff (cut at a stated size) and the matching corpus rows to ScaleDown (defined here; ARCH §15).
@@ -139,6 +141,6 @@ The thresholds are in `rules.json.depth`. `critical_paths` comes from the config
 - What counts as a repeat is not defined in this repository. The labels come from the HR chat and the corpus (master v6, E5).
 - Whether `decide` keeps the Decisions endpoint. The final plan says L04 ports the Classify call. It does not say the Decisions call is dropped.
 - The event-to-procedure map in `rules.json.events` (L04 builds it).
-- How Membrane takes the task conditions. The pack says Membrane resolves skills "when Legion's router reports the condition" and gives no interface. `legion route` and the `route` event record are the smallest local stand-in.
+- Historical, superseded proposal: Membrane resolution from task conditions. No new selection interface is required by the current ownership amendment. `legion route` and the `route` event record are the smallest local stand-in.
 - The effect-class floor of `L2` for work outside engineering. The pack says such work gets a deep check and an exact-payload approval but names no router rule.
-- Whether `tier` (C02) can stay in the library skills' frontmatter. The pack says domain tiers leave Legion; they are kept here only as the plugin projection's exposure class, because the 1.0.1 skills already carry them. Adrian or Membrane may remove them.
+- Whether `tier` (C02) can stay in the library skills' frontmatter. The pack says domain tiers leave Legion; they are kept here only as the plugin projection's exposure class, because the 1.0.1 skills already carry them. Changes to that qualified projection require the Legion owner and compatibility evidence.

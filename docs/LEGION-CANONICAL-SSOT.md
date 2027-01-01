@@ -18,7 +18,26 @@ the method.
 
 ## 1. Status, scope, precedence
 
-Locked control-plane V5 governs Arcane Delivery, Workorder, skill experiments and the separation of operational state from history. See [Delivery](legion-1.0/DELIVERY.md) for the implementation boundary, evidence and rollout holds. Legion owns the coordinator and method library. Prana hosts supported surfaces. Membrane supplies repository intelligence and history services.
+Locked control-plane V5 governs Arcane Delivery, Workorder, skill experiments and the separation of operational state from history. See [Delivery](legion-1.0/DELIVERY.md) for the implementation boundary, evidence and rollout holds. Legion owns its control-plane methods and coordinator contracts. The product ownership boundary below supersedes historical proposals to transfer the skill library to Membrane or to embed independent engines in the product. It is an architecture boundary, not proof of an installed implementation or permission to enable a new route.
+
+### Current product ownership boundary
+
+Legion remains one independently versioned product, repository, CLI and plugin. Its packaged method library and role doctrine remain in Legion; generated harness projections and compatibility aliases are delivery surfaces, not another owner. The eight canonical skill families remain Architect, Workorder, Debug, Review, QA, Audit, Writing and Designer, as defined by the [skill-flow consolidation](legion-1.0/SKILL-FLOW-CONSOLIDATION.md). Roles and their authority are distinct from methods. [Cognition](plans/2026-12-14-engineering-first/COGNITION-V1-FINAL.md) remains the existing lifecycle/event-oriented design; this ownership amendment adds no hook, lifecycle automation or new agent role.
+
+| Boundary | Responsibility |
+|---|---|
+| Prana | User-facing composition root. Hosts supported surfaces and pins independently qualified engine artifacts. It is responsible for product integration, supervision of approved services, and downstream synchronization; it does not acquire a second execution or memory authority by hosting them. |
+| Legion | Skills, roles, existing hook/Cognition lifecycle, Arcane Route and Delivery contracts, and application-neutral work/evidence methods. Arcane is a deterministic routing/scheduling mechanism, not a model role or skill. |
+| CodeRight | Independent coding harness, model/tool execution and session runtime. Uses explicit bounded host authority; a routing or wake event alone grants no new capability. |
+| Blueprint | Independent repository graph and evidence source. Workorder may consume its exact revision/generation-bound dependency information when available. The repository graph informs planning; it is not the execution graph, queue, work-order owner or scheduler. Stale, missing or incomplete graph evidence remains explicit. |
+| Membrane | Independent context, memory and run-history ingestion. It consumes retained local observations/receipts through the supported history boundary; it does not own Legion skills, automatically admit work, or decide delivery completion. |
+| RightKit and Gate | RightKit retains shared foundations and existing plugin/tooling interfaces; Gate owns mechanical qualification and authoritative build results. Product-specific engines evolve independently, not through duplicate copies of engine state. |
+
+Operational work-order/run SQL owns current delivery state and evidence, including leases and settlements. Local telemetry capture and run-history ingestion are separate observational stores. Membrane ingests observations and Prana synchronizes supported downstream history; no history copy, sync event, or telemetry record may advance work, create authority or substitute for the required immutable Gate/qualification evidence. Preserve existing recorders and compatibility contracts until replacement parity is demonstrated.
+
+The R5.2 common proposal (docs/architecture/unified-agent-architecture.md) and its handoff, earlier implementation plan and earlier Cognition proposal remain historical decision evidence; their conflicting skill or graph ownership directions are superseded, not pending actions. Preserve the common pack byte-for-byte as provenance, and use the current ownership boundary plus the final Cognition and skill-flow documents. The ownership amendment does not change the frozen tagged contract schemas or grant authority.
+
+All product effects continue to obey host-owned permissions and explicit approved scope. No install, ordinary prompt, message, hook, graph refresh or history import activates delivery. The supported rollout and evidence boundaries remain in [Delivery](legion-1.0/DELIVERY.md); independent engine hosting or source-ownership changes do not change release authority or enable unqualified routes.
 
 **Scope.** Legion-wide system architecture, orchestration, capability/authority boundaries,
 execution substrate, deterministic effect enforcement, adversarial challenge, independent

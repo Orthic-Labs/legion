@@ -1,5 +1,7 @@
 # C02: Skill frontmatter and the library manifest
 
+> Current ownership amendment: the [canonical ownership boundary](../docs/LEGION-CANONICAL-SSOT.md#current-product-ownership-boundary) supersedes historical skill-library transfer, manifest ownership and Membrane selection proposals in this contract. Legion retains the pinned library and qualified host discovery interfaces. Existing schemas, route output, permission, invocation and release boundaries are unchanged; no new automatic selection is introduced.
+
 Status: frozen at tag `contracts-1.0.1`; amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (`docs/architecture/unified-agent-architecture-handoff.md` LG-3, LG-4, LG-5). The amendment is a proposal (assumed, pack recommendation; ruling pending) [ruling 4]. Base: `ee742afb`.
 Sources: `ARCHITECTURE.md` §6 (frontmatter, exposure), `IMPLEMENTATION-PLAN.md` §3 (C02 row), `MIGRATION-LEDGER.csv`, the R5.2 pack (sections 4 and 6), and the current files `skills/commit/SKILL.md`, `skills/calendar-work/SKILL.md`, `skills/research/SKILL.md`.
 
@@ -7,7 +9,7 @@ Lines marked "(defined here)" are not in the base plan or the pack. Lines marked
 
 C02 now covers two kinds of skill file and one manifest:
 
-- **Library skills** are Legion's domain and method skills. They move to the skill library's source, the directory `library/` of this repository, which is a directory move now and a package later (assumed, pack recommendation; ruling pending) [ruling 1: public repository, public package, personal learned skills and proprietary procedures never enter it]. Membrane's library format does not exist yet, so the library's manifest is defined here (stand-in).
+- **Library skills** are Legion's domain and method skills. Their authored source is `skill-library/library/`; the repository root `library/` is a generated projection only. The public repository and package exclude personal learned skills and proprietary procedures. Existing manifest formats and pins are unchanged; the historical Membrane library-format proposal is superseded.
 - **Agent commands** are the skills that call an agent or Legion itself: the five role-entry skills `alchemist`, `oracle`, `council`, `watchdog`, `wake`, and the five alias stubs. They stay in the Legion plugin at `skills/<name>/` and are not in the library (R5.2 section 4.1).
 - **The library manifest**, `library/manifest.json`, one entry per library skill, replaces 1.0.1's `catalog.json` (C07).
 
@@ -55,7 +57,7 @@ Top-level keys are only these nine (`name`, `description`, `disable-model-invoca
 | Field | Enumeration or limit |
 | --- | --- |
 | `domain` | `core`, `engineering`, `design`, `writing`, `research`, `marketing`, `operations`. A library skill's folder is `library/<domain>/`; an agent command has domain `core` |
-| `tier` | `always`, `domain`, `paths`, `user-only`, `alias` (defined here). It is the exposure class that the Legion plugin projection uses (which descriptions are listed, which are user-only). It is not skill selection: Membrane selects skills, Arcane does not (C07). Membrane ignores it |
+| `tier` | `always`, `domain`, `paths`, `user-only`, `alias` (defined here). It is the exposure class that the Legion plugin projection uses (which descriptions are listed, which are user-only). It is not a route selection: Arcane does not select a skill by this field (C07). The former Membrane selection proposal is superseded by Legion ownership |
 | `description` | One string after YAML parsing. Quoting is allowed. Length counted in characters after parsing. `always`: at most 200. Every other tier: at most 140 (defined here for `paths`, `user-only` and `alias`; §6 states only the always and domain limits). |
 | `name` | Equals the folder name. Lowercase letters, digits and hyphens. |
 | `allowed-tools` entries | A harness tool name, or a bare `lg-*` name from C10 (including the skill-helper tools: `Bash(legion designer *)`, `legion council`, `legion foundation`, `legion brand-identity`, `legion seo`, `legion mobile-build`, `legion route`) |
@@ -207,7 +209,7 @@ Sidecar files stay beside their `SKILL.md`. They move or are deleted with it, as
 - C02-R14. `phone_capable: true` requires no `process-exec` in `effects` and an empty `host_requirements`. The iPhone bundle takes exactly the entries marked `true` (R5.2 section 17, "iPhone skills").
 - C02-R15. The library holds instructions and data only. No executable file is under `library/` except under an `assets/` folder; a helper is a tool in `tools/<name>/` with a launcher in `bin/` (R5.2 section 20: no executable code inside the skill library). The manifest tool refuses a violation.
 - C02-R16. Skill source is public, including the reusable health & brand procedures. Health & brand input data are private. Keep those inputs out of tracked examples, fixtures, generated outputs, packages & published history [Adrian, 13 Dec 2026, Orthic #41]. It holds no personal learned skill and no proprietary procedure. A skill whose folder has `RIGHTS.json` is listed in the manifest only after its rights are confirmed; until then it is marked in `library/README.md` as not yet cleared. Not verified: the rights status of any skill.
-- C02-R17. Once the library ships as a package, Legion holds no copy of a skill beside it except the plugin's generated, digest-pinned copy (R5.2 "Not to do"). Until then `library/` is the source.
+- C02-R17. The canonical authored skill source remains `skill-library/library/` in Legion. The repository root `library/` is a generated, digest-pinned projection only; it is never the authored source. The packaged manifest and compatibility lock retain their existing verification requirements.
 
 ## Not verified
 

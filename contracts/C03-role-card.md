@@ -1,5 +1,7 @@
 # C03: Agent files and the role card
 
+> Current ownership amendment: the [canonical ownership boundary](../docs/LEGION-CANONICAL-SSOT.md#current-product-ownership-boundary) supersedes historical skill-library transfer, manifest ownership and Membrane selection proposals in this contract. Legion retains the pinned library and qualified host discovery interfaces. Existing schemas, route output, permission, invocation and release boundaries are unchanged; no new automatic selection is introduced.
+
 Status: frozen at tag `contracts-1.0.1`; amended 4 Dec 2026 by L00 for Unified Agent Architecture R5.2 (`docs/architecture/unified-agent-architecture.md` section 3; `docs/architecture/unified-agent-architecture-handoff.md` LG-2, LG-3). The amendment is a proposal (assumed, pack recommendation; ruling pending) [ruling 4]. Base: `ee742afb`.
 Sources: `ARCHITECTURE.md` §5, `IMPLEMENTATION-PLAN.md` §3 (C03 row) and §4 (L05, L07), the R5.2 pack (section 3.1 the catalog, 3.2 how an agent is written, section 6 packages), and the repository's own role files (`src/roster/*`, `doctrine/*`, `agents/*` at `ee742afb`).
 
@@ -103,7 +105,7 @@ Illustrative. The shipped values are L05's. The nested map under `conditional_sk
 
 Capability tiers (the repository's tier names, never a vendor model): `frontier-judgment`, `balanced-executor`, `mechanical-cheap`, `deliberation`.
 
-**Skill references.** A skill is named by its library id (C02) and a version `MAJOR.MINOR.PATCH`. The version is a minimum: the same major, at least that version (assumed; Membrane's resolver is the owner and is not specified yet, so this is a stand-in). A required skill is never dropped for budget or ranking (R5.2 section 4.5); Membrane resolves it, Legion only declares it.
+**Skill references.** A skill is named by its library id (C02) and a version `MAJOR.MINOR.PATCH`. The version rule is a minimum: the same major, at least that version (historical assumption; the former Membrane resolver proposal is superseded). A required skill is never dropped for budget or ranking (R5.2 section 4.5). Legion owns the packaged method; the qualified host resolves the pinned method under the existing contract, or reports it unavailable.
 
 **`when` grammar.** One or more clauses joined by ` and `. A clause is `<key>=<value>` or `risk>=<level>`. Keys are the task facts Arcane reports (C07): `intent` (`design`, `do`), `risk` (`L0` to `L3`), `domain` (`engineering`, `design`, `writing`, `research`, `marketing`, `operations`, `other`), `critical_path` and `failure` (`true`, `false`). A key outside this list is an error: a new task condition is a C07 amendment.
 
