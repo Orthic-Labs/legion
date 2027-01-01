@@ -41,6 +41,9 @@ type CodeRightQualification struct {
 	Model          string
 	Toolset        string
 	MaxTurns       uint32
+	MaxSeconds     uint64
+	MaxConcurrency uint32
+	Lease          string
 	BudgetMicros   int64
 	SessionID      string
 	Workspace      string
@@ -61,6 +64,17 @@ type CodeRightRun struct {
 	Qualification CodeRightQualification
 }
 
+// CodeRightNativeSpend models the R44 terminal spend object. All fields
+// must be present: an omitted field is uncertainty, never a zero.
+type CodeRightNativeSpend struct {
+	Currency         *string   `json:"currency"`
+	LimitMicros      *int64    `json:"limit_micro"`
+	ReservedMicros   *int64    `json:"reserved_micro"`
+	SpentMicros      *int64    `json:"spent_micro"`
+	UnknownCalls     *int64    `json:"unknown_calls"`
+	UnknownDelegates *[]string `json:"unknown_delegates"`
+}
+
 type CodeRightHostReceipt struct {
 	Qualification    CodeRightQualification `json:"qualification"`
 	Status           string                 `json:"status"` // pass, fail, cancelled, unknown
@@ -70,6 +84,7 @@ type CodeRightHostReceipt struct {
 	RequestID        string                 `json:"request_id"`
 	SettlementDigest string                 `json:"settlement_digest"`
 	SpendMicros      *int64                 `json:"spend_micros"`
+	NativeSpend      json.RawMessage        `json:"native_spend"`
 }
 
 // ContractArgv is the only host probe required before a model-bearing run.
@@ -130,8 +145,8 @@ func (a CodeRightHostAdapter) BindRun(workspace, prompt string, q CodeRightQuali
 	if strings.TrimSpace(workspace) == "" || strings.TrimSpace(prompt) == "" || strings.TrimSpace(q.AppVersion) == "" || strings.TrimSpace(q.Target) == "" || strings.TrimSpace(q.OrderID) == "" || q.OrderRevision < 1 || strings.TrimSpace(q.AttemptID) == "" || !safeToken(q.RequestID) || !digest(q.ContractHash) || !treeID(q.Tree) || !objectID(q.Candidate) {
 		return CodeRightRun{}, fmt.Errorf("incomplete CodeRight host qualification binding")
 	}
-	if !safeToken(q.Authority) || !safeToken(q.Provider) || !safeToken(q.Model) || !safeToken(q.Toolset) || q.MaxTurns == 0 || q.BudgetMicros <= 0 || len(q.RequestID) > 256 {
-		return CodeRightRun{}, fmt.Errorf("direct CodeRight CLI requires explicit authority, route, toolset and limits")
+	if !safeToken(q.Authority) || !safeToken(q.Provider) || !safeToken(q.Model) || !safeToken(q.Toolset) || q.MaxTurns == 0 || q.MaxSeconds == 0 || q.MaxConcurrency != 1 || !safeToken(q.Lease) || q.BudgetMicros <= 0 || len(q.RequestID) > 256 {
+		return CodeRightRun{}, fmt.Errorf("direct CodeRight CLI requires explicit authority, lease, route, toolset, time, single-session concurrency and spend limits")
 	}
 	workspace, err = filepath.Abs(workspace)
 	if err != nil {
@@ -179,11 +194,21 @@ func (a CodeRightHostAdapter) BindQualifiedRun(raw []byte, workspace, prompt str
 // The external host still must authenticate and read back actual output and spend;
 // this function cannot turn caller-supplied digests into authoritative evidence.
 func ValidateCodeRightReceipt(r CodeRightHostReceipt, q CodeRightQualification) error {
-	if r.Qualification != q || r.RequestID != q.RequestID || r.SessionID != q.SessionID || q.SessionID != coderightRequestSessionID(q.RequestID) || q.OrderRevision < 1 {
+	if r.Qualification != q || r.RequestID != q.RequestID || r.SessionID != q.SessionID || q.SessionID != coderightRequestSessionID(q.RequestID) || q.OrderRevision < 1 || !safeToken(q.Lease) || q.MaxSeconds == 0 || q.MaxConcurrency != 1 {
 		return fmt.Errorf("CodeRight receipt qualification mismatch")
 	}
 	if !digest(r.OutputDigest) || !digest(r.SettlementDigest) || r.SpendMicros == nil || *r.SpendMicros < 0 || *r.SpendMicros > q.BudgetMicros {
 		return fmt.Errorf("CodeRight receipt lacks terminal output or bounded settlement")
+	}
+	// The native R44 accounting result must account for every call and
+	// delegate, with nothing still reserved. A wrapper's spend claim alone
+	// cannot establish a terminal settlement.
+	var spend CodeRightNativeSpend
+	if Digest(r.NativeSpend) != r.SettlementDigest || json.Unmarshal(r.NativeSpend, &spend) != nil ||
+		spend.Currency == nil || *spend.Currency != "USD" || spend.LimitMicros == nil || *spend.LimitMicros != q.BudgetMicros ||
+		spend.ReservedMicros == nil || *spend.ReservedMicros != 0 || spend.SpentMicros == nil || *spend.SpentMicros != *r.SpendMicros ||
+		spend.UnknownCalls == nil || *spend.UnknownCalls != 0 || spend.UnknownDelegates == nil || len(*spend.UnknownDelegates) != 0 {
+		return fmt.Errorf("CodeRight native spend missing, unsettled or unpriced")
 	}
 	switch r.Status {
 	case "pass":

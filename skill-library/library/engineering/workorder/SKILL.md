@@ -10,7 +10,7 @@ metadata:
     roles: [legion, scout, sage]
     version: 1.1.0
     effects: [source-read, artifact-write, process-exec]
-    host_requirements: [blueprint-graph, lg-files, lg-task, lg-ctx, lg-guard, lg-verify, lg-squeeze]
+    host_requirements: [legion, blueprint-graph, lg-files, lg-task, lg-ctx, lg-guard, lg-verify, lg-squeeze]
     phone_capable: false
 ---
 # Workorder

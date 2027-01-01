@@ -32,7 +32,7 @@ func TestCodeRightContractProbeIsNoModelAndBindsDigest(t *testing.T) {
 	if _, _, err := a.QualifyContract(raw, "linux"); err != nil {
 		t.Fatal(err)
 	}
-	q := CodeRightQualification{ExecutableHash: Digest([]byte("fixture")), Authority: "fixture-grant", Provider: "fixture-provider", Model: "fixture-model", Toolset: "fixture-tools", MaxTurns: 3, BudgetMicros: 100000, ContractHash: digest, AppVersion: "1.0.0", Target: "linux", OrderID: "o1", OrderRevision: 2, AttemptID: "a1", RequestID: "req-1", Candidate: strings.Repeat("a", 40), Tree: digest}
+	q := CodeRightQualification{ExecutableHash: Digest([]byte("fixture")), Authority: "fixture-grant", Provider: "fixture-provider", Model: "fixture-model", Toolset: "fixture-tools", MaxTurns: 3, MaxSeconds: 60, MaxConcurrency: 1, Lease: "fixture-lease", BudgetMicros: 100000, ContractHash: digest, AppVersion: "1.0.0", Target: "linux", OrderID: "o1", OrderRevision: 2, AttemptID: "a1", RequestID: "req-1", Candidate: strings.Repeat("a", 40), Tree: digest}
 	run, err := a.BindRun(t.TempDir(), "bounded prompt", q)
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +49,8 @@ func TestCodeRightContractProbeIsNoModelAndBindsDigest(t *testing.T) {
 		t.Fatal("missing bounds")
 	}
 	spend := int64(123)
-	receipt := CodeRightHostReceipt{Qualification: run.Qualification, Status: "pass", OutputDigest: Digest([]byte("output")), SettlementDigest: Digest([]byte("settlement")), SpendMicros: &spend, RequestID: run.Qualification.RequestID, SessionID: run.Qualification.SessionID}
+	nativeSpend := json.RawMessage(`{"currency":"USD","limit_micro":100000,"reserved_micro":0,"spent_micro":123,"unknown_calls":0,"unknown_delegates":[]}`)
+	receipt := CodeRightHostReceipt{NativeSpend: nativeSpend, Qualification: run.Qualification, Status: "pass", OutputDigest: Digest([]byte("output")), SettlementDigest: Digest(nativeSpend), SpendMicros: &spend, RequestID: run.Qualification.RequestID, SessionID: run.Qualification.SessionID}
 	if err := ValidateCodeRightReceipt(receipt, run.Qualification); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,16 @@ func TestCodeRightContractProbeIsNoModelAndBindsDigest(t *testing.T) {
 		"wrong session":  func(r *CodeRightHostReceipt) { r.SessionID = "other" },
 		"unsettled":      func(r *CodeRightHostReceipt) { r.SpendMicros = nil },
 		"nonterminal":    func(r *CodeRightHostReceipt) { r.Status = "unknown" },
-		"wrong exit":     func(r *CodeRightHostReceipt) { r.ExitCode = 1 },
+		"unpriced": func(r *CodeRightHostReceipt) {
+			r.NativeSpend = json.RawMessage(`{"currency":"USD","limit_micro":100000,"reserved_micro":0,"spent_micro":123,"unknown_calls":1,"unknown_delegates":[]}`)
+			r.SettlementDigest = Digest(r.NativeSpend)
+		},
+		"open reservation": func(r *CodeRightHostReceipt) {
+			r.NativeSpend = json.RawMessage(`{"currency":"USD","limit_micro":100000,"reserved_micro":1,"spent_micro":123,"unknown_calls":0,"unknown_delegates":[]}`)
+			r.SettlementDigest = Digest(r.NativeSpend)
+		},
+		"missing native spend": func(r *CodeRightHostReceipt) { r.NativeSpend = nil; r.SettlementDigest = Digest(nil) },
+		"wrong exit":           func(r *CodeRightHostReceipt) { r.ExitCode = 1 },
 	} {
 		t.Run(name, func(t *testing.T) {
 			bad := receipt

@@ -5743,7 +5743,7 @@
       "id": "workorder",
       "version": "1.1.0",
       "path": "library/engineering/workorder",
-      "digest": "0e1470bca63723126e22068dd82282a4e230bdf94d58b931cd97d84f9105cc18",
+      "digest": "504904cc4395096d5309c781037848e4100ba67260030206463f007260717e62",
       "domain": "engineering",
       "tier": "always",
       "description": "Prepare source-backed, small independently verifiable work orders; review an approved execution graph or its settled implementation method.",
@@ -5774,6 +5774,7 @@
         "process-exec"
       ],
       "host_requirements": [
+        "legion",
         "blueprint-graph",
         "lg-files",
         "lg-task",
@@ -5786,8 +5787,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "d3eb0318e1c3751bb705d2ecd5610ee48bf69562be13a25e546d52a06006778c",
-          "size": 6827
+          "sha256": "ddab639973c77e568aaf58f90162870bd9f88dc7a6db26a96bbf16cfdda8afc5",
+          "size": 6835
+        },
+        {
+          "path": "dependencies.json",
+          "sha256": "0839f70cc9d42c6b4367ba17590f663049ffb8fd3a01fdbd5a9e2b0420ccb335",
+          "size": 1344
         },
         {
           "path": "evals/evals.json",
