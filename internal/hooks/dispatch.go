@@ -96,6 +96,7 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 
 	var result HookResult
 	var runErr error
+	var stopWindow stopRecordWindow
 	var classified OperationClass
 	var classErr error
 	classify := func() (OperationClass, error) {
@@ -130,7 +131,7 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 		runErr = errors.Join(runErr, convertErr)
 	case "stop":
 		classified = OpClaim
-		result, runErr = RunStop(runCtx, env, deps.Disabled, deps.Stop, deps.Arbiter)
+		result, runErr, stopWindow = runStop(runCtx, env, deps.Disabled, deps.Stop, deps.Arbiter)
 	default:
 		handler := deps.Generic
 		if req.Hook == "pre_invocation" {
@@ -168,8 +169,10 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 	response := DispatchResponse{Envelope: env, Result: result, Output: output}
 	diagnostic := errors.Join(runErr, renderErr)
 	if diagnostic != nil && deps.Failures != nil {
-		// Use part of the reserved emit margin after a dispatch deadline.
-		recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 100*time.Millisecond)
+		// A stop check deliberately leaves a reserve for arbitration, warning
+		// and recording. Use its remaining bounded time for the receipt rather
+		// than throwing it away under a fixed 100ms persistence deadline.
+		recordCtx, cancel := failureRecordContext(env.Event, ctx, stopWindow, time.Now())
 		defer cancel()
 		recorder := *deps.Failures
 		_, recordErr := awaitHandler(recordCtx, func() (struct{}, error) {
@@ -178,6 +181,39 @@ func Dispatch(ctx context.Context, req DispatchRequest, deps DispatchDependencie
 		return response, errors.Join(diagnostic, recordErr)
 	}
 	return response, diagnostic
+}
+
+const failureRecordFallback = 100 * time.Millisecond
+
+// failureRecordBudget uses no more than the actual allocated stop reserve
+// or the time left before the stop deadline. Keep the original bounded
+// fallback when the reserve is missing, spent, or the caller is cancelled.
+func failureRecordBudget(event string, caller context.Context, window stopRecordWindow, now time.Time) time.Duration {
+	if event != "stop" || errors.Is(caller.Err(), context.Canceled) {
+		return failureRecordFallback
+	}
+	return max(failureRecordFallback, min(window.reserve, window.deadline.Sub(now)))
+}
+
+func failureRecordContext(event string, caller context.Context, window stopRecordWindow, now time.Time) (context.Context, context.CancelFunc) {
+	budget := failureRecordBudget(event, caller, window, now)
+	if budget <= failureRecordFallback {
+		return context.WithTimeout(context.WithoutCancel(caller), failureRecordFallback)
+	}
+	// Use the absolute bound calculated from the same instant, not a new
+	// relative timeout that could run past the allocated stop deadline.
+	recordCtx, cancel := context.WithDeadline(context.WithoutCancel(caller), now.Add(budget))
+	// A late explicit caller cancellation must not wait for the extended
+	// reserve. Deadline expiry retains the existing bounded recording policy.
+	stop := context.AfterFunc(caller, func() {
+		if errors.Is(caller.Err(), context.Canceled) {
+			cancel()
+		}
+	})
+	return recordCtx, func() {
+		stop()
+		cancel()
+	}
 }
 
 // classifyFailure refuses an edit whose class could not be worked out. Any other
