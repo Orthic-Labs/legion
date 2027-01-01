@@ -16,12 +16,50 @@ one row grants no authority in another. Keep the release lock unchanged.
 | History | Snapshot the local journal, import twice into a temporary ledger, check parity and reject altered input. | No actual Membrane migration, archive upload, deletion, cloud receipt or second-device commit. |
 | RightKit | The blocked stage-2 fixture below must report a valid program with unsatisfied prerequisites, exit 1. | Do not start Stage 2 before Stage 0 and Stage 1 pass. No product edits from the evaluator. |
 
-Run from the Legion checkout. Set LEGION to the exact Gate-produced binary.
+## V5 component qualification: Linux once, native platform deltas
+
+Run the full offline V5 acceptance suite and comparative benchmarks once on
+Linux. Pin the source revision and exact executable identity in every result.
+Do not repeat platform-independent Workorder, history, queue, integration,
+receipt, or benchmark cases on macOS and Windows solely to qualify V5.
+
+| Platform | Required V5 component evidence |
+| --- | --- |
+| Linux | Full default offline journey, full matched benchmark and common acceptance cases. |
+| macOS | Platform-only journey using the native Legion executable; native process-tree cancellation fixture, and native scheduler/host integration only where actually present. |
+| Windows | Platform-only journey using the native Legion executable; native process-tree cancellation fixture, and native scheduler/host integration only where actually present. |
+
+Run from the Legion checkout. Set LEGION to the exact Gate-produced binary for
+the corresponding host. No install, app launch, live worker, provider or owner
+state is needed. The default stays the full journey; the explicit selector
+runs only the real detached supervisor interruption, recovery and active
+cancellation fixture using temporary Git repositories.
 
 ```sh
+# Linux only: full shared qualification.
 python3 bench/delivery-v5/journey.py "$LEGION"
 "$LEGION" dependency-program evaluate --program internal/dependencyprogram/testdata/blocked.json --root internal/dependencyprogram/testdata --stage 2
+
+# macOS / Windows: native runtime delta only (use the native executable path).
+python3 bench/delivery-v5/journey.py "$LEGION" --platform-only
 ```
+
+The focused Go fixture
+`internal/arcane.TestScratchCancellationStopsAndSettlesOwnedAttempt` is the
+separate positive/negative process-tree assertion: it observes the actual
+worker and descendant, verifies prompt termination/reaping on cancellation,
+rejects stale acceptance and preserves unrelated work. Use the repository's
+Gate-approved test route, never raw Go tests outside Gate. On Windows the
+journey also observes the exact delayed clone child and demands prompt
+termination via a held native process handle. The POSIX journey proves
+interruption/recovery and cancellation settlement; its process-tree proof is
+the focused Go fixture, not merely the Python supervisor-kill helper.
+
+If a native executable or actual authenticated host integration is missing,
+report that row BLOCKED. A fixture helper using stand-in processes proves
+only host/fixture primitives and cannot substitute for a Legion runtime
+receipt. This component matrix does not change the ordinary release CI,
+platform packaging, signing or publication qualification requirements.
 
 See [benchmark provenance](PROVENANCE.md) for positive and negative scorer
 examples. Go checks run through `gate build . --workspace root` in Legion.

@@ -8,6 +8,11 @@ checkout, invokes a model, or spends a paid-call budget.
 
 Usage:
     python3 bench/delivery-v5/journey.py /absolute/path/to/legion
+    python3 bench/delivery-v5/journey.py /absolute/path/to/legion --platform-only
+
+The default runs the full offline qualification. The platform-only selector
+runs the detached-supervisor interruption/recovery and active cancellation
+fixture against the actual supplied runtime, with no other benchmark stages.
 """
 
 from __future__ import annotations
@@ -966,15 +971,37 @@ def run_journey(binary: Path) -> None:
     )
 
 
+def run_platform_journey(binary: Path) -> None:
+    """Exercise native process/lifecycle paths without rerunning the full suite."""
+    if os.name not in {"posix", "nt"}:
+        raise JourneyError("BLOCKED: fixture process interruption is not supported on this host")
+    with fixture_git_environment(), tempfile.TemporaryDirectory(prefix="legion-delivery-v5-platform-") as temp:
+        run_kill_recovery(binary, Path(temp))
+    print(
+        f"delivery-v5 platform-only journey passed on {sys.platform}: "
+        "actual Legion detached supervisor interruption, automatic restart with one settlement, "
+        "generation fencing, active/queued cancellation and unchanged checkout; "
+        "full offline qualification and benchmark not repeated"
+    )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path, help="Gate-produced Legion CLI binary")
+    parser.add_argument(
+        "--platform-only",
+        action="store_true",
+        help="Only native detached-supervisor interruption/recovery and active cancellation",
+    )
     args = parser.parse_args(argv)
     binary = args.cli.expanduser().resolve()
     if not binary.is_file() or not os.access(binary, os.X_OK):
         parser.error(f"CLI is not an executable file: {binary}")
     try:
-        run_journey(binary)
+        if args.platform_only:
+            run_platform_journey(binary)
+        else:
+            run_journey(binary)
     except JourneyError as exc:
         print(f"delivery-v5 journey failed: {exc}", file=sys.stderr)
         return 1
