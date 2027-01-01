@@ -371,3 +371,258 @@ func TestAutomaticIntakeCannotFreezeInvestigationAsImplementation(t *testing.T) 
 		t.Fatalf("read-only candidate silently became implementation: %v", err)
 	}
 }
+
+func confirmedIntake(t *testing.T, s *Store, r intakeResult, now int64) verifiedIntakeFinding {
+	t.Helper()
+	f := verifiedIntakeFinding{EventID: r.Packet.ID, SourceDigest: r.Packet.SourceDigest, PolicyDigest: r.Packet.PolicyDigest, Revision: r.Packet.Revision, ReceiptDigest: ih("verified fixture finding:" + r.Packet.ID), Result: "observed"}
+	if err := s.recordIntakeFinding(context.Background(), f, now); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+func fixtureAssociation(p intakePolicy, e verifiedIntake, f verifiedIntakeFinding) verifiedIntakeIssueLink {
+	return verifiedIntakeIssueLink{Adapter: p.Adapter, Source: p.Source, RepoID: p.RepoID, Repo: p.Repo, IssuePolicyDigest: intakeDigest(p), IssueNumber: e.Issue.Number, IssueRevision: e.Revision, IssueContentDigest: e.Issue.ContentDigest, AnchorEventID: f.EventID, AnchorSourceDigest: f.SourceDigest, AnchorPolicyDigest: f.PolicyDigest, AnchorRevision: f.Revision, FindingReceiptDigest: f.ReceiptDigest, AssociationReceiptDigest: ih("independent verified projection receipt:" + e.Issue.ContentDigest)}
+}
+func countCandidates(t *testing.T, s *Store) int {
+	t.Helper()
+	var n int
+	if err := s.db.QueryRow(`SELECT count(*) FROM intake_events WHERE status='candidate'`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestAutomaticIntakeCrossSourceProjectionBothOrderingsAndReplay(t *testing.T) {
+	for _, issueFirst := range []bool{false, true} {
+		t.Run(map[bool]string{false: "anchor-first", true: "issue-first"}[issueFirst], func(t *testing.T) {
+			dir := t.TempDir()
+			s, err := OpenStore(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gate := gatePolicy("queue", "ms")
+			github := issuePolicy(gate.RepoID, gate.Repo)
+			issue := issueEvent(github, 1, 1, 42, intakeClock, "benign", "sanitized confirmed fixture issue")
+			if issueFirst {
+				first := admitOK(t, s, github, issue, intakeClock)
+				if first.Status != intakeCandidate {
+					t.Fatal(first)
+				}
+			}
+			anchor := admitOK(t, s, gate, gateEvent(gate, 1, 1, intakeClock), intakeClock)
+			finding := confirmedIntake(t, s, anchor, intakeClock)
+			link := fixtureAssociation(github, issue, finding)
+			if err := s.registerIntakeIssueLink(context.Background(), github, link, intakeClock); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.registerIntakeIssueLink(context.Background(), github, link, intakeClock); err != nil {
+				t.Fatal(err)
+			}
+			projected := admitOK(t, s, github, issue, intakeClock)
+			if projected.Status != intakeHeld || projected.Reason != "linked_investigation" || projected.LinkedInvestigationID != anchor.Packet.ID || projected.LinkDisposition != "linked_investigation" || countCandidates(t, s) != 1 || drainIntake(t, s, "intake_events") != 2 || drainIntake(t, s, "intake_issue_links") != 1 {
+				t.Fatalf("duplicate investigation: %+v", projected)
+			}
+			if err = s.Close(); err != nil {
+				t.Fatal(err)
+			}
+			s, err = OpenStore(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			replay := admitOK(t, s, github, issue, intakeClock+1)
+			if !replay.Duplicate || replay.Packet.ID != projected.Packet.ID || replay.LinkedInvestigationID != anchor.Packet.ID || countCandidates(t, s) != 1 {
+				t.Fatal("projection replay/reopen changed investigation")
+			}
+			if err := s.recordIntakeFinding(context.Background(), finding, intakeClock+1); err != nil {
+				t.Fatal(err)
+			}
+			// Independent, unlinked issue is not suppressed.
+			ordinary := admitOK(t, s, github, issueEvent(github, 2, 1, 43, intakeClock+1, "benign", "ordinary fixture"), intakeClock+1)
+			if ordinary.Status != intakeCandidate || ordinary.LinkedInvestigationID != "" {
+				t.Fatal("unrelated issue suppressed")
+			}
+		})
+	}
+}
+
+func TestAutomaticIntakeCorrelationForgeriesAndSameSource(t *testing.T) {
+	s, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	p := issuePolicy("12", "owner/fixture")
+	anchor := admitOK(t, s, p, issueEvent(p, 1, 1, 1, intakeClock, "benign", "confirmed report"), intakeClock)
+	finding := confirmedIntake(t, s, anchor, intakeClock)
+	target := issueEvent(p, 2, 1, 2, intakeClock, "benign", "linked report")
+	link := fixtureAssociation(p, target, finding)
+	for _, bad := range []verifiedIntakeIssueLink{func() verifiedIntakeIssueLink { x := link; x.AnchorSourceDigest = ih("wrong receipt"); return x }(), func() verifiedIntakeIssueLink { x := link; x.FindingReceiptDigest = ih("forged finding"); return x }(), func() verifiedIntakeIssueLink { x := link; x.AnchorPolicyDigest = ih("wrong scope"); return x }(), func() verifiedIntakeIssueLink { x := link; x.IssueNumber = 1; return x }(), func() verifiedIntakeIssueLink { x := link; x.AssociationReceiptDigest = "body-link"; return x }()} {
+		if err := s.registerIntakeIssueLink(context.Background(), p, bad, intakeClock); err == nil {
+			t.Fatal("forged/self correlation accepted")
+		}
+	}
+	other := issuePolicy("13", "owner/other")
+	wrongRepo := fixtureAssociation(other, issueEvent(other, 1, 1, 2, intakeClock, "benign", "linked report"), finding)
+	if err := s.registerIntakeIssueLink(context.Background(), other, wrongRepo, intakeClock); err == nil {
+		t.Fatal("cross-repo association accepted")
+	}
+	if drainIntake(t, s, "intake_issue_links") != 0 {
+		t.Fatal("invalid link persisted")
+	}
+	if err := s.registerIntakeIssueLink(context.Background(), p, link, intakeClock); err != nil {
+		t.Fatal(err)
+	}
+	collision := link
+	collision.IssueContentDigest = ih("changed content at same revision")
+	if err := s.registerIntakeIssueLink(context.Background(), p, collision, intakeClock); err == nil {
+		t.Fatal("association collision overwrote proof")
+	}
+	linked := admitOK(t, s, p, target, intakeClock)
+	if linked.Status != intakeHeld || linked.LinkedInvestigationID != anchor.Packet.ID || countCandidates(t, s) != 1 {
+		t.Fatal("same-source projection duplicate")
+	}
+	separate := admitOK(t, s, other, issueEvent(other, 1, 1, 2, intakeClock, "benign", "linked report"), intakeClock)
+	if separate.Status != intakeCandidate || separate.LinkedInvestigationID != "" {
+		t.Fatal("other repository collision suppressed report")
+	}
+	// Merely matching issue identity is not a trusted link across revisions.
+	edited := admitOK(t, s, p, issueEvent(p, 3, 2, 2, intakeClock+1, "benign", "new independent report revision"), intakeClock+1)
+	if edited.Status != intakeCandidate || edited.LinkedInvestigationID != "" {
+		t.Fatal("unverified edit suppressed")
+	}
+}
+
+func TestAutomaticIntakeAssociationDoesNotSuppressMismatchedOrAlreadyInvestigatedIssue(t *testing.T) {
+	s, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	gate := gatePolicy("queue", "ms")
+	p := issuePolicy(gate.RepoID, gate.Repo)
+	anchor := admitOK(t, s, gate, gateEvent(gate, 1, 1, intakeClock), intakeClock)
+	f := confirmedIntake(t, s, anchor, intakeClock)
+	verified := issueEvent(p, 1, 1, 9, intakeClock, "benign", "actual issue content")
+	a := admitOK(t, s, p, verified, intakeClock)
+	wrong := fixtureAssociation(p, verified, f)
+	wrong.IssueContentDigest = ih("mismatched actual content")
+	if err := s.registerIntakeIssueLink(context.Background(), p, wrong, intakeClock); err == nil {
+		t.Fatal("mismatched issue content suppressed candidate")
+	}
+	_ = confirmedIntake(t, s, a, intakeClock)
+	if err := s.registerIntakeIssueLink(context.Background(), p, fixtureAssociation(p, verified, f), intakeClock); err == nil {
+		t.Fatal("second independently confirmed finding was overwritten")
+	}
+	if drainIntake(t, s, "intake_issue_links") != 0 || drainIntake(t, s, "intake_findings") != 2 || countCandidates(t, s) != 2 {
+		t.Fatal("independent source evidence lost")
+	}
+	// A previous projection receipt for different content cannot suppress an
+	// actual subsequently observed issue with that provider identity/revision.
+	projected := issueEvent(p, 2, 1, 10, intakeClock, "benign", "projection receipt content")
+	if err := s.registerIntakeIssueLink(context.Background(), p, fixtureAssociation(p, projected, f), intakeClock); err != nil {
+		t.Fatal(err)
+	}
+	actual := issueEvent(p, 2, 1, 10, intakeClock, "benign", "different actual content")
+	r := admitOK(t, s, p, actual, intakeClock)
+	if r.Status != intakeCandidate || r.LinkedInvestigationID != "" {
+		t.Fatal("mismatched projection suppressed actual issue")
+	}
+}
+
+func TestAutomaticIntakeLinkedSensitiveAndSupersededAnchorHold(t *testing.T) {
+	s, err := OpenStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	p := issuePolicy("12", "owner/fixture")
+	anchor := admitOK(t, s, p, issueEvent(p, 1, 1, 1, intakeClock, "benign", "confirmed"), intakeClock)
+	f := confirmedIntake(t, s, anchor, intakeClock)
+	sensitive := issueEvent(p, 2, 1, 2, intakeClock, "sensitive", "unclassified or security-sensitive fixture")
+	if err := s.registerIntakeIssueLink(context.Background(), p, fixtureAssociation(p, sensitive, f), intakeClock); err != nil {
+		t.Fatal(err)
+	}
+	r := admitOK(t, s, p, sensitive, intakeClock)
+	if r.Status != intakeHeld || r.Reason != "maintainer_review" {
+		t.Fatal("link changed security classification")
+	}
+	pending := issueEvent(p, 4, 1, 3, intakeClock, "benign", "projected from previously known finding")
+	if err := s.registerIntakeIssueLink(context.Background(), p, fixtureAssociation(p, pending, f), intakeClock); err != nil {
+		t.Fatal(err)
+	}
+	_ = admitOK(t, s, p, issueEvent(p, 3, 2, 1, intakeClock+1, "benign", "new anchor revision"), intakeClock+1)
+	projected := admitOK(t, s, p, pending, intakeClock+1)
+	if projected.Status != intakeHeld || projected.Reason != "linked_anchor_not_current" || projected.LinkedInvestigationID != anchor.Packet.ID {
+		t.Fatalf("superseded anchor falsely certified: %+v", projected)
+	}
+}
+
+func TestAutomaticIntakeExpiredDeliverySettlementAndReopen(t *testing.T) {
+	dir := t.TempDir()
+	s, err := OpenStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := issuePolicy("10", "owner/fixture")
+	p.MaxAgeMS = 100
+	a := admitOK(t, s, p, issueEvent(p, 1, 2, 1, intakeClock, "benign", "current"), intakeClock)
+	expired := issueEvent(p, 2, 3, 1, intakeClock-101, "benign", "first-seen expired newer revision")
+	b := admitOK(t, s, p, expired, intakeClock)
+	if b.Status != intakeHeld || b.Reason != "expired_delivery" || countCandidates(t, s) != 1 {
+		t.Fatalf("expired triggered work: %+v", b)
+	}
+	var head string
+	var seq int64
+	s.db.QueryRow(`SELECT id FROM intake_heads WHERE subject=?`, a.Packet.Subject).Scan(&head)
+	s.db.QueryRow(`SELECT sequence FROM intake_cursors`).Scan(&seq)
+	if head != a.Packet.ID || seq != 1 {
+		t.Fatal("expired event changed current head/cursor")
+	}
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = OpenStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	c := admitOK(t, s, p, expired, intakeClock+1)
+	if !c.Duplicate || c.Packet.ID != b.Packet.ID {
+		t.Fatal("expiry replay changed record")
+	}
+	fresh := issueEvent(p, 3, 4, 1, intakeClock+2, "benign", "fresh after settlement")
+	if _, err := s.admitIntake(context.Background(), p, fresh, intakeClock+2); err == nil {
+		t.Fatal("unsettled gap accepted")
+	}
+	proof := verifiedIntakeContinuity{Adapter: p.Adapter, Source: p.Source, RepoID: p.RepoID, PolicyDigest: intakeDigest(p), EventID: b.Packet.ID, EnvelopeDigest: intakeDigest(expired), ReceiptDigest: ih("verified expiry continuity"), Sequence: 2}
+	bad := proof
+	bad.EventID = a.Packet.ID
+	if err = s.settleIntakeCursor(context.Background(), p, bad, intakeClock+2); err == nil {
+		t.Fatal("wrong expiry settlement accepted")
+	}
+	bad = proof
+	bad.PolicyDigest = ih("wrong policy")
+	if err = s.settleIntakeCursor(context.Background(), p, bad, intakeClock+2); err == nil {
+		t.Fatal("wrong policy accepted")
+	}
+	if err = s.settleIntakeCursor(context.Background(), p, proof, intakeClock+2); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.settleIntakeCursor(context.Background(), p, proof, intakeClock+2); err != nil {
+		t.Fatal(err)
+	}
+	z := admitOK(t, s, p, fresh, intakeClock+2)
+	if z.Status != intakeCandidate || countCandidates(t, s) != 1 || drainIntake(t, s, "intake_cursor_settlements") != 1 {
+		t.Fatalf("fresh event did not progress: %+v", z)
+	}
+	s.db.QueryRow(`SELECT id FROM intake_heads WHERE subject=?`, a.Packet.Subject).Scan(&head)
+	if head != z.Packet.ID {
+		t.Fatal("fresh head did not advance")
+	}
+	var reason string
+	s.db.QueryRow(`SELECT reason FROM intake_events WHERE id=?`, b.Packet.ID).Scan(&reason)
+	if reason != "expired_delivery" {
+		t.Fatal("expiry history replaced")
+	}
+}

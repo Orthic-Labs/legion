@@ -38,6 +38,13 @@ CREATE TABLE IF NOT EXISTS intake_cursor_settlements (
  envelope TEXT NOT NULL, receipt_digest TEXT NOT NULL, recorded_ms INTEGER NOT NULL,
  PRIMARY KEY(scope, sequence)
 );
+CREATE TABLE IF NOT EXISTS intake_issue_links (
+ repo_id TEXT NOT NULL, issue_number INTEGER NOT NULL, issue_revision INTEGER NOT NULL,
+ content_digest TEXT NOT NULL, policy_digest TEXT NOT NULL,
+ anchor_id TEXT NOT NULL REFERENCES intake_events(id), binding_digest TEXT NOT NULL,
+ receipt_digest TEXT NOT NULL, recorded_ms INTEGER NOT NULL,
+ PRIMARY KEY(repo_id,issue_number,issue_revision)
+);
 CREATE TABLE IF NOT EXISTS intake_findings (
  event_id TEXT PRIMARY KEY REFERENCES intake_events(id), receipt_digest TEXT NOT NULL,
  source_digest TEXT NOT NULL, result TEXT NOT NULL, recorded_ms INTEGER NOT NULL
@@ -161,9 +168,10 @@ type intakePacket struct {
 	ExecutionHold                                                                            string
 }
 type intakeResult struct {
-	Packet         intakePacket
-	Status, Reason string
-	Duplicate      bool
+	Packet                                 intakePacket
+	Status, Reason                         string
+	Duplicate                              bool
+	LinkedInvestigationID, LinkDisposition string
 }
 
 func boundedInt(v *int64) bool { return v != nil && *v >= 0 && *v <= intakeMaxBound }
@@ -295,6 +303,9 @@ func (s *Store) admitIntake(ctx context.Context, p intakePolicy, e verifiedIntak
 		if err == nil {
 			err = json.Unmarshal([]byte(raw), &r.Packet)
 		}
+		if err == nil {
+			r.LinkedInvestigationID, r.LinkDisposition, err = lookupIntakeIssueLink(ctx, tx, r.Packet)
+		}
 		return r, err
 	}
 	var deliveryID, priorEnvelope string
@@ -343,16 +354,13 @@ func (s *Store) admitIntake(ctx context.Context, p intakePolicy, e verifiedIntak
 		if intakeDigest(existing.Packet) != intakeDigest(packet) {
 			return result, errIntakeRefused
 		}
-		if err = recordDelivery(existing.Reason != "stale_revision" && existing.Reason != "conflicting_revision"); err != nil {
+		if err = recordDelivery(existing.Reason != "stale_revision" && existing.Reason != "conflicting_revision" && existing.Reason != "expired_delivery"); err != nil {
 			return result, err
 		}
 		existing.Duplicate = true
 		return existing, tx.Commit()
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return result, err
-	}
-	if now-e.EventMS > p.MaxAgeMS {
-		return result, errIntakeRefused
 	}
 	var head string
 	var revision int64
@@ -368,6 +376,21 @@ func (s *Store) admitIntake(ctx context.Context, p intakePolicy, e verifiedIntak
 		} else {
 			reason = "stale_revision"
 		}
+	}
+	if now-e.EventMS > p.MaxAgeMS {
+		// An authenticated but first-seen expired delivery is not work, and
+		// may not overwrite the current head. Keep it for exact settlement.
+		settle = false
+		reason = "expired_delivery"
+	}
+	linked, linkDisposition, err := lookupIntakeIssueLink(ctx, tx, packet)
+	if err != nil {
+		return result, err
+	}
+	// A verified relation is observational; it never upgrades a sensitive,
+	// stale, expired or unclassified report or transfers source authority.
+	if reason == "" && linked != "" {
+		reason = linkDisposition
 	}
 	var admitted int64
 	if reason == "" {
@@ -410,8 +433,111 @@ func (s *Store) admitIntake(ctx context.Context, p intakePolicy, e verifiedIntak
 	if err := recordDelivery(settle); err != nil {
 		return result, err
 	}
-	result = intakeResult{Packet: packet, Status: status, Reason: reason}
+	result = intakeResult{Packet: packet, Status: status, Reason: reason, LinkedInvestigationID: linked, LinkDisposition: linkDisposition}
 	return result, tx.Commit()
+}
+
+// A verified issue association is a local, independently validated observation
+// of an actual issue/projection receipt. A report cannot supply this through its
+// text or labels. The unexported boundary has no live verifier or publishing API.
+type verifiedIntakeIssueLink struct {
+	Adapter, Source, RepoID, Repo, IssuePolicyDigest                            string
+	IssueNumber, IssueRevision                                                  int64
+	IssueContentDigest                                                          string
+	AnchorEventID, AnchorSourceDigest, AnchorPolicyDigest, FindingReceiptDigest string
+	AnchorRevision                                                              int64
+	AssociationReceiptDigest                                                    string
+}
+
+func lookupIntakeIssueLink(ctx context.Context, tx *sql.Tx, packet intakePacket) (string, string, error) {
+	if packet.Source != intakeGitHub || packet.IssueNumber <= 0 {
+		return "", "", nil
+	}
+	var id, status, head string
+	err := tx.QueryRowContext(ctx, `SELECT l.anchor_id,e.status,COALESCE(h.id,'') FROM intake_issue_links l JOIN intake_events e ON e.id=l.anchor_id LEFT JOIN intake_heads h ON h.subject=e.subject WHERE l.repo_id=? AND l.issue_number=? AND l.issue_revision=? AND l.content_digest=? AND l.policy_digest=?`, packet.RepoID, packet.IssueNumber, packet.Revision, packet.SourceDigest, packet.PolicyDigest).Scan(&id, &status, &head)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if status != intakeCandidate || head != id {
+		return id, "linked_anchor_not_current", nil
+	}
+	return id, "linked_investigation", nil
+}
+
+// registerIntakeIssueLink retains exact association evidence and can fence an
+// as-yet uninvestigated issue-first candidate atomically. Both source records
+// and old admitted accounting stand; only the current candidate state changes.
+// No confirmed finding is rewritten and no source/host action is permitted.
+func (s *Store) registerIntakeIssueLink(ctx context.Context, p intakePolicy, v verifiedIntakeIssueLink, now int64) error {
+	if !p.valid() || p.Source != intakeGitHub || v.Source != p.Source || v.Adapter != p.Adapter || v.RepoID != p.RepoID || v.Repo != p.Repo || v.IssuePolicyDigest != intakeDigest(p) || v.IssueNumber <= 0 || v.IssueRevision <= 0 || v.AnchorRevision <= 0 || now <= 0 || !intakeHash.MatchString(v.IssueContentDigest) || !intakeHash.MatchString(v.AnchorEventID) || !intakeHash.MatchString(v.AnchorSourceDigest) || !intakeHash.MatchString(v.AnchorPolicyDigest) || !intakeHash.MatchString(v.FindingReceiptDigest) || !intakeHash.MatchString(v.AssociationReceiptDigest) {
+		return errIntakeRefused
+	}
+	binding := intakeDigest(v)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var prior string
+	err = tx.QueryRowContext(ctx, `SELECT binding_digest FROM intake_issue_links WHERE repo_id=? AND issue_number=? AND issue_revision=?`, p.RepoID, v.IssueNumber, v.IssueRevision).Scan(&prior)
+	if err == nil {
+		if prior != binding {
+			return errIntakeRefused
+		}
+		return tx.Commit()
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	var source, policy, status, head, raw, receipt, findingResult string
+	var rev, recorded, findingAt int64
+	err = tx.QueryRowContext(ctx, `SELECT e.source_digest,e.policy_digest,e.status,h.id,e.packet,e.revision,e.recorded_ms,f.receipt_digest,f.result,f.recorded_ms FROM intake_events e JOIN intake_heads h ON h.subject=e.subject JOIN intake_findings f ON f.event_id=e.id WHERE e.id=?`, v.AnchorEventID).Scan(&source, &policy, &status, &head, &raw, &rev, &recorded, &receipt, &findingResult, &findingAt)
+	if err != nil {
+		return err
+	}
+	if head != v.AnchorEventID || status != intakeCandidate || source != v.AnchorSourceDigest || policy != v.AnchorPolicyDigest || rev != v.AnchorRevision || receipt != v.FindingReceiptDigest || findingResult != "observed" || now < recorded || now < findingAt {
+		return errIntakeRefused
+	}
+	var anchor intakePacket
+	if err = json.Unmarshal([]byte(raw), &anchor); err != nil {
+		return err
+	}
+	if anchor.RepoID != p.RepoID || anchor.Repo != p.Repo || (anchor.Source == intakeGitHub && anchor.IssueNumber == v.IssueNumber) {
+		return errIntakeRefused
+	}
+	// Optional issue projection delivery may beat this receipt. Match only the
+	// independently verified exact target revision; never infer from report text.
+	scope := intakeDigest([]string{p.Adapter, p.Source, p.RepoID})
+	subject := intakeDigest([]any{scope, v.IssueNumber})
+	var issueID, issueStatus, issueDigest, issuePolicy string
+	var issueRev int64
+	err = tx.QueryRowContext(ctx, `SELECT e.id,e.status,e.source_digest,e.policy_digest,e.revision FROM intake_heads h JOIN intake_events e ON e.id=h.id WHERE h.subject=?`, subject).Scan(&issueID, &issueStatus, &issueDigest, &issuePolicy, &issueRev)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err == nil && issueRev == v.IssueRevision && (issueDigest != v.IssueContentDigest || issuePolicy != v.IssuePolicyDigest) {
+		return errIntakeRefused
+	}
+	if err == nil && issueRev == v.IssueRevision && issueDigest == v.IssueContentDigest && issuePolicy == v.IssuePolicyDigest && issueStatus == intakeCandidate {
+		var count int
+		if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM intake_findings WHERE event_id=?`, issueID).Scan(&count); err != nil {
+			return err
+		}
+		if count != 0 {
+			return errIntakeRefused
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE intake_events SET status='held',reason='linked_investigation' WHERE id=? AND status='candidate'`, issueID); err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO intake_issue_links(repo_id,issue_number,issue_revision,content_digest,policy_digest,anchor_id,binding_digest,receipt_digest,recorded_ms) VALUES(?,?,?,?,?,?,?,?,?)`, p.RepoID, v.IssueNumber, v.IssueRevision, v.IssueContentDigest, v.IssuePolicyDigest, v.AnchorEventID, binding, v.AssociationReceiptDigest, now)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // A genuinely stale or same-version conflicting new delivery stops that source
@@ -450,7 +576,7 @@ func (s *Store) settleIntakeCursor(ctx context.Context, p intakePolicy, v verifi
 	if err != nil {
 		return err
 	}
-	if eventID != v.EventID || envelope != v.EnvelopeDigest || status != intakeHeld || (reason != "stale_revision" && reason != "conflicting_revision") || policy != v.PolicyDigest || now < recorded {
+	if eventID != v.EventID || envelope != v.EnvelopeDigest || status != intakeHeld || (reason != "stale_revision" && reason != "conflicting_revision" && reason != "expired_delivery") || policy != v.PolicyDigest || now < recorded {
 		return errIntakeRefused
 	}
 	var cursor int64
