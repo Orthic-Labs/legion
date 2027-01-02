@@ -71,13 +71,13 @@
     {
       "id": "qa-test-only-no-live",
       "prompt": "Write only a regression test for a Go handler rejecting a truncated request.",
-      "expected_skill": "qa",
+      "expected_skill": "test",
       "forbidden_skills": [
         "debugger"
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Author a focused test with the repository runner; do not repair product code or launch a live journey."
+      "expected_behavior": "Routes test-only authoring to Test with the repository runner; QA does not author component tests or launch a live journey."
     },
     {
       "id": "qa-functional-app",
@@ -404,30 +404,30 @@
     {
       "id": "qa-compat-test-author-alias",
       "prompt": "/test-author",
-      "expected_skill": "qa",
+      "expected_skill": "test",
       "forbidden_skills": [],
-      "expected_behavior": "Legacy test-author invocation remains compatible and resolves to QA's test-only authoring branch.",
+      "expected_behavior": "Legacy test-author invocation remains compatible and resolves to Test's canonical test-only authoring branch.",
       "severity": "error",
       "mode": "discovery",
       "assertions": [
         {
           "type": "expected_skill",
-          "value": "qa"
+          "value": "test"
         }
       ]
     },
     {
       "id": "qa-explicit-test-author-branch",
       "prompt": "/qa test-author",
-      "expected_skill": "qa",
+      "expected_skill": "test",
       "forbidden_skills": [],
-      "expected_behavior": "Explicit QA test-authoring branch stays deterministic.",
+      "expected_behavior": "Explicit QA test-authoring alias resolves deterministically to Test.",
       "severity": "error",
       "mode": "discovery",
       "assertions": [
         {
           "type": "expected_skill",
-          "value": "qa"
+          "value": "test"
         }
       ]
     }

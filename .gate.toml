@@ -30,15 +30,15 @@ build = [
   { systems = ["windows"], cmd = "go build -trimpath -buildvcs=false -o \"%GATE_TARGET_DIR%\\bin\\\\\" ./cmd/...", outputs = ["bin/legion{exe}", "bin/legion-dev{exe}", "bin/xtask{exe}"] },
 ]
 tests = [
-  "go vet ./cmd/... ./internal/...",
+  "go vet ./cmd/... ./internal/... ./evals/audit-bench/apps/tauri-mail/files/deps/mailstore-0.3.1/labels",
   # Go reuses the pass of a package when nothing it depends on changed. The
   # packages in the last step ask git about this repository, which Go cannot
   # see, so they run each time. A release runs every test (packaging/README.md).
-  { systems = ["macos", "linux"], cmd = "go test ./cmd/... ./internal/..." },
+  { systems = ["macos", "linux"], cmd = "go test ./cmd/... ./internal/... ./evals/audit-bench/apps/tauri-mail/files/deps/mailstore-0.3.1/labels" },
   # The journey tests start many programs, and Windows scans each start. One
   # package per core makes hooks miss their own time limits. The three longest
   # packages start first, so that none of them is left running alone at the end.
-  { systems = ["windows"], cmd = "go test -p 5 -timeout 30m ./internal/lgtask ./internal/hookcli ./internal/hooks ./cmd/... ./internal/..." },
+  { systems = ["windows"], cmd = "go test -p 5 -timeout 30m ./internal/lgtask ./internal/hookcli ./internal/hooks ./cmd/... ./internal/... ./evals/audit-bench/apps/tauri-mail/files/deps/mailstore-0.3.1/labels" },
   "go test -count=1 ./internal/gatetools ./internal/devcli",
   "go test -count=1 -run TestNoTrackedFileNamesTheOldLauncher ./internal/hookcli",
 ]

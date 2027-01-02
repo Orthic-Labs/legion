@@ -48,7 +48,12 @@ var (
 		{"legion:architect", ci(`^(?:(?:architect|design|redesign|propose|settle|choose)\s+(?:(?:the|this|that|our|my|an?|new|technical|system|software)\s+){0,4}(?:architecture|technical shape|service boundary|module boundaries|api contract|storage model|migration strategy|engineering design)\b|(?:write|draft|prepare)\s+(?:(?:the|this|our|an?)\s+){0,2}(?:engineering spec(?:ification)?|technical design|architecture decision|adr|observable acceptance criteria)\b|how should (?:we|i)\s+(?:architect|structure|design)\s+(?:(?:the|this|our|an?)\s+){0,3}(?:api|engine|system|service|subsystem|storage|module)\b)`)},
 	}
 
-	testRequest            = ci(`^(?:(?:write|author|create|add|run|execute)\s+(?:(?:a|an|the|this|these|our|new|focused|existing)\s+){0,3}(?:unit|component|integration|regression|property|fuzz|invariant|race) tests?\b|(?:audit|assess|review)\s+(?:(?:the|our|this|existing|legacy)\s+){0,3}test suite\b)`)
+	// Test is selected only for a direct test action. Keep the target words
+	// bounded so ordinary engineering edits do not become Test, while allowing
+	// realistic target qualifiers (browser, handler, trace, performance, etc.).
+	testSuiteRequest       = ci(`^(?:(?:audit|assess|review)\s+(?:(?:the|our|this|existing|legacy)\s+){0,3}test suite(?:$|[.!?]| for (?:gaps|coverage|redundancy)\b)|replay (?:our |the )?(?:old bugs|regressions|historical failures)\b)`)
+	testScopeConstraint    = ci(`\b(?:do not|don't|never) run tests? outside (?:the )?gate\b`)
+	testRequest            = ci(`^(?:(?:write|author|create|add|run|execute)\s+(?:(?:a|an|the|this|these|our|new|focused|existing|browser|go|rust|python|java|swift|handler|api|trace|performance|perf|only|for)\s+){0,7}(?:unit|component|integration|regression|property|fuzz|invariant|race|browser|trace|performance|perf)?\s*tests?\b)`)
 	methodQAComponent      = ci(`\b(?:unit tests?|component tests?|build scripts?|test fixtures?|test code)\b`)
 	methodFixAction        = ci(`^(?:fix|patch|repair|resolve|handle|stop|prevent|correct)\b`)
 	methodDiagnosticAction = ci(`^(?:debug|diagnose|troubleshoot|investigate|find out why|figure out why|find the cause|why)\b`)

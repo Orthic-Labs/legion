@@ -511,7 +511,7 @@ func requestedMethod(text string) string {
 	if strings.HasPrefix(head, "investigate why ") && failSignals.MatchString(head) {
 		return failureSkill
 	}
-	if testRequest.MatchString(head) {
+	if testRequest.MatchString(head) || testSuiteRequest.MatchString(head) {
 		return "legion:test"
 	}
 	if qaRequest.MatchString(head) && !methodQAComponent.MatchString(head) {
@@ -553,6 +553,10 @@ func methodClause(head string) string {
 // An explicit later exclusion is not evidence for another method. A selected
 // preparation method remains distinct from permission to execute work.
 func methodVeto(text, skill string) bool {
+	if skill == "legion:test" {
+		// A Gate-only constraint still permits the method. Preserve any other veto.
+		text = testScopeConstraint.ReplaceAllString(text, "")
+	}
 	if veto := methodVetoes[skill]; veto != nil && veto.MatchString(text) {
 		return true
 	}
@@ -714,7 +718,7 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 			risk = "L2"
 		}
 	default:
-		if rule == "inline design" || rule == "qualification method" || rule == "explicit delivery method" {
+		if rule == "inline design" || rule == "qualification method" || rule == "test method" || rule == "explicit delivery method" {
 			risk = "L1"
 		} else if (rule == "no role needed" || rule == "trivial change") && !(floorOther || critical) {
 			risk = "L0"
