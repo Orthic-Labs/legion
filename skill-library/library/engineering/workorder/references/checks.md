@@ -5,11 +5,11 @@ fastest real check its toolchain allows, at the moment of the change. A check th
 build runs at the earliest point the build system admits. Nothing is reported green that did not
 run.
 
-The following non-Go rows are historical timing examples for non-Orthic repositories, not authorization. Canonical Test governs all test methods. Orthic projects are Go-only: Python, TypeScript and Rust rows do not apply unless Adrian records a precise per-app exception; all compile/test commands are subject to the approved Gate/runner, never a raw bypass.
+Select by test language. Orthic uses the Go row for every product language, including Rust. Other language rows are historical examples outside Orthic unless Adrian records a precise per-app exception. Managed Rust product timing below also governs Go checks against Rust. The integration owner submits one broker job per compatible test-only batch through Gate. A changed observable behavior or frozen test-first obligation requires red. No fast path means not-run with reason & hold dependent implementation until observed. Only an explicitly observation-only criterion without behavioral change goes directly to real artifact verification.
 
 | Language | At the edit | Before the slice's commit | After a group of slices | At delivery |
 | --- | --- | --- | --- | --- |
-| Go | static formatting/lint evidence as permitted | the approved Gate/runner owns compile and tests | the authorized integration owner runs the declared Go workspace checks | the authorized integration owner runs the built binary's journey |
+| Go | static formatting/lint evidence as permitted | Gate broker job for required red. Hold implementation until observed | the authorized integration owner runs the declared Go workspace checks | the authorized integration owner runs the built binary's journey |
 | Python | lint and compile the file | the module's tests | the repository's contract and budget checks | the command runs for real |
 | TypeScript | lint the file | type check, the file's tests | the full tests | the built app runs the journey |
 | Rust in a managed repository | format check and the static (Class A) checks | Test first. Required red pending or not-run holds implementation | one admitted job through the broker; never polled | qualification on the exact commit, then the installed build |

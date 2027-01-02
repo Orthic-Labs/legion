@@ -1,6 +1,6 @@
 ---
 name: test
-description: "Author, execute and evaluate behavior-first deterministic tests; test-first and regression coverage, frozen acceptance and trusted receipts. Not integrated customer QA."
+description: "Author, execute and evaluate behavior-first deterministic tests; test-first and regression replay, frozen acceptance and trusted receipts. Not integrated customer QA."
 argument-hint: "<behavior, acceptance criterion, test suite, or regression register>"
 metadata:
   legion:

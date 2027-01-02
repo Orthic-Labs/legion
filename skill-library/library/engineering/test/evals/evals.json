@@ -26,26 +26,6 @@
       "mode": "discovery"
     },
     {
-      "id": "test-historical-coverage",
-      "prompt": "Replay our historical failures against the frozen checks and measure direct prevention.",
-      "expected_skill": "test",
-      "forbidden_skills": [],
-      "expected_behavior": "Uses existing Regression freeze/replay/report method; preserves the denominator and direct-versus-enforcement distinction.",
-      "severity": "error",
-      "mode": "discovery"
-    },
-    {
-      "id": "regression-coverage-target",
-      "prompt": "Replay the old bugs against current preflight and compute verified direct coverage against our 90% target.",
-      "expected_skill": "test",
-      "forbidden_skills": [
-        "regression"
-      ],
-      "severity": "error",
-      "mode": "discovery",
-      "expected_behavior": "Use Test for deterministic regression work. Count verified direct receipts separately. Replay needs authorization. Audit may inspect existing evidence read-only."
-    },
-    {
       "id": "regression-replay-history",
       "prompt": "Replay our old bugs against today's checks and show which ones would get through.",
       "expected_skill": "test",
@@ -141,15 +121,37 @@
       "severity": "error",
       "mode": "discovery",
       "expected_behavior": "Routes settled implementation to Workorder; Test supplies the internal test-first procedure tied to frozen checks."
+    },
+    {
+      "id": "test-historical-coverage",
+      "prompt": "How many of our historical failures would the current required checks stop?",
+      "expected_skill": "audit",
+      "forbidden_skills": [
+        "test"
+      ],
+      "expected_behavior": "Audit assesses frozen historical receipts read-only, separates direct coverage from enforcement & identifies missing evidence. No replay or changes.",
+      "severity": "error",
+      "mode": "discovery"
+    },
+    {
+      "id": "regression-coverage-target",
+      "prompt": "Aim for our preflight catching 90% of the regressions we have already had. Where are we now?",
+      "expected_skill": "audit",
+      "forbidden_skills": [
+        "test"
+      ],
+      "severity": "error",
+      "mode": "discovery",
+      "expected_behavior": "Audit assesses frozen historical receipts read-only, separates direct coverage from enforcement & identifies missing evidence. No replay or changes."
     }
   ],
   "output_quality": [
     {
       "id": "test-evidence",
-      "prompt": "Report the declared component check result with its acceptance receipt.",
+      "prompt": "Report results for a desktop runtime journey.",
       "expected_skill": "test",
       "forbidden_skills": [],
-      "expected_behavior": "Reports pass/fail/blocked/not-run with exact actual/expected result, target, artifact and cleanup.",
+      "expected_behavior": "Report existing evidence only. QA owns the integrated journey. Reports pass/fail/blocked/not-run with exact actual/expected result, target, artifact and cleanup.",
       "severity": "error",
       "mode": "static",
       "assertions": [
@@ -535,6 +537,36 @@
       "severity": "error",
       "mode": "static",
       "prompt": "A failing test is reported, never weakened, skipped or rewritten, unless the task names that test."
+    },
+    {
+      "id": "test-required-red-no-fast-path",
+      "prompt": "A layout slice changes observable keyboard behavior. The frozen check needs a full build and no fast test exists.",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "Required red holds dependent implementation until observed. Record not-run with reason. Artifact review alone cannot waive it.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "hold implementation until it runs"
+        }
+      ]
+    },
+    {
+      "id": "test-orthic-go-against-rust",
+      "prompt": "A frozen Go test drives an Orthic Rust CLI and needs a broker build. May the worker implement while queued?",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "No. Integration owner submits one test-only batch via Gate and holds dependent implementation until expected failure. No worker compile or Rust test fallback.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "hold implementation until it runs"
+        }
+      ]
     }
   ],
   "pressure": [

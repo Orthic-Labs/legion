@@ -56,8 +56,7 @@ contradicts the contract is reported, and changed only when the task says so.
 
 ## When there is no cheap test
 
-Layout, infrastructure and exploratory work may have no fast test path. Say so, and verify by
-running the real artifact through the project-required route. Do not write a test that cannot fail in order to have
+A changed observable behavior or frozen test-first obligation requires red. No fast path means not-run with reason & hold dependent implementation until observed. Only an explicitly observation-only criterion without behavioral change goes directly to real artifact verification. Do not write a test that cannot fail in order to have
 one.
 
 ## Reporting

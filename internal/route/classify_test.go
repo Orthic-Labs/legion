@@ -459,6 +459,8 @@ func TestV5MethodBoundariesAndRiskFloors(t *testing.T) {
 		{"Add a test only for the Go handler's retry behavior.", "legion:test", "L1"},
 		{"Add a browser regression test for the checkout flow.", "legion:test", "L1"},
 		{"Write tests for the parser.", "legion:test", "L1"},
+		{"Write tests for the parser; never run tests against the live profile.", "legion:test", "L1"},
+		{"add unit tests for the invoice rounding logic", "legion:test", "L1"},
 		{"Create a test account for the demo.", "", ""},
 		{"Run the test journeys through right-ctl.", "legion:qa", "L1"},
 		{"Add unit tests for rounding; there are no tests today.", "legion:test", "L1"},

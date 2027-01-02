@@ -53,7 +53,7 @@ var (
 	historicalSuiteScope   = ci(`\b(?:historical|repo-wide|project-wide|system-wide) (?:regression )?(?:gaps|coverage)\b`)
 	legacySuiteRequest     = ci(`^(?:audit|assess)\s+(?:(?:the|our|this|existing|legacy)\s+){0,3}test suite(?:$|[.!?]| for (?:gaps|coverage|redundancy|historical)\b)`)
 	testSuiteRequest       = ci(`^replay (?:our |the )?(?:old bugs|regressions|historical failures)\b`)
-	testScopeConstraint    = ci(`\b(?:do not|don't|don’t|never) run tests? outside (?:the )?gate\b`)
+	testScopeConstraint    = ci(`\b(?:do not|don't|don’t|never) run tests? (?:outside (?:the )?gate|against (?:the )?(?:live|production) profile)\b`)
 	testAuthorAlias        = ci(`^\s*test-author\b`)
 	testAbsence            = ci(`\bthere (?:are|were) no tests?\b`)
 	testRequest            = ci(`^(?:(?:write|author|create|add|run|execute)\s+(?:(?:a|an|the|this|these|our|new|focused|existing|browser|go|rust|python|java|swift|handler|api|trace|performance|perf|only|for)\s+){0,7}(?:unit|component|integration|regression|property|fuzz|invariant|race|browser|trace|performance|perf)?\s*tests?(?:$|[.,;!?]|\s+(?:only|for|on|that|to|against|covering|using|with|in|of|through|via|and|before|after)\b))`)

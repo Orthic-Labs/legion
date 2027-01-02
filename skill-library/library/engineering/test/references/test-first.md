@@ -13,4 +13,4 @@ In a managed repository, commands that need compilation follow the declared Gate
 
 A first-run pass is not red: check whether the behavior already holds or the assertion is weak. An import/setup failure is not red. No mock proves the real behavior: `test-quality.md` (right red, which test proves a criterion, doubles, legacy code).
 
-No cheap test path (layout, infrastructure, an exploratory spike)? Record why red is not-run and verify on the real artifact through the declared route. Do not invent a check.
+A changed observable behavior or frozen test-first obligation requires red. No fast path means not-run with reason & hold dependent implementation until observed. Only an explicitly observation-only criterion without behavioral change goes directly to real artifact verification. Do not invent a check.
