@@ -567,7 +567,7 @@
       "id": "architect",
       "version": "1.2.0",
       "path": "library/engineering/architect",
-      "digest": "c5c37bdf5aaf75b93bc9e726064f3a9f67bcd76fcd40fcda0922b2f8dfc2b241",
+      "digest": "deb88f1546ded7ca6605cd6df2832404fe458227fa8730ab78ecf698fce61d3d",
       "domain": "engineering",
       "tier": "always",
       "description": "Clarify blocking engineering requirements, write observable acceptance, or settle technical shape: boundaries, types, migrations, tech choices, ADRs. Not settled task lists, audits or bug triage.",
@@ -597,8 +597,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "675f15ebcdf571a0b38d9eb969e111ddbedc8541283a3d434befa600211a85e5",
-          "size": 6602
+          "sha256": "4dcdbc809732bff98db722250cbdad394996bcc96d204891368b2f22d35e9f54",
+          "size": 6317
         },
         {
           "path": "agents/openai.yaml",
@@ -622,13 +622,13 @@
         },
         {
           "path": "references/design-it-twice-and-red-flags.md",
-          "sha256": "60ca1c3cb9c89a27d796906e1b57a0ce75ff618d866e1219cbdf54152644a4aa",
-          "size": 3575
+          "sha256": "e1387ba127e46d103903b96222d877429ffdc1bd2f1c09525efddadb80164947",
+          "size": 4341
         },
         {
           "path": "references/intake-and-acceptance.md",
-          "sha256": "c0736482fc9b74ebb85c4abcb4c35fa027d97ef7dc277e11004ff09f822b35cf",
-          "size": 6307
+          "sha256": "3071cb834ab98f9f064bf5f90661468db36721b9ff7f5f5a7d52c7bed11c60e7",
+          "size": 7262
         }
       ]
     },
@@ -889,7 +889,7 @@
       "id": "blueprint",
       "version": "1.0.1",
       "path": "library/engineering/blueprint",
-      "digest": "f103055d17534fe86ecbf7fa334b82dedcb57fda66018287cb84e1cfdc5e9eca",
+      "digest": "66e2315794dcf01c7e6ccd42baf01a944acdd9ce32eb4e785e7f5aa7eb546f5f",
       "domain": "engineering",
       "tier": "always",
       "description": "Query or reconcile the repository graph or current-state map (optional blueprint-graph capability): onboarding, flows, impact, docs drift. Returns NO_CAPABILITY if absent.",
@@ -915,8 +915,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "53d872f94b3eeed3a812fbd84c615e4dd11fed6de2d20e4c56a8c1bb39055578",
-          "size": 5031
+          "sha256": "56bd956fe71f10d4a50dbd523ec8ec3e7f4dd65ef2e7465c196622b73bbbba99",
+          "size": 6173
         },
         {
           "path": "agents/openai.yaml",
@@ -5117,7 +5117,7 @@
       "id": "review",
       "version": "1.1.0",
       "path": "library/engineering/review",
-      "digest": "64077bf358f8a1a3f668c119dc99598f2f644f911b4badd6268835329d8d6571",
+      "digest": "a8c048f43b7e40238880dc062ad1624637d1826b64758e81be5d3f5dc4c223d3",
       "domain": "engineering",
       "tier": "always",
       "description": "Risk-tiered diff review of a branch, staged changes, or PR (changed contracts and affected callers, never whole-repo): spec fidelity, defects, and advisory cleanup.",
@@ -5147,8 +5147,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "7076f4f2dc37bf1f6ec325dc36879429f02b97e3a334a955ab5c104ae50ae1aa",
-          "size": 5429
+          "sha256": "a50841252322da4b0747507938f2c9ab55d00bb54d77992199be77e452bfe199",
+          "size": 6240
         },
         {
           "path": "evals/evals.json",
@@ -5354,7 +5354,7 @@
       "id": "test",
       "version": "1.2.0",
       "path": "library/engineering/test",
-      "digest": "33c497f47d4a9c93556969bd7d8582cd240bb0956e24405f2921b91be52b94a0",
+      "digest": "3b31a7247a14388b95a0fb7d2b5414c3cde24e616977957aee7ef492a2715b83",
       "domain": "engineering",
       "tier": "always",
       "description": "Author, execute and evaluate behavior-first deterministic tests; test-first and regression replay, frozen acceptance and trusted receipts. Not integrated customer QA.",
@@ -5385,13 +5385,23 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "8105842d88cb86d96668d53928bc1ece46ea9d35dc0682070c1c60499ad0f294",
-          "size": 6108
+          "sha256": "42656373f8da23ef9e64603b0fb8d8ca25e4b4c9d7edeaec7e6735db70d04c79",
+          "size": 6620
+        },
+        {
+          "path": "dependencies.json",
+          "sha256": "43ad6232177de27b3a71bc83a2e3b4745a49dd165599d995126efd4654c2d134",
+          "size": 919
         },
         {
           "path": "evals/evals.json",
           "sha256": "c5d82904a3d63ed9ecd8833a97b49a780b25074a0ed8b1340e517d9c27b92083",
           "size": 22349
+        },
+        {
+          "path": "references/TEST-DESIGN.md",
+          "sha256": "e2681865de371d754132d77dc51300eb2028201f9a39c0e02e81329ef602e55a",
+          "size": 16218
         },
         {
           "path": "references/regression/guide.md",
@@ -5420,8 +5430,8 @@
         },
         {
           "path": "references/test-quality.md",
-          "sha256": "554b182463c5c14549bc10d19e641630beadfd484e13f19901300451b19b9991",
-          "size": 7183
+          "sha256": "8eece1f7171598f6bdc6f0b8e8cf1de1c8c504479a4b3a168e45dffe61fdecaf",
+          "size": 7343
         }
       ]
     },
@@ -5469,7 +5479,7 @@
       "id": "workorder",
       "version": "1.1.0",
       "path": "library/engineering/workorder",
-      "digest": "dd643bec341370523ad8dcc6379fde3ec0380fe3793ffe7e4d00c12f7d3df8a0",
+      "digest": "bbd79a00639a3bee3e649d1a4551b49cdad093e3460d8587d9c77b14dbace362",
       "domain": "engineering",
       "tier": "always",
       "description": "Prepare source-backed, small independently verifiable work orders; review an approved execution graph or its settled implementation method.",
@@ -5513,13 +5523,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "00e1fa24c52418f429ce41745659607cfd63696aa07488ac948bbc98dc75b805",
-          "size": 6842
+          "sha256": "e20fd98e8f63e2ee5bb8cdad5f25ad5129fff5d27b0e651bbc7a7ea62dda8947",
+          "size": 6804
         },
         {
           "path": "dependencies.json",
-          "sha256": "3f4711e64180f28da241f37577eb2f094e84fc9dd3fa09e81bde26ada0e19d18",
-          "size": 1319
+          "sha256": "c372b80d412ee415b9f8ace2080bf59f8935ef5fb41bff27337d9d99a465bff3",
+          "size": 1517
         },
         {
           "path": "evals/evals.json",
@@ -5527,9 +5537,19 @@
           "size": 16305
         },
         {
+          "path": "references/approved-contract.schema.json",
+          "sha256": "eb740a54703173a72f41da19ccfd05a3942b8fec539a7ebadafaf140093aaeae",
+          "size": 2737
+        },
+        {
           "path": "references/checks.md",
           "sha256": "a6ad8ba08a6072891d932b06eb6beef97072dfff2590f425256788349664ed6e",
           "size": 4315
+        },
+        {
+          "path": "references/contract-trace.md",
+          "sha256": "888dcfbc6efa69dbc64c7ec01b7c2aeec7d5167d786dd0d4b5b7423ff3f5f5ec",
+          "size": 8929
         },
         {
           "path": "references/implementation.md",

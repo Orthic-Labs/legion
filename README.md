@@ -110,7 +110,7 @@ flowchart TD
 
 Audit is independent of the normal delivery flow: broader system review, including the historical failure register and its coverage, with gaps returned to Workorder. Specific regression checks belong in Workorder; customer-journey regression belongs in QA. Designer, Writing and other specialists can also be used directly. Neither creative output nor administrative work needs a PR, build or UI journey by default; use task-appropriate authority and observable proof.
 
-The proposed compact profile has Architect, Workorder, Debug, Review, QA, Audit, Writing and Designer; Membrane tool-use guides appear only when relevant. It is a reversible projection, not a removal of all legacy command names. The live Alchemist-to-PR route, native app qualification and model selection must still be proven; a scratch worker, structural ledger, model review or manifest check is not that proof. See [Delivery](docs/legion-1.0/DELIVERY.md).
+The earlier experimental compact profile had Architect, Workorder, Debug, Review, QA, Audit, Writing and Designer; current canonical families also include Test (and the thin Delivery operator as documented in PRODUCT.md); Membrane tool-use guides appear only when relevant. It is a reversible projection, not a removal of all legacy command names. The live Alchemist-to-PR route, native app qualification and model selection must still be proven; a scratch worker, structural ledger, model review or manifest check is not that proof. See [Delivery](docs/legion-1.0/DELIVERY.md).
 
 ## Audit
 

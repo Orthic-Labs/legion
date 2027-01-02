@@ -4,6 +4,14 @@
   "resources": [
     {
       "class": "PACKAGE_INTERNAL",
+      "path": "references/contract-trace.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/approved-contract.schema.json"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
       "path": "references/ledger.md"
     },
     {
