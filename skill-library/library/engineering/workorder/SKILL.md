@@ -15,7 +15,7 @@ metadata:
 ---
 # Workorder
 
-Canonical planning and settled implementation method. Preparation grants no product edits, worker launch, merge, issue closure, publication or authority. Explicit implementation uses the existing procedure, never automatic dispatch or a new runtime. Plan/Build/Dispatch are retired entrypoints; preserve migration evidence. No ceremony for ordinary answers or tiny reversible edits.
+Canonical planning and settled implementation method. Preparation grants no product edits, worker launch, merge, issue closure, publication or authority. Explicit implementation uses the existing procedure, never automatic dispatch or a new runtime. Plan, Build and Dispatch are retired public entries. Always route their work through canonical Workorder. Preserve migration evidence. No ceremony for ordinary answers or tiny reversible edits.
 
 ## Freeze the work
 

@@ -5354,7 +5354,7 @@
       "id": "test",
       "version": "1.2.0",
       "path": "library/engineering/test",
-      "digest": "3b31a7247a14388b95a0fb7d2b5414c3cde24e616977957aee7ef492a2715b83",
+      "digest": "a788cf9df127eecc8c9ac09e2d81dfe68dc1a6b13f7a7fe2be3afade478f7d15",
       "domain": "engineering",
       "tier": "always",
       "description": "Author, execute and evaluate behavior-first deterministic tests; test-first and regression replay, frozen acceptance and trusted receipts. Not integrated customer QA.",
@@ -5400,8 +5400,8 @@
         },
         {
           "path": "references/TEST-DESIGN.md",
-          "sha256": "e2681865de371d754132d77dc51300eb2028201f9a39c0e02e81329ef602e55a",
-          "size": 16218
+          "sha256": "d03c7390bb0c91e2071f76627157641efdfee97be8e5e5128d1ca494eadc19d1",
+          "size": 16287
         },
         {
           "path": "references/regression/guide.md",
@@ -5479,7 +5479,7 @@
       "id": "workorder",
       "version": "1.1.0",
       "path": "library/engineering/workorder",
-      "digest": "bbd79a00639a3bee3e649d1a4551b49cdad093e3460d8587d9c77b14dbace362",
+      "digest": "5101368aa2143423de31913c149ccbc988f2a31d0cd9d821d42ec3433f083a33",
       "domain": "engineering",
       "tier": "always",
       "description": "Prepare source-backed, small independently verifiable work orders; review an approved execution graph or its settled implementation method.",
@@ -5523,8 +5523,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "e20fd98e8f63e2ee5bb8cdad5f25ad5129fff5d27b0e651bbc7a7ea62dda8947",
-          "size": 6804
+          "sha256": "0524bf430028bbedc9914793aa89e86d8fb3b93008b1c05b7fb1657b80c4e654",
+          "size": 6865
         },
         {
           "path": "dependencies.json",
