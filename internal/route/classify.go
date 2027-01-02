@@ -564,11 +564,11 @@ func methodClause(head string) string {
 func methodVeto(text, skill string) bool {
 	if skill == "legion:test" {
 		// Keep independent cancellation clauses after removing scope and coverage statements.
+		text = testAbsence.ReplaceAllString(text, "")
 		if testCancellation.MatchString(text) {
 			return true
 		}
 		text = testScopeConstraint.ReplaceAllString(text, "")
-		text = testAbsence.ReplaceAllString(text, "")
 	}
 	if veto := methodVetoes[skill]; veto != nil && veto.MatchString(text) {
 		return true

@@ -470,6 +470,8 @@ func TestTestScopeAndCancellation(t *testing.T) {
 		}
 	}
 	check(prefix+"we have no tests for negative totals.", "legion:test")
+	check(prefix+"there are no tests at all.", "legion:test")
+	check(prefix+"there are no tests at all; do not run tests.", "")
 	check(prefix+"actually don't write any yet.", "")
 	check("Run the unit tests; do not run tests in any environment yet.", "")
 	for _, sep := range []string{" and ", "; then ", "\n"} {
