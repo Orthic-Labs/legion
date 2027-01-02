@@ -238,7 +238,6 @@ func TestQualificationIntentBeatsFailureHistory(t *testing.T) {
 		"/qa",
 		"/legion:qa",
 		"<command-name>/legion:qa</command-name>declared journeys",
-		"/test",
 	} {
 		for _, facts := range []Facts{{}, {Failure: true}} {
 			got, err := Classify(prompt, Config{}, rules, facts)
@@ -254,6 +253,22 @@ func TestQualificationIntentBeatsFailureHistory(t *testing.T) {
 			if problems := CheckRoute(got); len(problems) != 0 {
 				t.Errorf("invalid QA route: %v", problems)
 			}
+		}
+	}
+}
+
+func TestCanonicalTestAliases(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, prompt := range []string{"/test", "/test-author", "/qa test-author", "/legion:tdd", "/legion:regression"} {
+		got, err := Classify(prompt, Config{}, rules, Facts{})
+		if err != nil {
+			t.Fatalf("%q: %v", prompt, err)
+		}
+		if MethodHint(got) != "legion:test" {
+			t.Errorf("%q: method=%q, want legion:test", prompt, MethodHint(got))
 		}
 	}
 }
@@ -426,6 +441,52 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 		got, err := Classify(prompt, Config{}, rules, Facts{})
 		if err != nil || MethodHint(got) != failureSkill {
 			t.Fatalf("current failure diagnosis missed Debug for %q: %+v / %v", prompt, got, err)
+		}
+	}
+}
+
+func TestV5MethodBoundariesAndRiskFloors(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		prompt string
+		skill  string
+		risk   string
+	}{
+		{"Add a test only for the Go handler's retry behavior.", "legion:test", "L1"},
+		{"Add a browser regression test for the checkout flow.", "legion:test", "L1"},
+		{"Write tests for the parser.", "legion:test", "L1"},
+		{"Create a test account for the demo.", "", ""},
+		{"Run the test journeys through right-ctl.", "legion:qa", "L1"},
+		{"Add unit tests for rounding; there are no tests today.", "legion:test", "L1"},
+		{"Write tests for rounding; don’t run tests outside Gate.", "legion:test", "L1"},
+		{"Write a regression test for rounding; do not run tests outside Gate.", "legion:test", "L1"},
+		{"Write a regression test for rounding; actually do not run tests.", "", ""},
+		{"Review the test suite changes in this PR.", "", ""},
+		{"Audit the test suite; report historical gaps only.", "legion:audit", "L1"},
+		{"Run the customer onboarding journey; do not test it yet.", "", ""},
+		{"Diagnose why the build failed; do not rerun it.", "legion:debug", "L1"},
+		{"Prepare independent work orders for these issues; do not implement them.", "legion:workorder", "L1"},
+		{"/legion:grill challenge the architecture.", "", ""},
+		{"/legion:spec define the acceptance boundary.", "", ""},
+		{"/legion:plan split this into executable slices.", "", ""},
+		{"/legion:build implement the frozen work order.", "", ""},
+		{"/legion:dispatch execute the approved work order.", "", ""},
+		{"/legion:tdd add a red-green unit test.", "legion:test", ""},
+		{"/legion:regression replay the prior failure.", "legion:test", ""},
+	}
+	for _, tc := range cases {
+		got, err := Classify(tc.prompt, Config{}, rules, Facts{})
+		if err != nil {
+			t.Fatalf("%q: %v", tc.prompt, err)
+		}
+		if MethodHint(got) != tc.skill || (tc.risk != "" && got.Risk != tc.risk) {
+			t.Errorf("%q: got skill=%q risk=%q role=%q; want skill=%q risk=%q", tc.prompt, MethodHint(got), got.Risk, got.Role, tc.skill, tc.risk)
+		}
+		if problems := CheckRoute(got); len(problems) != 0 {
+			t.Errorf("%q invalid route: %v", tc.prompt, problems)
 		}
 	}
 }

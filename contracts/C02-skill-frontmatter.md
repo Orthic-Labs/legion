@@ -186,7 +186,7 @@ Sidecar files stay beside their `SKILL.md`. They move or are deleted with it, as
 | `agents/openai.yaml` | Kept unchanged. C02 does not read it. Its descriptions are not budgeted. |
 | `dependencies.json` | Kept unchanged. C02 does not read it. |
 | `evals/*.json` | Kept unchanged, except that the `skill` field must equal the new `name` after the move. |
-| `RIGHTS.json` | Kept unchanged. It exists beside six skills (`audit`, `audit-fix`, `audit-visual`, `brand`, `foundation`, `commit`). Its only deletion is `commit`, per the ledger. A skill with a `RIGHTS.json` is published only after its rights are checked (C02-R16). |
+| `RIGHTS.json` | Kept unchanged. It exists beside `audit`, `audit-fix`, `brand` & `foundation`. QA retains the Audit Visual sidecar under `references/visual/`. Its only deletion is `commit`, per the ledger. A skill with a `RIGHTS.json` is published only after its rights are checked (C02-R16). |
 | `references/`, `config/` | Kept unchanged. |
 
 ## Rules

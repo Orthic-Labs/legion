@@ -236,8 +236,8 @@ func TestAliasesQuotedScalarsAccepted(t *testing.T) {
 	cases := map[string][2]string{
 		"double tier":       {"tier: alias", `tier: "alias"`},
 		"single tier":       {"tier: alias", `tier: 'alias'`},
-		"double alias_of":   {"alias_of: debug", `alias_of: "build"`},
-		"single alias_of":   {"alias_of: debug", `alias_of: 'build'`},
+		"double alias_of":   {"alias_of: debug", `alias_of: "debug"`},
+		"single alias_of":   {"alias_of: debug", `alias_of: 'debug'`},
 		"quoted name":       {"name: debugger", `name: "debugger"`},
 		"quoted colon desc": {"description: Alias of legion:debug.", `description: "Alias of legion:debug."`},
 		"escaped desc":      {"description: Alias of legion:debug.", `description: "Alias of legion:debug."`},

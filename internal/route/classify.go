@@ -470,9 +470,14 @@ func liftRisk(risk, floor string) string {
 // stale task/branch failure facts can select Debug. It is deliberately not a
 // generic "test" keyword match. A diagnosis of failed QA remains diagnosis.
 func requestedMethod(text string) string {
-	if word, _, found := commandOf(text); found {
+	if word, rest, found := commandOf(text); found {
 		name := strings.TrimPrefix(strings.ToLower(word), "/")
 		name = strings.TrimPrefix(name, "legion:")
+		// Historical /qa test-author and /test-author spell the same
+		// authoring method. Keep QA reserved for customer journeys.
+		if name == "test-author" || (name == "qa" && testAuthorAlias.MatchString(rest)) {
+			return "legion:test"
+		}
 		switch name {
 		case "qa":
 			return qaSkill
@@ -511,7 +516,10 @@ func requestedMethod(text string) string {
 	if strings.HasPrefix(head, "investigate why ") && failSignals.MatchString(head) {
 		return failureSkill
 	}
-	if testRequest.MatchString(head) {
+	if auditTestSuiteRequest.MatchString(head) {
+		return "legion:audit"
+	}
+	if testRequest.MatchString(head) || testSuiteRequest.MatchString(head) {
 		return "legion:test"
 	}
 	if qaRequest.MatchString(head) && !methodQAComponent.MatchString(head) {
@@ -553,6 +561,11 @@ func methodClause(head string) string {
 // An explicit later exclusion is not evidence for another method. A selected
 // preparation method remains distinct from permission to execute work.
 func methodVeto(text, skill string) bool {
+	if skill == "legion:test" {
+		// A Gate-only constraint still permits the method. Preserve any other veto.
+		text = testScopeConstraint.ReplaceAllString(text, "")
+		text = testAbsence.ReplaceAllString(text, "")
+	}
 	if veto := methodVetoes[skill]; veto != nil && veto.MatchString(text) {
 		return true
 	}
@@ -714,7 +727,7 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 			risk = "L2"
 		}
 	default:
-		if rule == "inline design" || rule == "qualification method" || rule == "explicit delivery method" {
+		if rule == "inline design" || rule == "qualification method" || rule == "test method" || rule == "explicit delivery method" {
 			risk = "L1"
 		} else if (rule == "no role needed" || rule == "trivial change") && !(floorOther || critical) {
 			risk = "L0"

@@ -41,6 +41,6 @@ A skill whose folder holds a `RIGHTS.json` is listed in the manifest only after 
 | `brand` | marketing | `library/marketing/brand/RIGHTS.json` |
 | `audit` | engineering | `RIGHTS.json` beside the skill |
 | `audit-fix` | engineering | `RIGHTS.json` beside the skill |
-| `audit-visual` | engineering | `RIGHTS.json` beside the skill |
+| `qa` visual method | engineering | `library/engineering/qa/references/visual/RIGHTS.json` |
 
 The old `commit` skill's `RIGHTS.json` was deleted with its folder, and the new `commit` has no sidecar. The engineering and core skills ported from the external workflow plugin that the 1.0.1 plan names (`arch-audit`, `build`, `ci-fix`, `commit`, `debug`, `explore`, `grill`, `plan`, `resolve`, `review`, `spec`, `test`, `verify`, `guard`, `handoff`, `learn`, `terse`) also have no recorded rights: the rights owner must confirm them before the library ships. This list is as of this file's writing; the `RIGHTS.json` files are the authority, and a skill moved into the library later carries its sidecar and its row.

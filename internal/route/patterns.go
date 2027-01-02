@@ -26,7 +26,7 @@ var (
 	// Restrict generic testing/qualification verbs to issue, artifact or journey
 	// targets. Explicit QA commands are handled separately in classify.go.
 	qaCorrection = ci(`^(?:(?:no[,!]|you will|we will|i want you to|i need you to|please|now|then|just|can you|could you|will you|you should|let'?s|go ahead and)\s+)+`)
-	qaRequest    = ci(`^(?:qa\b(?:\s*$|\s+(?:the|this|that|these|those|our|all|both|on|for)\s+|\s+now\b|\s+[a-z0-9-]+\s+(?:app|build|journeys?)\b)|(?:run|start|perform|do|execute)\s+(?:the |a |an )?(?:qa\b|(?:declared |native |go |desktop |integration |customer |user |end-to-end |e2e ){0,3}journeys?\b|(?:customer|user|integrated)\s+(?:onboarding|checkout|sign-in|login)\s+journeys?\b)|` +
+	qaRequest    = ci(`^(?:qa\b(?:\s*$|\s+(?:the|this|that|these|those|our|all|both|on|for)\s+|\s+now\b|\s+[a-z0-9-]+\s+(?:app|build|journeys?)\b)|(?:run|start|perform|do|execute)\s+(?:the |a |an )?(?:qa\b|(?:declared |native |go |desktop |integration |customer |user |end-to-end |e2e |test ){0,3}journeys?\b|(?:customer|user|integrated)\s+(?:onboarding|checkout|sign-in|login)\s+journeys?\b)|` +
 		`test\s+and\s+close\b|(?:test|exercise)\s+(?:and verify\s+)?(?:the |this |that |these |those |all (?:the )?|both )?(?:installed |signed |native |integrated |desktop |mobile |candidate |actual ){0,2}(?:app|application|build|artifact|customer journeys?|user journeys?|ui flows?|issues?|[0-9]+\s+issues?)\b|` +
 		`check\s+(?:the |this |that |our )?(?:customer|user)\s+(?:onboarding|checkout|sign-in|login)\s+(?:flow|journey)\b\s+(?:from|through)\s+\S|` +
 		`(?:qualify|requalify)\s+(?:the |this |that |these |those |all (?:the )?|both )?(?:installed |signed |native |integrated |desktop |mobile |candidate |actual )?(?:app|application|build|artifact|release candidate|journeys?|issues?|[0-9]+(?:\s+issues?)?|pr|pull request|[a-z0-9-]+\s+(?:app|build|journeys?))\b)`)
@@ -48,7 +48,15 @@ var (
 		{"legion:architect", ci(`^(?:(?:architect|design|redesign|propose|settle|choose)\s+(?:(?:the|this|that|our|my|an?|new|technical|system|software)\s+){0,4}(?:architecture|technical shape|service boundary|module boundaries|api contract|storage model|migration strategy|engineering design)\b|(?:write|draft|prepare)\s+(?:(?:the|this|our|an?)\s+){0,2}(?:engineering spec(?:ification)?|technical design|architecture decision|adr|observable acceptance criteria)\b|how should (?:we|i)\s+(?:architect|structure|design)\s+(?:(?:the|this|our|an?)\s+){0,3}(?:api|engine|system|service|subsystem|storage|module)\b)`)},
 	}
 
-	testRequest            = ci(`^(?:(?:write|author|create|add|run|execute)\s+(?:(?:a|an|the|this|these|our|new|focused|existing)\s+){0,3}(?:unit|component|integration|regression|property|fuzz|invariant|race) tests?\b|(?:audit|assess|review)\s+(?:(?:the|our|this|existing|legacy)\s+){0,3}test suite\b)`)
+	// Test is selected only for a direct test action. Keep the target words
+	// bounded so ordinary engineering edits do not become Test, while allowing
+	// realistic target qualifiers (browser, handler, trace, performance, etc.).
+	auditTestSuiteRequest  = ci(`^(?:audit|assess)\s+(?:(?:the|our|this|existing|legacy)\s+){0,3}test suite(?:$|[.!?]| for (?:gaps|coverage|redundancy|historical)\b)`)
+	testSuiteRequest       = ci(`^replay (?:our |the )?(?:old bugs|regressions|historical failures)\b`)
+	testScopeConstraint    = ci(`\b(?:do not|don't|don’t|never) run tests? outside (?:the )?gate\b`)
+	testAuthorAlias        = ci(`^\s*test-author\b`)
+	testAbsence            = ci(`\bthere (?:are|were) no tests?\b`)
+	testRequest            = ci(`^(?:(?:write|author|create|add|run|execute)\s+(?:(?:a|an|the|this|these|our|new|focused|existing|browser|go|rust|python|java|swift|handler|api|trace|performance|perf|only|for)\s+){0,7}(?:unit|component|integration|regression|property|fuzz|invariant|race|browser|trace|performance|perf)?\s*tests?(?:$|[.,;!?]|\s+(?:only|for|on|that|to|against|covering|using|with|in|of|through|via|and|before|after)\b))`)
 	methodQAComponent      = ci(`\b(?:unit tests?|component tests?|build scripts?|test fixtures?|test code)\b`)
 	methodFixAction        = ci(`^(?:fix|patch|repair|resolve|handle|stop|prevent|correct)\b`)
 	methodDiagnosticAction = ci(`^(?:debug|diagnose|troubleshoot|investigate|find out why|figure out why|find the cause|why)\b`)
