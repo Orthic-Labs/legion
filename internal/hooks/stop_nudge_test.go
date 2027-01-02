@@ -124,6 +124,67 @@ func TestStopNudgeAsksWhetherTheAgentIsDone(t *testing.T) {
 	}
 }
 
+func TestCodexCompletionReminderIsContextOnly(t *testing.T) {
+	ctx, db, cfg := context.Background(), installDB(t), DefaultHookConfig()
+	root := t.TempDir()
+	for i, tc := range []struct {
+		host   string
+		before int
+		on     bool
+		want   string
+	}{
+		{HostCodex, nudgeLong - 2, true, ""},
+		{HostCodex, nudgeLong - 1, true, "Before replying, check the full request, prior approvals and evidence. Finish authorized work and report any remaining blocker. No new permissions."},
+		{HostCodex, nudgeLong, true, ""},
+		{HostCodex, 2*nudgeLong - 1, true, ""},
+		{HostClaude, nudgeLong - 1, true, ""},
+		{HostCodex, nudgeLong - 1, false, ""},
+	} {
+		if _, err := db.Exec("UPDATE turns SET turn_calls=? WHERE session='s1'", tc.before); err != nil {
+			t.Fatal(err)
+		}
+		cfg["stop_nudge"] = map[string]any{"enabled": tc.on}
+		env := loopEdit(root, string(rune('a'+i))+".go")
+		env.Host = tc.host
+		got, err := liveLoopGuardCfg(ctx, db, env, cfg)
+		if err != nil || got.Context != tc.want || got.Decision != "" || got.Reason != "" {
+			t.Fatalf("case %d: %+v %v", i, got, err)
+		}
+	}
+}
+
+func TestCodexStopKeepsCompletedAnswerVisible(t *testing.T) {
+	ctx, db, cfg := context.Background(), installDB(t), DefaultHookConfig()
+	seedInstallTurn(t, db, "codex-report", 1)
+	if _, err := db.Exec("UPDATE turns SET turn_calls=? WHERE session='codex-report'", 2*nudgeLong); err != nil {
+		t.Fatal(err)
+	}
+	final := ""
+	env := Envelope{Host: HostCodex, Event: "stop", Session: "codex-report", FinalMessage: &final}
+	for _, report := range []string{"Signed and verified.", "What changed? The tests pass.", "Why?\n\nThe build passed."} {
+		final = report
+		if got, ok := liveStopNudge(ctx, db, env, cfg); ok {
+			t.Fatalf("reopened completed answer: %+v", got)
+		}
+	}
+	finding := StopResult{Module: "stop_verify", Reopen: true, Reason: "Tests weakened"}
+	if got, err := arbitrateConfiguredStop(ctx, db, env, []StopResult{finding}); err != nil || got.Reason != finding.Reason {
+		t.Fatalf("integrity finding lost: %+v %v", got, err)
+	}
+	final = "**Which target should I use?**"
+	for _, want := range []string{"Check prior approval", "Already asked"} {
+		got, ok := liveStopNudge(ctx, db, env, cfg)
+		if !ok || !strings.Contains(got.Reason, want) || len(got.Reason) > 160 || !strings.Contains(got.Reason, "No new permissions") {
+			t.Fatalf("wrong Codex question feedback: %+v", got)
+		}
+		liveRecordNudge(ctx, db, env, got.Why)
+	}
+	env.StopReentry = true
+	if _, ok := liveStopNudge(ctx, db, env, cfg); ok {
+		t.Fatal("reopened Codex continuation")
+	}
+}
+
 func TestNudgeWithoutAStoreReadsTheTranscript(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
 	write := func(lines ...string) {

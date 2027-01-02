@@ -11,12 +11,16 @@ import (
 	"github.com/Orthic-Labs/legion/internal/telemetry"
 )
 
-// The stop nudge (L11): an agent that stops after a long job, or on a question,
+// The stop nudge (L11): an agent that stops on a question, or after a long job outside Codex,
 // is asked whether it is done. The agent judges, and the hook does not read its
 // answer: of 537 real replies to a stop hook, 2 said the agent had stopped early.
 
 const (
 	nudgeLong = 10 // Tool calls since the user's message or the last nudge.
+
+	codexCompletionReminder = "Before replying, check the full request, prior approvals and evidence. Finish authorized work and report any remaining blocker. No new permissions."
+	codexAsk                = "legion nudge: Check prior approval & available evidence. Continue authorized work or ask only what remains unresolved. No new permissions."
+	codexAgain              = "legion nudge: Already asked. Keep working within existing approval or wait for the answer. No new permissions."
 
 	nudgeCovers = "What they asked for is approved with every step it needs, merging, pushing, building, releasing and installing included. "
 	nudgeLimits = " This changes no approval rule: do nothing destructive, outward-facing or costly that their words do not cover, and do not widen the scope."
@@ -95,13 +99,23 @@ func liveStopNudge(ctx context.Context, db *sql.DB, env Envelope, cfg map[string
 	}
 	nudge := StopResult{Module: "nudge", Kind: "nudge", Reopen: true}
 	ask := nudgeAsk(*env.FinalMessage)
+	first, repeated := nudgeText, nudgeAgain
+	if env.Host == HostCodex && !env.StopReentry {
+		// A blocked Codex stop hides the completed answer behind Hook feedback.
+		// Ignore questions already followed by an answer or a closing report.
+		final := strings.TrimRight(strings.TrimSpace(*env.FinalMessage), "\"'”’)]*_")
+		if ask == "" || !(strings.HasSuffix(final, "?") || strings.HasSuffix(final, "？")) {
+			return quiet("codex-report")
+		}
+		first, repeated = codexAsk, codexAgain
+	}
 	switch {
 	case env.StopReentry:
 		return quiet("second-stop")
 	case ask != "" && slices.ContainsFunc(past.asked, func(old string) bool { return sameAsk(old, ask) }):
-		nudge.Reason, nudge.Why = nudgeAgain, "again"
+		nudge.Reason, nudge.Why = repeated, "again"
 	case ask != "":
-		nudge.Reason, nudge.Why = nudgeText, "ask"
+		nudge.Reason, nudge.Why = first, "ask"
 	case past.calls >= nudgeLong:
 		nudge.Reason, nudge.Why = nudgeText, "long"
 	default:
