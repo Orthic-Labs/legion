@@ -23,6 +23,12 @@ type Revalidation struct {
 // A Blueprint graph-generation advance by itself does not invalidate work
 // whose frozen paths and inputs remain unchanged.
 func Revalidate(previous Graph, next Evidence, changedPaths []string) (Revalidation, error) {
+	if err := validateContractSeal(previous.Plan); err != nil {
+		return Revalidation{}, err
+	}
+	if previous.Digest != digest(previous.Plan) && previous.Plan.Contract != nil {
+		return Revalidation{}, fmt.Errorf("contract graph identity changed")
+	}
 	if previous.Schema != "legion.workorder.v1" {
 		return Revalidation{}, fmt.Errorf("unsupported graph schema %q", previous.Schema)
 	}
@@ -145,6 +151,9 @@ func samePaths(a, b []string) bool {
 func RevalidateGit(root string, previous Graph, next Evidence) (Revalidation, error) {
 	if previous.Evidence.Commit == "" || next.Commit == "" {
 		return Revalidation{}, fmt.Errorf("revalidation requires both commit identities")
+	}
+	if err := checkContractBlobs(root, next.Commit, previous.Plan.Contract); err != nil {
+		return Revalidation{}, err
 	}
 	paths, err := gitChangedPaths(root, previous.Evidence.Commit, next.Commit)
 	if err != nil {

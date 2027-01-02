@@ -63,3 +63,6 @@ Name the single assumption most likely to reverse the decision. Run the cheapest
 ## 8. Exit to execution
 
 For requested decomposition, pass the settled decision and acceptance to `legion:workorder`; otherwise ordinary implementation stays ambient. Do not build a second task graph or auto-activate a contract. If Workorder is unavailable, report the missing route; no product edits here.
+
+## Contract-first architecture
+Resolve blocking questions about behavior, invariants, failure/refusal, boundaries and observable outcomes with the owner before approving a structured requirement. Give each stable requirement and positive/negative/boundary case an ID, authority/source reference, current/pending/superseded state and software/QA/integrity layer. Expected outcomes are independent of current implementation. Architect owns the approved current and pending intent in PRODUCT.md; Blueprint reconciles and indexes the complete canonical architecture SSOT (root plus explicitly linked subsystem architecture), distinguishing current behavior and approved pending intent, and the approved structured requirements; ambiguous or contradictory authority is held, not silently inferred. Architecture owns intent; the repository graph describes implementation and dependencies, never expected behavior.
