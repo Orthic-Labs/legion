@@ -17,18 +17,26 @@ import (
 // authoritative Gate result to settle one delegated Delivery check. A Gate
 // notification or a bare status has no qualification authority.
 type QualificationContract struct {
-	Name             string `json:"name"`
-	Repository       string `json:"repository"`
-	Commit           string `json:"commit"`
-	Tree             string `json:"tree"`
-	Target           string `json:"target"`
-	Policy           string `json:"policy"`
-	PlanDigest       string `json:"planDigest"`
-	GatePolicyDigest string `json:"gatePolicyDigest"`
-	ArtifactID       string `json:"artifactId"`
-	RequiredProof    string `json:"requiredProof"`
-	JudgeProofDigest string `json:"judgeProofDigest"`
-	Milestone        string `json:"milestone"`
+	Name               string `json:"name"`
+	Repository         string `json:"repository"`
+	Commit             string `json:"commit"`
+	Tree               string `json:"tree"`
+	Target             string `json:"target"`
+	Policy             string `json:"policy"`
+	PlanDigest         string `json:"planDigest"`
+	GatePolicyDigest   string `json:"gatePolicyDigest"`
+	ArtifactID         string `json:"artifactId"`
+	RequiredProof      string `json:"requiredProof"`
+	JudgeProofDigest   string `json:"judgeProofDigest"`
+	ProofSpecDigest    string `json:"proofSpecDigest,omitempty"`
+	ReviewPrincipal    string `json:"reviewPrincipal,omitempty"`
+	ReviewSession      string `json:"reviewSession,omitempty"`
+	ReviewKeyID        string `json:"reviewKeyId,omitempty"`
+	GateRepositoryRoot string `json:"gateRepositoryRoot,omitempty"`
+	GateEvidenceHome   string `json:"gateEvidenceHome,omitempty"`
+	GateOutputRef      string `json:"gateOutputRef,omitempty"`
+	GateOutputStep     string `json:"gateOutputStep,omitempty"`
+	Milestone          string `json:"milestone"`
 }
 
 // GateQualificationBinding fences a delegated order to one lease and one
@@ -66,11 +74,22 @@ func validGateBinding(b GateQualificationBinding) error {
 		"contract.policy": b.Contract.Policy, "contract.plan_digest": b.Contract.PlanDigest,
 		"contract.gate_policy_digest": b.Contract.GatePolicyDigest,
 		"contract.artifact_id":        b.Contract.ArtifactID, "contract.required_proof": b.Contract.RequiredProof,
-		"contract.judge_proof_digest": b.Contract.JudgeProofDigest,
 	} {
 		if strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\x00\r\n") {
 			return fmt.Errorf("arcane: %s is required", name)
 		}
+	}
+	if b.Contract.ProofSpecDigest != "" {
+		if b.Contract.ReviewPrincipal != "" || b.Contract.ReviewSession != "" || b.Contract.ReviewKeyID != "" {
+			if !gateBindingID.MatchString(b.Contract.ReviewPrincipal) || !gateBindingID.MatchString(b.Contract.ReviewSession) || !gateBindingID.MatchString(b.Contract.ReviewKeyID) {
+				return errors.New("arcane: incomplete independently approved review identity")
+			}
+		}
+		if !softwareProofDigest(b.Contract.ProofSpecDigest) || b.Contract.JudgeProofDigest != "" || b.Contract.GateOutputRef == "" || b.Contract.GateOutputStep == "" || b.Contract.GateRepositoryRoot == "" || b.Contract.GateEvidenceHome == "" {
+			return errors.New("arcane: approved proof spec must be separate from future judge receipt and bound to output scope")
+		}
+	} else if strings.TrimSpace(b.Contract.JudgeProofDigest) == "" || strings.ContainsAny(b.Contract.JudgeProofDigest, "\x00\r\n") {
+		return errors.New("arcane: missing judge-qualified proof digest")
 	}
 	if b.OrderRevision < 1 || b.Attempt < 1 || b.Generation < 1 {
 		return errors.New("arcane: qualification binding has invalid revision or lease")
@@ -82,10 +101,15 @@ func validGateBinding(b GateQualificationBinding) error {
 }
 
 func (c QualificationContract) digest() string {
-	return digestGate(struct {
-		Schema string                `json:"schema"`
-		Value  QualificationContract `json:"value"`
-	}{gateBindingSchema, c})
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return ""
+	}
+	digest, err := gatecompletion.QualificationContractDigest(raw)
+	if err != nil {
+		return ""
+	}
+	return digest
 }
 
 func (c *Coordinator) ensureGateBindingTable(ctx context.Context) error {
@@ -169,7 +193,7 @@ func (c *Coordinator) BindGateQualification(ctx context.Context, b GateQualifica
 	if authenticated == 0 || repository != b.Contract.Repository || commit != b.Contract.Commit || tree != b.Contract.Tree || target != b.Contract.Target || plan != b.Contract.PlanDigest || policy != b.Contract.GatePolicyDigest || artifact != b.Contract.ArtifactID || required != b.Contract.RequiredProof {
 		return ErrConflict
 	}
-	if b.Contract.JudgeProofDigest == "" {
+	if b.Contract.JudgeProofDigest == "" && b.Contract.ProofSpecDigest == "" {
 		return errors.New("arcane: missing judge-qualified proof digest")
 	}
 	if existing {
@@ -241,6 +265,9 @@ func (c *Coordinator) ConsumeGateQualification(ctx context.Context, b GateQualif
 		if terminal[k] != want {
 			return false, ErrConflict
 		}
+	}
+	if b.Contract.ProofSpecDigest != "" {
+		return false, fmt.Errorf("post-execution qualification HOLD: independently authenticated review of exact approved proof spec and original observed Gate receipt is not yet available")
 	}
 	if receipt.Status != "pass" || strings.TrimSpace(receipt.ArtifactID) == "" || receipt.ArtifactID != b.Contract.ArtifactID || receipt.ProofDigest != b.Contract.JudgeProofDigest || receipt.SourceRevision != b.Contract.Commit || receipt.SourceTree != b.Contract.Tree || receipt.Target != b.Contract.Target || receipt.PolicyDigest != b.Contract.GatePolicyDigest || receipt.PlanDigest != b.Contract.PlanDigest {
 		return false, ErrConflict

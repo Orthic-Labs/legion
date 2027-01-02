@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Legion approved contract v1",
+  "description": "Structural exchange schema for existing v1 approval records. Native semantic validation additionally rejects duplicate IDs and checks exact authority/trace bindings. Does not define executable operations or typed expected values.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "target",
+    "requirements"
+  ],
+  "properties": {
+    "schema": {
+      "const": "legion.contract.approved.v1"
+    },
+    "target": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9#][A-Za-z0-9_./:#-]{0,159}$"
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "source",
+          "state",
+          "layer",
+          "cases"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9#][A-Za-z0-9_./:#-]{0,159}$"
+          },
+          "source": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "state": {
+            "enum": [
+              "current",
+              "pending",
+              "superseded"
+            ]
+          },
+          "layer": {
+            "enum": [
+              "software",
+              "qa",
+              "integrity"
+            ]
+          },
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "kind",
+                "expected"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9#][A-Za-z0-9_./:#-]{0,159}$"
+                },
+                "kind": {
+                  "enum": [
+                    "positive",
+                    "negative",
+                    "boundary"
+                  ]
+                },
+                "expected": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "current"
+                },
+                "layer": {
+                  "const": "software"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "cases": {
+                  "minItems": 1
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
