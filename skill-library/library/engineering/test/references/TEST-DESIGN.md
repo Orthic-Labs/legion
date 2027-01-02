@@ -1,6 +1,6 @@
 # Legion Test design: software-only, Go-first
 
-Status: source candidate for independent Legion sign-off, not qualified or released. This is the Test decision, not QA. Existing integrated QA, native visual journeys and their manifests remain untouched. Existing required tests remain required. No app or Gate execution occurred preparing this branch.
+Status: source candidate for independent Legion sign-off, not qualified or released. This is the Test decision, not QA. The separate [joint QA design](../../../../../docs/architecture/adr/2027-01-02-qa-final-shape.md) covers customer journeys and visual evidence. Existing integrated QA, native visual journeys and their manifests remain untouched. Existing required tests remain required. No app or Gate execution occurred preparing this branch.
 
 ## Decision and ownership
 
