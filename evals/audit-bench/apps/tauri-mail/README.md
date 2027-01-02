@@ -21,3 +21,10 @@ It is a synthetic fixture, not a measured recall gain: the old-versus-new compar
 
 `deps/mailstore-0.3.1/.cargo-checksum.json` carries the made-up checksum of the app's `Cargo.lock` and the
 SHA-256 of each source file, as `cargo vendor` writes them. Update it when a file there changes.
+
+H03 keeps label persistence and its tests in the shared dependency. The Go label
+package replaces the fixture's Rust label helper and its only caller. The former
+test checked a successful inbox write despite its failure-oriented name.
+`TestPersistLabel` checks that write and replacement bytes.
+`TestPersistLabelReportsWriteFailure` checks the error on a directory target.
+The separate Rust draft path still contains C03's planted write defect.

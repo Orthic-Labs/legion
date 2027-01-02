@@ -4991,7 +4991,7 @@
       "id": "qa",
       "version": "1.1.0",
       "path": "library/engineering/qa",
-      "digest": "56d8db230651d00e57b40fcd7d97aa9ad3ce5654b21a9c10f8d3d09aea809cfd",
+      "digest": "4be997e9f937a6e50ce30cd42a525f6ff3f0846ca195979f9e24061bb19bbb2d",
       "domain": "engineering",
       "tier": "always",
       "description": "Qualify integrated customer journeys, UX and visual UI through the real declared target; validate existing evidence and run only missing proof.",
@@ -5018,8 +5018,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "8fa88dd19ba8f21293024f13b6baf99821f88eb5f256e2ba507fbd03d57caa72",
-          "size": 5974
+          "sha256": "eafdad152ac260b7099c7a556e9ec0f68e3c7d21f366b5b1904449a86c19bea7",
+          "size": 6035
         },
         {
           "path": "agents/openai.yaml",
@@ -5028,13 +5028,13 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "494af2204eb05eb06641811930e47ab6c7b32201b83d85847aaa82e99e3c4900",
-          "size": 706
+          "sha256": "dbb0e70cc601d4beedd3afa22c1fd19685416dfd544e85518816e31d0035b33e",
+          "size": 625
         },
         {
           "path": "evals/evals.json",
-          "sha256": "399eba49eb86620e450ec1852a30597dad913d935a775dcdcce9ad4db857f178",
-          "size": 15927
+          "sha256": "458cfa84682cc4534389729335d46fce471827bda477db4d91d832ef5918b2b7",
+          "size": 15984
         },
         {
           "path": "references/browser-automation.md",
@@ -5579,7 +5579,7 @@
       "id": "test",
       "version": "1.2.0",
       "path": "library/engineering/test",
-      "digest": "cfb2383ea74530c92ed5bef840e1a70b6b06bab1e666fb9267236203d46fd570",
+      "digest": "fac269d0cd2ebd578d71936c3fc0923e25f80849aa456fee6bb17c8651ae5080",
       "domain": "engineering",
       "tier": "always",
       "description": "Author, execute and evaluate behavior-first deterministic tests; test-first and regression coverage, frozen acceptance and trusted receipts. Not integrated customer QA.",
@@ -5610,23 +5610,23 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "0a984a44ae54000a61f161cad7d3d31fdd550f09585b2634a574b7d936589ee5",
-          "size": 5294
+          "sha256": "d057bfd3c28d91f097462e3945da77c15d630660db5408fb6a42711d817fca7b",
+          "size": 5984
         },
         {
           "path": "evals/evals.json",
-          "sha256": "75dea51410d1fd8bcb5b7d14083870f075db164f950ff778a53cc3fcc93d230b",
-          "size": 8848
+          "sha256": "f7347700c5f5b00e40bc96eb0263eb2753070904794a2fe88dd8edc285289fbe",
+          "size": 17517
         },
         {
           "path": "references/regression/guide.md",
-          "sha256": "deb7eace10e4abcd99cae7fc9a4d1454b8d0884a2bc37872eab9ab573934ce24",
-          "size": 3851
+          "sha256": "d0afaf53d2490c59bb7c602114ab2bade86f5e94eed6346df196c3cc1b0425ff",
+          "size": 3902
         },
         {
           "path": "references/regression/procedure.md",
-          "sha256": "63026cc99e4297596d583893b2fd24298bd2cb2f39e87ae652801c5591fd4ca7",
-          "size": 4598
+          "sha256": "3c288c0db85d70b8ab981a317bd7ae62c5bdbe91e5a35a42c380a7158834ebcc",
+          "size": 4744
         },
         {
           "path": "references/regression/register.example.json",
@@ -5640,13 +5640,13 @@
         },
         {
           "path": "references/test-first.md",
-          "sha256": "71806147554f184e822c06f050aff5dc6c38c54838e211b7f618b52cf788b9e0",
-          "size": 2242
+          "sha256": "d3b7e8d17ae65b1ff77a1dfde79094b1c0a7a46cc2bb8c107fa2beb00070880c",
+          "size": 2612
         },
         {
           "path": "references/test-quality.md",
-          "sha256": "2d6aa64a49b097ef85e3d1c69926149d8f6b0808bdcfb6f864cdee01425d5be4",
-          "size": 3672
+          "sha256": "d74c3739b1aca94fa9f2a6815406ea536ced78521b7a957934607b2f87a92a5f",
+          "size": 4566
         }
       ]
     },

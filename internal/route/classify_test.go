@@ -427,6 +427,48 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 	}
 }
 
+func TestV5MethodBoundariesAndRiskFloors(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		prompt string
+		skill  string
+		risk   string
+	}{
+		{"Add a test only for the Go handler's retry behavior.", "legion:test", "L1"},
+		{"Add a browser regression test for the checkout flow.", "legion:test", "L1"},
+		{"Write tests for the parser.", "legion:test", "L1"},
+		{"Write a regression test for rounding; do not run tests outside Gate.", "legion:test", "L1"},
+		{"Write a regression test for rounding; actually do not run tests.", "", ""},
+		{"Review the test suite changes in this PR.", "", ""},
+		{"Audit the test suite; report historical gaps only.", "legion:test", "L1"},
+		{"Run the customer onboarding journey; do not test it yet.", "legion:qa", "L1"},
+		{"Diagnose why the build failed; do not rerun it.", "legion:debug", "L1"},
+		{"Prepare independent work orders for these issues; do not implement them.", "legion:workorder", "L1"},
+		{"/legion:grill challenge the architecture.", "legion:architect", ""},
+		{"/legion:spec define the acceptance boundary.", "legion:architect", ""},
+		{"/legion:plan split this into executable slices.", "legion:workorder", ""},
+		{"/legion:build implement the frozen work order.", "legion:workorder", ""},
+		{"/legion:dispatch execute the approved work order.", "legion:workorder", ""},
+		{"/legion:tdd add a red-green unit test.", "legion:test", ""},
+		{"/legion:regression replay the prior failure.", "legion:test", ""},
+	}
+	for _, tc := range cases {
+		got, err := Classify(tc.prompt, Config{}, rules, Facts{})
+		if err != nil {
+			t.Fatalf("%q: %v", tc.prompt, err)
+		}
+		if MethodHint(got) != tc.skill || (tc.risk != "" && got.Risk != tc.risk) {
+			t.Errorf("%q: got skill=%q risk=%q role=%q; want skill=%q risk=%q", tc.prompt, MethodHint(got), got.Risk, got.Role, tc.skill, tc.risk)
+		}
+		if problems := CheckRoute(got); len(problems) != 0 {
+			t.Errorf("%q invalid route: %v", tc.prompt, problems)
+		}
+	}
+}
+
 func TestV5ConservativeMethodScope(t *testing.T) {
 	rules, err := DefaultRules()
 	if err != nil {

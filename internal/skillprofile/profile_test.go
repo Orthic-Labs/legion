@@ -14,12 +14,12 @@ func source() []SourceSkill {
 	return out
 }
 
-func TestBuildExposesEightFamiliesAndCompactInputs(t *testing.T) {
+func TestBuildExposesNineFamiliesAndCompactInputs(t *testing.T) {
 	p, r, err := Build(Request{Name: "default", Revision: 1}, source(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Schema != Schema || len(p.Skills) != 8 || len(p.Guides) != 0 || len(p.Inputs) != 3 {
+	if p.Schema != Schema || len(p.Skills) != len(CoreFamilies) || len(p.Skills) != 9 || len(p.Guides) != 0 || len(p.Inputs) != 3 {
 		t.Fatalf("projection = %+v", p)
 	}
 	expected := append([]string(nil), CoreFamilies...)
@@ -29,6 +29,30 @@ func TestBuildExposesEightFamiliesAndCompactInputs(t *testing.T) {
 	}
 	if len(r.OmittedGuides) != len(GuideDefs) || r.Projection != "default" || p.ReceiptHash == "" {
 		t.Fatalf("receipt = %+v", r)
+	}
+}
+
+func TestConsolidatedMethodsDoNotExposeRetiredFamilies(t *testing.T) {
+	for _, kind := range []string{"regression", "tdd"} {
+		p, _, err := Build(Request{Name: kind, Revision: 1, Kind: kind, Families: []string{kind}}, source(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(p.Skills) != 1 || p.Skills[0].ID != "test" || p.Skills[0].Family != "test" {
+			t.Fatalf("%s exposed retired skill: %+v", kind, p.Skills)
+		}
+		for _, skill := range p.Skills {
+			if skill.ID == "regression" || skill.ID == "tdd" {
+				t.Fatalf("%s exposed retired public entry: %s", kind, skill.ID)
+			}
+		}
+	}
+	qa, _, err := Build(Request{Name: "qa", Revision: 1, Kind: "qa", Families: []string{"qa"}}, source(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(qa.Skills) != 1 || qa.Skills[0].ID != "qa" {
+		t.Fatalf("QA projection embedded another public skill: %+v", qa.Skills)
 	}
 }
 

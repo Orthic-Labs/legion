@@ -24,10 +24,6 @@
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "../test/SKILL.md"
-    },
-    {
-      "class": "PACKAGE_INTERNAL",
       "path": "../audit-visual/SKILL.md"
     }
   ]

@@ -260,6 +260,10 @@ func TestActualLibraryPortableReferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	compact, _, err := Build(Request{Name: "compact", Revision: 1, Families: []string{"workorder"}, Kind: "implementation"}, src, nil)
+	if err != nil || len(compact.Methods) != 3 || compact.Methods[1].Status != "bound" || compact.Methods[2].Status != "unavailable" {
+		t.Fatalf("compact Workorder must bind its Test procedure without claiming QA: %+v, %v", compact.Methods, err)
+	}
 	p, r, err := Build(Request{Name: "actual", Revision: 1}, src, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -282,7 +286,6 @@ func TestActualLibraryPortableReferences(t *testing.T) {
 		"skills/test/references/test-first.md",
 		"skills/qa/references/internal/audit-visual/procedure.md",
 		"skills/qa/references/internal/audit-visual/references/visual-qa-capture.md",
-		"skills/qa/references/internal/test/procedure.md",
 		"skills/audit/references/internal/test/procedure.md",
 		"skills/audit/references/internal/test/references/regression/register.schema.json",
 		"_shared/review-evidence.md",
@@ -291,7 +294,7 @@ func TestActualLibraryPortableReferences(t *testing.T) {
 			t.Fatalf("required reference %s: %v", path, err)
 		}
 	}
-	for _, path := range []string{"skills/tdd/SKILL.md", "skills/build/SKILL.md", "skills/plan/SKILL.md", "skills/audit-visual/SKILL.md", "skills/regression/SKILL.md", "skills/qa/references/internal/test/SKILL.md", "skills/qa/evals/evals.json"} {
+	for _, path := range []string{"skills/tdd/SKILL.md", "skills/build/SKILL.md", "skills/plan/SKILL.md", "skills/audit-visual/SKILL.md", "skills/regression/SKILL.md", "skills/qa/references/internal/test/procedure.md", "skills/qa/references/internal/test/SKILL.md", "skills/qa/evals/evals.json"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(path))); !os.IsNotExist(err) {
 			t.Fatalf("unexpected exposed file %s: %v", path, err)
 		}

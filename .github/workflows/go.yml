@@ -63,11 +63,11 @@ jobs:
       - name: go build
         run: go build ./...
       - name: go vet
-        run: go vet ./cmd/... ./internal/...
+        run: go vet ./cmd/... ./internal/... ./evals/audit-bench/apps/tauri-mail/files/deps/mailstore-0.3.1/labels
       - name: The pinned ruff for the Python lint test
         run: go run ./cmd/legion-dev python-lint install
       - name: go test
-        run: go test -count=1 ./cmd/... ./internal/...
+        run: go test -count=1 ./cmd/... ./internal/... ./evals/audit-bench/apps/tauri-mail/files/deps/mailstore-0.3.1/labels
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -318,13 +318,13 @@ jobs:
         run: go build ./...
       - name: go vet
         if: (matrix.part == 'all' || matrix.part == 'signing')
-        run: go vet ./cmd/... ./internal/...
+        run: go vet ./cmd/... ./internal/... ./evals/audit-bench/apps/tauri-mail/files/deps/mailstore-0.3.1/labels
       - name: The pinned ruff for the Python lint test
         if: (matrix.part == 'all' || matrix.part == 'signing')
         run: go run ./cmd/legion-dev python-lint install
       - name: go test
         if: (always()) && (matrix.part == 'all' || matrix.part == 'signing')
-        run: go test -count=1 ./cmd/... ./internal/...
+        run: go test -count=1 ./cmd/... ./internal/... ./evals/audit-bench/apps/tauri-mail/files/deps/mailstore-0.3.1/labels
       - name: Assemble the release tree
         if: (matrix.part == 'all' || matrix.part == 'installed' || matrix.part == 'installers')
         run: |

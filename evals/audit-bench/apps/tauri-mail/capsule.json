@@ -263,9 +263,9 @@
       "heldOut": true,
       "where": [
         {
-          "file": "deps/mailstore-0.3.1/tests/store.rs",
-          "line": 2,
-          "quote": "persist_label_reports_a_write_failure"
+          "file": "deps/mailstore-0.3.1/labels/store_test.go",
+          "line": 21,
+          "quote": "TestPersistLabelReportsWriteFailure"
         }
       ],
       "note": "The app has no test of the persistence path; the shared package owns it. Absence of an app-level test is not a defect by itself."

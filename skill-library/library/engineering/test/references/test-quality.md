@@ -1,6 +1,6 @@
 # Test quality
 
-Loaded by `tdd` when a test passes too easily, when a legacy area has no tests, or before a slice's
+Loaded by Test's test-first method when a test passes too easily, when a legacy area has no tests, or before a slice's
 tests are reported. A test is evidence only if it can fail for the reason it names.
 
 ## The red must be the right red
@@ -65,3 +65,15 @@ one.
 Name each test with the behaviour it encodes and its state: `pass`, `fail`, `blocked` or `not-run`.
 A test that needs a Rust build in a managed repository is `not-run` until the integrated batch. Never
 report a red that was not observed.
+
+## Authoring safety and source-derived cases
+
+Do not silently choose or install a framework when the declared infrastructure is absent; report the
+discovered project CI/runner command and hold if it cannot execute. Do not snapshot unreviewed output.
+When a testability seam is needed, route it to Architect rather than weakening the boundary. Compare
+performance only with a named baseline, and record sanitizer wiring when it is part of the criterion.
+Use a `TARGET` / `BOUNDARY` report: target behavior, boundary exercised, expected result, observed
+result, runner, revision and evidence. Prefer deterministic code-derived cases from authoritative
+tables, schemas, enums, branch sets or real public interfaces; freeze source, inputs and expected
+artifact, never invent expected values. Characterization records what exists; they do not prove it is
+correct against intent.

@@ -37,7 +37,7 @@ legion regression mark --register regressions.json --case R3 --state blocked --n
 legion regression report --register regressions.json --current HEAD --baseline before.json --out coverage.md
 ```
 
-`record` retains redacted history. It cannot earn direct credit. Use Gate for Rust & Go checks. Preserve earlier reports as historical evidence.
+`record` retains redacted history. It cannot earn direct credit. Orthic replay uses approved Go tests through Gate, even when the product is Rust. Preserve earlier reports as historical evidence.
 
 ## What makes a case direct
 

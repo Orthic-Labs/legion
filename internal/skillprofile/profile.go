@@ -343,6 +343,13 @@ func methodBindings(req Request, visible []VisibleSkill) []MethodBinding {
 	available := make(map[string]struct{}, len(visible))
 	for _, skill := range visible {
 		available[skill.Family] = struct{}{}
+		if skill.Family == "workorder" {
+			for _, ref := range skill.References {
+				if ref.Path == "skills/workorder/references/internal/test/procedure.md" {
+					available["test"] = struct{}{}
+				}
+			}
+		}
 	}
 	add := func(method, family, target, reason, status string) MethodBinding {
 		if family != "" {
@@ -1030,7 +1037,7 @@ var workorderSupport = []struct{ id, file string }{
 // These are scoped procedural documents, not new visible families. Rename the
 // entry document to procedure.md and retain its relative reference layout.
 var internalProcedures = map[string][]struct{ id, marker string }{
-	"qa":        {{"audit-visual", "Audit Visual"}, {"test", "Test proof method"}},
+	"qa":        {{"audit-visual", "Audit Visual"}},
 	"audit":     {{"test", "canonical Test"}},
 	"workorder": {{"test", "canonical Test"}},
 }
