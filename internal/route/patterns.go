@@ -34,7 +34,6 @@ var (
 	// Match direct actions and their distinguishing objects, not mentions of
 	// skill names, comparisons, generic coding verbs, or generic "design".
 	methodNegation             = ci(`^(?:don't|do not|never|skip|no)\s+(?:(?:run|start|perform|do|execute)\s+)?(?:the\s+)?(?:qa|test|debug|diagnose|review|audit|design|architect|work[ -]orders?|write|draft)\b`)
-	deliveryRequest            = ci(`^deliver\s+(?:(?:the|this|that|an?|our)\s+)?(?:approved|frozen|settled)\s+work[ -]orders?\b`)
 	approvedWorkorderExecution = ci(`^(?:implement|execute|apply)\s+(?:(?:the|this|that|an?|our)\s+)?(?:approved|frozen|settled)\s+work[ -]orders?\b`)
 	directMethodRequests       = []struct {
 		skill   string
@@ -51,7 +50,8 @@ var (
 	// Test is selected only for a direct test action. Keep the target words
 	// bounded so ordinary engineering edits do not become Test, while allowing
 	// realistic target qualifiers (browser, handler, trace, performance, etc.).
-	auditTestSuiteRequest  = ci(`^(?:audit|assess)\s+(?:(?:the|our|this|existing|legacy)\s+){0,3}test suite(?:$|[.!?]| for (?:gaps|coverage|redundancy|historical)\b)`)
+	historicalSuiteScope   = ci(`\b(?:historical|repo-wide|project-wide|system-wide) (?:regression )?(?:gaps|coverage)\b`)
+	legacySuiteRequest     = ci(`^(?:audit|assess)\s+(?:(?:the|our|this|existing|legacy)\s+){0,3}test suite(?:$|[.!?]| for (?:gaps|coverage|redundancy|historical)\b)`)
 	testSuiteRequest       = ci(`^replay (?:our |the )?(?:old bugs|regressions|historical failures)\b`)
 	testScopeConstraint    = ci(`\b(?:do not|don't|don’t|never) run tests? outside (?:the )?gate\b`)
 	testAuthorAlias        = ci(`^\s*test-author\b`)

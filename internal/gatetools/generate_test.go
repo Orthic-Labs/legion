@@ -134,6 +134,19 @@ func TestFilesDigestFormula(t *testing.T) {
 	}
 }
 
+func TestNestedMethodRightsSurfaceOnOwningSkill(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"package.json":                                       `{"version": "2.3.4", "visibility": "public"}`,
+		"library/core/example/SKILL.md":                      sampleSkill,
+		"library/core/example/references/visual/RIGHTS.json": "{}",
+	})
+	_, warnings, errs := LibBuildManifest(dir, LibFlavorSkillLibrary, LibOptions{})
+	if len(errs) != 0 || len(warnings) != 1 || warnings[0] != "example" {
+		t.Fatalf("nested rights: warnings=%v errors=%v", warnings, errs)
+	}
+}
+
 func TestBuildManifestOnTempLibrary(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{

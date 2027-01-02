@@ -5,11 +5,11 @@ fastest real check its toolchain allows, at the moment of the change. A check th
 build runs at the earliest point the build system admits. Nothing is reported green that did not
 run.
 
-The following historical language examples describe timing, not authorization. Canonical Test governs all test methods. Orthic projects use Go-only tests unless the owner personally records the precise per-app exception; all compile/test commands are subject to the approved Gate/runner, never a raw bypass.
+The following non-Go rows are historical timing examples for non-Orthic repositories, not authorization. Canonical Test governs all test methods. Orthic projects are Go-only: Python, TypeScript and Rust rows do not apply unless Adrian records a precise per-app exception; all compile/test commands are subject to the approved Gate/runner, never a raw bypass.
 
 | Language | At the edit | Before the slice's commit | After a group of slices | At delivery |
 | --- | --- | --- | --- | --- |
-| Go | `gofmt -l`, `go vet` on the package | `go build ./...`, `go test -count=1` on the changed packages | vet and tests of every Go workspace the repository declares | the built binary runs the user's journey |
+| Go | static formatting/lint evidence as permitted | the approved Gate/runner owns compile and tests | the authorized integration owner runs the declared Go workspace checks | the authorized integration owner runs the built binary's journey |
 | Python | lint and compile the file | the module's tests | the repository's contract and budget checks | the command runs for real |
 | TypeScript | lint the file | type check, the file's tests | the full tests | the built app runs the journey |
 | Rust in a managed repository | format check and the static (Class A) checks | Class A for the slice; tests written first, their red reported `not-run`; local commit | one admitted job through the broker; never polled | qualification on the exact commit, then the installed build |
@@ -21,11 +21,12 @@ refuses one of these commands, report the refusal and never route around it.
 
 ## Who runs what
 
-- Inline work: the agent runs every column itself, slice by slice.
+- Workers and implementers are edit-only for delivery checks. They run no build, test, type check,
+  lint, install or journey as delivery proof.
 - A delegated worker is edit-only. It runs no build, test, type check or lint: those read files
   other workers are changing, so the result would describe no tree anyone can name.
-- The integration owner runs `legion verify` on the primary checkout when the workers of a group have
-  returned: after each group, never once at the end. Only that run is evidence.
+- The authorized integration owner runs the approved Gate/runner on the primary checkout after a
+  group returns, then runs delivery journeys. Only that run is delivery evidence.
 
 ## Rust in a managed repository
 

@@ -1,14 +1,14 @@
 # build: plan to verified commits
 
-Manual compatibility entry for existing callers; Workorder is the sole discoverable method.
+Internal implementation procedure for Workorder; retired public callers route to Workorder and are not compatibility entry points.
 If starting new work, prepare and review the Workorder ledger first. Existing procedure below
-remains for explicitly requested legacy plans and settled implementation; never auto-start delivery.
+remains for settled implementation selected by Workorder; never auto-start delivery.
 
 **Execution modes:** The legacy supervised delegation below is edit-only. For an explicitly authorized Arcane Delivery work order, the assigned Alchemist implements the frozen scope and may create its branch, commit, push and open its PR only under the approved delivery authority and repository policy. A patch-only scratch worker has none of that authority. Review owns the integration decision; authorized merge follows exact Gate and applicable QA evidence. Neither a skill nor the scheduler grants permission.
 
 Start with `legion ctx`.
 
-1. Load `$ARGUMENTS` or latest `.legion/plans/*.md` matching this request. Ask if unclear. Always name delegated plans. List slices, Use an already-approved legacy plan guard if explicitly required; otherwise treat its checks as planning advice. Reserve additional paths with owner and reasons before edits.
+1. Load `$ARGUMENTS` or latest `.legion/plans/*.md` matching this request. Ask if unclear. Always name delegated plans. List slices. Use an already-approved plan guard only if explicitly required; otherwise treat its checks as planning advice. Reserve additional paths with owner and reasons before edits.
 2. **Executor.** No subagent launches just because a skill mentions one.
 
 | Work | Default executor |
@@ -32,4 +32,4 @@ Start with `legion ctx`.
 **Retire a superseded path** (old code, flag, script, interface) only after three checks. Parity: the new path gives the same result on the same inputs, shown by a test or run. Consumers: `rg` for every caller and reader of the old one; do not assume there are none. Rollback: the slice states the way back. Add no shim unless asked, and never break a supported interface or stored-state format silently.
 8. **Contract.** With a task active (`legion task show`), every slice serves its acceptance criteria. A wrong or impossible criterion: stop and ask the user; never weaken a check to get green.
 9. **Ask or assume.** Ask only before an irreversible choice (data, public API, money, deletes) or a self-contradicting plan; otherwise take the simpler option, recorded under `## Assumptions`. Check a fact the slice rests on at its source (`legion:plan`).
-10. Require independently verified committed slices, actual project acceptance and Gate evidence; for explicitly supervised tasks require the applicable supervision receipt. Optional `legion verify` is invoked only when appropriate. Report each slice & gate as pass, fail, blocked or not-run. If an explicit legacy guard was activated, run `legion guard plan off`; then `legion:review` & `legion:commit`.
+10. Require independently verified committed slices, actual project acceptance and Gate evidence; for explicitly supervised tasks require the applicable supervision receipt. Optional `legion verify` is invoked only when appropriate. Report each slice & gate as pass, fail, blocked or not-run. Then `legion:review` & `legion:commit`.

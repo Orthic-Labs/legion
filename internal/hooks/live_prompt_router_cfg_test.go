@@ -178,7 +178,7 @@ func TestLivePromptRouterV5MethodRequirementIsNotALoadReceipt(t *testing.T) {
 		{"Design the architecture for a new onboarding flow.", "architect"},
 		{"Turn this approved plan into work orders.", "workorder"},
 		{"Implement this approved work order.", "workorder"},
-		{"Deliver this approved work order.", "delivery"},
+		{"Deliver this approved work order.", ""},
 		{"Deliver this draft work order.", ""},
 		{"Deliver this frozen work order; do not start.", ""},
 		{"Review this PR for code quality and correctness.", "review"},

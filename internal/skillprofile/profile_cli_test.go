@@ -173,6 +173,37 @@ func TestBuildBindsMethodsAndSourceBoundInputs(t *testing.T) {
 	}
 }
 
+func TestRollbackPreservesEightFamilyProjection(t *testing.T) {
+	source, err := LoadLibrary(testLibrary(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	families := []string{"architect", "workorder", "debug", "qa", "review", "audit", "writing", "designer"}
+	old, receipt, err := Build(Request{Name: "prior", Revision: 1, Families: families}, source, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, next, err := Build(Request{Name: "current", Revision: 2}, source, &old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	prior, active, out := filepath.Join(root, "prior"), filepath.Join(root, "active"), filepath.Join(root, "restored")
+	if err := Write(prior, old, receipt); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(active, current, next); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, diag := runCLI(t, "rollback", "--current", active, "--prior", prior, "--out", out); code != 0 {
+		t.Fatalf("rollback: %s", diag)
+	}
+	got, _, err := Read(out)
+	if err != nil || len(got.Skills) != 8 || got.ReceiptHash != old.ReceiptHash {
+		t.Fatalf("restored %d families, receipt %s, error %v", len(got.Skills), got.ReceiptHash, err)
+	}
+}
+
 func TestRunCLIRollbackUsesReceiptGuard(t *testing.T) {
 	library := testLibrary(t)
 	source, err := LoadLibrary(library)

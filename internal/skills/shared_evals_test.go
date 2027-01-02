@@ -1,6 +1,7 @@
 package skills
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -44,6 +45,80 @@ func sharedEvalFile(t *testing.T, inv EvalInventory, skill, rel string) EvalFile
 	return EvalFile{}
 }
 
+// Freeze IDs from the seven retired suites at 73b5ab514 independently of current totals.
+func TestTransferredEvalOwnership(t *testing.T) {
+	expected := map[string]string{}
+	for owner, ids := range map[string]string{
+		"test": `tdd-fix-bug-test-first tdd-not-whole-repo-audit tdd-wrong-red-is-not-red
+			tdd-first-run-pass-investigated tdd-not-run-in-managed-repo tdd-characterize-legacy-first
+			tdd-real-contract tdd-never-change-failing-test tdd-no-mock-of-system-under-test
+			regression-coverage-target regression-replay-history regression-not-one-bug
+			regression-not-one-test regression-pin-is-not-direct regression-direct-history`,
+		"workorder": `build-execute-plan build-not-planning build-ambiguous-effect-not-retried-blind
+			build-failed-prerequisite-blocks-dependents build-inline-by-default build-workers-edit-only
+			build-no-per-slice-compile-managed build-new-file-added-to-plan
+			build-three-independent-slices-parallel build-shared-file-one-writer build-stale-base-refreshed
+			build-disconnected-executor build-missing-role build-worker-claims-success-without-proof
+			build-guide-only build-user-cap-kept-full build-never-weakens-check build-thrash-guard
+			plan-phased-slices plan-not-implementation plan-vertical-slices-test-first
+			plan-dependencies-from-outputs plan-boundary-goes-to-architect plan-no-implementation
+			plan-no-worker-checks`,
+		"architect": `grill-vague-high-stakes grill-not-clear-small-task grill-batched-blocking-questions
+			grill-never-asks-what-code-answers grill-writes-brief grill-no-implementation
+			grill-stops-at-about-eight spec-acceptance-criteria spec-not-interview spec-testable-criteria
+			spec-fixes-task-contract spec-issue-needs-yes spec-no-vague-criteria`,
+		"qa": `audit-visual-screenshots audit-visual-render-regression audit-visual-state-coverage
+			audit-visual-not-new-design audit-visual-not-qualitative-critique audit-visual-not-functional-qa
+			audit-visual-visible-only audit-visual-pixel-verification audit-visual-no-subjective-finding
+			audit-visual-missing-cases audit-visual-no-pixels audit-visual-skip-matrix
+			audit-visual-from-audit-runtime`,
+	} {
+		for _, id := range strings.Fields(ids) {
+			expected[id] = owner
+		}
+	}
+	files, err := filepath.Glob("../../skill-library/library/*/*/evals/evals.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := make(map[string]string)
+	for _, path := range files {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var suite map[string]json.RawMessage
+		if err := json.Unmarshal(data, &suite); err != nil {
+			t.Fatal(path, err)
+		}
+		owner := filepath.Base(filepath.Dir(filepath.Dir(path)))
+		for _, section := range strings.Fields("should_trigger should_not_trigger output_quality safety pressure compatibility human_quality") {
+			raw, ok := suite[section]
+			if !ok {
+				continue
+			}
+			var cases []struct{ ID string }
+			if err := json.Unmarshal(raw, &cases); err != nil {
+				t.Fatal(path, section, err)
+			}
+			for _, c := range cases {
+				if c.ID == "" {
+					continue
+				}
+				if prior, ok := seen[c.ID]; ok {
+					t.Errorf("%s repeated in %s and %s", c.ID, prior, owner)
+				}
+				seen[c.ID] = owner
+			}
+		}
+	}
+	for id, want := range expected {
+		if got := seen[id]; got != want {
+			t.Errorf("%s owner = %q, want %q", id, got, want)
+		}
+	}
+}
+
 func TestInventoryEvalsRealSharedLibrary(t *testing.T) {
 	inv, err := InventoryEvals("../../skill-library")
 	if err != nil {
@@ -57,13 +132,13 @@ func TestInventoryEvalsRealSharedLibrary(t *testing.T) {
 		t.Fatalf("skills = %d, want 44", tot.Skills)
 	}
 	// Keep the shared skill inventory separate from the audit pattern inventory.
-	if tot.Cases != 1137 || tot.SuiteCases != 960 || tot.PatternCases != 177 || tot.Malformed != 0 || tot.UnknownShape != 0 {
-		t.Fatalf("expected 960 suite cases plus 177 audit patterns, got %+v", tot)
+	if tot.Cases != 1102 || tot.SuiteCases != 925 || tot.PatternCases != 177 || tot.Malformed != 0 || tot.UnknownShape != 0 {
+		t.Fatalf("expected 925 suite cases plus 177 audit patterns, got %+v", tot)
 	}
 	if tot.Files != 64 {
 		t.Fatalf("eval files = %d, want 64", tot.Files)
 	}
-	if tot.Modes["discovery"] != 464 || tot.Modes["static"] != 467 || tot.Modes["human"] != 3 || tot.Modes["runtime"] != 23 || len(tot.UnknownModes) != 0 {
+	if tot.Modes["discovery"] != 458 || tot.Modes["static"] != 444 || tot.Modes["human"] != 3 || tot.Modes["runtime"] != 17 || len(tot.UnknownModes) != 0 {
 		t.Fatalf("modes = %v unknown = %v", tot.Modes, tot.UnknownModes)
 	}
 	modeSum := tot.NoMode

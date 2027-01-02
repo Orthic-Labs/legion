@@ -1,5 +1,7 @@
 # Regression prevention
 
+Test owns legacy-suite disposition and the regression denominator; Audit owns read-only whole-system historical gap assessment from frozen Test evidence.
+
 Answers one question with evidence: of the failures this project has already had, how many would its checks stop today? Test owns the existing register/replay method. Audit reads its frozen coverage evidence without executing repair or replay. The `legion regression` CLI remains supported; the separate public skill is retired. An unknown cause belongs to Debug; repairs use Test's test-first method within Workorder, and the trusted runner proves the frozen Workorder check; QA proves integrated journeys. Audit is read-only by default: inspect existing receipts and gaps, never execute replay, edit tests or wire a new check inside Audit. Steps 4–6 are the separately authorized legacy remediation/replay method, not permission to execute; only a named authorized Workorder or approved runner may perform them.
 
 1. **Inventory.** Read issues, fix commits, reverts, release notes and incident reports. Merge reports of one cause; keep a second entry when another platform failed differently. Put what cannot be reproduced under `unknown` and what does not count under `excluded`, each with its reason.
@@ -15,7 +17,7 @@ Answers one question with evidence: of the failures this project has already had
 
 - Only direct cases count. A version pin (`rollback`), half a check (`partial`), a check you could not run (`blocked`) and an untested case are reported beside the number, never in it.
 - No secrets, audio or user text in a register or a log. Evidence stays in `.legion/regression`, which git ignores.
-- OD-54: every product journey uses the real app and engine on a proven separate synthetic test profile, never the live profile, even for read-only checks. A real-data copy is only for an individually owner-authorized run; preserve verified restore where required, never write the live profile. Keep pending recovery untouched and hold unsafe or unqualified cases. No ad hoc owner-data snapshot, inspection or restore. Open no visible windows without explicit owner approval.
+- Use the real app & engine on an isolated profile. No direct live-profile access, including checksums. Read real data through product interfaces approved by the app contract or owner. Copies, real writes & external effects require exact owner approval. Keep pending recovery untouched and hold unsafe or unqualified cases. No ad hoc owner-data snapshot, inspection or restore. Open no visible windows without explicit owner approval.
 - Run one replay per results folder. Bound every check with `timeout_seconds`.
 - Stop and say what is missing when a case needs a device, an account or a permission you do not have.
 - The score is not a release approval.

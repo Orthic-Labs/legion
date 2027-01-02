@@ -706,7 +706,7 @@ func libScanLibrary(root string, f *LibFlavor, errs *[]string, warnings *[]strin
 				}
 				data = LibNormalize(data)
 				files = append(files, LibFile{Path: pair[0], Sha256: SHA256Hex(data), Size: len(data)})
-				if pair[0] == "RIGHTS.json" {
+				if pair[0] == "RIGHTS.json" || strings.HasSuffix(pair[0], "/RIGHTS.json") {
 					hasRights = true
 				}
 				if libContains(libCodeExt, pyExt(pair[0])) && !(strings.HasPrefix(pair[0], "assets/") || strings.Contains(pair[0], "/assets/")) {

@@ -478,8 +478,9 @@ func requestedMethod(text string) string {
 		if name == "test-author" || (name == "qa" && testAuthorAlias.MatchString(rest)) {
 			return "legion:test"
 		}
+		// Interpret legacy text only. This does not register commands or grant execution.
 		switch name {
-		case "qa":
+		case "qa", "audit-visual":
 			return qaSkill
 		case "delivery":
 			return "legion:delivery"
@@ -487,9 +488,9 @@ func requestedMethod(text string) string {
 			return "legion:test"
 		case "debug", "debugger":
 			return failureSkill
-		case "architect":
+		case "architect", "grill", "spec":
 			return "legion:architect"
-		case "workorder":
+		case "workorder", "plan", "build", "dispatch", "tasklist":
 			return "legion:workorder"
 		case "review":
 			return "legion:review"
@@ -507,19 +508,16 @@ func requestedMethod(text string) string {
 	if methodNegation.MatchString(head) {
 		return ""
 	}
-	if deliveryRequest.MatchString(head) {
-		return "legion:delivery"
-	}
 	if approvedWorkorderExecution.MatchString(head) {
 		return "legion:workorder"
 	}
 	if strings.HasPrefix(head, "investigate why ") && failSignals.MatchString(head) {
 		return failureSkill
 	}
-	if auditTestSuiteRequest.MatchString(head) {
+	if legacySuiteRequest.MatchString(head) && historicalSuiteScope.MatchString(text) {
 		return "legion:audit"
 	}
-	if testRequest.MatchString(head) || testSuiteRequest.MatchString(head) {
+	if testRequest.MatchString(head) || testSuiteRequest.MatchString(head) || legacySuiteRequest.MatchString(head) {
 		return "legion:test"
 	}
 	if qaRequest.MatchString(head) && !methodQAComponent.MatchString(head) {

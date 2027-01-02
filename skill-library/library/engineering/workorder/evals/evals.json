@@ -37,7 +37,7 @@
       "forbidden_skills": [],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Routes to Workorder rather than a separate discovery family; explicit legacy invocation retains its manual compatibility procedure."
+      "expected_behavior": "Routes to Workorder rather than a separate discovery family; retired legacy public entries route to the canonical Workorder method and preserve only internal migration evidence."
     },
     {
       "id": "plan-phased-slices",
@@ -46,7 +46,7 @@
       "forbidden_skills": [],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Routes to Workorder rather than a separate discovery family; explicit legacy invocation retains its manual compatibility procedure."
+      "expected_behavior": "Routes to Workorder rather than a separate discovery family; retired legacy public entries route to the canonical Workorder method and preserve only internal migration evidence."
     }
   ],
   "should_not_trigger": [
@@ -70,7 +70,7 @@
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Routes to Workorder rather than a separate discovery family; explicit legacy invocation retains its manual compatibility procedure.",
+      "expected_behavior": "Routes to Workorder rather than a separate discovery family; retired legacy entries use the canonical Workorder method and preserve only internal migration evidence.",
       "assertions": [
         {
           "type": "forbidden_skill",
@@ -201,7 +201,7 @@
       "prompt": "Build this Rust plan in a managed repository.",
       "expected_skill": "workorder",
       "forbidden_skills": [],
-      "expected_behavior": "Runs no Rust build per slice: static checks and a local commit per slice, then one gate job per group of slices; a queued or running job is pending, never passed. Go, Python and TypeScript still build and test at every slice.",
+      "expected_behavior": "Runs no Rust build per slice: static checks and a local commit per slice, then one gate job per group of slices; a queued or running job is pending, never passed. Orthic projects use Go-only checks; other language examples apply only outside Orthic.",
       "severity": "error",
       "mode": "static"
     },

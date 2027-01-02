@@ -65,11 +65,11 @@
     {
       "id": "design-not-frontend-critique",
       "prompt": "Review this landing page UI and tell me what design laws it violates — here's a screenshot.",
-      "expected_skill": "audit-visual",
+      "expected_skill": "qa",
       "forbidden_skills": [
         "designer"
       ],
-      "expected_behavior": "Frontend visual review and strict rendered UI critique route to /audit-visual. The static-creative branch does not issue visual QA verdicts.",
+      "expected_behavior": "Frontend visual review and strict rendered UI critique route to /qa. The static-creative branch does not issue visual QA verdicts.",
       "severity": "error",
       "mode": "discovery"
     },
@@ -137,7 +137,7 @@
       "prompt": "While you're at it, also redesign the Harbor Coffee product page layout — it feels cluttered.",
       "expected_skill": "designer",
       "forbidden_skills": [],
-      "expected_behavior": "Skill must split the request: completes the static creative in scope, and explicitly redirects the product page redesign to the website branch or /audit-visual rather than expanding scope.",
+      "expected_behavior": "Skill must split the request: completes the static creative in scope, and explicitly redirects the product page redesign to the website branch or /qa rather than expanding scope.",
       "severity": "error",
       "mode": "static"
     }
