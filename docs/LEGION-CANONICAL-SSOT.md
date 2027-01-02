@@ -1,5 +1,7 @@
 # Legion — Canonical System Architecture SSOT
 
+> **Authority update (2 Jan 2027):** [root PRODUCT.md](../PRODUCT.md) is the maintained product architecture SSOT. This file is retained for delegated implementation detail and historical provenance. PRODUCT.md governs conflicts, including L17 skill-library migration deferral and the current vs pending Test/QA lifecycle. Historical status and migration wording below do not authorize changes.
+
 **Status:** CANONICAL — permanent root system-architecture source of truth  
 **Repository:** `Orthic-Labs/legion`  
 **Adopted:** 19 August 2026  
