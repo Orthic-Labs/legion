@@ -474,17 +474,19 @@ func requestedMethod(text string) string {
 		name := strings.TrimPrefix(strings.ToLower(word), "/")
 		name = strings.TrimPrefix(name, "legion:")
 		switch name {
-		case "qa", "test", "audit-visual":
+		case "qa", "audit-visual":
 			return qaSkill
+		case "test", "tdd", "regression":
+			return "legion:test"
 		case "debug", "debugger":
 			return failureSkill
 		case "architect", "grill", "spec":
 			return "legion:architect"
-		case "workorder", "plan", "build", "dispatch", "tasklist", "tdd":
+		case "workorder", "plan", "build", "dispatch", "tasklist":
 			return "legion:workorder"
 		case "review":
 			return "legion:review"
-		case "audit", "regression":
+		case "audit":
 			return "legion:audit"
 		case "designer":
 			return "legion:designer"
@@ -503,6 +505,9 @@ func requestedMethod(text string) string {
 	}
 	if strings.HasPrefix(head, "investigate why ") && failSignals.MatchString(head) {
 		return failureSkill
+	}
+	if testRequest.MatchString(head) {
+		return "legion:test"
 	}
 	if qaRequest.MatchString(head) && !methodQAComponent.MatchString(head) {
 		return qaSkill
@@ -584,7 +589,7 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	approvedExecution := method == "legion:workorder" && approvedWorkorderExecution.MatchString(methodHead(text))
 	paths := pathTokens(body)
 	domain, pathDomain := domainOf(low, paths, body)
-	if method == qaSkill || method == failureSkill || approvedExecution {
+	if method == qaSkill || method == failureSkill || method == "legion:test" || approvedExecution {
 		domain = "engineering"
 	}
 	critical, criticalWhy := criticalOf(low, domain, paths, cfg, facts)
@@ -622,6 +627,8 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	case hasCommand:
 		role = cmdRole
 		rule = "explicit"
+	case method == "legion:test":
+		role, rule, intent = "", "test method", "do"
 	case method == qaSkill:
 		// QA is the lead's qualification method, not a delegated role. The
 		// router never launches it or grants authority to run a check.

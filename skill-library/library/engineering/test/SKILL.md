@@ -1,72 +1,29 @@
 ---
 name: test
-description: "Compatibility proof method: validate trusted test receipts and obtain missing behavior evidence."
-disable-model-invocation: true
-argument-hint: "<acceptance criteria or target>"
+description: "Author, execute and evaluate behavior-first deterministic tests; test-first and regression coverage, frozen acceptance and trusted receipts. Not integrated customer QA."
+argument-hint: "<behavior, acceptance criterion, test suite, or regression register>"
 metadata:
   legion:
     domain: engineering
-    tier: user-only
-    triggers: []
-    version: 1.1.0
-    effects: [source-read, artifact-write, process-exec]
-    host_requirements: [legion, right-ctl]
+    tier: always
+    triggers: [test, write tests, unit test, component test, integration test, regression test, test coverage, legacy test suite]
+    version: 1.2.0
+    effects: [source-read, repository-write, artifact-write, process-exec]
+    host_requirements: [legion, lg-verify]
     phone_capable: false
 ---
-# Test (manual compatibility and proof procedure)
+# Test
 
-For ordinary integrated customer journeys use QA; Workorder owns the frozen pass/fail tests and test-first planning, Audit owns historical regression assessment. Do not launch another mandatory stage.
+Canonical test method; directly callable or used by Workorder to freeze the executable part of Architect's behavioral contract. Test authors and runs tests, assesses legacy suites and owns regression methods. It does not implement product changes, grant execution authority, approve integration, release, or add a mandatory stage. The approved delivery runner executes the frozen checks during implementation; QA separately proves the integrated customer journey, UX and UI. Review assesses the code and evidence. Audit is read-only system assessment and consumes Test's historical receipts.
 
-Test owns executable evidence, not implementation, diff review, release approval or permission to
-run a target. Keep the implementation worker's claim separate from independent Test evidence.
-The Workorder implementation procedure uses test-first as its normal implementation method where the task and project allow it.
-An explicit test-authoring-only request changes tests only; use the existing QA authoring procedure, then
-obtain independent qualification separately. Debug owns a failure whose cause is unknown.
+1. **Discover and freeze.** Read the actual target, project policy, test conventions and criterion. Select the smallest distinct observable behavior at the lowest sufficient permitted layer. Write literal expected outputs/effects/refusals, positive and relevant negative/boundary/unchanged cases. Bind exact target, fixture, runner, immutable named tests/acceptance and revision before implementation. If unclear, hold instead of inventing a contract. Workorder owns the freeze and file scopes; Test supplies the check method.
+2. **Author.** Reuse meaningful existing checks; add only when a distinct behavior or historical defect cannot be proved. Assert through the real interface, not implementation details, mocks, duplicated production logic, trivial execution or test-count padding. Choose unit/integration, property, fuzz, invariant, trace, performance or race check only where the behavior requires it. Use deterministic isolated disposable fixtures; respect shared resources and run independent checks in parallel when authorized. For direct test-authoring-only requests change tests, not product code; route unknown cause to Debug, implementation to Workorder.
+3. **Run and bind.** Execute through the repository's approved runner; compile only through the declared Gate route. For a changed behavior, red must be the expected defect (same assertion), not setup/import error; green must prove the same criterion on the corrected candidate. A first-run pass is not red. If baseline cannot run, retain the reason; candidate proof is current-only. No raw bypass, fabricated evidence or weakened assertion. Reuse exact matching trusted receipts and run only missing, stale or inadequate checks. Keep worker claims separate from trusted machine evidence; deterministic checks do not need a model verdict.
+4. **Report.** For each case give pass/fail/blocked/not-run; exact expected vs observed, command/runner, revision/artifact, target/fixture, exit/status, elapsed time and evidence/cleanup. Zero cases or unavailable host is not pass; queued Gate is pending. No release authority. See `references/test-first.md` and `references/test-quality.md` for the existing test-first method.
+5. **Legacy suite / regression.** Freeze the original test/behavior and historical incident denominator; map each check to distinct observed contract or historical bug, exact source and independent proof. Keep, replace, consolidate or retire only with evidence of equivalent coverage or a removed requirement; unknown remains unproven, not deleted, and count reduction never qualifies. See `references/regression/procedure.md`, `references/regression/guide.md`, `references/regression/register.schema.json` and `references/regression/register.example.json`. Preserve the existing `legion regression check/freeze/report/replay/record` CLI, exact broken/fixed/current direct-case receipts and separate ordinary-route enforcement accounting. Replay and changes need named authorization, never read-only Audit.
 
-QA is the customer-journey and visual proof front door; use the packaged QA and visual procedures for the exact declared target. This compatibility method does not grant permission to run a target or replace a private dev entry with an installed app. Legacy explicit commands retain their bound scope.
+## Policy overlay
 
-Validate trusted machine receipts first: exact frozen test hash, unchanged target and artifact, runner, case coverage, actual result and expected outcome. Reuse valid evidence; run only missing, stale, changed or inadequate checks through the deterministic host runner or Gate outside worker control. An AI verdict is not needed for a deterministic check. Oracle is a separate read-only semantic role, not the mechanical executor. Reserve semantic judgment for non-executable requirements, and record the authority and unresolved coverage.
+Behavior-first and real interfaces are general testing etiquette. For Orthic projects specifically the owner's Go-only test policy is mandatory, including existing tests; no grandfathering or fallback to Rust, JS, Python or another test language. If a real interface cannot express a required behavior in Go, document exact missing interface, alternatives and evidence; only Adrian's recorded personal per-app approval supplies an exception. Follow declared project runner and execution authority; do not silently disable or delete existing coverage to satisfy policy. Outside Orthic use the project's approved language and runner, not Orthic's policy as a universal rule.
 
-## Proof procedure
-
-1. Freeze the requirement and literal expected observable result before running anything. Bind
-   case IDs to the revision/artifact, target host and environment, declared runner, fixture, expected
-   result and required observable effects. If the requirement is ambiguous, clarify it from the
-   source of authority; if still unresolved, record the missing contract instead of guessing.
-2. Prefer existing functional checks that genuinely reach the changed behavior. Extend them only
-   when they cannot distinguish the right behavior from the defect. Write the smallest meaningful
-   new check at the lowest layer that reproduces it, unless the project requires a higher layer
-   (including E2E-only). Assert behavior through its actual interface, not private implementation
-   details. Include positive behavior and the relevant negative, boundary or unchanged behavior;
-   require exact outputs, effects or refusals, including names/counts/values where specified.
-   If the contract names an API, result shape or diagnostic, use it as written. No invented check,
-   assertion computed by the implementation, or mock proof. Synthetic disposable data is allowed
-   when the project permits it; do not replace the behavior under test or its real required boundary. For product journeys, OD-54 requires the real app and engine on a separate synthetic test profile; a real-data copy requires authorization for that particular run. Never attach to the live profile, including read-only checks.
-3. Exercise the actual declared target through the project's approved runner. UI, wiring, packaging
-   and OS-dependent behavior needs its real journey on the appropriate artifact/host, with surface,
-   viewport, state and cleanup when implicated. Respect project-specific QA routes and E2E-only
-   rules. For declared RightKit journeys follow QA admission: manifest check, exact Gate-stored programs, runner execution and bound receipt verification; no direct Go journey bypass. Run focused compile-free checks directly when permitted; builds or compilation use the
-   project's Gate route and its single build lane where required. No scratch compile, repeated
-   polling, proxy host pass or unapproved side effect. Keep package checks, runtime QA and release
-   approval distinct.
-4. For regression proof, run the same check against the broken baseline and fixed candidate where
-   reproducible. A valid red fails for the named observable defect, not a harness/import/setup error.
-   A first-run pass is not a red: determine whether the behavior already holds or the test is weak.
-   If no valid broken baseline can be run, record why; any candidate pass is current proof only,
-   not demonstrated regression protection. Do not invent a red. Preserve the failing receipt and
-   run the same assertion on the candidate; no weakened tests or adjusted expected results to pass.
-5. Record each case as `pass`, `fail`, `blocked` or `not-run`. Include actual versus expected,
-   exact command/runner, revision/artifact, target, exit/status, elapsed time, decisive evidence
-   and cleanup where applicable. A missing host, unavailable runner, stale artifact or missing
-   result is blocked or not-run, never a pass. A command that ran zero cases is not-run. A queued
-   Gate run is pending, not a passing receipt. No blanket verification ladder: run the checks
-   required by the project and contract, not a new automatic hook.
-
-## Historical regression coverage
-
-Audit owns the project-wide historical coverage assessment. Use the existing Regression register and approved runner: freeze the denominator before scoring; require direct named proof of broken, fixed and current revisions and retain every blocked incident with its reason. Prove enforcement separately through the ordinary required route. Specific regression tests belong in Workorder; customer-journey regressions belong in QA. Preserve existing direct-case and enforcement accounting.
-
-Test does not edit product code during a qualification run. Independent mechanical checks execute
-outside worker control; a worker cannot certify its own repair. Bind evidence to the candidate;
-where delivery requires Gate and integration receipts, a proof receipt alone does not open downstream
-work or authorize release.
+Test is not integrated QA. For real customer flows, OS/UI behavior and rendered states use QA's declared isolated route; do not treat a component check or screenshot as product qualification. OD-54 permits only a separate real-app synthetic profile with disposable accounts (a specific owner-authorized real-data copy is exceptional); never attach to live data.

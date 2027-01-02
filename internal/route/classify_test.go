@@ -346,7 +346,7 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 		{"Rewrite this email in plain language.", "legion:writing"},
 		{"Restyle the responsive dashboard.", "legion:designer"},
 		{"Run the user checkout journey.", "legion:qa"},
-		{"Add unit tests for the invoice rounding logic.", ""},
+		{"Add unit tests for the invoice rounding logic.", "legion:test"},
 		{"Explain the Architect skill.", ""},
 		{"Compare the QA and debugging approaches.", ""},
 		{"Don't run QA; just review the code.", ""},
@@ -362,10 +362,11 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 		{"/legion:build", "legion:workorder"},
 		{"/legion:dispatch", "legion:workorder"},
 		{"/legion:tasklist", "legion:workorder"},
-		{"/legion:tdd", "legion:workorder"},
-		{"/legion:test", "legion:qa"},
+		{"/legion:test", "legion:test"},
+		{"/legion:tdd", "legion:test"},
+		{"/legion:regression", "legion:test"},
+		{"Write a regression test for rounding.", "legion:test"},
 		{"/legion:audit-visual", "legion:qa"},
-		{"/legion:regression", "legion:audit"},
 		{"/legion:debugger", "legion:debug"},
 		{"/legion:delivery", ""},
 	}
@@ -403,7 +404,6 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 	}
 	for _, prompt := range []string{
 		"Do not debug the code.",
-		"Add unit tests for the invoice rounding logic.",
 		"Should I use QA or Review?",
 		"Explain the QA skill.",
 		"Compare the QA and debugging approaches.",

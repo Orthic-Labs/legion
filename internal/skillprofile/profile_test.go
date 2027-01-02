@@ -92,7 +92,7 @@ func TestWorkorderSupersedesLegacyVisibleFamilies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Skills) != 1 || p.Skills[0].ID != "workorder" || len(p.Methods) != 3 || p.Methods[0].Family != "workorder" || p.Methods[0].Status != "bound" || p.Methods[1].Method != "test-first" || p.Methods[2].Status != "unavailable" {
+	if len(p.Skills) != 1 || p.Skills[0].ID != "workorder" || len(p.Methods) != 3 || p.Methods[0].Family != "workorder" || p.Methods[0].Status != "bound" || p.Methods[1].Method != "test-first" || p.Methods[1].Family != "test" || p.Methods[1].Status != "unavailable" || p.Methods[2].Status != "unavailable" {
 		t.Fatalf("unexpected compatibility projection: %+v", p)
 	}
 	for _, kind := range []string{"plan", "dispatch", "build"} {
@@ -104,7 +104,7 @@ func TestWorkorderSupersedesLegacyVisibleFamilies(t *testing.T) {
 }
 
 func TestConsolidatedArchitectAndTestBindings(t *testing.T) {
-	for _, tc := range []struct{ kind, family string }{{"grill", "architect"}, {"spec", "architect"}, {"regression", "audit"}, {"test", "qa"}, {"qa", "qa"}, {"audit-visual", "qa"}} {
+	for _, tc := range []struct{ kind, family string }{{"grill", "architect"}, {"spec", "architect"}, {"regression", "test"}, {"tdd", "test"}, {"test", "test"}, {"qa", "qa"}, {"audit-visual", "qa"}} {
 		p, _, err := Build(Request{Name: tc.kind, Revision: 1, Families: []string{tc.kind}, Kind: tc.kind}, source(), nil)
 		if err != nil || len(p.Skills) != 1 || p.Skills[0].Family != tc.family || len(p.Methods) != 1 || p.Methods[0].Family != tc.family || p.Methods[0].Status != "bound" {
 			t.Fatalf("%s: %+v %v", tc.kind, p, err)

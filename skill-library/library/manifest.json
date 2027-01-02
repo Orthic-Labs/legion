@@ -636,7 +636,7 @@
       "id": "audit",
       "version": "1.2.0",
       "path": "library/engineering/audit",
-      "digest": "ec6cf129407ffbbe9f5826d97eeba8eebac2dd5ad291433e6d66b934f34788c1",
+      "digest": "b5d1ca483a4ca76c811605ae28999948bddb3e4532937f6194a41884a405d808",
       "domain": "engineering",
       "tier": "always",
       "description": "Diagnose a whole repository or subsystem read-only through Legion's frozen Audit plan. Use for /audit or repo-wide health and security; never for diffs, PRs, or commits.",
@@ -661,8 +661,8 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "1c40873b7a7808df446a980f0d2750eaae2f84ff4fdb102294c953a4ebb91b12",
-          "size": 5895
+          "sha256": "296fb7dcda4c68e10fc0c5fc4ef2ceaa39bb3824c6392d0a81a5466ab9bf465f",
+          "size": 5938
         },
         {
           "path": "agents/openai.yaml",
@@ -671,8 +671,8 @@
         },
         {
           "path": "dependencies.json",
-          "sha256": "a0bd35ff8d0a68d5a1c6ae2b633b6a66bd144f0e7b476ce739d0389aa8184fe3",
-          "size": 613
+          "sha256": "21ea578b773858bfa1326c072b1b821f39e85203d332d6d7fb300f7509c703c9",
+          "size": 607
         },
         {
           "path": "evals/evals.json",
@@ -4991,7 +4991,7 @@
       "id": "qa",
       "version": "1.1.0",
       "path": "library/engineering/qa",
-      "digest": "6a3e0491906a09fff171a7a4f0d07c43f3fdba9c8213e0da7136cc7fb370ac57",
+      "digest": "56d8db230651d00e57b40fcd7d97aa9ad3ce5654b21a9c10f8d3d09aea809cfd",
       "domain": "engineering",
       "tier": "always",
       "description": "Qualify integrated customer journeys, UX and visual UI through the real declared target; validate existing evidence and run only missing proof.",
@@ -5018,8 +5018,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "28a78e3fbf9cda08d25b79dba2f2a29e210ce431f1cccfe0f39d25e0716ecb6e",
-          "size": 6521
+          "sha256": "8fa88dd19ba8f21293024f13b6baf99821f88eb5f256e2ba507fbd03d57caa72",
+          "size": 5974
         },
         {
           "path": "agents/openai.yaml",
@@ -5033,8 +5033,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "dfa82e8fc6c6099fb2c7f8a7feff9d0dec82e1cd19bdf3e9b8b6236afbe6294e",
-          "size": 15915
+          "sha256": "399eba49eb86620e450ec1852a30597dad913d935a775dcdcce9ad4db857f178",
+          "size": 15927
         },
         {
           "path": "references/browser-automation.md",
@@ -5043,8 +5043,8 @@
         },
         {
           "path": "references/manual.md",
-          "sha256": "d0750846429e63f136d99f8f2877d748d299a82467288ef8177def41999ff43d",
-          "size": 15870
+          "sha256": "20536bbb4e4b2cb43d8d5bf3941ff9291ec11f12a4e54fa3ac860a37296de8d1",
+          "size": 12586
         },
         {
           "path": "references/quality-observations.md",
@@ -5060,56 +5060,6 @@
           "path": "references/skill-evaluation.md",
           "sha256": "eaf9bd1d9f1fae8f5accb998bbf6376ee47fc4bff83850aaace4521f94ca389f",
           "size": 4783
-        }
-      ]
-    },
-    {
-      "id": "regression",
-      "version": "1.0.1",
-      "path": "library/engineering/regression",
-      "digest": "f169673d5348a0d2754ffd983e59756ed9f9386b19528e92eec2b20a6523901e",
-      "domain": "engineering",
-      "tier": "user-only",
-      "description": "Compatibility historical replay method: measure which known failures current checks catch and cover the misses.",
-      "paths": [],
-      "triggers": [],
-      "roles": [],
-      "disable_model_invocation": true,
-      "effects": [
-        "source-read",
-        "repository-write",
-        "process-exec",
-        "artifact-write"
-      ],
-      "host_requirements": [
-        "lg-verify"
-      ],
-      "phone_capable": false,
-      "files": [
-        {
-          "path": "SKILL.md",
-          "sha256": "4caac7cf38e324a7d1a52ede9975473f6e665bf22e96084755d363cdf64bc869",
-          "size": 5003
-        },
-        {
-          "path": "evals/evals.json",
-          "sha256": "7baff6286c216f9fb5f7d80bacc9adfdbfaed714b8e48b0d7de716a018c1e597",
-          "size": 3232
-        },
-        {
-          "path": "references/guide.md",
-          "sha256": "deb7eace10e4abcd99cae7fc9a4d1454b8d0884a2bc37872eab9ab573934ce24",
-          "size": 3851
-        },
-        {
-          "path": "references/register.example.json",
-          "sha256": "600b0673ae7f1f8bf0f7faf194643db4af984a0051b22c228f80942a593c0251",
-          "size": 1234
-        },
-        {
-          "path": "references/register.schema.json",
-          "sha256": "01e1f5ff0448ca03383f3d026f52c6f30de0e546a1d6a9a21657d2c101d82355",
-          "size": 5829
         }
       ]
     },
@@ -5350,7 +5300,7 @@
       "id": "review",
       "version": "1.1.0",
       "path": "library/engineering/review",
-      "digest": "c60a5e990eee3f1a58c42b717cd83e166f16390019629ee3a570b09cf36f9fd5",
+      "digest": "64077bf358f8a1a3f668c119dc99598f2f644f911b4badd6268835329d8d6571",
       "domain": "engineering",
       "tier": "always",
       "description": "Risk-tiered diff review of a branch, staged changes, or PR (changed contracts and affected callers, never whole-repo): spec fidelity, defects, and advisory cleanup.",
@@ -5380,8 +5330,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "e2e0645afcf0a6b6e53e52edc6304019e7e6c6f6df3783adb8ed37f284f6ab98",
-          "size": 5310
+          "sha256": "7076f4f2dc37bf1f6ec325dc36879429f02b97e3a334a955ab5c104ae50ae1aa",
+          "size": 5429
         },
         {
           "path": "evals/evals.json",
@@ -5595,45 +5545,6 @@
       ]
     },
     {
-      "id": "tdd",
-      "version": "1.0.2",
-      "path": "library/engineering/tdd",
-      "digest": "b38d5a6243a42c51916588cb37caa092be6bb4f0e2ce752a4c81a8903d81c543",
-      "domain": "engineering",
-      "tier": "user-only",
-      "description": "Red-green-refactor one behavior at a time when a fast local test path exists.",
-      "paths": [],
-      "triggers": [],
-      "roles": [],
-      "disable_model_invocation": true,
-      "effects": [
-        "source-read",
-        "repository-write",
-        "process-exec"
-      ],
-      "host_requirements": [
-        "lg-verify"
-      ],
-      "phone_capable": false,
-      "files": [
-        {
-          "path": "SKILL.md",
-          "sha256": "1b7bafa459576e8a864886ea7910641fd2f63531eb6213231b635454a9b0b4fc",
-          "size": 2623
-        },
-        {
-          "path": "evals/evals.json",
-          "sha256": "91a60ed0566892d80e3c1fed32f75c8dfbabe4b657ae2ae6cd0d2e95e9a1321a",
-          "size": 4363
-        },
-        {
-          "path": "references/test-quality.md",
-          "sha256": "2d6aa64a49b097ef85e3d1c69926149d8f6b0808bdcfb6f864cdee01425d5be4",
-          "size": 3672
-        }
-      ]
-    },
-    {
       "id": "terse",
       "version": "1.0.1",
       "path": "library/core/terse",
@@ -5666,36 +5577,76 @@
     },
     {
       "id": "test",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "path": "library/engineering/test",
-      "digest": "436b50512c226e2d498b35cbd3590c061f1ac3088b71ce249c1ffcf031f78ad1",
+      "digest": "cfb2383ea74530c92ed5bef840e1a70b6b06bab1e666fb9267236203d46fd570",
       "domain": "engineering",
-      "tier": "user-only",
-      "description": "Compatibility proof method: validate trusted test receipts and obtain missing behavior evidence.",
+      "tier": "always",
+      "description": "Author, execute and evaluate behavior-first deterministic tests; test-first and regression coverage, frozen acceptance and trusted receipts. Not integrated customer QA.",
       "paths": [],
-      "triggers": [],
+      "triggers": [
+        "test",
+        "write tests",
+        "unit test",
+        "component test",
+        "integration test",
+        "regression test",
+        "test coverage",
+        "legacy test suite"
+      ],
       "roles": [],
-      "disable_model_invocation": true,
+      "disable_model_invocation": false,
       "effects": [
         "source-read",
+        "repository-write",
         "artifact-write",
         "process-exec"
       ],
       "host_requirements": [
         "legion",
-        "right-ctl"
+        "lg-verify"
       ],
       "phone_capable": false,
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "aae9244f1c98372f639996f7bc3654c9a4e46efc0e8cb9378741507af1063597",
-          "size": 6332
+          "sha256": "0a984a44ae54000a61f161cad7d3d31fdd550f09585b2634a574b7d936589ee5",
+          "size": 5294
         },
         {
           "path": "evals/evals.json",
-          "sha256": "e781b39e71e57d630caf5a3176ddb1834aa23f564091f5a28e997b15161020aa",
-          "size": 8845
+          "sha256": "75dea51410d1fd8bcb5b7d14083870f075db164f950ff778a53cc3fcc93d230b",
+          "size": 8848
+        },
+        {
+          "path": "references/regression/guide.md",
+          "sha256": "deb7eace10e4abcd99cae7fc9a4d1454b8d0884a2bc37872eab9ab573934ce24",
+          "size": 3851
+        },
+        {
+          "path": "references/regression/procedure.md",
+          "sha256": "63026cc99e4297596d583893b2fd24298bd2cb2f39e87ae652801c5591fd4ca7",
+          "size": 4598
+        },
+        {
+          "path": "references/regression/register.example.json",
+          "sha256": "600b0673ae7f1f8bf0f7faf194643db4af984a0051b22c228f80942a593c0251",
+          "size": 1234
+        },
+        {
+          "path": "references/regression/register.schema.json",
+          "sha256": "01e1f5ff0448ca03383f3d026f52c6f30de0e546a1d6a9a21657d2c101d82355",
+          "size": 5829
+        },
+        {
+          "path": "references/test-first.md",
+          "sha256": "71806147554f184e822c06f050aff5dc6c38c54838e211b7f618b52cf788b9e0",
+          "size": 2242
+        },
+        {
+          "path": "references/test-quality.md",
+          "sha256": "2d6aa64a49b097ef85e3d1c69926149d8f6b0808bdcfb6f864cdee01425d5be4",
+          "size": 3672
         }
       ]
     },
@@ -5743,7 +5694,7 @@
       "id": "workorder",
       "version": "1.1.0",
       "path": "library/engineering/workorder",
-      "digest": "504904cc4395096d5309c781037848e4100ba67260030206463f007260717e62",
+      "digest": "cb4ac474c06398fedabeda550bcbfb6ded2b1851a359f64df3da36937cff6c5f",
       "domain": "engineering",
       "tier": "always",
       "description": "Prepare source-backed, small independently verifiable work orders; review an approved execution graph or its settled implementation method.",
@@ -5787,13 +5738,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "ddab639973c77e568aaf58f90162870bd9f88dc7a6db26a96bbf16cfdda8afc5",
-          "size": 6835
+          "sha256": "6879f80b33cea91196bf8478c2b88022ec73ddf625e21248647b82e084ccc27e",
+          "size": 6858
         },
         {
           "path": "dependencies.json",
-          "sha256": "0839f70cc9d42c6b4367ba17590f663049ffb8fd3a01fdbd5a9e2b0420ccb335",
-          "size": 1344
+          "sha256": "723579af7eeae9d368d65e960f4c233c9aceeafbc3274400225f208f646f99bc",
+          "size": 1345
         },
         {
           "path": "evals/evals.json",
@@ -5802,8 +5753,8 @@
         },
         {
           "path": "references/implementation.md",
-          "sha256": "e9329e7bc706ee7a33407e3570ea681e72a1163acd9e48c2a450ff3bd0f458f7",
-          "size": 5409
+          "sha256": "aa806f9fe877d339bd2b722ccda3ad7d9c94739cce36348827635c39d9a14112",
+          "size": 5411
         },
         {
           "path": "references/ledger.md",

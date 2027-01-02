@@ -47,6 +47,7 @@ var (
 		{"legion:architect", ci(`^(?:(?:architect|design|redesign|propose|settle|choose)\s+(?:(?:the|this|that|our|my|an?|new|technical|system|software)\s+){0,4}(?:architecture|technical shape|service boundary|module boundaries|api contract|storage model|migration strategy|engineering design)\b|(?:write|draft|prepare)\s+(?:(?:the|this|our|an?)\s+){0,2}(?:engineering spec(?:ification)?|technical design|architecture decision|adr|observable acceptance criteria)\b|how should (?:we|i)\s+(?:architect|structure|design)\s+(?:(?:the|this|our|an?)\s+){0,3}(?:api|engine|system|service|subsystem|storage|module)\b)`)},
 	}
 
+	testRequest            = ci(`^(?:(?:write|author|create|add|run|execute)\s+(?:(?:a|an|the|this|these|our|new|focused|existing)\s+){0,3}(?:unit|component|integration|regression|property|fuzz|invariant|race) tests?\b|(?:audit|assess|review)\s+(?:(?:the|our|this|existing|legacy)\s+){0,3}test suite\b)`)
 	methodQAComponent      = ci(`\b(?:unit tests?|component tests?|build scripts?|test fixtures?|test code)\b`)
 	methodFixAction        = ci(`^(?:fix|patch|repair|resolve|handle|stop|prevent|correct)\b`)
 	methodDiagnosticAction = ci(`^(?:debug|diagnose|troubleshoot|investigate|find out why|figure out why|find the cause|why)\b`)
@@ -62,6 +63,7 @@ var (
 		"legion:audit":     ci(methodVetoPrefix + `audit\b`),
 		"legion:designer":  ci(methodVetoPrefix + `(?:design|redesign|restyle|mock up)\b`),
 		"legion:writing":   ci(methodVetoPrefix + `(?:write|draft|rewrite|edit|proofread|revise|polish)\b`),
+		"legion:test":      ci(methodVetoPrefix + `(?:tests?|regression|test-first)\b`),
 		"legion:qa":        ci(methodVetoPrefix + `(?:qa|tests?|exercise|qualify|requalify)\b`),
 		"legion:debug":     ci(methodVetoPrefix + `(?:debug(?:ging)?|diagnos(?:e|is|ing)|troubleshoot|investigate|find the cause|find out why)\b`),
 	}

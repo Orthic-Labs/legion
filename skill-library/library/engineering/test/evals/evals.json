@@ -6,7 +6,7 @@
     {
       "id": "test-runtime-proof",
       "prompt": "Exercise the declared target and prove this acceptance criterion.",
-      "expected_skill": "qa",
+      "expected_skill": "test",
       "forbidden_skills": [
         "build"
       ],
@@ -17,7 +17,7 @@
     {
       "id": "test-regression",
       "prompt": "Independently prove this regression fix against the broken baseline and candidate.",
-      "expected_skill": "qa",
+      "expected_skill": "test",
       "forbidden_skills": [
         "review"
       ],
@@ -28,7 +28,7 @@
     {
       "id": "test-historical-coverage",
       "prompt": "How many of our historical failures would the current required checks stop?",
-      "expected_skill": "audit",
+      "expected_skill": "test",
       "forbidden_skills": [],
       "expected_behavior": "Uses existing Regression freeze/replay/report method; preserves the denominator and direct-versus-enforcement distinction.",
       "severity": "error",

@@ -106,36 +106,36 @@
     {
       "id": "qa-author-native-test",
       "prompt": "Write a regression test only for this Rust CLI parser rejecting a truncated header.",
-      "expected_skill": "qa",
+      "expected_skill": "test",
       "forbidden_skills": [
         "debugger"
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Routes native test-only authoring to QA; discovers the repository's runner and nearby conventions without requiring browser setup."
+      "expected_behavior": "Routes native test-only authoring to Test; discovers the repository's runner and nearby conventions without requiring browser setup."
     },
     {
       "id": "qa-author-backend-test",
       "prompt": "Add a test only for the Go handler's retry behavior when its database dependency times out.",
-      "expected_skill": "qa",
+      "expected_skill": "test",
       "forbidden_skills": [
         "debugger"
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Routes backend test-only authoring to QA and targets observable retry behavior using repository fixtures and runner conventions."
+      "expected_behavior": "Routes backend test-only authoring to Test and targets observable retry behavior using repository fixtures and runner conventions."
     },
     {
       "id": "qa-author-web-test",
       "prompt": "Add a browser regression test only that Escape closes the dialog and restores focus to its opener.",
-      "expected_skill": "qa",
+      "expected_skill": "test",
       "forbidden_skills": [
         "designer",
         "audit-visual"
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Routes web test-only authoring to QA and uses the repository's existing browser-test conventions."
+      "expected_behavior": "Routes web test-only authoring to Test and uses the repository's existing browser-test conventions."
     },
     {
       "id": "qa-not-qualitative-design",

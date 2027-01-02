@@ -25,7 +25,7 @@ const legacySchema = "legion.skill-profile.v1"
 
 // CoreFamilies are the proposed visible method families. Roles are deliberately
 // absent because a role is an execution identity, not a skill surface.
-var CoreFamilies = []string{"architect", "workorder", "debug", "qa", "review", "audit", "writing", "designer"}
+var CoreFamilies = []string{"architect", "workorder", "debug", "test", "qa", "review", "audit", "writing", "designer"}
 
 // GuideDefs are conditioned tool-use guides. A guide may be visible in a
 // projection when its condition is present, but never becomes another core
@@ -367,17 +367,17 @@ func methodBindings(req Request, visible []VisibleSkill) []MethodBinding {
 		}
 	case "architecture", "engineering-design", "clarify", "grill", "spec", "acceptance":
 		bindings = append(bindings, add("architect", "architect", req.Target, "clarification, technical decisions and acceptance belong to Architect", "unavailable"))
-	case "regression", "historical-regression":
-		bindings = append(bindings, add("historical-regression", "audit", req.Target, "project-wide historical coverage assessment belongs to Audit", "unavailable"))
-	case "test", "qa", "visual-test", "audit-visual", "regression-proof":
+	case "regression", "historical-regression", "regression-proof", "test", "tdd":
+		bindings = append(bindings, add("test", "test", req.Target, "executable test authoring, proof and regression coverage belong to Test", "unavailable"))
+	case "qa", "visual-test", "audit-visual":
 		bindings = append(bindings, add("qa", "qa", req.Target, "integrated customer journey and visual proof belong to QA", "unavailable"))
 	case "debug":
 		bindings = append(bindings, add("debug", "debug", req.Target, "unknown causal diagnosis belongs to Debug", "unavailable"))
 	case "plan", "planning", "workorder":
 		bindings = append(bindings, add("prepare", "workorder", req.Target, "planning requires Workorder", "unavailable"))
-	case "implementation", "settled-implementation", "build", "dispatch", "tdd":
+	case "implementation", "settled-implementation", "build", "dispatch":
 		bindings = append(bindings, add("build", "workorder", req.Target, "settled implementation uses Workorder context and the internal implementation method", "unavailable"))
-		bindings = append(bindings, add("test-first", "workorder", req.Target, "freeze acceptance before edits; use the internal test-first procedure when applicable", "unavailable"))
+		bindings = append(bindings, add("test-first", "test", req.Target, "Workorder freezes Test-defined acceptance before edits", "unavailable"))
 		bindings = append(bindings, add("qa", "qa", req.Target, "required integrated QA is separate from worker evidence", "unavailable"))
 	case "review":
 		bindings = append(bindings, add("review", "review", req.Target, "scoped review requires Review", "unavailable"))
@@ -426,14 +426,14 @@ func Build(req Request, source []SourceSkill, previous *Projection) (Projection,
 	// compatibility stubs retain their manual command semantics.
 	for i, family := range families {
 		switch family {
-		case "plan", "build", "dispatch", "tasklist", "tdd":
+		case "plan", "build", "dispatch", "tasklist":
 			families[i] = "workorder"
 		case "grill", "spec":
 			families[i] = "architect"
-		case "test", "audit-visual":
+		case "audit-visual":
 			families[i] = "qa"
-		case "regression":
-			families[i] = "audit"
+		case "tdd", "regression":
+			families[i] = "test"
 		}
 	}
 	sort.Strings(families)
@@ -1031,8 +1031,8 @@ var workorderSupport = []struct{ id, file string }{
 // entry document to procedure.md and retain its relative reference layout.
 var internalProcedures = map[string][]struct{ id, marker string }{
 	"qa":        {{"audit-visual", "Audit Visual"}, {"test", "Test proof method"}},
-	"audit":     {{"regression", "Regression procedure"}},
-	"workorder": {{"tdd", "test-first method"}},
+	"audit":     {{"test", "canonical Test"}},
+	"workorder": {{"test", "canonical Test"}},
 }
 
 var directReference = regexp.MustCompile(`(^|[^[:alnum:]_./-])((references|specialists|engine)/[[:alnum:]_./-]+\.(md|json|jsx|js|svg|html))\b`)
