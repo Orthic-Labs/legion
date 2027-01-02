@@ -157,11 +157,13 @@ LG-P11-04 CURRENT: separate canonical source and derived outputs, no generated e
 
 ## P12 — Pending acceptance ledger
 
+Current requirements P4-03, P4-05 and P6-03 remain existing dependencies, not pending promotion.
+
 | Pending group | Accountable owner(s) | Required proof before promotion to current |
 |---|---|---|
-| P4-02–06 | Architect, Legion Workorder/Test, Blueprint, RightKit, product owners, Gate | Maintained authorized requirement IDs, strict typed shared Go compiler, real supported binding, independent oracle, isolated real native receipt/controls/repeat and retained historical protection; no universal v1 narrative generation. |
+| P4-02, P4-04, P4-06 | Architect, Legion Workorder/Test, Blueprint, RightKit, product owners, Gate | Maintained authorized requirement IDs, strict typed shared Go compiler, real supported binding, independent oracle, isolated real native receipt/controls/repeat and retained historical protection; no universal v1 narrative generation. |
 | P5-04–05, P7-02 | Arcane, host/CodeRight, Gate | Actual permission/host adapter, authenticated origin/current lease, deployed producer exact artifact/native receipt, cancellation/recovery, budget, independent acceptance. |
-| P6-02–05 | Legion Review/QA, RightKit QA, product owners | Approved QA flow JSON/Go bindings and manifest, actual selected flows on merged artifact and required hosts; independent visual/semantic adjudication; many-to-many applicability/closure and explicit no-applicable rationale. Preserve current required checks until transition accepted. |
+| P6-02, P6-04, P6-05 | Legion Review/QA, RightKit QA, product owners | Approved QA flow JSON/Go bindings and manifest, actual selected flows on merged artifact and required hosts; independent visual/semantic adjudication; many-to-many applicability/closure and explicit no-applicable rationale. Preserve current required checks until transition accepted. |
 | P9-02 | Legion Triage/Workorder, CodeRight host | Authorized intake/threshold contract, read-only validated intake, deduped Workorder, role scope, guarded eligibility and exact completion/wake. |
 | P10-04 | Membrane/Prana, Gate/Legion interface owners | Per-device source origin, import/relay/second-device receipt, parity/recovery; no remote active authority. |
 | L17 | None | Tabled, not pending: no library migration or preparation absent new owner ruling. |

@@ -37,9 +37,15 @@ Routine maintenance is not required to reproduce experimental author isolation.
 | Review and QA acceptance | Independent semantic review of approved expectation, actual observation and exact evidence; no self-acceptance |
 | Arcane | Existing scheduling and dependency admission, not a second runner or reviewer |
 
-Existing language-native unit and integration tests remain required. Go is the
-shared deterministic authoring/compiler/runner approach where applicable; this
-is not a mandate to rewrite a product's existing tests in another language.
+Preserve existing unit and integration test coverage, historical behavior and
+evidence. For Orthic-owned projects the existing Test policy permits only
+authorized Go tests or an exact recorded per-app owner exception, including
+legacy cases. Unapproved non-Go execution cannot earn qualification credit;
+hold uncovered obligations until equivalent approved proof or a recorded
+exception exists. Other repositories follow their declared policy. Do not
+silently disable, delete or retire existing coverage, and do not treat this
+design as an authorization to execute in a different language. Go is the
+shared deterministic authoring/compiler/runner approach where applicable.
 A CLI command can be a QA journey when it represents an approved user goal, not
 merely a version, help, flag or descriptor check. Count a shared observation once
 as an execution class even when it supports several named obligations.
@@ -79,7 +85,10 @@ and explicitly distinguish reset, execution, observation and cleanup failure.
 
 Every selected required case emits exactly one typed terminal record. A
 required blocked step propagates through its dependent steps and final result,
-even if the enclosing Go process exits successfully. Missing, duplicate,
+even if the enclosing Go process exits successfully. An unexpected nonzero
+command exit prevents acceptance even without a following observation or when
+later steps succeed; a specifically authorized refusal exit is a distinct
+expected outcome and still requires the paired successful legal action. Missing, duplicate,
 contradictory or unpersisted terminal evidence prevents acceptance. Preserve
 known product failure even if cleanup or a later observation fails; record
 both causes. Partial safe diagnostics have a separate disposition and never
@@ -132,7 +141,9 @@ counterexamples qualify the method's sensitivity, never the real product.
 
 In initial process qualification, run real eligible product flows twice from
 fresh reset using the same frozen plan and artifact; preserve all attempts,
-including divergent outcomes and their identity. Independent review distinguishes
+including divergent outcomes and their identity. Where a transparent
+pass-through control is used, it must reproduce the direct verdict. A mismatch
+holds promotion as unstable, even if both direct runs agree. Independent review distinguishes
 product defects, oracle/fixture/binding defects, environment, authority and
 missing evidence. Previously failed results remain visible even after a fix.
 Retain existing regression coverage, especially undocumented historical
