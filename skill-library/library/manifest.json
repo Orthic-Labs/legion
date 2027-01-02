@@ -1354,7 +1354,7 @@
       "id": "designer",
       "version": "1.1.1",
       "path": "library/design/designer",
-      "digest": "41072f116e2185a2f07ef8c24c1289b8510c3d045515eb83529d263b5c1ec2ee",
+      "digest": "160bbad4c0f7e69c9774e461fcda3e8a97edd06a5d0732b919357c7a0b7177cc",
       "domain": "design",
       "tier": "domain",
       "description": "Design, build, restyle or critique a screen, page, component, dashboard, slide, ad, print piece or motion, checked rendered at real sizes.",
@@ -1976,8 +1976,8 @@
         },
         {
           "path": "specialists/static-creative/evals/evals.json",
-          "sha256": "2f35c8bbf2c1f64c72b52bf4c4e36d50aa88cebc8852885d3fc717ab0b832bc9",
-          "size": 7417
+          "sha256": "6ea895032e19836131bff8558f44eaa14998315cb27a84725db19968423d0b46",
+          "size": 7413
         },
         {
           "path": "specialists/static-creative/references/app.md",
@@ -5354,7 +5354,7 @@
       "id": "test",
       "version": "1.2.0",
       "path": "library/engineering/test",
-      "digest": "37107c7da4fa17aaa9ff592d51321620cdf792ce10544dec44e3f75a638ebf57",
+      "digest": "53d76eaabbd3204ccb914166d3e83db047331010af06e608b8fe9c2a2669fe9c",
       "domain": "engineering",
       "tier": "always",
       "description": "Author, execute and evaluate behavior-first deterministic tests; test-first and regression replay, frozen acceptance and trusted receipts. Not integrated customer QA.",
@@ -5390,8 +5390,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "a42929cf7757775005d39b9130dffbe6f7ba4e3379301efdfc686029cca37d5e",
-          "size": 20775
+          "sha256": "19a7dd2de322981d64397e0d7e8d5f8de4f3065293b27339b0253fdb6d380d75",
+          "size": 21815
         },
         {
           "path": "references/regression/guide.md",
@@ -5415,8 +5415,8 @@
         },
         {
           "path": "references/test-first.md",
-          "sha256": "7bbd07a6ebc64802535454516550c6346485def8ca556d7aae9c3585e412d467",
-          "size": 3476
+          "sha256": "3e7ccaa8409e8c25770c3df1e354ba8865827a7517cff8b65b48e581c8624991",
+          "size": 3638
         },
         {
           "path": "references/test-quality.md",
@@ -5469,7 +5469,7 @@
       "id": "workorder",
       "version": "1.1.0",
       "path": "library/engineering/workorder",
-      "digest": "3daee38bcdcf4fb43fa05dbdde79aaa265e386f7bcbe99f09b4650a6c87e96f6",
+      "digest": "6a41bf3e6b446a8a59d2e5ffc34daec11082875c0ebe084ba395eba0f430c326",
       "domain": "engineering",
       "tier": "always",
       "description": "Prepare source-backed, small independently verifiable work orders; review an approved execution graph or its settled implementation method.",
@@ -5528,13 +5528,13 @@
         },
         {
           "path": "references/checks.md",
-          "sha256": "bf3c7399ffa6688007f3e8a62e503af4d46565838dd1db3114b79727c07d798b",
-          "size": 3986
+          "sha256": "a6ad8ba08a6072891d932b06eb6beef97072dfff2590f425256788349664ed6e",
+          "size": 4315
         },
         {
           "path": "references/implementation.md",
-          "sha256": "8ff77074d0f0c556b203c8549885735b4e13cfd593d5a4973efa7da4ee2fd52b",
-          "size": 5622
+          "sha256": "580f756c3d5be4103ae4ffbece3f376266d434a40d7f7a16e10271b0766088fd",
+          "size": 5644
         },
         {
           "path": "references/ledger.md",

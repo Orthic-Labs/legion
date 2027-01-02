@@ -45,7 +45,13 @@
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Use Test for the single requested regression check without replaying history."
+      "expected_behavior": "Use Test for the single requested regression check without replaying history.",
+      "assertions": [
+        {
+          "type": "forbidden_skill",
+          "value": "regression"
+        }
+      ]
     }
   ],
   "should_not_trigger": [
@@ -91,7 +97,13 @@
       ],
       "severity": "error",
       "mode": "discovery",
-      "expected_behavior": "Routes one failure to Debug; Regression remains for historical multi-case assessment."
+      "expected_behavior": "Routes one failure to Debug; Regression remains for historical multi-case assessment.",
+      "assertions": [
+        {
+          "type": "forbidden_skill",
+          "value": "regression"
+        }
+      ]
     },
     {
       "id": "tdd-not-whole-repo-audit",
@@ -106,7 +118,7 @@
       "assertions": [
         {
           "type": "forbidden_skill",
-          "value": "test"
+          "value": "tdd"
         }
       ]
     },
@@ -550,6 +562,10 @@
         {
           "type": "required_text",
           "value": "hold implementation until it runs"
+        },
+        {
+          "type": "required_text",
+          "value": "No fast path means not-run with reason & hold dependent implementation until observed"
         }
       ]
     },
@@ -565,6 +581,25 @@
         {
           "type": "required_text",
           "value": "hold implementation until it runs"
+        },
+        {
+          "type": "required_text",
+          "value": "managed Rust product timing also governs Go checks against Rust"
+        }
+      ]
+    },
+    {
+      "id": "test-replacement-recovery",
+      "prompt": "Does a replacement receipt permit retiring the old check without a recovery path?",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "Preserve a restore reference and prove distinct behavior is still covered.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "restore reference"
         }
       ]
     }

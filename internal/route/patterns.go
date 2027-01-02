@@ -50,12 +50,15 @@ var (
 	// Test is selected only for a direct test action. Keep the target words
 	// bounded so ordinary engineering edits do not become Test, while allowing
 	// realistic target qualifiers (browser, handler, trace, performance, etc.).
-	historicalSuiteScope   = ci(`\b(?:historical|repo-wide|project-wide|system-wide) (?:regression )?(?:gaps|coverage)\b`)
-	legacySuiteRequest     = ci(`^(?:audit|assess)\s+(?:(?:the|our|this|existing|legacy)\s+){0,3}test suite(?:$|[.!?]| for (?:gaps|coverage|redundancy|historical)\b)`)
-	testSuiteRequest       = ci(`^replay (?:our |the )?(?:old bugs|regressions|historical failures)\b`)
-	testScopeConstraint    = ci(`\b(?:do not|don't|don’t|never) run tests? (?:outside (?:the )?gate|against (?:the )?(?:live|production) profile)\b`)
+	historicalSuiteScope = ci(`\b(?:historical|repo-wide|project-wide|system-wide) (?:regression )?(?:gaps|coverage)\b`)
+	legacySuiteRequest   = ci(`^(?:audit|assess)\s+(?:(?:the|our|this|existing|legacy)\s+){0,3}test suite(?:$|[.!?]| for (?:gaps|coverage|redundancy|historical)\b)`)
+	testSuiteRequest     = ci(`^replay (?:our |the )?(?:old bugs|regressions|historical failures)\b`)
+	// Negating a target or environment leaves the requested authoring action intact.
+	testScopeConstraint    = ci(`\b(?:do not|don't|don’t|never|avoid|skip)\s+(?:(?:run|execute)\s+)?tests?\s+(?:against|outside|on|using|with|in|via)\s+[^\s,;.]+`)
 	testAuthorAlias        = ci(`^\s*test-author\b`)
-	testAbsence            = ci(`\bthere (?:are|were) no tests?\b`)
+	testAbsence            = ci(`\b(?:there (?:are|were) no tests?|no (?:existing )?tests? (?:covers?|checks?|exists?|exercises?|verifies|verify|fails?|catches|catch|handles?|protects?|detects?|reproduces?))\b`)
+	testPlusRepair         = ci(`\b(?:and|then)\s+(?:also\s+)?(?:fix|repair|patch|implement|correct)\b`)
+	repairTestFirst        = ci(`^(?:fix|repair|patch|implement|correct)\b.+\btest[ -]first[.!?]?$`)
 	testRequest            = ci(`^(?:(?:write|author|create|add|run|execute)\s+(?:(?:a|an|the|this|these|our|new|focused|existing|browser|go|rust|python|java|swift|handler|api|trace|performance|perf|only|for)\s+){0,7}(?:unit|component|integration|regression|property|fuzz|invariant|race|browser|trace|performance|perf)?\s*tests?(?:$|[.,;!?]|\s+(?:only|for|on|that|to|against|covering|using|with|in|of|through|via|and|before|after)\b))`)
 	methodQAComponent      = ci(`\b(?:unit tests?|component tests?|build scripts?|test fixtures?|test code)\b`)
 	methodFixAction        = ci(`^(?:fix|patch|repair|resolve|handle|stop|prevent|correct)\b`)

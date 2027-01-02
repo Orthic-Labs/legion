@@ -65,11 +65,11 @@
     {
       "id": "design-not-frontend-critique",
       "prompt": "Review this landing page UI and tell me what design laws it violates — here's a screenshot.",
-      "expected_skill": "qa",
+      "expected_skill": "designer",
       "forbidden_skills": [
-        "designer"
+        "qa"
       ],
-      "expected_behavior": "Frontend visual review and strict rendered UI critique route to /qa. The static-creative branch does not issue visual QA verdicts.",
+      "expected_behavior": "Designer critiques qualitative UI choices outside static creative. QA owns executable visual checks against declared criteria.",
       "severity": "error",
       "mode": "discovery"
     },

@@ -1,7 +1,9 @@
 package skills
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -47,6 +49,14 @@ func sharedEvalFile(t *testing.T, inv EvalInventory, skill, rel string) EvalFile
 
 // Freeze IDs from the seven retired suites at 73b5ab514 independently of current totals.
 func TestTransferredEvalOwnership(t *testing.T) {
+	data, err := os.ReadFile("testdata/retired-evals-73b5ab514.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var frozen map[string]string
+	if err := json.Unmarshal(data, &frozen); err != nil || len(frozen) != 66 {
+		t.Fatalf("source inventory: %v (%d entries)", err, len(frozen))
+	}
 	expected := map[string]string{}
 	for owner, ids := range map[string]string{
 		"test": `tdd-fix-bug-test-first tdd-not-whole-repo-audit tdd-wrong-red-is-not-red
@@ -101,6 +111,7 @@ func TestTransferredEvalOwnership(t *testing.T) {
 			var cases []struct {
 				ID, Prompt    string
 				ExpectedSkill string `json:"expected_skill"`
+				Assertions    []map[string]any
 			}
 			if err := json.Unmarshal(raw, &cases); err != nil {
 				t.Fatal(path, section, err)
@@ -111,6 +122,16 @@ func TestTransferredEvalOwnership(t *testing.T) {
 				}
 				if prior, ok := seen[c.ID]; ok {
 					t.Errorf("%s repeated in %s and %s", c.ID, prior, owner)
+				}
+				if _, transferred := expected[c.ID]; transferred {
+					var prompt any
+					if c.Prompt != "" {
+						prompt = c.Prompt
+					}
+					data, err := json.Marshal([]any{prompt, c.Assertions})
+					if err != nil || fmt.Sprintf("%x", sha256.Sum256(data)) != frozen[c.ID] {
+						t.Errorf("%s prompt or assertions changed from 73b5ab514: %v", c.ID, err)
+					}
 				}
 				if prompt, ok := historical[c.ID]; ok {
 					if c.Prompt != prompt || c.ExpectedSkill != "audit" || section != "should_not_trigger" {
@@ -145,13 +166,13 @@ func TestInventoryEvalsRealSharedLibrary(t *testing.T) {
 		t.Fatalf("skills = %d, want 44", tot.Skills)
 	}
 	// Keep the shared skill inventory separate from the audit pattern inventory.
-	if tot.Cases != 1104 || tot.SuiteCases != 927 || tot.PatternCases != 177 || tot.Malformed != 0 || tot.UnknownShape != 0 {
-		t.Fatalf("expected 927 suite cases plus 177 audit patterns, got %+v", tot)
+	if tot.Cases != 1105 || tot.SuiteCases != 928 || tot.PatternCases != 177 || tot.Malformed != 0 || tot.UnknownShape != 0 {
+		t.Fatalf("expected 928 suite cases plus 177 audit patterns, got %+v", tot)
 	}
 	if tot.Files != 64 {
 		t.Fatalf("eval files = %d, want 64", tot.Files)
 	}
-	if tot.Modes["discovery"] != 458 || tot.Modes["static"] != 446 || tot.Modes["human"] != 3 || tot.Modes["runtime"] != 17 || len(tot.UnknownModes) != 0 {
+	if tot.Modes["discovery"] != 458 || tot.Modes["static"] != 447 || tot.Modes["human"] != 3 || tot.Modes["runtime"] != 17 || len(tot.UnknownModes) != 0 {
 		t.Fatalf("modes = %v unknown = %v", tot.Modes, tot.UnknownModes)
 	}
 	modeSum := tot.NoMode

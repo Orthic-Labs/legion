@@ -517,6 +517,9 @@ func requestedMethod(text string) string {
 	if legacySuiteRequest.MatchString(head) && historicalSuiteScope.MatchString(text) {
 		return "legion:audit"
 	}
+	if repairTestFirst.MatchString(head) || (testRequest.MatchString(head) && testPlusRepair.MatchString(head)) {
+		return "legion:workorder"
+	}
 	if testRequest.MatchString(head) || testSuiteRequest.MatchString(head) || legacySuiteRequest.MatchString(head) {
 		return "legion:test"
 	}
@@ -560,7 +563,7 @@ func methodClause(head string) string {
 // preparation method remains distinct from permission to execute work.
 func methodVeto(text, skill string) bool {
 	if skill == "legion:test" {
-		// A Gate-only constraint still permits the method. Preserve any other veto.
+		// Keep independent cancellation clauses after removing scope and coverage statements.
 		text = testScopeConstraint.ReplaceAllString(text, "")
 		text = testAbsence.ReplaceAllString(text, "")
 	}

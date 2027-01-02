@@ -5,11 +5,13 @@ fastest real check its toolchain allows, at the moment of the change. A check th
 build runs at the earliest point the build system admits. Nothing is reported green that did not
 run.
 
+Outside Orthic use the project-approved runner, including for Go. Gate and broker requirements apply only where mandated. For example, an unmanaged Go project may authorize `go vet` & `go test -count=1` through its own workflow. The authorized inline owner runs each applicable column when no delegation is involved.
+
 Select by test language. Orthic uses the Go row for every product language, including Rust. Other language rows are historical examples outside Orthic unless Adrian records a precise per-app exception. Managed Rust product timing below also governs Go checks against Rust. The integration owner submits one broker job per compatible test-only batch through Gate. A changed observable behavior or frozen test-first obligation requires red. No fast path means not-run with reason & hold dependent implementation until observed. Only an explicitly observation-only criterion without behavioral change goes directly to real artifact verification.
 
 | Language | At the edit | Before the slice's commit | After a group of slices | At delivery |
 | --- | --- | --- | --- | --- |
-| Go | static formatting/lint evidence as permitted | Gate broker job for required red. Hold implementation until observed | the authorized integration owner runs the declared Go workspace checks | the authorized integration owner runs the built binary's journey |
+| Go in Orthic | static formatting/lint evidence as permitted | Gate broker job for required red. Hold implementation until observed | the authorized integration owner runs the declared Go workspace checks | the authorized integration owner runs the built binary's journey |
 | Python | lint and compile the file | the module's tests | the repository's contract and budget checks | the command runs for real |
 | TypeScript | lint the file | type check, the file's tests | the full tests | the built app runs the journey |
 | Rust in a managed repository | format check and the static (Class A) checks | Test first. Required red pending or not-run holds implementation | one admitted job through the broker; never polled | qualification on the exact commit, then the installed build |
@@ -28,7 +30,7 @@ refuses one of these commands, report the refusal and never route around it.
 - The authorized integration owner runs the approved Gate/runner on the primary checkout after a
   group returns, then runs delivery journeys. Only that run is delivery evidence.
 
-## Rust in a managed repository
+## Rust products managed by Gate
 
 A Rust compile goes through the broker as the repository's gate rules say; no Rust build runs per
 slice. Freeze tests first. If required red needs a managed job, the integration owner submits the test-only batch. Hold each dependent implementation until its expected failure is observed. Only then edit product code, check Class A & commit. When a dependency level of slices is
