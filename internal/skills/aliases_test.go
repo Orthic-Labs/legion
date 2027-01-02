@@ -85,7 +85,7 @@ func aliasHas(issues []AliasIssue, alias, code string) bool {
 
 func TestAliasesFixtureClean(t *testing.T) {
 	m, issues, err := ValidateAliases(aliasFixture(t))
-	if err != nil || len(issues) != 0 || len(m) != 5 {
+	if err != nil || len(issues) != 0 || len(m) != len(aliasExpected) {
 		t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
 	}
 }
@@ -111,8 +111,8 @@ func TestAliasesFailures(t *testing.T) {
 		{"target is alias", "tasklist", AliasAmbiguous, func(t *testing.T, r string) {
 			aliasWrite(t, r, "skills/tasklist/SKILL.md", aliasStubText("tasklist", "dispatch"))
 		}},
-		{"wrong target", "delivery", AliasAmbiguous, func(t *testing.T, r string) {
-			aliasWrite(t, r, "skills/delivery/SKILL.md", aliasStubText("delivery", "build"))
+		{"wrong target", "debugger", AliasAmbiguous, func(t *testing.T, r string) {
+			aliasWrite(t, r, "skills/debugger/SKILL.md", aliasStubText("debugger", "build"))
 		}},
 		{"malformed target", "debugger", AliasMalformed, func(t *testing.T, r string) {
 			aliasWrite(t, r, "skills/debugger/SKILL.md", aliasStubText("debugger", "Debug/../x"))
@@ -167,7 +167,7 @@ func TestAliasesNestedBlocksCannotImpersonate(t *testing.T) {
 			}
 			aliasWrite(t, root, "skills/dispatch/SKILL.md", s)
 			m, issues, err := ValidateAliases(root)
-			if err != nil || len(issues) != 0 || len(m) != 5 {
+			if err != nil || len(issues) != 0 || len(m) != len(aliasExpected) {
 				t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
 			}
 		})
@@ -249,7 +249,7 @@ func TestAliasesQuotedScalarsAccepted(t *testing.T) {
 			root := aliasFixture(t)
 			aliasWrite(t, root, "skills/dispatch/SKILL.md", aliasDispatchWith(t, c[0], c[1]))
 			m, issues, err := ValidateAliases(root)
-			if err != nil || len(issues) != 0 || len(m) != 5 {
+			if err != nil || len(issues) != 0 || len(m) != len(aliasExpected) {
 				t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
 			}
 		})
@@ -262,7 +262,7 @@ func TestAliasesSupportedMetadataKeysAccepted(t *testing.T) {
 	s = strings.Replace(s, "    alias_of: build\n", "    alias_of: build\n    triggers: [\"a\"]\n    roles: [legion]\n", 1)
 	aliasWrite(t, root, "skills/dispatch/SKILL.md", s)
 	m, issues, err := ValidateAliases(root)
-	if err != nil || len(issues) != 0 || len(m) != 5 {
+	if err != nil || len(issues) != 0 || len(m) != len(aliasExpected) {
 		t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
 	}
 }
@@ -454,7 +454,7 @@ func TestAliasLockAcceptsLibraryIDGrammar(t *testing.T) {
 	root := aliasFixture(t)
 	aliasWrite(t, root, aliasLockPath, aliasLockText("debug", "build", "plan", "commit", "learn", "foo--bar", "foo-"))
 	m, issues, err := ValidateAliases(root)
-	if err != nil || len(issues) != 0 || len(m) != 5 {
+	if err != nil || len(issues) != 0 || len(m) != len(aliasExpected) {
 		t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
 	}
 }
@@ -465,7 +465,7 @@ func TestAliasesLockPinIsNotStagedSource(t *testing.T) {
 		t.Fatalf("fixture carries library: %v", err)
 	}
 	m, issues, err := ValidateAliases(root)
-	if err != nil || len(issues) != 0 || len(m) != 5 {
+	if err != nil || len(issues) != 0 || len(m) != len(aliasExpected) {
 		t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
 	}
 }

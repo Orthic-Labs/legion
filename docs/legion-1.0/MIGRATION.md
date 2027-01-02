@@ -46,8 +46,9 @@ Your old command names keep working through alias stubs. Each stub is an agent c
 | `/legion:debugger` | `legion:debugger` | `legion:debug` |
 | `/legion:dispatch` | `legion:dispatch` | `legion:build` |
 | `/legion:tasklist` | `legion:tasklist` | `legion:plan` |
-| `/legion:delivery` | `legion:delivery` | `legion:commit` |
 | `/legion:gotchas` | `legion:gotchas` | `legion:learn` |
+
+Delivery is now a user-invoked scratch operator entry, not an alias for Commit. Use Commit for the old Git transaction.
 
 The `session` compatibility modes are dropped. Their successors are `legion ctx` (status and brief), handoff
 (`library/core/handoff`) and Scout (file search).

@@ -12,7 +12,8 @@ flowchart TD
     I -->|Existing contract or issue backlog| W["Workorder: bounded assignments and frozen acceptance"]
     A --> W
     W <-->|Define and freeze pass/fail| T["Test: canonical executable checks"]
-    W -->|Explicit authorized delivery| S["Arcane: deterministic scheduler"]
+    W -->|Explicit authorization| DL["Delivery: callable operator entry"]
+    DL --> S["Arcane: deterministic scheduler"]
     S --> X["Alchemist or specialist: implementation and PR"]
     X --> G["Frozen Test checks / Gate: exact candidate receipts"]
     G --> R["Review: scoped change scrutiny and integration decision"]
@@ -45,7 +46,7 @@ Small direct authorized tasks and non-code work use proportionate outcome and ev
 
 | LSF-09 | Test | Author and run bounded observable checks, assess legacy suites and investigate regression coverage. Workorder calls Test before execution; preserve frozen assertions and exact machine evidence. |
 
-Test is a directly callable canonical method (new ninth family), invoked by Workorder to define frozen executable checks before delivery; the existing authorized delivery runner executes those checks during implementation. Test owns new test authoring/execution, legacy suite assessment and regression methods. QA is integrated customer flows, UX and visual UI, not component or test-only authoring. Audit is read-only and consumes Test regression receipts; neither Audit nor QA substitutes for Test. Retire the separate exposed TDD and Regression source skills; their substantive methods live inside Test and the existing historical regression CLI/engine remains. Legacy public Build, Plan, Dispatch, Grill, Spec and Audit Visual remain compatibility/internal methods. Actual host release and rollback remain separate. Delivery is a separately planned thin entry point over explicit Arcane authority; this amendment does not implement or activate a new execution route. Preserve all existing execution/tooling constraints; do not alter the release lock during source work.
+Test is a directly callable canonical method (new ninth family), invoked by Workorder to define frozen executable checks before delivery; the existing authorized delivery runner executes those checks during implementation. Test owns new test authoring/execution, legacy suite assessment and regression methods. QA is integrated customer flows, UX and visual UI, not component or test-only authoring. Audit is read-only and consumes Test regression receipts; neither Audit nor QA substitutes for Test. Retire the separate exposed TDD and Regression source skills; their substantive methods live inside Test and the existing historical regression CLI/engine remains. Legacy public Build, Plan, Dispatch, Grill, Spec and Audit Visual remain compatibility/internal methods. Actual host release and rollback remain separate. Delivery is a thin user-invoked operator entry over explicit existing Arcane scratch authority, separately from the nine library families. No new execution route is activated. Preserve all existing execution/tooling constraints; do not alter the release lock during source work.
 
 Arcane is deterministic scheduling and execution-state machinery, not a model role or semantic reviewer. Alchemist is an implementation role; Sage, Oracle, Scout and Council preserve their separate doctrines. Gate owns mechanical proof. Legion owns skills and control-plane source, not Membrane. Restore conditional Membrane tool guides as specified in V5; no skill ownership transfer. Project inputs are durable principles, ranked measurable goals and empirical evidence/decisions, supplied as relevant context rather than three more compulsory public skills.
 

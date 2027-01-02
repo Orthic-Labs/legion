@@ -22,7 +22,7 @@ var (
 	libLegionKeys = []string{"domain", "tier", "triggers", "roles", "alias_of", "version", "effects", "host_requirements", "phone_capable"}
 	libLibraryKey = []string{"version", "effects", "host_requirements", "phone_capable"}
 	// LibAliases maps an alias command to its library skill.
-	LibAliases = map[string]string{"debugger": "debug", "dispatch": "build", "tasklist": "plan", "delivery": "commit", "gotchas": "learn"}
+	LibAliases = map[string]string{"debugger": "debug", "dispatch": "build", "tasklist": "plan", "gotchas": "learn"}
 	// LibCommands are the ten agent commands.
 	LibCommands = []string{"alchemist", "oracle", "council", "watchdog", "wake", "debugger", "dispatch", "tasklist", "delivery", "gotchas"}
 	// LibRoleNames are the ten roster roles.

@@ -368,7 +368,10 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 		{"Write a regression test for rounding.", "legion:test"},
 		{"/legion:audit-visual", "legion:qa"},
 		{"/legion:debugger", "legion:debug"},
-		{"/legion:delivery", ""},
+		{"/legion:delivery", "legion:delivery"},
+		{"Deliver this approved work order.", "legion:delivery"},
+		{"Deliver this draft work order.", ""},
+		{"Deliver this frozen work order; do not start.", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.prompt, func(t *testing.T) {

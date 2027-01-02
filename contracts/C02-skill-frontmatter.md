@@ -8,7 +8,7 @@ Lines marked "(defined here)" are not in the base plan or the pack. Lines marked
 C02 now covers two kinds of skill file and one manifest:
 
 - **Library skills** are Legion's domain and method skills. They move to the skill library's source, the directory `library/` of this repository, which is a directory move now and a package later (assumed, pack recommendation; ruling pending) [ruling 1: public repository, public package, personal learned skills and proprietary procedures never enter it]. Membrane's library format does not exist yet, so the library's manifest is defined here (stand-in).
-- **Agent commands** are the skills that call an agent or Legion itself: the five role-entry skills `alchemist`, `oracle`, `council`, `watchdog`, `wake`, and the five alias stubs. They stay in the Legion plugin at `skills/<name>/` and are not in the library (R5.2 section 4.1).
+- **Agent commands** are the skills that call an agent or Legion itself: the five role-entry skills `alchemist`, `oracle`, `council`, `watchdog`, `wake`, the user-invoked Delivery operator entry, and four alias stubs. They stay in the Legion plugin at `skills/<name>/` and are not in the library (R5.2 section 4.1).
 - **The library manifest**, `library/manifest.json`, one entry per library skill, replaces 1.0.1's `catalog.json` (C07).
 
 ## Shape: layout
@@ -69,7 +69,7 @@ Top-level keys are only these nine (`name`, `description`, `disable-model-invoca
 Tier to skill (from `ARCHITECTURE.md` §6):
 
 - Library, `always`: the engineering skills and the core skills `handoff`, `learn`, `decide`. `user-only`: `guard`, `terse`. `paths`: `ios-development`, `macos-development`, `android-development`. `domain`: the rest.
-- Agent commands, `always`: `oracle`, `council`, `alchemist`. `user-only`: `watchdog`, `wake`. `alias`: `debugger`, `dispatch`, `tasklist`, `delivery`, `gotchas`.
+- Agent commands, `always`: `oracle`, `council`, `alchemist`. `user-only`: `watchdog`, `wake`, `delivery`. `alias`: `debugger`, `dispatch`, `tasklist`, `gotchas`.
 
 `version`, `effects`, `host_requirements` and `phone_capable` are library keys. An agent command carries none of them: it is not in the manifest (C02-R13).
 
@@ -197,7 +197,7 @@ Sidecar files stay beside their `SKILL.md`. They move or are deleted with it, as
 - C02-R04. `metadata.legion` holds only `domain`, `tier`, `triggers`, `roles`, `alias_of`, `version`, `effects`, `host_requirements` and `phone_capable`.
 - C02-R05. `always` descriptions are at most 200 characters. Every other tier is at most 140.
 - C02-R06. Body at most 6 KB. The body is the index; depth goes to `references/`.
-- C02-R07. A `tier: alias` skill has `disable-model-invocation: true` and `alias_of`, and its body is the one line above. The alias set is `debugger` to `debug`, `dispatch` to `build`, `tasklist` to `plan`, `delivery` to `commit`, `gotchas` to `learn`.
+- C02-R07. A `tier: alias` skill has `disable-model-invocation: true` and `alias_of`, and its body is the one line above. The alias set is `debugger` to `debug`, `dispatch` to `build`, `tasklist` to `plan`, `gotchas` to `learn`.
 - C02-R08. A `tier: paths` skill has a non-empty `paths` list.
 - C02-R09. A `tier: user-only` skill has `disable-model-invocation: true`.
 - C02-R10. The library loader (`tools/library/manifest.py`, retired on 18 December 2026; successor `internal/gatetools/libmanifest.go`) runs C02-R01 to C02-R09 and C02-R12 to C02-R15 before it emits `library/manifest.json`. One failure fails the build. It replaces `catalog.py` and `catalog.json` (C07).

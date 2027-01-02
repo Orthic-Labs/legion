@@ -34,6 +34,7 @@ var (
 	// Match direct actions and their distinguishing objects, not mentions of
 	// skill names, comparisons, generic coding verbs, or generic "design".
 	methodNegation             = ci(`^(?:don't|do not|never|skip|no)\s+(?:(?:run|start|perform|do|execute)\s+)?(?:the\s+)?(?:qa|test|debug|diagnose|review|audit|design|architect|work[ -]orders?|write|draft)\b`)
+	deliveryRequest            = ci(`^deliver\s+(?:(?:the|this|that|an?|our)\s+)?(?:approved|frozen|settled)\s+work[ -]orders?\b`)
 	approvedWorkorderExecution = ci(`^(?:implement|execute|apply)\s+(?:(?:the|this|that|an?|our)\s+)?(?:approved|frozen|settled)\s+work[ -]orders?\b`)
 	directMethodRequests       = []struct {
 		skill   string
@@ -63,6 +64,7 @@ var (
 		"legion:audit":     ci(methodVetoPrefix + `audit\b`),
 		"legion:designer":  ci(methodVetoPrefix + `(?:design|redesign|restyle|mock up)\b`),
 		"legion:writing":   ci(methodVetoPrefix + `(?:write|draft|rewrite|edit|proofread|revise|polish)\b`),
+		"legion:delivery":  ci(methodVetoPrefix + `(?:deliver|start|execute|run)\b`),
 		"legion:test":      ci(methodVetoPrefix + `(?:tests?|regression|test-first)\b`),
 		"legion:qa":        ci(methodVetoPrefix + `(?:qa|tests?|exercise|qualify|requalify)\b`),
 		"legion:debug":     ci(methodVetoPrefix + `(?:debug(?:ging)?|diagnos(?:e|is|ing)|troubleshoot|investigate|find the cause|find out why)\b`),

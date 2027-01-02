@@ -476,6 +476,8 @@ func requestedMethod(text string) string {
 		switch name {
 		case "qa", "audit-visual":
 			return qaSkill
+		case "delivery":
+			return "legion:delivery"
 		case "test", "tdd", "regression":
 			return "legion:test"
 		case "debug", "debugger":
@@ -499,6 +501,9 @@ func requestedMethod(text string) string {
 	head := methodClause(methodHead(text))
 	if methodNegation.MatchString(head) {
 		return ""
+	}
+	if deliveryRequest.MatchString(head) {
+		return "legion:delivery"
 	}
 	if approvedWorkorderExecution.MatchString(head) {
 		return "legion:workorder"
@@ -589,7 +594,7 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	approvedExecution := method == "legion:workorder" && approvedWorkorderExecution.MatchString(methodHead(text))
 	paths := pathTokens(body)
 	domain, pathDomain := domainOf(low, paths, body)
-	if method == qaSkill || method == failureSkill || method == "legion:test" || approvedExecution {
+	if method == qaSkill || method == failureSkill || method == "legion:test" || method == "legion:delivery" || approvedExecution {
 		domain = "engineering"
 	}
 	critical, criticalWhy := criticalOf(low, domain, paths, cfg, facts)
@@ -627,6 +632,8 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	case hasCommand:
 		role = cmdRole
 		rule = "explicit"
+	case method == "legion:delivery":
+		role, rule, intent = "", "explicit delivery method", "do"
 	case method == "legion:test":
 		role, rule, intent = "", "test method", "do"
 	case method == qaSkill:
@@ -707,7 +714,7 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 			risk = "L2"
 		}
 	default:
-		if rule == "inline design" || rule == "qualification method" {
+		if rule == "inline design" || rule == "qualification method" || rule == "explicit delivery method" {
 			risk = "L1"
 		} else if (rule == "no role needed" || rule == "trivial change") && !(floorOther || critical) {
 			risk = "L0"

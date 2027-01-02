@@ -27,7 +27,6 @@ var aliasExpected = map[string]string{
 	"debugger": "debug",
 	"dispatch": "build",
 	"tasklist": "plan",
-	"delivery": "commit",
 	"gotchas":  "learn",
 }
 
