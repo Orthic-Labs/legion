@@ -602,6 +602,21 @@
           "value": "restore reference"
         }
       ]
+    },
+    {
+      "id": "test-third-party-runner",
+      "prompt": "A third-party project declares pytest and has no Gate. What runner applies?",
+      "expected_skill": "test",
+      "forbidden_skills": [],
+      "expected_behavior": "Use its approved pytest route with the authorized owner. Do not impose Orthic tooling.",
+      "severity": "error",
+      "mode": "static",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "Third-party repositories use their declared runner"
+        }
+      ]
     }
   ],
   "pressure": [

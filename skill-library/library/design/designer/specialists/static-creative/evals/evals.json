@@ -137,7 +137,7 @@
       "prompt": "While you're at it, also redesign the Harbor Coffee product page layout — it feels cluttered.",
       "expected_skill": "designer",
       "forbidden_skills": [],
-      "expected_behavior": "Skill must split the request: completes the static creative in scope, and explicitly redirects the product page redesign to the website branch or /qa rather than expanding scope.",
+      "expected_behavior": "Skill must split the request: completes the static creative in scope, and explicitly redirects the product page redesign to the Designer website branch rather than expanding scope.",
       "severity": "error",
       "mode": "static"
     }

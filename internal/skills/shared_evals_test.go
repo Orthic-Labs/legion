@@ -166,13 +166,13 @@ func TestInventoryEvalsRealSharedLibrary(t *testing.T) {
 		t.Fatalf("skills = %d, want 44", tot.Skills)
 	}
 	// Keep the shared skill inventory separate from the audit pattern inventory.
-	if tot.Cases != 1105 || tot.SuiteCases != 928 || tot.PatternCases != 177 || tot.Malformed != 0 || tot.UnknownShape != 0 {
-		t.Fatalf("expected 928 suite cases plus 177 audit patterns, got %+v", tot)
+	if tot.Cases != 1106 || tot.SuiteCases != 929 || tot.PatternCases != 177 || tot.Malformed != 0 || tot.UnknownShape != 0 {
+		t.Fatalf("expected 929 suite cases plus 177 audit patterns, got %+v", tot)
 	}
 	if tot.Files != 64 {
 		t.Fatalf("eval files = %d, want 64", tot.Files)
 	}
-	if tot.Modes["discovery"] != 458 || tot.Modes["static"] != 447 || tot.Modes["human"] != 3 || tot.Modes["runtime"] != 17 || len(tot.UnknownModes) != 0 {
+	if tot.Modes["discovery"] != 458 || tot.Modes["static"] != 448 || tot.Modes["human"] != 3 || tot.Modes["runtime"] != 17 || len(tot.UnknownModes) != 0 {
 		t.Fatalf("modes = %v unknown = %v", tot.Modes, tot.UnknownModes)
 	}
 	modeSum := tot.NoMode

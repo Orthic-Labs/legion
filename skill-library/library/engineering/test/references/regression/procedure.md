@@ -1,5 +1,7 @@
 # Regression prevention
 
+For each retired or replaced check keep a restore reference to the original source, revision & recovery procedure. Unproven coverage stays open.
+
 Test owns legacy-suite disposition and the regression denominator; Audit owns read-only whole-system historical gap assessment from frozen Test evidence.
 
 Answers one question with evidence: of the failures this project has already had, how many would its checks stop today? Test owns the existing register/replay method. Audit reads its frozen coverage evidence without executing repair or replay. The `legion regression` CLI remains supported; the separate public skill is retired. An unknown cause belongs to Debug; repairs use Test's test-first method within Workorder, and the trusted runner proves the frozen Workorder check; QA proves integrated journeys. Audit is read-only by default: inspect existing receipts and gaps, never execute replay, edit tests or wire a new check inside Audit. Steps 4–6 are the separately authorized legacy remediation/replay method, not permission to execute; only a named authorized Workorder or approved runner may perform them.

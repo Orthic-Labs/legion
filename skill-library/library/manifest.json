@@ -1354,7 +1354,7 @@
       "id": "designer",
       "version": "1.1.1",
       "path": "library/design/designer",
-      "digest": "160bbad4c0f7e69c9774e461fcda3e8a97edd06a5d0732b919357c7a0b7177cc",
+      "digest": "fb82040906ab213fc310f2eec70f6774469653c7c2decbf1cfd24cb86a5a79d2",
       "domain": "design",
       "tier": "domain",
       "description": "Design, build, restyle or critique a screen, page, component, dashboard, slide, ad, print piece or motion, checked rendered at real sizes.",
@@ -1976,8 +1976,8 @@
         },
         {
           "path": "specialists/static-creative/evals/evals.json",
-          "sha256": "6ea895032e19836131bff8558f44eaa14998315cb27a84725db19968423d0b46",
-          "size": 7413
+          "sha256": "192a63add1913543e36fe201c1964e81a5c848bfee3d25d3a843b0e292a935f1",
+          "size": 7415
         },
         {
           "path": "specialists/static-creative/references/app.md",
@@ -5354,7 +5354,7 @@
       "id": "test",
       "version": "1.2.0",
       "path": "library/engineering/test",
-      "digest": "53d76eaabbd3204ccb914166d3e83db047331010af06e608b8fe9c2a2669fe9c",
+      "digest": "33c497f47d4a9c93556969bd7d8582cd240bb0956e24405f2921b91be52b94a0",
       "domain": "engineering",
       "tier": "always",
       "description": "Author, execute and evaluate behavior-first deterministic tests; test-first and regression replay, frozen acceptance and trusted receipts. Not integrated customer QA.",
@@ -5385,13 +5385,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "fdee16b14c2aded60eabc423aa36a8ec9656e0a8671776374884bf6e4ebd9ece",
-          "size": 6213
+          "sha256": "8105842d88cb86d96668d53928bc1ece46ea9d35dc0682070c1c60499ad0f294",
+          "size": 6108
         },
         {
           "path": "evals/evals.json",
-          "sha256": "19a7dd2de322981d64397e0d7e8d5f8de4f3065293b27339b0253fdb6d380d75",
-          "size": 21815
+          "sha256": "c5d82904a3d63ed9ecd8833a97b49a780b25074a0ed8b1340e517d9c27b92083",
+          "size": 22349
         },
         {
           "path": "references/regression/guide.md",
@@ -5400,8 +5400,8 @@
         },
         {
           "path": "references/regression/procedure.md",
-          "sha256": "e2a1419efd16a5588b29e55421ac0e064b4754e66192099b30db60b7fb7c4256",
-          "size": 4858
+          "sha256": "b03b25f8e0437547ae773779d5c24c6350dfa832c0d22b94053768fdc5d2777c",
+          "size": 5004
         },
         {
           "path": "references/regression/register.example.json",
@@ -5415,8 +5415,8 @@
         },
         {
           "path": "references/test-first.md",
-          "sha256": "3e7ccaa8409e8c25770c3df1e354ba8865827a7517cff8b65b48e581c8624991",
-          "size": 3638
+          "sha256": "633eaabcc9acc2a96239a3d403aeb5c1d53a2f7f8612c1b94d628f6c52630407",
+          "size": 3730
         },
         {
           "path": "references/test-quality.md",
@@ -5469,7 +5469,7 @@
       "id": "workorder",
       "version": "1.1.0",
       "path": "library/engineering/workorder",
-      "digest": "6a41bf3e6b446a8a59d2e5ffc34daec11082875c0ebe084ba395eba0f430c326",
+      "digest": "dd643bec341370523ad8dcc6379fde3ec0380fe3793ffe7e4d00c12f7d3df8a0",
       "domain": "engineering",
       "tier": "always",
       "description": "Prepare source-backed, small independently verifiable work orders; review an approved execution graph or its settled implementation method.",
@@ -5533,8 +5533,8 @@
         },
         {
           "path": "references/implementation.md",
-          "sha256": "580f756c3d5be4103ae4ffbece3f376266d434a40d7f7a16e10271b0766088fd",
-          "size": 5644
+          "sha256": "25bb36fb977993d78c9dd0a12ad3aa549ac55c6692ed6f5306653f1f242d99e1",
+          "size": 5809
         },
         {
           "path": "references/ledger.md",
@@ -5553,8 +5553,8 @@
         },
         {
           "path": "references/parallel.md",
-          "sha256": "1530a235eff41aebb9b505b9043daca584ad6f5b62e3ecfbc43017655398b257",
-          "size": 14509
+          "sha256": "582105eb18c8e9db322bef70b32c0406ace84cb3fe9f4eaf95ca36ffbc1cb35c",
+          "size": 14686
         }
       ]
     },

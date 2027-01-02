@@ -2,6 +2,8 @@
 
 Read this when approved Workorder implementation runs slices in parallel or any agent hands bounded work to a fresh-context worker. The default is one compact inline assignment; a packet file, receipt or validator is added only when the user asks for a contract or the repository's locked-domain rules require one.
 
+Before handing off product edits, the integration owner must observe each required red on its frozen base. Hold affected slices while red is pending. Workers remain edit-only.
+
 ## Decide whether delegation helps
 
 Delegate only when it adds useful parallelism, isolation, machine access or focused execution. Keep tiny edits, orchestration, architecture, synthesis and user-reserved decisions in the current session. Never delegate a decision the user reserved. Opening Workorder, or a skill naming a role, never starts a worker by itself.

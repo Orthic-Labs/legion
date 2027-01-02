@@ -446,6 +446,37 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 	}
 }
 
+func TestTestScopeAndCancellation(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(prompt, want string) {
+		t.Helper()
+		got, err := Classify(prompt, Config{}, rules, Facts{})
+		if err != nil || MethodHint(got) != want {
+			t.Errorf("%q method=%q want=%q err=%v", prompt, MethodHint(got), want, err)
+		}
+	}
+	const prefix = "Write tests for the parser; "
+	for _, neg := range []string{"do not run ", "never run ", "no "} {
+		for _, article := range []string{"", "the "} {
+			if neg == "no " && article != "" {
+				continue
+			}
+			for _, target := range []string{"against the live profile", "in production", "outside Gate"} {
+				check(prefix+neg+article+"tests "+target+".", "legion:test")
+			}
+		}
+	}
+	check(prefix+"we have no tests for negative totals.", "legion:test")
+	check(prefix+"actually don't write any yet.", "")
+	check("Run the unit tests; do not run tests in any environment yet.", "")
+	for _, sep := range []string{" and ", "; then ", "\n"} {
+		check("Add a regression test for the date-range helper"+sep+"fix the off-by-one.", "legion:workorder")
+	}
+}
+
 func TestV5MethodBoundariesAndRiskFloors(t *testing.T) {
 	rules, err := DefaultRules()
 	if err != nil {

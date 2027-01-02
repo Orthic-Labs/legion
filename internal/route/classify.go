@@ -517,7 +517,7 @@ func requestedMethod(text string) string {
 	if legacySuiteRequest.MatchString(head) && historicalSuiteScope.MatchString(text) {
 		return "legion:audit"
 	}
-	if repairTestFirst.MatchString(head) || (testRequest.MatchString(head) && testPlusRepair.MatchString(head)) {
+	if repairTestFirst.MatchString(head) || (testRequest.MatchString(head) && testPlusRepair.MatchString(RunePrefixOf(text, 600))) {
 		return "legion:workorder"
 	}
 	if testRequest.MatchString(head) || testSuiteRequest.MatchString(head) || legacySuiteRequest.MatchString(head) {
@@ -564,6 +564,9 @@ func methodClause(head string) string {
 func methodVeto(text, skill string) bool {
 	if skill == "legion:test" {
 		// Keep independent cancellation clauses after removing scope and coverage statements.
+		if testCancellation.MatchString(text) {
+			return true
+		}
 		text = testScopeConstraint.ReplaceAllString(text, "")
 		text = testAbsence.ReplaceAllString(text, "")
 	}
