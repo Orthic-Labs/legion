@@ -71,7 +71,9 @@ An installed release carries the library inside it: the assembler writes the lib
 into `plugin/skills`, checks each against the Agent Skills frontmatter rules and stops on a name collision. There is
 nothing to install separately.
 
-## How work flows (V5 candidate)
+## How work flows (V5 source baseline)
+
+The approved pending product workflow (including postmerge QA and issue closure) is defined in [PRODUCT.md P4–P6](PRODUCT.md#p4--architect-blueprint-and-software-test). The historical/source-baseline sequence below remains subject to current required checks until the pending route is implemented and qualified.
 
 The [pre-index skill-flow consolidation](docs/legion-1.0/SKILL-FLOW-CONSOLIDATION.md) records the canonical decisions, skill boundaries, evidence and PR scope. The later context-index experiment is separate.
 
@@ -142,8 +144,9 @@ Ordinary runs are unsigned. Release approval uses the [separate signed route](sk
 
 ## Repository truth docs
 
-- [Canonical system architecture](docs/LEGION-CANONICAL-SSOT.md): ownership boundaries and global invariants. For 1.0.1,
-  [docs/legion-1.0/ARCHITECTURE.md](docs/legion-1.0/ARCHITECTURE.md) governs where they differ
+- [Canonical product architecture](PRODUCT.md): maintained product SSOT, ownership, current and approved pending behavior, and delegated subsystem specifications.
+- Legacy [system architecture](docs/LEGION-CANONICAL-SSOT.md) and
+  [1.0.1 architecture](docs/legion-1.0/ARCHITECTURE.md): retained subsidiary and historical references; PRODUCT.md governs conflicts.
 - [Historical provenance](docs/provenance/): frozen records that cite deleted code; not authoritative
 
 ## License

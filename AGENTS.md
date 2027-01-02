@@ -1,6 +1,6 @@
 # Legion repository
 
-The workspace rules and the Legion identity apply here; this file adds only the rules for developing the Legion package. Role doctrine lives in `roster/<role>/` (`agent.yaml`, `SOUL.md`, `DOCTRINE.md`) and agent-command method in `skills/<name>/`. During the Go port shared skill development lives in `skill-library/`. See `docs/architecture/GO-MIGRATION.md` for current ownership. The 1.0.1 architecture is `docs/legion-1.0/ARCHITECTURE.md`.
+The workspace rules and the Legion identity apply here; this file adds only the rules for developing the Legion package. Role doctrine lives in `roster/<role>/` (`agent.yaml`, `SOUL.md`, `DOCTRINE.md`) and agent-command method in `skills/<name>/`. Canonical skill development lives in `skill-library/`. Root `PRODUCT.md` is the maintained product architecture and architecture authority.
 
 > `docs/agent-rules.md` mirrors the Package Rules section below. Edit both together.
 
@@ -10,9 +10,9 @@ The workspace rules and the Legion identity apply here; this file adds only the 
 Legion provides shared routing, execution, and independent semantic validation as an installable package.
 
 ## Canonical sources
-- Precedence: `docs/LEGION-CANONICAL-SSOT.md` > `AGENTS.md` > `roster/<role>/*` & `docs/legion-1.0/ARCHITECTURE.md` > `skills/<name>/SKILL.md` and the pinned skill library > generated projections. Where the SSOT and the 1.0.1 architecture differ, the architecture governs, except on anything Adrian has decided: his recorded decisions stand above every document here.
+- Precedence: Adrian's recorded decisions > root `PRODUCT.md` (canonical product architecture, current and pending requirements) > `AGENTS.md` (operational rules) > explicitly delegated role, skill and subsystem contracts > generated projections. The older architecture and SSOT are retained references; `PRODUCT.md` governs product-level conflicts and identifies supersession.
 - Read the Legion rows (L1 onward) of `orthic/OWNER-DECISIONS.md` in the workspace before you advise on, design, port or rebuild anything here. Never offer a decided point as an open choice. A document or code that contradicts a decision is a defect to fix.
-- Read `docs/legion-1.0/ARCHITECTURE.md` for system architecture, routing (section 7) and ownership boundaries. Read `docs/LEGION-CANONICAL-SSOT.md` for the global invariants it still carries.
+- Read root `PRODUCT.md` for system architecture, routing, ownership and accepted current/pending behavior. Architect maintains it and affected delegated specification with approved requirement revisions; source establishes actual behavior, not intent.
 - Read `roster/legion/DOCTRINE.md` for the lead's routing reference.
 - Read `roster/<role>/SOUL.md` and `roster/<role>/DOCTRINE.md` for role identity, authority, trigger boundary and method. Oracle's Completion Validation method is in `roster/oracle/DOCTRINE.md`; Sage's in `roster/sage/DOCTRINE.md`; Alchemist's in `roster/alchemist/DOCTRINE.md`.
 - `docs/provenance/**` (including `docs/provenance/canon/` & `docs/provenance/pending/`) is frozen history that cites deleted code. It is not authoritative and not a pending-work index.
@@ -36,7 +36,7 @@ Legion provides shared routing, execution, and independent semantic validation a
   `HISTORICAL_EVIDENCE`. A reference that fits none of them is a leak.
 - Declare each host capability in the registry with its degradation behaviour, and never ship a
   fallback the package does not contain.
-- Keep skill development in Legion until the full Go port passes Z1. Only then move all skills, executable implementations, tests, hooks & packaging together to Membrane under Z2. Keep Legion for role cards, authority, SOUL & doctrine. See `docs/architecture/GO-MIGRATION.md`.
+- Keep the one canonical skill library, executable methods, tests, hooks and packaging in Legion. Skill migration and preparatory refactor are tabled under L17; old Z1/Z2 transfer gates are historical. No move without a new owner ruling.
 - The shared release stays pinned by `adapters/plugin/library.lock.json`. The root `library/` is a generated projection only. Keep it separate from `skill-library/library/`. No symlinks or junctions.
 - Every skill file, script, hook, doctrine file, agent-rule file, or native CLI command module deleted after `c1d80c9d` gets a row naming its path (or a parent or glob) and its successor or why it was dropped. The row goes in the owning lane's fragment `docs/provenance/retirements.d/<lane>.md`, and `docs/provenance/retirements.md` indexes the fragments; `legion-dev check-retirements` enforces it.
 - Generated files (`adapters/cards/`, `adapters/catalog/manifest.json`, the plugin manifests, the generated agents) are written only at integration, by `legion-dev generate-adapters`. `adapters/plugin/library.lock.json` is re-pinned only by `legion-dev generate-adapters --library <library source>`. Never edit them by hand.

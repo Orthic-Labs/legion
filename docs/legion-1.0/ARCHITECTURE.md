@@ -1,5 +1,7 @@
 # Legion 1.0.1 — Architecture
 
+> **Authority update (2 Jan 2027):** [root PRODUCT.md](../../PRODUCT.md) is the maintained product architecture SSOT. This file is retained for delegated implementation detail and historical provenance. PRODUCT.md governs conflicts, including L17 skill-library migration deferral and the current vs pending Test/QA lifecycle. Historical status and migration wording below do not authorize changes.
+
 **12 December ownership amendment** — [Go migration](../architecture/GO-MIGRATION.md) supersedes the source locations below. Develop shared skills in Legion `skill-library/` through full Go parity. Keep installed consumers pinned. Only then transfer all skill assets & execution to Membrane together. Retain role cards, authority & doctrine in Legion.
 
 As of 2026-12-04. Base: `Orthic-Labs/legion` at `ee742afb` (0.3.23 plus 26 local commits, unpushed) and tightloop 1.2.0.
