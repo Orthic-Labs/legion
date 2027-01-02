@@ -180,6 +180,9 @@ func CheckFiles(root string, g Graph) error { return checkFiles(root, g) }
 // Validate source citations against Git objects at the recorded revision.
 // Untracked output paths can be new, but cannot stand in for source evidence.
 func checkFiles(root string, g graph) error {
+	if err := checkContractBlobs(root, g.Evidence.Commit, g.Plan.Contract); err != nil {
+		return err
+	}
 	raw, err := command(root, "git", "ls-tree", "-rz", g.Evidence.Commit)
 	if err != nil {
 		return fmt.Errorf("cannot read source tree: %w", err)
@@ -219,7 +222,7 @@ func checkFiles(root string, g graph) error {
 	return nil
 }
 
-const usage = "usage: legion workorder inspect WORKSPACE QUERY | freeze WORKSPACE QUERY DRAFT.json | generate APPROVED.json | revalidate GRAPH.json | ledger-check LEDGER.json"
+const usage = "usage: legion workorder inspect WORKSPACE QUERY | freeze WORKSPACE QUERY DRAFT.json [APPROVAL-SHA256] | generate APPROVED.json | revalidate GRAPH.json | ledger-check LEDGER.json | contract-check APPROVED.json TRACE.json DRAFT.json APPROVAL-SHA256 TEST_ROOT"
 
 // Run only prepares a graph on stdout. No submitted command is executed.
 func Run(args []string, out, diag io.Writer) int {
@@ -227,7 +230,7 @@ func Run(args []string, out, diag io.Writer) int {
 		fmt.Fprintln(out, usage)
 		return 0
 	}
-	if !(len(args) == 3 && args[0] == "inspect" || len(args) == 4 && args[0] == "freeze" || len(args) == 2 && (args[0] == "generate" || args[0] == "revalidate" || args[0] == "ledger-check")) {
+	if !(len(args) == 6 && args[0] == "contract-check" || len(args) == 3 && args[0] == "inspect" || (len(args) == 4 || len(args) == 5) && args[0] == "freeze" || len(args) == 2 && (args[0] == "generate" || args[0] == "revalidate" || args[0] == "ledger-check")) {
 		fmt.Fprintln(diag, usage)
 		return 2
 	}
@@ -238,6 +241,9 @@ func Run(args []string, out, diag io.Writer) int {
 	return 0
 }
 func run(args []string, out io.Writer) error {
+	if args[0] == "contract-check" {
+		return runContractCheck(args, out)
+	}
 	if args[0] == "ledger-check" {
 		data, err := os.ReadFile(args[1])
 		if err != nil {
@@ -329,6 +335,13 @@ func run(args []string, out io.Writer) error {
 		p, err := decodePlan(data)
 		if err != nil {
 			return err
+		}
+		if p.Contract != nil {
+			if len(args) != 5 || args[4] != p.Contract.ApprovalSHA {
+				return fmt.Errorf("contract freeze requires independent exact approval SHA")
+			}
+		} else if len(args) != 4 {
+			return fmt.Errorf("approval SHA supplied for non-contract plan")
 		}
 		g, err := freeze(p, e)
 		if err != nil {

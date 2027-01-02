@@ -71,7 +71,9 @@ An installed release carries the library inside it: the assembler writes the lib
 into `plugin/skills`, checks each against the Agent Skills frontmatter rules and stops on a name collision. There is
 nothing to install separately.
 
-## How work flows (V5 candidate)
+## How work flows (V5 source baseline)
+
+The approved pending product workflow (including postmerge QA and issue closure) is defined in [PRODUCT.md P4–P6](PRODUCT.md#p4--architect-blueprint-and-software-test). The historical/source-baseline sequence below remains subject to current required checks until the pending route is implemented and qualified.
 
 The [pre-index skill-flow consolidation](docs/legion-1.0/SKILL-FLOW-CONSOLIDATION.md) records the canonical decisions, skill boundaries, evidence and PR scope. The later context-index experiment is separate.
 
@@ -108,7 +110,7 @@ flowchart TD
 
 Audit is independent of the normal delivery flow: broader system review, including the historical failure register and its coverage, with gaps returned to Workorder. Specific regression checks belong in Workorder; customer-journey regression belongs in QA. Designer, Writing and other specialists can also be used directly. Neither creative output nor administrative work needs a PR, build or UI journey by default; use task-appropriate authority and observable proof.
 
-The proposed compact profile has Architect, Workorder, Debug, Review, QA, Audit, Writing and Designer; Membrane tool-use guides appear only when relevant. It is a reversible projection, not a removal of all legacy command names. The live Alchemist-to-PR route, native app qualification and model selection must still be proven; a scratch worker, structural ledger, model review or manifest check is not that proof. See [Delivery](docs/legion-1.0/DELIVERY.md).
+The earlier experimental compact profile had Architect, Workorder, Debug, Review, QA, Audit, Writing and Designer; current canonical families also include Test (and the thin Delivery operator as documented in PRODUCT.md); Membrane tool-use guides appear only when relevant. It is a reversible projection, not a removal of all legacy command names. The live Alchemist-to-PR route, native app qualification and model selection must still be proven; a scratch worker, structural ledger, model review or manifest check is not that proof. See [Delivery](docs/legion-1.0/DELIVERY.md).
 
 ## Audit
 
@@ -142,8 +144,9 @@ Ordinary runs are unsigned. Release approval uses the [separate signed route](sk
 
 ## Repository truth docs
 
-- [Canonical system architecture](docs/LEGION-CANONICAL-SSOT.md): ownership boundaries and global invariants. For 1.0.1,
-  [docs/legion-1.0/ARCHITECTURE.md](docs/legion-1.0/ARCHITECTURE.md) governs where they differ
+- [Canonical product architecture](PRODUCT.md): maintained product SSOT, ownership, current and approved pending behavior, and delegated subsystem specifications.
+- Legacy [system architecture](docs/LEGION-CANONICAL-SSOT.md) and
+  [1.0.1 architecture](docs/legion-1.0/ARCHITECTURE.md): retained subsidiary and historical references; PRODUCT.md governs conflicts.
 - [Historical provenance](docs/provenance/): frozen records that cite deleted code; not authoritative
 
 ## License

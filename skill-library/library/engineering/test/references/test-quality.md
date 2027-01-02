@@ -71,9 +71,7 @@ discovered project CI/runner command and hold if it cannot execute. Do not snaps
 When a testability seam is needed, route it to Architect rather than weakening the boundary. Compare
 performance only with a named baseline, and record sanitizer wiring when it is part of the criterion.
 Use a `TARGET` / `BOUNDARY` report: target behavior, boundary exercised, expected result, observed
-result, runner, revision and evidence. Prefer deterministic code-derived cases from authoritative
-tables, schemas, enums, branch sets or real public interfaces; freeze source, inputs and expected
-artifact, never invent expected values. Characterization records what exists; they do not prove it is
+result, runner, revision and evidence. Generate deterministic cases from independent approved machine contracts and authoritative approved tables or schemas. Production interfaces and graph may locate the executable boundary or provide input candidates, not expected correctness. Freeze source, inputs and expected artifact; hold unsupported typed cases rather than generate a guessed assertion. Characterization records what exists; they do not prove it is
 correct against intent.
 
 ## Test-only authoring

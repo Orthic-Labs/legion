@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "kind": "legion-skill-dependencies",
+  "resources": [
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/TEST-DESIGN.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/test-first.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/test-quality.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/regression/guide.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/regression/procedure.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/regression/register.example.json"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/regression/register.schema.json"
+    },
+    {
+      "class": "HOST_CAPABILITY",
+      "capability": "legion"
+    },
+    {
+      "class": "HOST_CAPABILITY",
+      "capability": "lg-verify"
+    }
+  ]
+}

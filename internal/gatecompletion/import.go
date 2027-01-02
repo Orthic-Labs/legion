@@ -17,9 +17,10 @@ import (
 )
 
 var producerSchemas = map[string]bool{
-	"rustright.ci/1":    true,
-	"rustright.build/1": true,
-	"rustright.test/1":  true,
+	"rustright.ci/1":                    true,
+	"rustright.gate.qualified-output/1": true,
+	"rustright.build/1":                 true,
+	"rustright.test/1":                  true,
 }
 
 // Request recovers the host-authenticated binding without trusting producer
@@ -71,6 +72,17 @@ func (s *Store) IngestGateFiles(ctx context.Context, gateHome, requestID string)
 	if err := verifyProducerEvent(eventDoc, receiptDoc, eventPath, receiptPath, eventRaw, receiptRaw, req); err != nil {
 		return Receipt{}, CompletionEvent{}, err
 	}
+	if receiptDoc["schema"] == "rustright.gate.qualified-output/1" {
+		if decodeQualifiedObject(eventRaw, &eventDoc) != nil || decodeQualifiedObject(receiptRaw, &receiptDoc) != nil {
+			return Receipt{}, CompletionEvent{}, errors.New("gate completion: malformed typed local proof")
+		}
+		if err := s.verifyQualifiedLocalOutput(ctx, gateHome, receiptDoc, receiptPath, req, receiptRaw); err != nil {
+			return Receipt{}, CompletionEvent{}, err
+		}
+	}
+	if req.Route == "build" && receiptDoc["schema"] != "rustright.gate.qualified-output/1" {
+		local = true
+	} // legacy local build remains notification-only
 	r, _, err := typedProducerReceipt(eventDoc, receiptDoc, receiptPath, receiptRaw, req, local)
 	if err != nil {
 		return Receipt{}, CompletionEvent{}, err

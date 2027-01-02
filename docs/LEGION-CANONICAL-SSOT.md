@@ -1,5 +1,7 @@
 # Legion — Canonical System Architecture SSOT
 
+> **Authority update (2 Jan 2027):** [root PRODUCT.md](../PRODUCT.md) is the maintained product architecture SSOT. This file is retained for delegated implementation detail and historical provenance. PRODUCT.md governs conflicts, including L17 skill-library migration deferral and the current vs pending Test/QA lifecycle. Historical status and migration wording below do not authorize changes.
+
 **Status:** CANONICAL — permanent root system-architecture source of truth  
 **Repository:** `Orthic-Labs/legion`  
 **Adopted:** 19 August 2026  
@@ -25,24 +27,14 @@ execution substrate, deterministic effect enforcement, adversarial challenge, in
 completion assurance, routing/discovery architecture, progressive context loading, and canonical
 ownership.
 
-**Precedence.**
+**Precedence (current).**
 
-```text
-this root SSOT
-    >
-AGENTS.md (live operational constitution, constrained by this SSOT)
-    >
-roster/<role>/ (agent.yaml and SOUL.md for identity and authority; DOCTRINE.md for delegated method)
-    >
-skills/<id>/SKILL.md (packaged capability/entrypoint semantics)
-    >
-generated projections (never semantic owners)
-```
-
-When a specialist file conflicts with this document about ownership, authority, orchestration,
-effect semantics, or another subject governed here, this document wins. Inside a delegated
-specialist method, that specialist's canonical owner wins unless it violates a global invariant
-defined here.
+Adrian's recorded decisions > root [PRODUCT.md](../PRODUCT.md) > AGENTS.md >
+explicitly delegated role, skill and subsystem methods > generated projections.
+This older SSOT provides delegated implementation detail where consistent with
+the root authority; it is not a second product authority. Historical rollout
+and skill-transfer wording is superseded by PRODUCT.md's recorded decisions;
+pending intent does not waive currently required checks.
 
 **Provenance.** `docs/provenance/migrations/LEGION-SEMANTIC-DECISIONS-v1.1.md`,
 `docs/provenance/migrations/LEGION-PHASE-B-v1.0.md`, and

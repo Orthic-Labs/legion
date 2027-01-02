@@ -710,6 +710,10 @@ func (c *Coordinator) Lease(ctx context.Context, runID, worker string, limit int
 }
 
 func (c *Coordinator) Submit(ctx context.Context, r Receipt) (bool, error) {
+	return c.submitReceipt(ctx, r, nil)
+}
+
+func (c *Coordinator) submitReceipt(ctx context.Context, r Receipt, review *observedReviewFence) (bool, error) {
 	if r.ReceiptID == "" || r.EventID == "" || r.RunID == "" || r.OrderID == "" || r.OrderRevision < 1 || r.Attempt < 1 || r.Generation < 1 || !validResult(r.Result) || strings.TrimSpace(r.ProofDigest) == "" {
 		return false, errors.New("arcane: incomplete receipt")
 	}
@@ -772,6 +776,12 @@ func (c *Coordinator) Submit(ctx context.Context, r Receipt) (bool, error) {
 		return false, ErrNotEligible
 	}
 	if r.Result == "pass" {
+		if review != nil && runStatus != RunReady && runStatus != RunRunning {
+			return false, ErrNotEligible
+		}
+		if err := checkObservedReviewFence(ctx, tx, r, review); err != nil {
+			return false, err
+		}
 		if strings.TrimSpace(r.Candidate) == "" {
 			return false, errors.New("arcane: pass receipt requires candidate")
 		}
@@ -802,7 +812,11 @@ func (c *Coordinator) Submit(ctx context.Context, r Receipt) (bool, error) {
 		return false, err
 	}
 	payload, _ := json.Marshal(r)
-	if _, err = tx.ExecContext(ctx, `INSERT INTO arcane_events(event_id,kind,run_id,receipt_id,payload,created_at) VALUES(?,?,?,?,?,?)`, r.EventID, "gate.completion", r.RunID, r.ReceiptID, string(payload), now); err != nil {
+	eventKind := "gate.completion"
+	if review != nil {
+		eventKind = "test.independent-review-accepted"
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO arcane_events(event_id,kind,run_id,receipt_id,payload,created_at) VALUES(?,?,?,?,?,?)`, r.EventID, eventKind, r.RunID, r.ReceiptID, string(payload), now); err != nil {
 		return false, err
 	}
 	next := r.Result

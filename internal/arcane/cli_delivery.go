@@ -22,6 +22,7 @@ import (
 
 const deliveryUsage = `legion delivery start GRAPH --request ID --authority REF [--budget-micros N] [--dir DIR]
 legion delivery status RUN [--dir DIR]
+legion delivery gate-binding REQUEST (read-only, canonical account coordinator)
 legion delivery pause|resume|cancel RUN [--order ID] [--dir DIR]
 legion delivery amend RUN --graph GRAPH --expected REV --authority REF [--dir DIR]
 
@@ -85,6 +86,9 @@ func parseCLI(args []string) (options, error) {
 }
 
 func RunCLI(args []string, out, diag io.Writer) int {
+	if len(args) > 0 && args[0] == "gate-binding" {
+		return gateBindingCLI(args[1:], out, diag)
+	}
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		fmt.Fprintln(out, deliveryUsage)
 		return 0

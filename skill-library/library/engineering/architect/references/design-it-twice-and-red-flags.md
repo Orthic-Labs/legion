@@ -57,3 +57,9 @@ Partner imports must survive duplicate delivery and a restart. Shape A: the impo
 receipt before it acknowledges, and the job-state owner alone holds progress. Shape B: each worker
 keeps its own progress and a sweeper reconciles. A wins on duplicate delivery; B wins only if workers
 must run while the state owner is down. Do not choose a queue or a database until that driver needs it.
+
+## 7. Mechanical self-review, fresh-reader stamp & slim ADR
+
+- **4-point self-review:** (1) every driver covered, (2) zero placeholders/TBD, (3) type/ID/field names consistent, (4) caller sketches and tables unambiguous.
+- **Fresh-reader `D2` check:** send *only* the doc + cited interfaces to one fresh reader (`legion:oracle`, or `egm-review` if installed) and stamp: `review: <reader|degraded-single-context> · N findings · X resolved · Y open`.
+- **Slim ADR (`docs/adr/NNNN-<slug>.md`, <=25 lines):** write *only* when hard to reverse, surprising without context, AND a real trade-off. Include `Status`, `Product outcome`, `Context` (`<=10` lines), `Decision & rejected alternative`, `Riskiest assumption + test`, and `Cutover / Rollback / Hidden coupling`.

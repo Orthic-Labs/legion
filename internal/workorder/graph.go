@@ -17,21 +17,22 @@ import (
 )
 
 type Plan struct {
-	Schema       string     `json:"schema,omitempty"`
-	Batch        string     `json:"batch"`
-	Revision     int        `json:"revision"`
-	Target       string     `json:"target"`
-	Host         string     `json:"host"`
-	Mode         string     `json:"mode"`
-	Authority    string     `json:"authority"`
-	SourceCommit string     `json:"source_commit"`
-	SourceTree   string     `json:"source_tree"`
-	Resources    Resources  `json:"resources"`
-	Time         TimeBounds `json:"time"`
-	Cost         CostBounds `json:"cost"`
-	EvidenceID   string     `json:"evidence_id"`
-	Requirements []string   `json:"requirements"`
-	Orders       []Order    `json:"orders"`
+	Contract     *ContractSeal `json:"contract,omitempty"`
+	Schema       string        `json:"schema,omitempty"`
+	Batch        string        `json:"batch"`
+	Revision     int           `json:"revision"`
+	Target       string        `json:"target"`
+	Host         string        `json:"host"`
+	Mode         string        `json:"mode"`
+	Authority    string        `json:"authority"`
+	SourceCommit string        `json:"source_commit"`
+	SourceTree   string        `json:"source_tree"`
+	Resources    Resources     `json:"resources"`
+	Time         TimeBounds    `json:"time"`
+	Cost         CostBounds    `json:"cost"`
+	EvidenceID   string        `json:"evidence_id"`
+	Requirements []string      `json:"requirements"`
+	Orders       []Order       `json:"orders"`
 }
 type Order struct {
 	Schema       string        `json:"schema,omitempty"`
@@ -392,6 +393,9 @@ func validateOrder(p Plan, o Order) error {
 }
 
 func freeze(p Plan, e Evidence) (graph, error) {
+	if err := validateContractSeal(p); err != nil {
+		return graph{}, err
+	}
 	if p.EvidenceID != digest(e) {
 		return graph{}, fmt.Errorf("planning evidence changed: inspect again and reconcile the draft")
 	}
@@ -491,8 +495,15 @@ func freeze(p Plan, e Evidence) (graph, error) {
 		active[id] = true
 		o := byID[id]
 		reason := strings.TrimSpace(o.Hold)
+		if reason == "" && p.Contract != nil {
+			reason = "contract trace is structural only; no qualified native executable test adapter"
+		}
 		if reason == "" {
 			for _, check := range o.Acceptance {
+				if check.Kind == "go-test" {
+					reason = "Go test requires a qualified executable adapter; declaration is not execution"
+					break
+				}
 				if requiresExternalProof(check) {
 					reason = "acceptance " + check.ID + " requires an independently qualified QA or manual proof route outside the V1 implementation graph"
 					break

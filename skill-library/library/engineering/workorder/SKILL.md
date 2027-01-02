@@ -15,12 +15,7 @@ metadata:
 ---
 # Workorder
 
-One public method for planning and settled implementation context. Default is preparation only:
-no product edits, worker launch, merge, issue closure, publication or authority grant. Explicit
-implementation requests use the existing internal implementation procedure, not an automatic
-dispatch or a new runtime. Plan, Build and Dispatch are retired public entries; route their work
-through canonical Workorder, preserving internal migration evidence. Do not create a plan or ceremony for an
-ordinary answer or tiny reversible edit.
+Canonical planning and settled implementation method. Preparation grants no product edits, worker launch, merge, issue closure, publication or authority. Explicit implementation uses the existing procedure, never automatic dispatch or a new runtime. Plan, Build and Dispatch are retired public entries. Always route their work through canonical Workorder. Preserve migration evidence. No ceremony for ordinary answers or tiny reversible edits.
 
 ## Freeze the work
 
@@ -30,8 +25,7 @@ ordinary answer or tiny reversible edit.
    claims from pinned-source observations and independently executed evidence. Never silently
    invent, weaken, supersede or drop a criterion. Refer material unresolved design to Architect.
 2. For code changes query Blueprint graph at the exact commit. Record repo, generation, revision,
-   freshness, coverage, omissions and Gate workspace/target inputs. Check uncertain relationships
-   at pinned declarations, callers, manifests/locks, tests and generated inputs/outputs. Missing,
+   freshness, coverage, omissions and Gate workspace/target inputs. Verify uncertain relationships in pinned source, declarations, locks, tests and generated inputs/outputs. Missing,
    stale, unsupported or unavailable graph is a typed limitation, not independence. Record exact
    fallback paths and verified relationships; hold only uncertain work with a precise release
    condition. For non-code work Blueprint is optional.
@@ -41,14 +35,12 @@ ordinary answer or tiny reversible edit.
    not grant writes. One path is never handed through serial workers; consolidate its edits. For
    shared dependencies/paired repos, explicitly name repo, base and publication/consumption order;
    maintain a per-repo graph plus a cross-repo milestone ledger, not guessed paths.
-4. Call Test for each criterion’s executable pass/fail check; freeze it and bind independent proof.
+4. Map each criterion to the applicable software Test, QA, or integrity obligation. Freeze approved checks/goals and independent proof conditions; QA does not replace software Test.
    Separate **ready read-only preparation**, **conditional implementation** and **held native or
    release qualification** as distinct records. Do not dispatch a preparation as a fix, combine
    ready and held work in a single state, or mistake a fixture or tracer for the product outcome.
    Hold unqualified QA routes (see ledger), not unrelated component checks.
-   A source review may determine no code change is needed; a target-dependent fix remains held
-   until the observed deficit and authority are recorded. Benchmark-backed selection favors
-   bounded vertical outcomes plus exact permanent ownership and a complete acceptance ledger.
+   Source review may establish no change needed; target-dependent fixes hold pending evidence and authority. Prefer bounded vertical outcomes and a complete acceptance ledger.
 5. Bind each leaf requirement to the record that proves it; preparation never counts as a proof
    obligation. Record checks, expected positive/negative outcomes, evidence artifact, exact
    source/base and candidate identity, host/device/route where relevant, resource/time/cost
@@ -77,8 +69,10 @@ ordinary answer or tiny reversible edit.
    budgets. Unbounded impact requires the smallest demonstrably safe additional scope. Gate and
    authorized integration remain separate, exact-base admission; a workorder cannot grant it.
 
-List ready, waiting & held leaves, release conditions, coverage & unbound checks. Required red not-run/blocked with reason holds implementation; scratch hashes
-or worker receipts never open a slice. Graphs, claims & definitions alone prove no completion. For settled implementation load `references/implementation.md`; canonical Test
-owns test-first (`procedure.md` under `references/internal/test/` in compact profiles, `../test/SKILL.md` in full). Review owns integration after required Gate/QA evidence.
-If references cannot resolve, report unavailable. No automatic ladder, permissions or worker starts:
-the harness and explicit admission govern.
+List ready/waiting/held leaves, release conditions, coverage and unbound checks. Required red missing/blocked holds implementation; scratch hashes, worker claims and graphs do not prove completion. Load `references/implementation.md`; Test owns test-first (`procedure.md` under `references/internal/test/` in compact profiles, `../test/SKILL.md` in full). Review owns integration after required Gate/QA evidence. Missing references hold; no automatic ladder, permissions or starts.
+
+## Contract trace
+For software behavior, freeze the independently approved named Go checks and
+Git-bound seal using `references/contract-trace.md`. It is structural, not
+semantic/execution proof; the native adapter remains held. QA obligations
+are separately mapped; pending intent needs current execution authority.

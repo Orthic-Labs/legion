@@ -54,12 +54,16 @@ Name the single assumption most likely to reverse the decision. Run the cheapest
 - **Independently versioned clients, wire APIs & persisted schemas:** define an explicit expand-migrate-contract compatibility window, version-skew behavior, retention deadline, rollback path, and verification proof.
 - When crossing process, IPC, service, storage, queue, or trust boundaries, answer every applicable row in `references/boundary-contracts.md` (`Floor` rows cannot ship `OPEN`).
 
-## 7. Mechanical self-review, fresh-reader stamp & slim ADR
-
-- **4-point self-review:** (1) every driver covered, (2) zero placeholders/TBD, (3) type/ID/field names consistent, (4) caller sketches and tables unambiguous.
-- **Fresh-reader `D2` check:** send *only* the doc + cited interfaces to one fresh reader (`legion:oracle`, or `egm-review` if installed) and stamp: `review: <reader|degraded-single-context> · N findings · X resolved · Y open`.
-- **Slim ADR (`docs/adr/NNNN-<slug>.md`, <=25 lines):** write *only* when hard to reverse, surprising without context, AND a real trade-off. Include `Status`, `Product outcome`, `Context` (`<=10` lines), `Decision & rejected alternative`, `Riskiest assumption + test`, and `Cutover / Rollback / Hidden coupling`.
+## 7. Self-review and ADR
+Run the four-point self-review; D2 requires a fresh-reader stamp. Write a slim
+ADR only for durable, non-obvious trade-offs. Use the exact procedure in
+`references/design-it-twice-and-red-flags.md`.
 
 ## 8. Exit to execution
 
 For requested decomposition, pass the settled decision and acceptance to `legion:workorder`; otherwise ordinary implementation stays ambient. Do not build a second task graph or auto-activate a contract. If Workorder is unavailable, report the missing route; no product edits here.
+
+## Contract-first architecture
+Maintain approved PRODUCT.md authority, stable requirement/case IDs and separate
+software/QA/integrity layers and approval vs implementation state. See
+`references/intake-and-acceptance.md` for contract-first requirements.
