@@ -4,6 +4,11 @@ All notable changes to Legion are recorded here.
 
 ## [Unreleased]
 
+## [1.0.42] — 2027-01-02
+
+- Codex receives the ten-call completion reminder during work. A completed report no longer reopens just because the turn was long. Closing questions still get brief nudges, and integrity findings stay active.
+- Test and Delivery are directly callable. Consolidated skill routing keeps test-first and regression guidance in Test.
+
 ## [1.0.41] — 2027-01-01
 
 - Legion reads enrolled telemetry from Membrane. Reports preserve historical problem and recovery ordering without rebuilding a local telemetry database.
