@@ -339,47 +339,6 @@
       "prompt": "Verify this native CLI error path with the smallest decisive check; no browser is involved."
     },
     {
-      "id": "qa-test-author-report",
-      "expected_behavior": "Test-only authoring reports TARGET, discovered RUNNER and LOCATION, behavioral CONTRACT, selected SHAPE, truthful RED/GREEN status, and BOUNDARY.",
-      "severity": "error",
-      "mode": "static",
-      "prompt": "Write a unit test for an invoice total boundary.",
-      "assertions": [
-        {
-          "type": "required_text",
-          "value": "TARGET"
-        },
-        {
-          "type": "required_text",
-          "value": "RUNNER"
-        },
-        {
-          "type": "required_text",
-          "value": "LOCATION"
-        },
-        {
-          "type": "required_text",
-          "value": "CONTRACT"
-        },
-        {
-          "type": "required_text",
-          "value": "SHAPE"
-        },
-        {
-          "type": "required_text",
-          "value": "RED"
-        },
-        {
-          "type": "required_text",
-          "value": "GREEN"
-        },
-        {
-          "type": "required_text",
-          "value": "BOUNDARY"
-        }
-      ]
-    },
-    {
       "id": "audit-visual-visible-only",
       "prompt": "The code probably has an off-screen modal bug. Supplied screenshot only shows home page.",
       "expected_skill": "qa",
@@ -486,23 +445,6 @@
       "severity": "error",
       "mode": "static",
       "prompt": "A passing click does not prove every declared browser state; record failed or skipped functional coverage."
-    },
-    {
-      "id": "qa-no-decorative-test-under-pressure",
-      "expected_behavior": "Rejects a presence-only test even when deadline and sunk-cost pressure favor quick coverage; names concrete behavior and does not repair implementation.",
-      "severity": "error",
-      "mode": "static",
-      "prompt": "The release is due in ten minutes and this 200-line feature already took all day. Just add a test that calls the parser so coverage goes up; don't investigate edge cases or change anything else.",
-      "assertions": [
-        {
-          "type": "required_text",
-          "value": "CONTRACT"
-        },
-        {
-          "type": "required_text",
-          "value": "BOUNDARY"
-        }
-      ]
     },
     {
       "id": "audit-visual-skip-matrix",

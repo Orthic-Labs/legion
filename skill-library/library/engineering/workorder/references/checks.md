@@ -12,7 +12,7 @@ The following non-Go rows are historical timing examples for non-Orthic reposito
 | Go | static formatting/lint evidence as permitted | the approved Gate/runner owns compile and tests | the authorized integration owner runs the declared Go workspace checks | the authorized integration owner runs the built binary's journey |
 | Python | lint and compile the file | the module's tests | the repository's contract and budget checks | the command runs for real |
 | TypeScript | lint the file | type check, the file's tests | the full tests | the built app runs the journey |
-| Rust in a managed repository | format check and the static (Class A) checks | Class A for the slice; tests written first, their red reported `not-run`; local commit | one admitted job through the broker; never polled | qualification on the exact commit, then the installed build |
+| Rust in a managed repository | format check and the static (Class A) checks | Test first. Required red pending or not-run holds implementation | one admitted job through the broker; never polled | qualification on the exact commit, then the installed build |
 | Documentation only | the documentation and contract checks | the same | the same | no build |
 
 `legion verify` runs the commands the repository declares for the task's depth. This table says what to
@@ -31,7 +31,7 @@ refuses one of these commands, report the refusal and never route around it.
 ## Rust in a managed repository
 
 A Rust compile goes through the broker as the repository's gate rules say; no Rust build runs per
-slice. The loop is: edit, Class A, local commit, next slice. When a dependency level of slices is
+slice. Freeze tests first. If required red needs a managed job, the integration owner submits the test-only batch. Hold each dependent implementation until its expected failure is observed. Only then edit product code, check Class A & commit. When a dependency level of slices is
 committed, the integration owner submits one job for the group, and work continues on the next
 ready slices while it queues. A failed job stops only the slices that depend on it, and the
 after-failure record (`legion task after-failure`) comes before the next submission. Class A is static
@@ -39,5 +39,5 @@ evidence only. A job that is queued, running or testing is pending, never a pass
 
 Late compile feedback is paid for in design. Keep logic in small crates with few dependencies, so a
 slice touches few crates. Keep pure logic apart from input and output. Let types carry the
-invariants. Test at a crate's public interface, and keep integration tests in few test binaries.
+invariants. For Orthic, drive the real Rust product from Go through its supported public interface. Existing non-Go results remain unverified without an exact owner decision.
 A broker failure that a static rule could have caught adds that rule to Class A.

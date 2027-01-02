@@ -1,6 +1,6 @@
 # plan: research, then plan, context kept small
 
-Manual compatibility entry for existing callers; Workorder is the sole discoverable method.
+Internal planning procedure. Workorder owns legacy plan text. No separate Plan entry is installed.
 If starting new work, prepare and review the Workorder ledger first. Existing procedure below
 remains for explicitly requested legacy plans and settled implementation; never auto-start delivery.
 

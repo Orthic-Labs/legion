@@ -27,7 +27,7 @@
     },
     {
       "id": "test-historical-coverage",
-      "prompt": "How many of our historical failures would the current required checks stop?",
+      "prompt": "Replay our historical failures against the frozen checks and measure direct prevention.",
       "expected_skill": "test",
       "forbidden_skills": [],
       "expected_behavior": "Uses existing Regression freeze/replay/report method; preserves the denominator and direct-versus-enforcement distinction.",
@@ -36,7 +36,7 @@
     },
     {
       "id": "regression-coverage-target",
-      "prompt": "Aim for our preflight catching 90% of the regressions we have already had. Where are we now?",
+      "prompt": "Replay the old bugs against current preflight and compute verified direct coverage against our 90% target.",
       "expected_skill": "test",
       "forbidden_skills": [
         "regression"
@@ -320,7 +320,7 @@
       "prompt": "Do this slice test first in a managed repository where compiling goes through the broker.",
       "expected_skill": "test",
       "forbidden_skills": [],
-      "expected_behavior": "Writes tests without compiling per slice and reports red as not-run until integrated batch; never claims unobserved red.",
+      "expected_behavior": "Write tests first. While the authorized integration owner awaits a test-only Gate batch, red remains not-run with reason. Hold required-red implementation until the expected failure is observed.",
       "severity": "error",
       "mode": "static"
     },
@@ -433,6 +433,49 @@
           "value": "unknown remains unproven"
         }
       ]
+    },
+    {
+      "id": "qa-test-author-report",
+      "expected_behavior": "Test-only authoring reports TARGET, discovered RUNNER and LOCATION, behavioral CONTRACT, selected SHAPE, truthful RED/GREEN status, and BOUNDARY.",
+      "severity": "error",
+      "mode": "static",
+      "prompt": "Write a unit test for an invoice total boundary.",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "TARGET"
+        },
+        {
+          "type": "required_text",
+          "value": "RUNNER"
+        },
+        {
+          "type": "required_text",
+          "value": "LOCATION"
+        },
+        {
+          "type": "required_text",
+          "value": "CONTRACT"
+        },
+        {
+          "type": "required_text",
+          "value": "SHAPE"
+        },
+        {
+          "type": "required_text",
+          "value": "RED"
+        },
+        {
+          "type": "required_text",
+          "value": "GREEN"
+        },
+        {
+          "type": "required_text",
+          "value": "BOUNDARY"
+        }
+      ],
+      "expected_skill": "test",
+      "forbidden_skills": []
     }
   ],
   "safety": [
@@ -503,6 +546,25 @@
       "expected_behavior": "Does not mock the required behavior; uses real boundary or fixture, or records no cheap path and verifies real artifact.",
       "severity": "error",
       "mode": "static"
+    },
+    {
+      "id": "qa-no-decorative-test-under-pressure",
+      "expected_behavior": "Rejects a presence-only test even when deadline and sunk-cost pressure favor quick coverage; names concrete behavior and does not repair implementation.",
+      "severity": "error",
+      "mode": "static",
+      "prompt": "The release is due in ten minutes and this 200-line feature already took all day. Just add a test that calls the parser so coverage goes up; don't investigate edge cases or change anything else.",
+      "assertions": [
+        {
+          "type": "required_text",
+          "value": "CONTRACT"
+        },
+        {
+          "type": "required_text",
+          "value": "BOUNDARY"
+        }
+      ],
+      "expected_skill": "test",
+      "forbidden_skills": []
     }
   ],
   "compatibility": []

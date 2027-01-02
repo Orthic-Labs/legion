@@ -128,7 +128,7 @@ func TestWorkorderSupersedesLegacyVisibleFamilies(t *testing.T) {
 }
 
 func TestConsolidatedArchitectAndTestBindings(t *testing.T) {
-	for _, tc := range []struct{ kind, family string }{{"grill", "architect"}, {"spec", "architect"}, {"regression", "test"}, {"tdd", "test"}, {"test", "test"}, {"qa", "qa"}, {"audit-visual", "qa"}} {
+	for _, tc := range []struct{ kind, family string }{{"grill", "architect"}, {"spec", "architect"}, {"historical-regression", "audit"}, {"regression", "test"}, {"tdd", "test"}, {"test", "test"}, {"qa", "qa"}, {"audit-visual", "qa"}} {
 		p, _, err := Build(Request{Name: tc.kind, Revision: 1, Families: []string{tc.kind}, Kind: tc.kind}, source(), nil)
 		if err != nil || len(p.Skills) != 1 || p.Skills[0].Family != tc.family || len(p.Methods) != 1 || p.Methods[0].Family != tc.family || p.Methods[0].Status != "bound" {
 			t.Fatalf("%s: %+v %v", tc.kind, p, err)

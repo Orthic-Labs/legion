@@ -375,7 +375,9 @@ func methodBindings(req Request, visible []VisibleSkill) []MethodBinding {
 		}
 	case "architecture", "engineering-design", "clarify", "grill", "spec", "acceptance":
 		bindings = append(bindings, add("architect", "architect", req.Target, "clarification, technical decisions and acceptance belong to Architect", "unavailable"))
-	case "regression", "historical-regression", "regression-proof", "test", "tdd":
+	case "historical-regression":
+		bindings = append(bindings, add("audit", "audit", req.Target, "read-only historical coverage assessment belongs to Audit", "unavailable"))
+	case "regression", "regression-proof", "test", "tdd":
 		bindings = append(bindings, add("test", "test", req.Target, "executable test authoring, proof and regression coverage belong to Test", "unavailable"))
 	case "qa", "visual-test", "audit-visual":
 		bindings = append(bindings, add("qa", "qa", req.Target, "integrated customer journey and visual proof belong to QA", "unavailable"))
@@ -430,8 +432,8 @@ func Build(req Request, source []SourceSkill, previous *Projection) (Projection,
 	if _, err := sortedUnique(families); err != nil {
 		return Projection{}, Receipt{}, fmt.Errorf("families: %w", err)
 	}
-	// Explicit legacy family names normalize to their consolidated methods; the
-	// compatibility stubs retain their manual command semantics.
+	// Explicit legacy family names normalize to their consolidated methods; this
+	// does not register command stubs.
 	for i, family := range families {
 		switch family {
 		case "plan", "build", "dispatch", "tasklist":
@@ -440,6 +442,8 @@ func Build(req Request, source []SourceSkill, previous *Projection) (Projection,
 			families[i] = "architect"
 		case "audit-visual":
 			families[i] = "qa"
+		case "historical-regression":
+			families[i] = "audit"
 		case "tdd", "regression":
 			families[i] = "test"
 		}

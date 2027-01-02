@@ -358,6 +358,7 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 		{"Prepare independent work orders for these issues.", "legion:workorder"},
 		{"Inspect the staged changes before merging.", "legion:review"},
 		{"Assess project-wide regression coverage.", "legion:audit"},
+		{"Measure our historical regression coverage.", "legion:audit"},
 		{"Rewrite this email in plain language.", "legion:writing"},
 		{"Restyle the responsive dashboard.", "legion:designer"},
 		{"Run the user checkout journey.", "legion:qa"},

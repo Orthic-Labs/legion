@@ -77,10 +77,8 @@ ordinary answer or tiny reversible edit.
    budgets. Unbounded impact requires the smallest demonstrably safe additional scope. Gate and
    authorized integration remain separate, exact-base admission; a workorder cannot grant it.
 
-Present the ready/waiting/held frontier and release conditions, per-leaf coverage, and which
-checks remain unbound. Required red not-run/blocked with reason holds implementation; scratch hashes
-or worker receipts never open a slice. Do not report completion from a graph, agent claim or unevaluated
-check definition. For settled implementation load `references/implementation.md`; canonical Test
-owns test-first (`../test/SKILL.md`). Review owns integration after required Gate/QA evidence.
+List ready, waiting & held leaves, release conditions, coverage & unbound checks. Required red not-run/blocked with reason holds implementation; scratch hashes
+or worker receipts never open a slice. Graphs, claims & definitions alone prove no completion. For settled implementation load `references/implementation.md`; canonical Test
+owns test-first (`procedure.md` under `references/internal/test/` in compact profiles, `../test/SKILL.md` in full). Review owns integration after required Gate/QA evidence.
 If references cannot resolve, report unavailable. No automatic ladder, permissions or worker starts:
 the harness and explicit admission govern.

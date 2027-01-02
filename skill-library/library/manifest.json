@@ -567,7 +567,7 @@
       "id": "architect",
       "version": "1.2.0",
       "path": "library/engineering/architect",
-      "digest": "5701c1ef3a5f1ef0960edc6b1781b01e92b7a85f3af134cf936c7c3bb48647cd",
+      "digest": "c5c37bdf5aaf75b93bc9e726064f3a9f67bcd76fcd40fcda0922b2f8dfc2b241",
       "domain": "engineering",
       "tier": "always",
       "description": "Clarify blocking engineering requirements, write observable acceptance, or settle technical shape: boundaries, types, migrations, tech choices, ADRs. Not settled task lists, audits or bug triage.",
@@ -627,8 +627,8 @@
         },
         {
           "path": "references/intake-and-acceptance.md",
-          "sha256": "6ff2eaaaa7a221187c91f1c98c43985d3cf58368b11c23df23aa5511b5288591",
-          "size": 6191
+          "sha256": "c0736482fc9b74ebb85c4abcb4c35fa027d97ef7dc277e11004ff09f822b35cf",
+          "size": 6307
         }
       ]
     },
@@ -4778,7 +4778,7 @@
       "id": "qa",
       "version": "1.1.0",
       "path": "library/engineering/qa",
-      "digest": "5411e5e3b86761604a91a2bbf4a491984a34de0fbfb611ae0a1cc5af95a98074",
+      "digest": "1e67cfb95c31d2f3d8ab5e17a13e6a879a94c9f3921b5c37e90965bcdb125ed8",
       "domain": "engineering",
       "tier": "always",
       "description": "Qualify integrated customer journeys, UX and visual UI through the real declared target; validate existing evidence and run only missing proof.",
@@ -4820,8 +4820,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "3000e3d2f8d8f31f2c3e1723e7e6e19e305612b7cb4eb2f8ae3c41468e43b835",
-          "size": 21686
+          "sha256": "4493da4bd2cc01460a7fcd79572a32db53d5cc0dd26ca298825f45c7ee50346a",
+          "size": 19925
         },
         {
           "path": "references/browser-automation.md",
@@ -5354,7 +5354,7 @@
       "id": "test",
       "version": "1.2.0",
       "path": "library/engineering/test",
-      "digest": "1b54f1145a24318a17082cb64f1da1b69e5e8dc6a15e0ed2b7b972eac872bc26",
+      "digest": "0985b47427d253725acc681df48c9e25c8a03016f7e6d05114a5fcfba7714c1e",
       "domain": "engineering",
       "tier": "always",
       "description": "Author, execute and evaluate behavior-first deterministic tests; test-first and regression coverage, frozen acceptance and trusted receipts. Not integrated customer QA.",
@@ -5390,8 +5390,8 @@
         },
         {
           "path": "evals/evals.json",
-          "sha256": "94308d7591450cd0aceba46a10d0a2d798092d4e36e1c588861541992bc4ee59",
-          "size": 17521
+          "sha256": "d4df3ba54efc46eb1ad49945ef6274db9492acc8dce00a055db75359d95df100",
+          "size": 19506
         },
         {
           "path": "references/regression/guide.md",
@@ -5415,13 +5415,13 @@
         },
         {
           "path": "references/test-first.md",
-          "sha256": "3e88ad7dfaa4be5d346b5eae649af05ac82537c03936d6c000fa5949e6c7a935",
-          "size": 3251
+          "sha256": "7a3fdabb74385c14b5bc11541204eb067f33145b30d14ee277bad342489ada67",
+          "size": 3349
         },
         {
           "path": "references/test-quality.md",
-          "sha256": "7666a32e8b5bd51e4e6a0125294d76bf9c4a9fa1f7e6a9dca75b269635df6700",
-          "size": 6245
+          "sha256": "dfa0178ddf2688e575da8d8f914be524f2d3d44394796434d443e98cc8586a93",
+          "size": 7059
         }
       ]
     },
@@ -5469,7 +5469,7 @@
       "id": "workorder",
       "version": "1.1.0",
       "path": "library/engineering/workorder",
-      "digest": "29306bce5032cabf5394404ce0162c229050d269397d7ff019003dc0144b37ea",
+      "digest": "0c8d54fb374d448a67d02376d664ad2ed9122655b9f2b0ddfa048d418ba38e1f",
       "domain": "engineering",
       "tier": "always",
       "description": "Prepare source-backed, small independently verifiable work orders; review an approved execution graph or its settled implementation method.",
@@ -5513,8 +5513,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "2196e8895f8c69b33453318843092924aa273469651889ef919b601aefc6060d",
-          "size": 6826
+          "sha256": "00e1fa24c52418f429ce41745659607cfd63696aa07488ac948bbc98dc75b805",
+          "size": 6842
         },
         {
           "path": "dependencies.json",
@@ -5528,13 +5528,13 @@
         },
         {
           "path": "references/checks.md",
-          "sha256": "c440d5f271c01c448aae5c29912947753e548db9aa986e67cbe9fadd9994c2dd",
-          "size": 3443
+          "sha256": "e68c50b3c33dc029a81abc003bdfdf3d9d45bec2611d259aab8014438c2df833",
+          "size": 3681
         },
         {
           "path": "references/implementation.md",
-          "sha256": "ebec7d4523331e06ed0055563e3670b7e140c50aceb75515155087d4e1848fd7",
-          "size": 5610
+          "sha256": "8ff77074d0f0c556b203c8549885735b4e13cfd593d5a4973efa7da4ee2fd52b",
+          "size": 5622
         },
         {
           "path": "references/ledger.md",
@@ -5543,8 +5543,8 @@
         },
         {
           "path": "references/legacy-plan.md",
-          "sha256": "21f87b91e5096e9ef97516072177e5e4dc9ef6175f76832a94a27ed32cc49eef",
-          "size": 4301
+          "sha256": "720ae3b9b66f21478a32dfcb012e364014fce14a0b0fc31fd61df1ef4d10b0aa",
+          "size": 4308
         },
         {
           "path": "references/modes.md",

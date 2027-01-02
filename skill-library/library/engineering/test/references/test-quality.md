@@ -63,8 +63,7 @@ one.
 ## Reporting
 
 Name each test with the behaviour it encodes and its state: `pass`, `fail`, `blocked` or `not-run`.
-A test that needs a Rust build in a managed repository is `not-run` until the integrated batch. Never
-report a red that was not observed.
+A test that needs a Rust build in a managed repository is `not-run` until the integrated test-only batch. Required red holds implementation until observed. Never report an unobserved failure.
 
 ## Authoring safety and source-derived cases
 
@@ -108,3 +107,15 @@ BOUNDARY:  <test only; product repair is outside this authoring task>
 Retain actual failing assertion/output where red is practical, then actual passing output on the
 corrected candidate. Never claim red or green without observed results. This report is test-only;
 runtime QA keeps its existing acceptance and evidence contract.
+
+## Acceptance evidence
+
+Freeze the literal expected observable result, including names/counts/values where specified.
+Report actual versus expected with the exact command/runner. No invented check or mock proof
+may substitute for the real required boundary. Follow project-specific QA routes and E2E-only
+constraints. No scratch compile or proxy host pass qualifies.
+
+Do not invent a red. Require the intended behavioral failure, not a harness/import/setup error.
+A first-run pass is not a red. Without a red, a passing characterization is not demonstrated regression protection.
+For historical replay, freeze the denominator before scoring, retain every blocked incident &
+attach results on broken, fixed and current revisions. Prove enforcement separately.
