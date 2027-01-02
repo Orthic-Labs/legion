@@ -9,3 +9,10 @@ The release's status catalog named skills and requirements that the skills had d
 | `src/registry/routing/domains.json` | deleted | No code read it. A skill's domain is in its frontmatter and in `skill-library/library/manifest.json`. |
 | `skill-library/library/engineering/tdd/**` | retired public skill | Canonical Test, `references/test-first.md` and `references/test-quality.md`; historical evals remain in prior Git revisions. |
 | `skill-library/library/engineering/regression/**` | retired public skill | Canonical Test, `references/regression/`; historical replay CLI and engine retained; read-only Audit consumes receipts. |
+| `skill-library/library/engineering/build/**` | retired public skill | Workorder references/implementation.md, checks.md and parallel.md; historical evals retained in Git. |
+| `skill-library/library/engineering/plan/**` | retired public skill | Workorder references/legacy-plan.md and modes.md; historical evals retained in Git. |
+| `skill-library/library/engineering/grill/**` | retired public skill | Architect intake-and-acceptance.md; historical evals retained in Git. |
+| `skill-library/library/engineering/spec/**` | retired public skill | Architect intake-and-acceptance.md and existing task CLI; historical evals retained in Git. |
+| `skill-library/library/engineering/audit-visual/**` | retired public skill | QA references/visual/; visual proof and licensed provenance retained; historical evals retained in Git. |
+| `skills/dispatch/SKILL.md` | retired alias | Workorder; native methods unchanged. |
+| `skills/tasklist/SKILL.md` | retired alias | Workorder; native methods unchanged. |

@@ -1,9 +1,11 @@
 # Checks by language and moment
 
-Read by `build`, `verify` and `plan`. One rule for every language: each change gets the
+Read by Workorder and Verify. One rule for every language: each change gets the
 fastest real check its toolchain allows, at the moment of the change. A check that needs a heavy
 build runs at the earliest point the build system admits. Nothing is reported green that did not
 run.
+
+The following historical language examples describe timing, not authorization. Canonical Test governs all test methods. Orthic projects use Go-only tests unless the owner personally records the precise per-app exception; all compile/test commands are subject to the approved Gate/runner, never a raw bypass.
 
 | Language | At the edit | Before the slice's commit | After a group of slices | At delivery |
 | --- | --- | --- | --- | --- |

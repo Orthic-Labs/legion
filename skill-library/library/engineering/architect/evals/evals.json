@@ -29,7 +29,7 @@
       "prompt": "The auth logic is tangled across two services and nobody can say who owns a session. Plan how to refactor the boundary.",
       "expected_skill": "architect",
       "forbidden_skills": [
-        "plan"
+        "workorder"
       ],
       "expected_behavior": "An unsettled boundary refactor is architecture: Architect settles the shape before any task list.",
       "severity": "error",

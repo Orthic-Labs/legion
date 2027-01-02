@@ -15,7 +15,7 @@ metadata:
 # Architect: deep seams, named ceilings, caller first
 
 Settle boundaries, state authority, and types before code crosses one, or redesign a broken seam escalated from `legion:debug` or `legion:arch-audit`. Performs no product-source edits.
-**Not for:** current-state repo mapping (`legion:explore`), whole-repo audits (`legion:audit`), routine bug diagnosis (`legion:debug`), or implementation breakdown on a settled shape (`legion:workorder`; legacy `legion:plan` until Workorder is available).
+**Not for:** current-state repo mapping (`legion:explore`), whole-repo audits (`legion:audit`), routine bug diagnosis (`legion:debug`), or implementation breakdown on a settled shape (`legion:workorder`).
 
 **Intake and acceptance:** run only the needed procedures in `references/intake-and-acceptance.md`: resolve blocking ambiguity, then write numbered observable acceptance. A brief-only or spec-only request stops at that artifact; clear local work needs neither an interview nor a formal design. Existing decisions are binding; no repeat approval.
 
@@ -62,4 +62,4 @@ Name the single assumption most likely to reverse the decision. Run the cheapest
 
 ## 8. Exit to execution
 
-For requested decomposition, pass the settled decision and acceptance to `legion:workorder`; otherwise ordinary implementation stays ambient. Do not build a second task graph or auto-activate a contract. Use the legacy plan only until Workorder is available; no product edits here.
+For requested decomposition, pass the settled decision and acceptance to `legion:workorder`; otherwise ordinary implementation stays ambient. Do not build a second task graph or auto-activate a contract. If Workorder is unavailable, report the missing route; no product edits here.

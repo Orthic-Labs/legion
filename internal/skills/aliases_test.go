@@ -99,8 +99,8 @@ func TestAliasesFailures(t *testing.T) {
 		{"missing stub", "debugger", AliasMissing, func(t *testing.T, r string) {
 			os.Remove(filepath.Join(r, "skills", "debugger", "SKILL.md"))
 		}},
-		{"missing lock target", "dispatch", AliasMissing, func(t *testing.T, r string) {
-			aliasWrite(t, r, aliasLockPath, lockWith("debug", "plan", "commit", "learn"))
+		{"missing lock target", "debugger", AliasMissing, func(t *testing.T, r string) {
+			aliasWrite(t, r, aliasLockPath, lockWith("plan", "commit", "learn"))
 		}},
 		{"duplicate lock id", "debug", AliasDuplicate, func(t *testing.T, r string) {
 			aliasWrite(t, r, aliasLockPath, lockWith("debug", "debug", "build", "plan", "commit", "learn"))
@@ -108,8 +108,8 @@ func TestAliasesFailures(t *testing.T) {
 		{"self loop", "gotchas", AliasSelfLoop, func(t *testing.T, r string) {
 			aliasWrite(t, r, "skills/gotchas/SKILL.md", aliasStubText("gotchas", "gotchas"))
 		}},
-		{"target is alias", "tasklist", AliasAmbiguous, func(t *testing.T, r string) {
-			aliasWrite(t, r, "skills/tasklist/SKILL.md", aliasStubText("tasklist", "dispatch"))
+		{"target is alias", "gotchas", AliasAmbiguous, func(t *testing.T, r string) {
+			aliasWrite(t, r, "skills/gotchas/SKILL.md", aliasStubText("gotchas", "debugger"))
 		}},
 		{"wrong target", "debugger", AliasAmbiguous, func(t *testing.T, r string) {
 			aliasWrite(t, r, "skills/debugger/SKILL.md", aliasStubText("debugger", "build"))
@@ -120,15 +120,15 @@ func TestAliasesFailures(t *testing.T) {
 		{"empty target", "debugger", AliasMissing, func(t *testing.T, r string) {
 			aliasWrite(t, r, "skills/debugger/SKILL.md", aliasStubText("debugger", ""))
 		}},
-		{"duplicate key", "dispatch", AliasDuplicate, func(t *testing.T, r string) {
-			s := aliasStubText("dispatch", "build")
-			aliasWrite(t, r, "skills/dispatch/SKILL.md", strings.Replace(s, "    alias_of: build\n", "    alias_of: build\n    alias_of: plan\n", 1))
+		{"duplicate key", "debugger", AliasDuplicate, func(t *testing.T, r string) {
+			s := aliasStubText("debugger", "debug")
+			aliasWrite(t, r, "skills/debugger/SKILL.md", strings.Replace(s, "    alias_of: debug\n", "    alias_of: debug\n    alias_of: plan\n", 1))
 		}},
-		{"no frontmatter", "dispatch", AliasMalformed, func(t *testing.T, r string) {
-			aliasWrite(t, r, "skills/dispatch/SKILL.md", "Alias of `legion:build`. Load that skill.\n")
+		{"no frontmatter", "debugger", AliasMalformed, func(t *testing.T, r string) {
+			aliasWrite(t, r, "skills/debugger/SKILL.md", "Alias of `legion:debug`. Load that skill.\n")
 		}},
-		{"extra body", "dispatch", AliasMalformed, func(t *testing.T, r string) {
-			aliasWrite(t, r, "skills/dispatch/SKILL.md", aliasStubText("dispatch", "build")+"More.\n")
+		{"extra body", "debugger", AliasMalformed, func(t *testing.T, r string) {
+			aliasWrite(t, r, "skills/debugger/SKILL.md", aliasStubText("debugger", "debug")+"More.\n")
 		}},
 		{"unexpected alias", "extra", AliasAmbiguous, func(t *testing.T, r string) {
 			aliasWrite(t, r, "skills/extra/SKILL.md", aliasStubText("extra", "debug"))
@@ -151,21 +151,21 @@ func TestAliasesFailures(t *testing.T) {
 
 func TestAliasesNestedBlocksCannotImpersonate(t *testing.T) {
 	const other = "  other:\n    tier: skill\n    alias_of: plan\n"
-	const legionKeys = "    tier: alias\n    alias_of: build\n"
+	const legionKeys = "    tier: alias\n    alias_of: debug\n"
 	clean := map[string]string{
 		"sibling before": "metadata:\n" + other,
-		"sibling after":  "    alias_of: build\n" + other,
+		"sibling after":  "    alias_of: debug\n" + other,
 	}
 	for name, ins := range clean {
 		t.Run("clean "+name, func(t *testing.T) {
 			root := aliasFixture(t)
-			s := aliasStubText("dispatch", "build")
+			s := aliasStubText("debugger", "debug")
 			if strings.HasPrefix(ins, "metadata:") {
 				s = strings.Replace(s, "metadata:\n", ins, 1)
 			} else {
-				s = strings.Replace(s, "    alias_of: build\n", ins, 1)
+				s = strings.Replace(s, "    alias_of: debug\n", ins, 1)
 			}
-			aliasWrite(t, root, "skills/dispatch/SKILL.md", s)
+			aliasWrite(t, root, "skills/debugger/SKILL.md", s)
 			m, issues, err := ValidateAliases(root)
 			if err != nil || len(issues) != 0 || len(m) != len(aliasExpected) {
 				t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
@@ -174,42 +174,42 @@ func TestAliasesNestedBlocksCannotImpersonate(t *testing.T) {
 	}
 	t.Run("tier only in sibling block", func(t *testing.T) {
 		root := aliasFixture(t)
-		s := strings.Replace(aliasStubText("dispatch", "build"), "    tier: alias\n", "", 1)
-		aliasWrite(t, root, "skills/dispatch/SKILL.md", strings.Replace(s, "    alias_of: build\n", "    alias_of: build\n  other:\n    tier: alias\n", 1))
+		s := strings.Replace(aliasStubText("debugger", "debug"), "    tier: alias\n", "", 1)
+		aliasWrite(t, root, "skills/debugger/SKILL.md", strings.Replace(s, "    alias_of: debug\n", "    alias_of: debug\n  other:\n    tier: alias\n", 1))
 		_, issues, _ := ValidateAliases(root)
-		if !aliasHas(issues, "dispatch", AliasMalformed) {
+		if !aliasHas(issues, "debugger", AliasMalformed) {
 			t.Fatalf("issues = %v", issues)
 		}
 	})
 	t.Run("alias_of only in sibling block", func(t *testing.T) {
 		root := aliasFixture(t)
-		s := "---\nname: dispatch\ndescription: Alias of legion:build.\ndisable-model-invocation: true\nmetadata:\n  legion:\n    tier: alias\n  other:\n    alias_of: build\n---\nAlias of `legion:build`. Load that skill.\n"
-		aliasWrite(t, root, "skills/dispatch/SKILL.md", s)
+		s := "---\nname: debugger\ndescription: Alias of legion:debug.\ndisable-model-invocation: true\nmetadata:\n  legion:\n    tier: alias\n  other:\n    alias_of: debug\n---\nAlias of `legion:debug`. Load that skill.\n"
+		aliasWrite(t, root, "skills/debugger/SKILL.md", s)
 		m, issues, _ := ValidateAliases(root)
-		if !aliasHas(issues, "dispatch", AliasMissing) {
+		if !aliasHas(issues, "debugger", AliasMissing) {
 			t.Fatalf("issues = %v", issues)
 		}
 		for _, x := range m {
-			if x.Alias == "dispatch" {
+			if x.Alias == "debugger" {
 				t.Fatalf("mapped %v", x)
 			}
 		}
 	})
 	t.Run("top level and non-metadata blocks", func(t *testing.T) {
 		root := aliasFixture(t)
-		s := "---\nname: dispatch\ndescription: Alias of legion:build.\ndisable-model-invocation: true\ntier: alias\nalias_of: build\nother:\n  legion:\n    tier: alias\n    alias_of: build\n---\nAlias of `legion:build`. Load that skill.\n"
-		aliasWrite(t, root, "skills/dispatch/SKILL.md", s)
+		s := "---\nname: debugger\ndescription: Alias of legion:debug.\ndisable-model-invocation: true\ntier: alias\nalias_of: debug\nother:\n  legion:\n    tier: alias\n    alias_of: debug\n---\nAlias of `legion:debug`. Load that skill.\n"
+		aliasWrite(t, root, "skills/debugger/SKILL.md", s)
 		_, issues, _ := ValidateAliases(root)
-		if !aliasHas(issues, "dispatch", AliasMalformed) || !aliasHas(issues, "dispatch", AliasMissing) {
+		if !aliasHas(issues, "debugger", AliasMalformed) || !aliasHas(issues, "debugger", AliasMissing) {
 			t.Fatalf("issues = %v", issues)
 		}
 	})
 	t.Run("second legion block", func(t *testing.T) {
 		root := aliasFixture(t)
-		s := strings.Replace(aliasStubText("dispatch", "build"), legionKeys, legionKeys+"  legion:\n    tier: skill\n", 1)
-		aliasWrite(t, root, "skills/dispatch/SKILL.md", s)
+		s := strings.Replace(aliasStubText("debugger", "debug"), legionKeys, legionKeys+"  legion:\n    tier: skill\n", 1)
+		aliasWrite(t, root, "skills/debugger/SKILL.md", s)
 		_, issues, _ := ValidateAliases(root)
-		if !aliasHas(issues, "dispatch", AliasDuplicate) {
+		if !aliasHas(issues, "debugger", AliasDuplicate) {
 			t.Fatalf("issues = %v", issues)
 		}
 	})
@@ -223,9 +223,9 @@ func TestAliasesNestedBlocksCannotImpersonate(t *testing.T) {
 	})
 }
 
-func aliasDispatchWith(t *testing.T, old, new string) string {
+func aliasDebuggerWith(t *testing.T, old, new string) string {
 	t.Helper()
-	s := aliasStubText("dispatch", "build")
+	s := aliasStubText("debugger", "debug")
 	if !strings.Contains(s, old) {
 		t.Fatalf("stub lacks %q", old)
 	}
@@ -236,18 +236,18 @@ func TestAliasesQuotedScalarsAccepted(t *testing.T) {
 	cases := map[string][2]string{
 		"double tier":       {"tier: alias", `tier: "alias"`},
 		"single tier":       {"tier: alias", `tier: 'alias'`},
-		"double alias_of":   {"alias_of: build", `alias_of: "build"`},
-		"single alias_of":   {"alias_of: build", `alias_of: 'build'`},
-		"quoted name":       {"name: dispatch", `name: "dispatch"`},
-		"quoted colon desc": {"description: Alias of legion:build.", `description: "Alias of legion:build."`},
-		"escaped desc":      {"description: Alias of legion:build.", `description: "Alias of legion:build."`},
-		"trailing blank":    {"alias_of: build", "alias_of: build\n\n"},
+		"double alias_of":   {"alias_of: debug", `alias_of: "build"`},
+		"single alias_of":   {"alias_of: debug", `alias_of: 'build'`},
+		"quoted name":       {"name: debugger", `name: "debugger"`},
+		"quoted colon desc": {"description: Alias of legion:debug.", `description: "Alias of legion:debug."`},
+		"escaped desc":      {"description: Alias of legion:debug.", `description: "Alias of legion:debug."`},
+		"trailing blank":    {"alias_of: debug", "alias_of: debug\n\n"},
 		"list sibling":      {"domain: core", "domain: core\n    triggers: [\"a, b\", 'c']"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			root := aliasFixture(t)
-			aliasWrite(t, root, "skills/dispatch/SKILL.md", aliasDispatchWith(t, c[0], c[1]))
+			aliasWrite(t, root, "skills/debugger/SKILL.md", aliasDebuggerWith(t, c[0], c[1]))
 			m, issues, err := ValidateAliases(root)
 			if err != nil || len(issues) != 0 || len(m) != len(aliasExpected) {
 				t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
@@ -258,9 +258,9 @@ func TestAliasesQuotedScalarsAccepted(t *testing.T) {
 
 func TestAliasesSupportedMetadataKeysAccepted(t *testing.T) {
 	root := aliasFixture(t)
-	s := aliasStubText("dispatch", "build")
-	s = strings.Replace(s, "    alias_of: build\n", "    alias_of: build\n    triggers: [\"a\"]\n    roles: [legion]\n", 1)
-	aliasWrite(t, root, "skills/dispatch/SKILL.md", s)
+	s := aliasStubText("debugger", "debug")
+	s = strings.Replace(s, "    alias_of: debug\n", "    alias_of: debug\n    triggers: [\"a\"]\n    roles: [legion]\n", 1)
+	aliasWrite(t, root, "skills/debugger/SKILL.md", s)
 	m, issues, err := ValidateAliases(root)
 	if err != nil || len(issues) != 0 || len(m) != len(aliasExpected) {
 		t.Fatalf("m=%v issues=%v err=%v", m, issues, err)
@@ -279,15 +279,15 @@ func TestAliasesRejectUnknownAndLibraryKeys(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			root := aliasFixture(t)
-			s := aliasStubText("dispatch", "build")
+			s := aliasStubText("debugger", "debug")
 			if strings.HasPrefix(c.insert, "    ") {
-				s = strings.Replace(s, "    alias_of: build\n", "    alias_of: build\n"+c.insert, 1)
+				s = strings.Replace(s, "    alias_of: debug\n", "    alias_of: debug\n"+c.insert, 1)
 			} else {
-				s = strings.Replace(s, "name: dispatch\n", "name: dispatch\n"+c.insert, 1)
+				s = strings.Replace(s, "name: debugger\n", "name: debugger\n"+c.insert, 1)
 			}
-			aliasWrite(t, root, "skills/dispatch/SKILL.md", s)
+			aliasWrite(t, root, "skills/debugger/SKILL.md", s)
 			_, issues, err := ValidateAliases(root)
-			if err != nil || !aliasHas(issues, "dispatch", AliasMalformed) {
+			if err != nil || !aliasHas(issues, "debugger", AliasMalformed) {
 				t.Fatalf("issues=%v err=%v", issues, err)
 			}
 		})
@@ -298,20 +298,20 @@ func TestAliasesParserRejections(t *testing.T) {
 	cases := []struct {
 		name, old, new, code string
 	}{
-		{"duplicate description", "description: Alias of legion:build.\n", "description: Alias of legion:build.\ndescription: Alias of legion:build.\n", AliasDuplicate},
+		{"duplicate description", "description: Alias of legion:debug.\n", "description: Alias of legion:debug.\ndescription: Alias of legion:debug.\n", AliasDuplicate},
 		{"duplicate dmi", "disable-model-invocation: true\n", "disable-model-invocation: true\ndisable-model-invocation: true\n", AliasDuplicate},
-		{"duplicate name", "name: dispatch\n", "name: dispatch\nname: dispatch\n", AliasDuplicate},
+		{"duplicate name", "name: debugger\n", "name: debugger\nname: debugger\n", AliasDuplicate},
 		{"duplicate tier", "    tier: alias\n", "    tier: alias\n    tier: alias\n", AliasDuplicate},
 		{"duplicate metadata", "metadata:\n", "metadata:\n  legion:\n    tier: alias\nmetadata:\n", AliasDuplicate},
 		{"quoted dmi is a string", "disable-model-invocation: true", `disable-model-invocation: "true"`, AliasMalformed},
 		{"dmi false", "disable-model-invocation: true", "disable-model-invocation: false", AliasMalformed},
 		{"quoted wrong tier", "tier: alias", `tier: "skill"`, AliasMalformed},
-		{"unquoted colon space", "description: Alias of legion:build.", "description: Alias: legion:build.", AliasMalformed},
-		{"unquoted trailing colon", "description: Alias of legion:build.", "description: Alias of build:", AliasMalformed},
-		{"unquoted comment", "alias_of: build", "alias_of: build # note", AliasMalformed},
-		{"unterminated single", "alias_of: build", "alias_of: 'build", AliasMalformed},
-		{"unterminated double", "alias_of: build", `alias_of: "build`, AliasMalformed},
-		{"trailing after double", "alias_of: build", `alias_of: "build" x`, AliasMalformed},
+		{"unquoted colon space", "description: Alias of legion:debug.", "description: Alias: legion:debug.", AliasMalformed},
+		{"unquoted trailing colon", "description: Alias of legion:debug.", "description: Alias of build:", AliasMalformed},
+		{"unquoted comment", "alias_of: debug", "alias_of: debug # note", AliasMalformed},
+		{"unterminated single", "alias_of: debug", "alias_of: 'build", AliasMalformed},
+		{"unterminated double", "alias_of: debug", `alias_of: "build`, AliasMalformed},
+		{"trailing after double", "alias_of: debug", `alias_of: "build" x`, AliasMalformed},
 		{"missing domain", "    domain: core\n", "", AliasMalformed},
 		{"wrong domain", "domain: core", "domain: engineering", AliasMalformed},
 		{"typed domain", "domain: core", "domain: true", AliasMalformed},
@@ -319,26 +319,26 @@ func TestAliasesParserRejections(t *testing.T) {
 		{"tab indent", "    domain: core", "\tdomain: core", AliasMalformed},
 		{"bad line", "domain: core", "domain core", AliasMalformed},
 		{"no space after colon", "domain: core", "domain:core", AliasMalformed},
-		{"alias_of integer", "alias_of: build", "alias_of: 7", AliasMalformed},
-		{"alias_of list", "alias_of: build", "alias_of: [build]", AliasMalformed},
-		{"alias_of boolean", "alias_of: build", "alias_of: true", AliasMalformed},
-		{"alias_of null", "alias_of: build", "alias_of: null", AliasMissing},
-		{"alias_of empty quoted", "alias_of: build", `alias_of: ""`, AliasMissing},
-		{"legion not a block", "  legion:\n    domain: core\n    tier: alias\n    alias_of: build\n", "  legion: x\n", AliasMalformed},
+		{"alias_of integer", "alias_of: debug", "alias_of: 7", AliasMalformed},
+		{"alias_of list", "alias_of: debug", "alias_of: [build]", AliasMalformed},
+		{"alias_of boolean", "alias_of: debug", "alias_of: true", AliasMalformed},
+		{"alias_of null", "alias_of: debug", "alias_of: null", AliasMissing},
+		{"alias_of empty quoted", "alias_of: debug", `alias_of: ""`, AliasMissing},
+		{"legion not a block", "  legion:\n    domain: core\n    tier: alias\n    alias_of: debug\n", "  legion: x\n", AliasMalformed},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			root := aliasFixture(t)
-			aliasWrite(t, root, "skills/dispatch/SKILL.md", aliasDispatchWith(t, c.old, c.new))
+			aliasWrite(t, root, "skills/debugger/SKILL.md", aliasDebuggerWith(t, c.old, c.new))
 			m, issues, err := ValidateAliases(root)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !aliasHas(issues, "dispatch", c.code) {
-				t.Fatalf("want dispatch/%s in %v", c.code, issues)
+			if !aliasHas(issues, "debugger", c.code) {
+				t.Fatalf("want debugger/%s in %v", c.code, issues)
 			}
 			for _, x := range m {
-				if x.Alias == "dispatch" {
+				if x.Alias == "debugger" {
 					t.Fatalf("mapped %v", x)
 				}
 			}
@@ -390,7 +390,7 @@ func TestAliasesDuplicateLockIDWithholdsMappings(t *testing.T) {
 	for _, x := range m {
 		got[x.Alias] = true
 	}
-	if got["debugger"] || len(m) != 4 {
+	if got["debugger"] || len(m) != len(aliasExpected)-1 {
 		t.Fatalf("mappings = %v", m)
 	}
 }

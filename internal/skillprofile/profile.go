@@ -1021,16 +1021,19 @@ func ownSupportPath(rel string) bool {
 	return true
 }
 
-var workorderSupport = []struct{ id, file string }{
-	{"build", "references/checks.md"},
-	{"build", "references/parallel.md"},
-	{"plan", "references/modes.md"},
+// Prior frozen profiles may contain these manifest-pinned reference paths.
+// Preserve reader/rollback validation only; new projections use Workorder-owned
+// files and never discover the retired skill entries.
+var legacyWorkorderSupport = []string{
+	"skills/build/references/checks.md",
+	"skills/build/references/parallel.md",
+	"skills/plan/references/modes.md",
 }
 
 // These are scoped procedural documents, not new visible families. Rename the
 // entry document to procedure.md and retain its relative reference layout.
 var internalProcedures = map[string][]struct{ id, marker string }{
-	"qa":        {{"audit-visual", "Audit Visual"}, {"test", "Test proof method"}},
+	"qa":        {{"test", "Test proof method"}},
 	"audit":     {{"test", "canonical Test"}},
 	"workorder": {{"test", "canonical Test"}},
 }
@@ -1068,8 +1071,8 @@ func allowedReference(group, id, rel string) bool {
 		}
 	}
 	if id == "workorder" {
-		for _, ref := range workorderSupport {
-			if rel == "skills/"+ref.id+"/"+ref.file {
+		for _, path := range legacyWorkorderSupport {
+			if rel == path {
 				return true
 			}
 		}
@@ -1172,22 +1175,6 @@ func loadReferences(root string, item librarySkill, byID map[string]librarySkill
 			return nil, err
 		}
 		refs = append(refs, ReferenceFile{Path: "_shared/" + name, SHA256: contentHash(string(data)), Content: string(data)})
-	}
-	if item.ID == "workorder" {
-		for _, support := range workorderSupport {
-			if !contains(support.id + "/" + support.file) {
-				continue
-			}
-			source, ok := byID[support.id]
-			if !ok {
-				return nil, fmt.Errorf("missing internal reference source %s", support.id)
-			}
-			ref, err := manifestReference(root, source, support.file, "skills/"+support.id+"/"+support.file)
-			if err != nil {
-				return nil, err
-			}
-			refs = append(refs, ref)
-		}
 	}
 	for _, procedure := range internalProcedures[item.ID] {
 		prefix := "references/internal/" + procedure.id + "/"

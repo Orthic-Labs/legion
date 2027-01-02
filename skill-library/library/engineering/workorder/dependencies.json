@@ -20,15 +20,15 @@
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "../build/references/checks.md"
+      "path": "references/checks.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "../build/references/parallel.md"
+      "path": "references/parallel.md"
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "../plan/references/modes.md"
+      "path": "references/modes.md"
     },
     {
       "class": "HOST_CAPABILITY",

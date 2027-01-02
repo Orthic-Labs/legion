@@ -474,7 +474,7 @@ func requestedMethod(text string) string {
 		name := strings.TrimPrefix(strings.ToLower(word), "/")
 		name = strings.TrimPrefix(name, "legion:")
 		switch name {
-		case "qa", "audit-visual":
+		case "qa":
 			return qaSkill
 		case "delivery":
 			return "legion:delivery"
@@ -482,9 +482,9 @@ func requestedMethod(text string) string {
 			return "legion:test"
 		case "debug", "debugger":
 			return failureSkill
-		case "architect", "grill", "spec":
+		case "architect":
 			return "legion:architect"
-		case "workorder", "plan", "build", "dispatch", "tasklist":
+		case "workorder":
 			return "legion:workorder"
 		case "review":
 			return "legion:review"

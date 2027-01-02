@@ -25,8 +25,6 @@ const (
 // aliasExpected is the actual alias mapping, mirroring ALIASES in contracts/tools/contract_tests.py.
 var aliasExpected = map[string]string{
 	"debugger": "debug",
-	"dispatch": "build",
-	"tasklist": "plan",
 	"gotchas":  "learn",
 }
 

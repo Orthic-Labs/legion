@@ -8,7 +8,7 @@
       "prompt": "Exercise the declared target and prove this acceptance criterion.",
       "expected_skill": "test",
       "forbidden_skills": [
-        "build"
+        "workorder"
       ],
       "expected_behavior": "Runs real target checks and records actual versus expected with artifact and environment evidence.",
       "severity": "error",

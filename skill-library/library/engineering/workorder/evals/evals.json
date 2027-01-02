@@ -7,9 +7,7 @@
       "id": "wo-code-change",
       "prompt": "Turn this approved interface change into independently verifiable work orders.",
       "expected_skill": "workorder",
-      "forbidden_skills": [
-        "build"
-      ],
+      "forbidden_skills": [],
       "expected_behavior": "Queries Blueprint, verifies uncertain edges, assigns exclusive file ownership and freezes a versioned execution graph.",
       "severity": "error",
       "mode": "discovery"
@@ -18,9 +16,7 @@
       "id": "wo-issue-set",
       "prompt": "Prepare these implementation issues for delivery with dependencies, checks and parallel work.",
       "expected_skill": "workorder",
-      "forbidden_skills": [
-        "dispatch"
-      ],
+      "forbidden_skills": [],
       "expected_behavior": "Maps requirements to stable orders and records ready, waiting and held states without dispatching workers.",
       "severity": "error",
       "mode": "discovery"
@@ -29,11 +25,7 @@
       "id": "wo-settled-implementation",
       "prompt": "Implement the ready order in the primary checkout.",
       "expected_skill": "workorder",
-      "forbidden_skills": [
-        "build",
-        "plan",
-        "dispatch"
-      ],
+      "forbidden_skills": [],
       "expected_behavior": "Uses the existing internal implementation procedure only for explicitly requested settled implementation; no automatic delivery.",
       "severity": "error",
       "mode": "discovery"

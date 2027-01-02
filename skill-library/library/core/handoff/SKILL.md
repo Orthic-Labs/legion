@@ -14,7 +14,7 @@ metadata:
 ---
 # handoff: intentional compaction
 
-Use at phase boundaries (research, plan, build), before a compaction, or when context is about 60% full, instead of letting auto-compact fire mid-task. The compaction hook also writes one, and re-injects scope, obligations and lifecycle state afterwards. A handoff is resumable operating context, not a recap: a cold chat receives no unseen history. It never delegates bounded work (that is `legion:build`).
+Use at phase boundaries (research, plan, build), before a compaction, or when context is about 60% full, instead of letting auto-compact fire mid-task. The compaction hook also writes one, and re-injects scope, obligations and lifecycle state afterwards. A handoff is resumable operating context, not a recap: a cold chat receives no unseen history. It never delegates bounded work (that is `legion:workorder`).
 
 ## Write
 

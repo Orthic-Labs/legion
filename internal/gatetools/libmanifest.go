@@ -22,9 +22,9 @@ var (
 	libLegionKeys = []string{"domain", "tier", "triggers", "roles", "alias_of", "version", "effects", "host_requirements", "phone_capable"}
 	libLibraryKey = []string{"version", "effects", "host_requirements", "phone_capable"}
 	// LibAliases maps an alias command to its library skill.
-	LibAliases = map[string]string{"debugger": "debug", "dispatch": "build", "tasklist": "plan", "gotchas": "learn"}
-	// LibCommands are the ten agent commands.
-	LibCommands = []string{"alchemist", "oracle", "council", "watchdog", "wake", "debugger", "dispatch", "tasklist", "delivery", "gotchas"}
+	LibAliases = map[string]string{"debugger": "debug", "gotchas": "learn"}
+	// LibCommands are the eight agent commands.
+	LibCommands = []string{"alchemist", "oracle", "council", "watchdog", "wake", "debugger", "delivery", "gotchas"}
 	// LibRoleNames are the ten roster roles.
 	LibRoleNames = []string{"legion", "scout", "sage", "alchemist", "alchemist-specialist", "oracle", "council", "sentry", "arcane", "guard"}
 	// LibVisibilities are the accepted package visibilities.

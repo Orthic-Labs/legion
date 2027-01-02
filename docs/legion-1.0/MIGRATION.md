@@ -44,11 +44,9 @@ Your old command names keep working through alias stubs. Each stub is an agent c
 | Old command | Stub | Routes to |
 | --- | --- | --- |
 | `/legion:debugger` | `legion:debugger` | `legion:debug` |
-| `/legion:dispatch` | `legion:dispatch` | `legion:build` |
-| `/legion:tasklist` | `legion:tasklist` | `legion:plan` |
 | `/legion:gotchas` | `legion:gotchas` | `legion:learn` |
 
-Delivery is now a user-invoked scratch operator entry, not an alias for Commit. Use Commit for the old Git transaction.
+Build, Plan, Dispatch, Tasklist, Grill, Spec, Audit Visual, TDD and Regression are no longer separate skill entries. Call Workorder, Architect, QA or Test as applicable; native commands remain. Delivery is now a user-invoked scratch operator entry, not an alias for Commit. Use Commit for the old Git transaction.
 
 The `session` compatibility modes are dropped. Their successors are `legion ctx` (status and brief), handoff
 (`library/core/handoff`) and Scout (file search).

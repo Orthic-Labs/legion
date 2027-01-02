@@ -1,6 +1,0 @@
-interface:
-  display_name: "Audit Visual"
-  short_description: "Explicit compatibility method to reconcile existing rendered UI evidence. Ordinary visual QA belongs to QA."
-  default_prompt: "Use $audit-visual only when explicitly requested to reconcile existing rendered UI evidence."
-policy:
-  allow_implicit_invocation: false

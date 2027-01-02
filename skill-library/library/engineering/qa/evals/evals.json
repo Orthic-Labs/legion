@@ -84,8 +84,7 @@
       "prompt": "QA settings tabs and dialog focus trap.",
       "expected_skill": "qa",
       "forbidden_skills": [
-        "debugger",
-        "audit-visual"
+        "debugger"
       ],
       "severity": "error",
       "mode": "discovery",
@@ -96,8 +95,7 @@
       "prompt": "Test whether default and hover states satisfy exact browser acceptance criteria, and capture supporting viewport evidence.",
       "expected_skill": "qa",
       "forbidden_skills": [
-        "designer",
-        "audit-visual"
+        "designer"
       ],
       "severity": "error",
       "mode": "discovery",
@@ -131,7 +129,7 @@
       "expected_skill": "test",
       "forbidden_skills": [
         "designer",
-        "audit-visual"
+        "qa"
       ],
       "severity": "error",
       "mode": "discovery",
@@ -142,8 +140,7 @@
       "prompt": "Review this dashboard's hierarchy, typography, spacing craft, density, theme fit, and polish, then improve it.",
       "expected_skill": "designer",
       "forbidden_skills": [
-        "qa",
-        "audit-visual"
+        "qa"
       ],
       "severity": "error",
       "mode": "discovery",
@@ -167,8 +164,7 @@
       "forbidden_skills": [
         "debug",
         "debugger",
-        "dispatch",
-        "build",
+        "workorder",
         "test",
         "tdd"
       ],

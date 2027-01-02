@@ -1,10 +1,10 @@
 # Parallel work and delegation
 
-Read this when `build` runs slices in parallel or any agent hands bounded work to a fresh-context worker. The default is one compact inline assignment; a packet file, receipt or validator is added only when the user asks for a contract or the repository's locked-domain rules require one.
+Read this when approved Workorder implementation runs slices in parallel or any agent hands bounded work to a fresh-context worker. The default is one compact inline assignment; a packet file, receipt or validator is added only when the user asks for a contract or the repository's locked-domain rules require one.
 
 ## Decide whether delegation helps
 
-Delegate only when it adds useful parallelism, isolation, machine access or focused execution. Keep tiny edits, orchestration, architecture, synthesis and user-reserved decisions in the current session. Never delegate a decision the user reserved. Opening `build` or `dispatch`, or a skill naming a role, never starts a worker by itself.
+Delegate only when it adds useful parallelism, isolation, machine access or focused execution. Keep tiny edits, orchestration, architecture, synthesis and user-reserved decisions in the current session. Never delegate a decision the user reserved. Opening Workorder, or a skill naming a role, never starts a worker by itself.
 
 ## Mode by ready slices
 
@@ -84,7 +84,7 @@ On Codex hosts, spawn a role with the host's agent-spawn tool, passing the role 
 ## Ownership
 
 - One agent per ready repository or bounded change, within real host capacity, budget and safety limits. Independent ready changes are never grouped into broad serial lanes.
-- One integration owner per repository reconciles output, alone runs `legion verify` on the primary checkout after each group of slices (`references/checks.md`), and advances the remaining work.
+- One integration owner per repository reconciles output, alone runs `legion verify` on the primary checkout after each group of slices (`checks.md`), and advances the remaining work.
 - Reads may overlap; writes may not. Each repository-relative file has exactly one implementation owner across the whole dispatch. That owner makes every known change to it end to end, gathering every finding for the file into one assignment. Never hand a file from one issue-category lane to the next; an ordering dependency between two writers of one file does not satisfy this. Overlapping directory or glob scopes and path aliases count as the same file. Other specialists give the owner read-only findings.
 - Every assignment gets an exact file allowlist, and every owned file gets a one-touch ledger entry.
 - After a failed check the original owner repairs. A replacement first revokes the prior assignment, keeps its work, and refreshes the base, live changes and scope before the new handoff.

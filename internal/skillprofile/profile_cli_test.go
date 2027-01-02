@@ -274,14 +274,14 @@ func TestActualLibraryPortableReferences(t *testing.T) {
 		"skills/workorder/references/ledger.md",
 		"skills/workorder/references/internal/test/procedure.md",
 		"skills/workorder/references/internal/test/references/test-quality.md",
-		"skills/build/references/checks.md",
-		"skills/build/references/parallel.md",
+		"skills/workorder/references/checks.md",
+		"skills/workorder/references/parallel.md",
 		"skills/qa/references/manual.md",
 		"skills/test/SKILL.md",
 		"skills/test/references/regression/procedure.md",
 		"skills/test/references/test-first.md",
-		"skills/qa/references/internal/audit-visual/procedure.md",
-		"skills/qa/references/internal/audit-visual/references/visual-qa-capture.md",
+		"skills/qa/references/visual/procedure.md",
+		"skills/qa/references/visual/visual-qa-capture.md",
 		"skills/qa/references/internal/test/procedure.md",
 		"skills/audit/references/internal/test/procedure.md",
 		"skills/audit/references/internal/test/references/regression/register.schema.json",
@@ -291,7 +291,7 @@ func TestActualLibraryPortableReferences(t *testing.T) {
 			t.Fatalf("required reference %s: %v", path, err)
 		}
 	}
-	for _, path := range []string{"skills/tdd/SKILL.md", "skills/build/SKILL.md", "skills/plan/SKILL.md", "skills/audit-visual/SKILL.md", "skills/regression/SKILL.md", "skills/qa/references/internal/test/SKILL.md", "skills/qa/evals/evals.json"} {
+	for _, path := range []string{"skills/tdd/SKILL.md", "skills/grill/SKILL.md", "skills/spec/SKILL.md", "skills/dispatch/SKILL.md", "skills/tasklist/SKILL.md", "skills/build/SKILL.md", "skills/plan/SKILL.md", "skills/audit-visual/SKILL.md", "skills/regression/SKILL.md", "skills/qa/references/internal/test/SKILL.md", "skills/qa/evals/evals.json"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(path))); !os.IsNotExist(err) {
 			t.Fatalf("unexpected exposed file %s: %v", path, err)
 		}

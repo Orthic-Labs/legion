@@ -28,7 +28,23 @@
     },
     {
       "class": "PACKAGE_INTERNAL",
-      "path": "../audit-visual/SKILL.md"
+      "path": "references/visual/visual-qa-capture.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/visual/procedure.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/visual/manual.md"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/visual/route-resources.json"
+    },
+    {
+      "class": "PACKAGE_INTERNAL",
+      "path": "references/visual/platform-fidelity.md"
     }
   ]
 }
