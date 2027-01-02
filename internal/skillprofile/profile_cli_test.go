@@ -671,10 +671,17 @@ func TestLegacyV1ProfileRollbackByteIdentical(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	canonicalTest := false
 	for _, skill := range newProfile.Skills {
-		if skill.ID == "build" || skill.ID == "test" {
+		if skill.ID == "build" || skill.ID == "tdd" || skill.ID == "regression" {
 			t.Fatalf("legacy family in v2: %s", skill.ID)
 		}
+		if skill.ID == "test" {
+			canonicalTest = skill.Family == "test" && skill.ContentSHA256 != old.Skills[1].ContentSHA256
+		}
+	}
+	if !canonicalTest {
+		t.Fatal("v2 must render the current Test method, not reuse the v1 file")
 	}
 	back := filepath.Join(t.TempDir(), "back")
 	if c, _, d := runCLI(t, "rollback", "--current", current, "--prior", prior, "--out", back); c != 0 {

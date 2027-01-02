@@ -4778,7 +4778,7 @@
       "id": "qa",
       "version": "1.1.0",
       "path": "library/engineering/qa",
-      "digest": "1e67cfb95c31d2f3d8ab5e17a13e6a879a94c9f3921b5c37e90965bcdb125ed8",
+      "digest": "55ec96ef807c466c7eabec66e91f6bb306877547ad1b08db1138e6665062a02d",
       "domain": "engineering",
       "tier": "always",
       "description": "Qualify integrated customer journeys, UX and visual UI through the real declared target; validate existing evidence and run only missing proof.",
@@ -4810,8 +4810,8 @@
         },
         {
           "path": "agents/openai.yaml",
-          "sha256": "cfb290560373fce9b06d537796a4aa8b65145b216cf935df36a4bbc5fff57d06",
-          "size": 299
+          "sha256": "3e697f37806a55dbca50b5d22fd1c7179a752334857133c150b39f2c264a097c",
+          "size": 244
         },
         {
           "path": "dependencies.json",

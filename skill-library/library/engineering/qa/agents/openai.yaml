@@ -1,6 +1,6 @@
 interface:
   display_name: "Qa"
-  short_description: "Run declared Go journeys through right-ctl, verify web and package behavior, or author focused tests."
-  default_prompt: "Use $qa for declared QA journeys, evidence and cleanup, or test-only authoring."
+  short_description: "Verify integrated customer journeys, rendered UI and package behavior."
+  default_prompt: "Use $qa for declared QA journeys, evidence and cleanup."
 policy:
   allow_implicit_invocation: true

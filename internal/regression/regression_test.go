@@ -384,7 +384,7 @@ func TestTheRegisterRefusesDuplicatesAndSilentChanges(t *testing.T) {
 
 // The schema and the example that ship with the skill say what the program reads.
 func TestTheSkillsSchemaAndExampleMatchTheProgram(t *testing.T) {
-	folder := filepath.Join("..", "..", "skill-library", "library", "engineering", "regression", "references")
+	folder := filepath.Join("..", "..", "skill-library", "library", "engineering", "test", "references", "regression")
 	if _, err := loadRegister(filepath.Join(folder, "register.example.json")); err != nil {
 		t.Fatal(err)
 	}

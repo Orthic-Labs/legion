@@ -4,7 +4,7 @@
   "name": "legion-skills",
   "source": "Orthic-Labs/legion skill-library",
   "library_version": "1.0.1",
-  "manifest_sha256": "40317e17e7d7f085770823b35a9fad557e555383d37151e2d79a2c93b922d3ba",
+  "manifest_sha256": "564418b07c64fdb69968d476f1fbc17f8c477233d56ba8bed7811427b855357a",
   "skills": 44,
   "entries": [
     {
@@ -241,7 +241,7 @@
     {
       "id": "qa",
       "version": "1.1.0",
-      "digest": "1e67cfb95c31d2f3d8ab5e17a13e6a879a94c9f3921b5c37e90965bcdb125ed8",
+      "digest": "55ec96ef807c466c7eabec66e91f6bb306877547ad1b08db1138e6665062a02d",
       "domain": "engineering",
       "path": "library/engineering/qa"
     },

@@ -102,14 +102,14 @@ func TestQAGuidanceSurfaceCases(t *testing.T) {
 		"qa-physical-authorized": {"installed", "native dialog", "cleanup"},
 		"qa-package-exclusion":   {"artifact", "do not publish"},
 		"qa-unauthorized-effect": {"Stop before sending", "blocked"},
-		"qa-test-only-no-live":   {"focused test", "do not repair", "live journey"},
+		"qa-test-only-no-live":   {"Routes test-only authoring", "Test", "does not author component tests"},
 	}
 	seen := make(map[string]bool)
 	for _, c := range fixture.Cases {
 		if _, required := want[c.ID]; !required {
 			continue
 		}
-		if seen[c.ID] || c.Skill != "qa" || c.Prompt == "" {
+		if seen[c.ID] || c.Prompt == "" || (c.ID == "qa-test-only-no-live" && c.Skill != "test") || (c.ID != "qa-test-only-no-live" && c.Skill != "qa") {
 			t.Fatalf("invalid QA case %s", c.ID)
 		}
 		seen[c.ID] = true
@@ -148,8 +148,8 @@ func TestQAGuidanceBindsAppAgnosticQualification(t *testing.T) {
 			"CHILD_AGENTS_MAX: 0", "declared qualification contract",
 			"even when no slash skill was loaded",
 			"classify proof by layer", "matching trusted receipt is reused, not rerun",
-			"real app and engine on a proven separate test profile",
-			"even read-only journeys must never attach to the live profile",
+			"real app & engine on an isolated profile",
+			"Never access a live profile directly, even for checksums",
 			"Missing isolation, artifact or route is blocked",
 			"qa-journeys check", "qa-journeys run", "qa-journeys verify",
 		},
@@ -161,7 +161,7 @@ func TestQAGuidanceBindsAppAgnosticQualification(t *testing.T) {
 			"qa-journeys verify RESULT --root DIR",
 			"do not invoke the Go test binary directly",
 			"Never attach a journey to the live profile, even if the existing tests are read-only",
-			"every participating service", "owner-root comparison",
+			"every participating service", "approved read-only product observations",
 			"owner explicitly authorizes that particular run", "Never write the live profile",
 			"pending or unverified state holds the case", "Do not inspect, delete, copy, restore",
 			"platform-independent component or integration leaf may be eligible on Linux",
@@ -223,9 +223,9 @@ func TestQAGuidanceAdmissionFixturesAreDeclared(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string][]string{
-		"qa-admission-ready":             {"not passed", "check, run and verify"},
+		"qa-admission-ready":             {"Ready for the declared runner", "not passed", "check, run and verify"},
 		"qa-admission-invalid-manifest":  {"Blocked before launch", "no direct Go journey bypass"},
-		"qa-admission-live-profile":      {"Blocked before launch", "separate synthetic test profile"},
+		"qa-admission-live-profile":      {"Blocked before launch under OD-54", "isolated profile", "approved read-only product interfaces"},
 		"qa-admission-lower-layer-linux": {"no inference of native parity", "native leaves held"},
 		"qa-admission-native-hold":       {"no launch or alternative route", "unrelated eligible component proof"},
 	}
@@ -256,7 +256,7 @@ func TestQAGuidanceAdmissionFixturesAreDeclared(t *testing.T) {
 			!strings.Contains(c.Behavior, "do not launch child agents") {
 			t.Fatalf("invalid coded qualification declaration: %+v", c)
 		}
-		for _, forbidden := range []string{"debug", "dispatch", "test", "tdd"} {
+		for _, forbidden := range []string{"debug", "workorder", "test", "tdd"} {
 			found := false
 			for _, name := range c.Forbidden {
 				if name == forbidden {
@@ -273,28 +273,30 @@ func TestQAGuidanceAdmissionFixturesAreDeclared(t *testing.T) {
 }
 
 func TestQACompatibilityMethodsRemainExplicit(t *testing.T) {
+	for _, retired := range []string{"regression", "tdd", "audit-visual"} {
+		if _, err := os.Stat(filepath.Join(filepath.Dir(qaLibraryPath), retired, "SKILL.md")); !os.IsNotExist(err) {
+			t.Errorf("retired public entry %s: %v", retired, err)
+		}
+	}
 	root := filepath.Dir(qaLibraryPath)
-	for _, skill := range []string{"test", "audit-visual", "regression", "tdd"} {
+	for _, skill := range []string{"test", "qa"} {
 		raw, err := os.ReadFile(filepath.Join(root, skill, "SKILL.md"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(raw), "disable-model-invocation: true") ||
-			!strings.Contains(string(raw), "tier: user-only") {
-			t.Errorf("%s is not explicitly invoked compatibility guidance", skill)
-		}
-		if skill == "regression" || skill == "tdd" {
-			if !strings.Contains(string(raw), "triggers: []") {
-				t.Errorf("%s retains an automatic discovery trigger", skill)
-			}
+		if !strings.Contains(string(raw), "tier: always") {
+			t.Errorf("canonical %s skill must declare its current always-on tier", skill)
 		}
 	}
-	raw, err := os.ReadFile(filepath.Join(root, "audit-visual", "agents", "openai.yaml"))
+	raw, err := os.ReadFile(filepath.Join(root, "qa", "agents", "openai.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw), "allow_implicit_invocation: false") {
-		t.Fatal("Audit Visual compatibility must not be automatically invoked by Codex")
+	if !strings.Contains(string(raw), "allow_implicit_invocation: true") || strings.Contains(string(raw), "test-only authoring") || strings.Contains(string(raw), "author focused tests") {
+		t.Fatal("canonical QA must remain discoverable for integrated qualification")
+	}
+	if _, err := os.Stat(filepath.Join(root, "qa", "references", "visual", "procedure.md")); err != nil {
+		t.Fatalf("canonical QA visual procedure missing: %v", err)
 	}
 }
 

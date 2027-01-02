@@ -111,7 +111,7 @@ func TestTransferredEvalOwnership(t *testing.T) {
 			var cases []struct {
 				ID, Prompt    string
 				ExpectedSkill string `json:"expected_skill"`
-				Assertions    []map[string]any
+				Assertions    []any
 			}
 			if err := json.Unmarshal(raw, &cases); err != nil {
 				t.Fatal(path, section, err)

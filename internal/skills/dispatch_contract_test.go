@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	dispatchStubPath = "../../skills/dispatch/SKILL.md"
+	dispatchStubPath = "../../skills/debugger/SKILL.md"
 	dispatchUserOnly = "disable-model-invocation: true"
 )
 
@@ -21,13 +21,32 @@ func TestDispatchContractRealStub(t *testing.T) {
 		t.Fatalf("frontmatterOK=%v err=%v", s.frontmatterOK, s.err)
 	}
 	if !s.dmi {
-		t.Fatal("dispatch lacks top-level disable-model-invocation: true")
+		t.Fatal("debugger alias lacks top-level disable-model-invocation: true")
 	}
-	if s.target != "build" || aliasExpected["dispatch"] != "build" {
-		t.Fatalf("alias_of = %q, aliasExpected = %q, want build", s.target, aliasExpected["dispatch"])
+	if s.target != "debug" || aliasExpected["debugger"] != "debug" {
+		t.Fatalf("alias_of = %q, aliasExpected = %q, want debug", s.target, aliasExpected["debugger"])
 	}
-	if issues := aliasCheckStub("dispatch", "skills/dispatch/SKILL.md", s); len(issues) != 0 {
+	if issues := aliasCheckStub("debugger", "skills/debugger/SKILL.md", s); len(issues) != 0 {
 		t.Fatalf("issues: %v", issues)
+	}
+}
+
+func TestRetiredDispatchRoutesThroughWorkorder(t *testing.T) {
+	data, err := os.ReadFile("../../skill-library/library/engineering/workorder/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.Join(strings.Fields(string(data)), " ")
+	for _, phrase := range []string{
+		"Plan, Build and Dispatch are retired public entries",
+		"route their work through canonical Workorder",
+	} {
+		if !strings.Contains(s, phrase) {
+			t.Fatalf("Workorder source missing retirement contract %q", phrase)
+		}
+	}
+	if _, err := os.Stat("../../skills/dispatch/SKILL.md"); !os.IsNotExist(err) {
+		t.Fatalf("retired dispatch entry still exists: %v", err)
 	}
 }
 
@@ -41,12 +60,12 @@ func TestDispatchContractRealMapping(t *testing.T) {
 	}
 	var found []AliasMapping
 	for _, m := range mappings {
-		if m.Alias == "dispatch" {
+		if m.Alias == "debugger" {
 			found = append(found, m)
 		}
 	}
-	if len(found) != 1 || found[0].Target != "build" || found[0].Path != "skills/dispatch/SKILL.md" {
-		t.Fatalf("dispatch mappings = %v, want one mapping to build", found)
+	if len(found) != 1 || found[0].Target != "debug" || found[0].Path != "skills/debugger/SKILL.md" {
+		t.Fatalf("debugger mappings = %v, want one mapping to debug", found)
 	}
 }
 
@@ -74,14 +93,14 @@ func TestDispatchContractUserOnlyMutations(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			root := aliasFixture(t)
-			aliasWrite(t, root, "skills/dispatch/SKILL.md", c.text)
+			aliasWrite(t, root, "skills/debugger/SKILL.md", c.text)
 			mappings, issues, err := ValidateAliases(root)
 			if err != nil {
 				t.Fatal(err)
 			}
 			mapped := false
 			for _, m := range mappings {
-				if m.Alias == "dispatch" {
+				if m.Alias == "debugger" {
 					mapped = true
 				}
 			}
@@ -91,8 +110,8 @@ func TestDispatchContractUserOnlyMutations(t *testing.T) {
 			if c.mapped && len(issues) != 0 {
 				t.Fatalf("control issues: %v", issues)
 			}
-			if !c.mapped && !aliasHas(issues, "dispatch", AliasMalformed) {
-				t.Fatalf("want dispatch/%s in %v", AliasMalformed, issues)
+			if !c.mapped && !aliasHas(issues, "debugger", AliasMalformed) {
+				t.Fatalf("want debugger/%s in %v", AliasMalformed, issues)
 			}
 		})
 	}
