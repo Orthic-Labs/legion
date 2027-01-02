@@ -12,6 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // ContractApproval is an independent, explicitly approved architecture artifact.
@@ -232,7 +234,10 @@ func ValidateContractTrace(approvalRaw, traceRaw, planRaw []byte, approvalSHA st
 		if check.Command != "go-test "+b.TestFile+" "+b.TestID || check.ID == "" || check.Manual || requiresExternalProof(check) || check.Kind != "go-test" || strings.TrimSpace(check.Command) == "" || check.Target != o.Target {
 			return fail("binding requires a software behavior check, not integrity or QA: %s/%s", b.Order, b.Check)
 		}
-		if !exact(b.TestFile) || !strings.HasSuffix(b.TestFile, "_test.go") || !strings.HasPrefix(b.TestID, "Test") || testFile == nil {
+		if strings.Contains(b.TestID, "/") {
+			return fail("v1 cannot bind a required subtest %q: hold until separately named Go test evidence is available", b.TestID)
+		}
+		if !exact(b.TestFile) || !strings.HasSuffix(b.TestFile, "_test.go") || testFile == nil {
 			return fail("invalid Go test identity %q", b.TestID)
 		}
 		testKey := b.TestFile + "\x00" + b.TestID
@@ -280,6 +285,12 @@ func containsContract(xs []string, x string) bool {
 }
 
 func declaresContractTest(raw []byte, name string) bool {
+	// Match cmd/go's isTest, including bare Test and non-ASCII suffixes.
+	suffix, ok := strings.CutPrefix(name, "Test")
+	first, _ := utf8.DecodeRuneInString(suffix)
+	if !ok || unicode.IsLower(first) {
+		return false
+	}
 	f, err := parser.ParseFile(token.NewFileSet(), "test.go", raw, 0)
 	if err != nil {
 		return false
@@ -317,7 +328,7 @@ func declaresContractTest(raw []byte, name string) bool {
 			count++
 		}
 	}
-	return count == 1 && len(name) > 4 && !(name[4] >= 'a' && name[4] <= 'z')
+	return count == 1
 }
 
 func runContractCheck(args []string, out io.Writer) error {

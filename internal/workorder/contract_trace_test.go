@@ -6,6 +6,21 @@ import (
 	"testing"
 )
 
+func TestContractGoDiscovery(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		want bool
+	}{
+		{"Test", true}, {"TestExact", true}, {"TestÉchange", true}, {"Test_1", true},
+		{"Testéchange", false}, {"Testlower", false}, {"NotATest", false},
+	} {
+		raw := []byte("package contract\nimport \"testing\"\nfunc " + tc.name + "(t *testing.T) {}\n")
+		if got := declaresContractTest(raw, tc.name); got != tc.want {
+			t.Errorf("%s discoverable = %t, want %t", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestContractTracePinnedBehavior(t *testing.T) {
 	source := []byte("package contract\nimport \"testing\"\nfunc TestExact(t *testing.T) {}\n")
 	approval := ContractApproval{Schema: "legion.contract.approved.v1", Target: "app", Requirements: []ContractRequirement{
@@ -40,6 +55,14 @@ func TestContractTracePinnedBehavior(t *testing.T) {
 		}
 	}
 	check(approval, plan, trace, "")
+	child := trace
+	child.Bindings = append([]ContractBinding(nil), trace.Bindings...)
+	child.Bindings[0].TestID = "TestExact/required"
+	childPlan := plan
+	childPlan.Orders = append([]Order(nil), plan.Orders...)
+	childPlan.Orders[0].Acceptance = append([]Check(nil), plan.Orders[0].Acceptance...)
+	childPlan.Orders[0].Acceptance[0].Command += "/required"
+	check(approval, childPlan, child, "subtest")
 	duplicate := approval
 	duplicate.Requirements = append(append([]ContractRequirement(nil), approval.Requirements...), approval.Requirements[0])
 	check(duplicate, plan, trace, "duplicate approved requirement")

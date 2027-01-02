@@ -420,6 +420,12 @@ func verifyContractGoReceiptMode(r gatecompletion.Receipt, raw, graphRaw, pinRaw
 			if c.Status != "pass" && c.Status != "fail" && c.Status != "skip" {
 				return fail("unknown terminal case status")
 			}
+			// V1 only binds top-level declarations. A skipped child leaves
+			// the required parent's coverage uncertain, even on a green run.
+			parent, _, child := strings.Cut(c.Test, "/")
+			if child && expected[c.Package+"\x00"+parent] && (!c.Run || c.Status != "pass") {
+				return fail("subtest under a required test did not run and pass")
+			}
 			if expected[k] {
 				if !c.Run || c.Status != "pass" {
 					return fail("required case did not run and pass")

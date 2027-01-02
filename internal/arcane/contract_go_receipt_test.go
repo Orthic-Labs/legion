@@ -158,6 +158,22 @@ func TestContractGoReceiptDiagnostic(t *testing.T) {
 		prove(outcomes(v), pin, false)
 	}
 	saved := logRaw
+	for _, status := range []string{"pass", "skip"} {
+		// Rebind the actual event log and sidecar so only child status differs.
+		child := GoTestExecutionCase{Package: "example/proof", Test: "TestReal/row", Status: status, Run: true}
+		events := ""
+		for _, action := range []string{"run", status} {
+			events += string(marshal(map[string]string{"Package": child.Package, "Test": child.Test, "Action": action})) + "\n"
+		}
+		terminal := `{"Action":"pass","Package":"example/proof","Test":"TestReal"`
+		logRaw = []byte(strings.Replace(string(saved), terminal, events+terminal, 1))
+		manifest := x
+		manifest.Cases = []GoTestExecutionCase{x.Cases[0], child}
+		manifest.LogSHA = strings.TrimPrefix(Digest(logRaw), "sha256:")
+		childPin := pin
+		childPin.LogSHA = manifest.LogSHA
+		prove(outcomes(manifest), childPin, status == "pass")
+	}
 	logRaw = []byte("$ " + command + "\nfixture only\n")
 	falseManifest := x
 	falseManifest.LogSHA = strings.TrimPrefix(Digest(logRaw), "sha256:")
