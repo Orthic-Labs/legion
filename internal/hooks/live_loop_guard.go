@@ -264,6 +264,11 @@ func liveLoopGuardTx(ctx context.Context, tx loopTx, env Envelope, cfg map[strin
 			return liveLoopRecord(ctx, tx, session, env.Host, now, liveLoopNote{reason: fmt.Sprintf("alternating between %s and %s with the same inputs and results", recent[0].tool, recent[1].tool), trigger: "ping_pong"}, false)
 		}
 	}
+	// Crossing the threshold once per user turn also handles batched calls.
+	// Earlier loop or task findings take precedence over this reminder.
+	if env.Host == HostCodex && turnCalls >= nudgeLong && turnCalls-int64(recorded) < nudgeLong && cfgBool(cfg, "stop_nudge.enabled", true) {
+		return HookResult{Context: codexCompletionReminder}, nil
+	}
 	return HookResult{}, nil
 }
 
