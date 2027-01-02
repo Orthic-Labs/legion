@@ -2,7 +2,7 @@
 
 This amendment records the settled workflow decisions that refine the original locked V5 control-plane design. The base specification hash is `63769fc7515f7b6c346f082f3d1bb75e92b7ff0e71538e4b06bda3f2482c0760`, as referenced by [Delivery](DELIVERY.md). The consolidated owner-review record is frozen at SHA-256 `545d05030ce92e6c47ffb48c0aeddc4bdabc1770fabdb84aada7756eae056e54`. This public summary intentionally excludes private project materials and raw benchmark inputs. Do not infer proof or deployment authority from the decision record.
 
-This is the pre-index scope. Progressive stage indexes, context replacement, new stage-session handoffs and any claimed cost optimization are separate experiments. No substantive method or legacy compatibility entry is removed until parity and rollback qualify retirement.
+This is the pre-index scope. Progressive stage indexes, context replacement, new stage-session handoffs and any claimed cost optimization are separate experiments. No substantive method is removed. The later owner decision retires redundant family entries into their canonical methods; installed discovery and rollback remain release qualification.
 
 ## Workflow
 
@@ -11,9 +11,12 @@ flowchart TD
     I["Request or goal"] --> A["Architect: approved behavioral contract"]
     I -->|Existing contract or issue backlog| W["Workorder: bounded assignments and frozen acceptance"]
     A --> W
-    W -->|Explicit authorized delivery| S["Arcane: deterministic scheduler"]
-    S --> X["Alchemist or specialist: implementation and PR"]
-    X --> G["Machine checks / Gate: exact candidate receipts"]
+    W <-->|Define and freeze pass/fail| T["Test: canonical executable checks"]
+    W -->|Explicit authorization| DL["Delivery: callable operator entry"]
+    DL --> S["Arcane: deterministic scheduler"]
+    S --> H["Scratch only: verify declared file hashes. HOLD for unsupported tests or execution."]
+    W -->|Separately authorized implementation| X["Alchemist or specialist: implementation and PR"]
+    X --> G["Integration owner runs frozen checks during delivery via Gate"]
     G --> R["Review: scoped change scrutiny and integration decision"]
     R --> C["Combined candidate and exact Gate evidence"]
     C --> Q["QA: integrated journey, UX, UI and evidence integrity"]
@@ -34,15 +37,17 @@ Small direct authorized tasks and non-code work use proportionate outcome and ev
 | Decision | Family | Responsibility and outcome |
 |---|---|---|
 | LSF-01 | Architect | Clarify actual ambiguity, examine code and prior art, decide technical shape, boundaries and numbered observable behavioral contract. Absorb Grill and Spec; settle design before Workorder. Visual design belongs to Designer. |
-| LSF-02 | Workorder | Consume approved contract/backlog; use Blueprint graph where exact and available, otherwise source evidence; bounded independent slices, stable IDs, one permanent implementation owner per file, exact prerequisites, frozen pass/fail acceptance, host/authority/budget. Absorb Plan, Build, Dispatch and TDD. A worker cannot weaken its own check. Prepare only unless explicitly authorized; scheduling belongs to Arcane. |
+| LSF-02 | Workorder | Consume approved contract/backlog; use Blueprint graph where exact and available, otherwise source evidence; bounded independent slices, stable IDs, one permanent implementation owner per file, exact prerequisites, frozen pass/fail acceptance, host/authority/budget. Absorb Plan, Build and Dispatch; invoke Test to freeze acceptance. A worker cannot weaken its own check. Prepare only unless explicitly authorized; scheduling belongs to Arcane. |
 | LSF-03 | Debug | Diagnose an actual unknown-cause failure, gather discriminating evidence, and identify bounded correction or architectural escalation. QA and test-and-qualify requests are not Debug merely because a prior failure exists. |
 | LSF-04 | Review | Scoped risk-tiered diff or PR assessment of contract fidelity, defects, simplification and integration. Own combined candidate and integration/qualification decision; actual authorized actor merges only after required machine and QA proof. Oracle semantic reading is a separate role. Never use a whole-repo audit in place of a PR review. |
-| LSF-05 | QA | Check exact existing test evidence and frozen check integrity/coverage; run only missing, stale, inadequate or invalidated proof. Real integrated user journeys, UX and rendered UI. Absorb Test's functional and Audit Visual methods; not TDD or PR review. Use real declared route with isolated synthetic profiles, matching Gate artifacts, manifest check, journey execution and verification. A missing route holds only the applicable proof; unit/integration and eligible non-OS work remain independent. No installed/live-profile substitute, fabricated pass, or unauthorized physical effect. |
-| LSF-06 | Audit | On-demand read-only whole system/subsystem assessment and historical regression coverage, explicit denominator, findings and gaps. Consume QA receipts where visual/runtime evidence is needed. Specific corrective tests belong to Workorder, journey regression to QA. |
+| LSF-05 | QA | Check exact existing test evidence and frozen check integrity/coverage; run only missing, stale, inadequate or invalidated proof. Real integrated user journeys, UX and rendered UI. Absorb Audit Visual; Test owns component tests, new tests, legacy testing and regression, not QA. Use real declared route with isolated profiles & approved read-only product interfaces for real observations, matching Gate artifacts, manifest check, journey execution and verification. A missing route holds only the applicable proof; unit/integration and eligible non-OS work remain independent. No installed/live-profile substitute, fabricated pass, or unauthorized physical effect. |
+| LSF-06 | Audit | On-demand read-only whole system/subsystem assessment and historical regression coverage, explicit denominator, findings and gaps. Consume QA receipts where visual/runtime evidence is needed. Specific corrective tests use Test with Workorder freezing acceptance; journey regression belongs to QA. |
 | LSF-07 | Writing | Directly invocable prose and editing specialist; appropriate genre/voice and precision, anti-slop, no unrelated text changes or unauthorized publication. |
 | LSF-08 | Designer | Directly invocable visual/UI/interaction design specialist, relevant target and approved brief, rendered design evidence and platform-specific guidance. Brand identity remains a specialist; no extra mandatory stage. |
+| LSF-09 | Test | Author and run bounded observable checks, assess legacy suites and replay bounded regressions. Workorder calls Test before execution; preserve frozen assertions and exact machine evidence. |
+| LSF-10 | Delivery | Explicit operator entry for frozen, authorized scratch Workorders; uses existing Arcane admission and receipts, not Commit or a release. Missing host capability holds the requested effect. |
 
-Legacy public Build, Plan, Dispatch, Grill, Spec, Test, TDD, Regression and Audit Visual are compatibility or internal methods, not separate mandatory workflow stages. Keep explicit/manual compatibility until actual host discovery, collision handling, equivalent invocation, matched outcomes and rollback qualify the replacement. Preserve all existing execution/tooling constraints; do not alter the release lock during source work.
+Test is a directly callable canonical method (new ninth family), invoked by Workorder to define frozen executable checks before delivery; the authorized integration owner runs those checks during implementation via the declared runner. Arcane scratch verifies file hashes only. A Workorder requiring executable checks must HOLD on that route. Test owns new test authoring/execution, legacy suite assessment and regression methods. QA is integrated customer flows, UX and visual UI, not component or test-only authoring. Audit is read-only and consumes Test regression receipts; neither Audit nor QA substitutes for Test. Retire the separate exposed TDD and Regression source skills; their substantive methods live inside Test and the existing historical regression CLI/engine remains. Build, Plan, Dispatch, Tasklist, Grill, Spec and Audit Visual are retired public entries. Legacy names in prompt text resolve to the canonical method only. They expose no public command or execution authority. Their useful procedures are internal references under Workorder, Architect and QA; native CLI commands and historical formats remain. Verify exposed names, method parity & rollback before retiring installed entries. Keep the prior signed release available for rollback. Ten canonical workflow families: the nine library families plus Delivery, a thin user-invoked plugin operator over explicit existing Arcane scratch authority. No new execution route is activated. Preserve all existing execution/tooling constraints; do not alter the release lock during source work.
 
 Arcane is deterministic scheduling and execution-state machinery, not a model role or semantic reviewer. Alchemist is an implementation role; Sage, Oracle, Scout and Council preserve their separate doctrines. Gate owns mechanical proof. Legion owns skills and control-plane source, not Membrane. Restore conditional Membrane tool guides as specified in V5; no skill ownership transfer. Project inputs are durable principles, ranked measurable goals and empirical evidence/decisions, supplied as relevant context rather than three more compulsory public skills.
 
@@ -75,6 +80,6 @@ Observed historical Gate pass at `5c84bd8d` does not qualify the later source ch
 
 - [#307](https://github.com/Orthic-Labs/legion/pull/307) V5 foundations and scratch qualification.
 - [#308](https://github.com/Orthic-Labs/legion/pull/308) LSF-01 Architect.
-- [#309](https://github.com/Orthic-Labs/legion/pull/309) intermediate Test/QA/refactoring; the final LSF-02/05/06 disposition takes precedence. Do not activate a public Test replacement as an intermediate state.
-- [#310](https://github.com/Orthic-Labs/legion/pull/310) final Workorder, QA/Review/Audit and compact profile of eight families; retained Debug, Writing, Designer. Scope checks and rollback must pass together.
+- [#309](https://github.com/Orthic-Labs/legion/pull/309) intermediate Test/QA/refactoring; the final LSF-02/05/06 disposition takes precedence. The later Test decision supersedes the earlier intermediate QA absorption; canonical Test is directly callable.
+- [#310](https://github.com/Orthic-Labs/legion/pull/310) final Workorder, QA/Review/Audit and compact profile (eight families at that historical revision); retained Debug, Writing, Designer. Scope checks and rollback must pass together.
 - [#304](https://github.com/Orthic-Labs/legion/pull/304) / [#305](https://github.com/Orthic-Labs/legion/pull/305) earlier overlapping Delivery prototypes; preserve useful unique evidence/requirements while retaining stronger V5 evidence and effect guards, not independent competing merges.

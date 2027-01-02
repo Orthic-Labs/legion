@@ -18,8 +18,8 @@ metadata:
 One public method for planning and settled implementation context. Default is preparation only:
 no product edits, worker launch, merge, issue closure, publication or authority grant. Explicit
 implementation requests use the existing internal implementation procedure, not an automatic
-dispatch or a new runtime. Legacy Plan, Build and Dispatch calls remain manual compatibility
-entry points until parity is independently proven. Do not create a plan or ceremony for an
+dispatch or a new runtime. Plan, Build and Dispatch are retired public entries; route their work
+through canonical Workorder, preserving internal migration evidence. Do not create a plan or ceremony for an
 ordinary answer or tiny reversible edit.
 
 ## Freeze the work
@@ -41,7 +41,7 @@ ordinary answer or tiny reversible edit.
    not grant writes. One path is never handed through serial workers; consolidate its edits. For
    shared dependencies/paired repos, explicitly name repo, base and publication/consumption order;
    maintain a per-repo graph plus a cross-repo milestone ledger, not guessed paths.
-4. Make each order a thin coherent outcome with its own check and independently observable proof.
+4. Call Test for each criterion’s executable pass/fail check; freeze it and bind independent proof.
    Separate **ready read-only preparation**, **conditional implementation** and **held native or
    release qualification** as distinct records. Do not dispatch a preparation as a fix, combine
    ready and held work in a single state, or mistake a fixture or tracer for the product outcome.
@@ -77,10 +77,8 @@ ordinary answer or tiny reversible edit.
    budgets. Unbounded impact requires the smallest demonstrably safe additional scope. Gate and
    authorized integration remain separate, exact-base admission; a workorder cannot grant it.
 
-Present the ready/waiting/held frontier and release conditions, per-leaf coverage, and which
-checks remain unbound. Do not report completion from a graph, an agent claim or an unevaluated
-check definition. For settled implementation load `references/implementation.md`; the test-first
-method is `procedure.md` under `references/internal/tdd/` in a compact projection,
-`../tdd/SKILL.md` in the full library. Review owns the integration decision after required Gate and QA evidence.
-If a host cannot resolve the packaged references, report that method unavailable. No automatic
-verification ladder, permissions or worker starts: the harness and explicit admission govern.
+List ready, waiting & held leaves, release conditions, coverage & unbound checks. Required red not-run/blocked with reason holds implementation; scratch hashes
+or worker receipts never open a slice. Graphs, claims & definitions alone prove no completion. For settled implementation load `references/implementation.md`; canonical Test
+owns test-first (`procedure.md` under `references/internal/test/` in compact profiles, `../test/SKILL.md` in full). Review owns integration after required Gate/QA evidence.
+If references cannot resolve, report unavailable. No automatic ladder, permissions or worker starts:
+the harness and explicit admission govern.

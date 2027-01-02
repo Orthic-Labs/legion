@@ -2,7 +2,7 @@
 
 Lens 15's reference. Apps are judged per shipped OS; a screenshot from one OS never clears
 another. The code-side twin is `/audit`'s `platform-parity` lens (per-OS `#[cfg]` branches, CI,
-stubs — the audit skill's `../../audit/references/desktop-tauri-checklist.md` §6); THIS lens judges the
+stubs — the audit skill's `../../../audit/references/desktop-tauri-checklist.md` §6); THIS lens judges the
 rendered result. Where the consuming repository keeps a cross-platform implementation contract (for example `docs/RIGHT-SUITE-CROSS-PLATFORM.md`, a project-overlay doc), follow it.
 
 ## Coverage rule
@@ -18,7 +18,7 @@ about macOS traffic lights. The verdict must name which OSes were actually inspe
 - No custom-drawn fake traffic lights.
 - Shortcuts render as mac chords (`⌘⌥⌃⇧` via `<Kbd>`), never "Ctrl+…" strings.
 - Menu-bar/dock behavior matches app type; fullscreen transition doesn't break the titlebar.
-- Font smoothing is a Designer typography check (see `../../../design/designer/references/typography.md`); this lens does not judge it. Mac renders text heavier by default, so report only what the capture shows, and route the judgment to Designer.
+- Font smoothing is a Designer typography check (see `../../../../design/designer/references/typography.md`); this lens does not judge it. Mac renders text heavier by default, so report only what the capture shows, and route the judgment to Designer.
 
 ## Windows (desktop)
 

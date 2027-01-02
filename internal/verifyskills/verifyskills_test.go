@@ -18,9 +18,6 @@ const skillBody = "---\nname: demo\ndescription: Demo skill.\nmetadata:\n  legio
 
 var aliasTargets = map[string]string{
 	"debugger": "debug",
-	"dispatch": "build",
-	"tasklist": "plan",
-	"delivery": "commit",
 	"gotchas":  "learn",
 }
 

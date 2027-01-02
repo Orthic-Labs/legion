@@ -14,12 +14,12 @@ func source() []SourceSkill {
 	return out
 }
 
-func TestBuildExposesEightFamiliesAndCompactInputs(t *testing.T) {
+func TestBuildExposesNineFamiliesAndCompactInputs(t *testing.T) {
 	p, r, err := Build(Request{Name: "default", Revision: 1}, source(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Schema != Schema || len(p.Skills) != 8 || len(p.Guides) != 0 || len(p.Inputs) != 3 {
+	if p.Schema != Schema || len(p.Skills) != len(CoreFamilies) || len(p.Skills) != 9 || len(p.Guides) != 0 || len(p.Inputs) != 3 {
 		t.Fatalf("projection = %+v", p)
 	}
 	expected := append([]string(nil), CoreFamilies...)
@@ -29,6 +29,30 @@ func TestBuildExposesEightFamiliesAndCompactInputs(t *testing.T) {
 	}
 	if len(r.OmittedGuides) != len(GuideDefs) || r.Projection != "default" || p.ReceiptHash == "" {
 		t.Fatalf("receipt = %+v", r)
+	}
+}
+
+func TestConsolidatedMethodsDoNotExposeRetiredFamilies(t *testing.T) {
+	for _, kind := range []string{"regression", "tdd"} {
+		p, _, err := Build(Request{Name: kind, Revision: 1, Kind: kind, Families: []string{kind}}, source(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(p.Skills) != 1 || p.Skills[0].ID != "test" || p.Skills[0].Family != "test" {
+			t.Fatalf("%s exposed retired skill: %+v", kind, p.Skills)
+		}
+		for _, skill := range p.Skills {
+			if skill.ID == "regression" || skill.ID == "tdd" {
+				t.Fatalf("%s exposed retired public entry: %s", kind, skill.ID)
+			}
+		}
+	}
+	qa, _, err := Build(Request{Name: "qa", Revision: 1, Kind: "qa", Families: []string{"qa"}}, source(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(qa.Skills) != 1 || qa.Skills[0].ID != "qa" {
+		t.Fatalf("QA projection embedded another public skill: %+v", qa.Skills)
 	}
 }
 
@@ -92,7 +116,7 @@ func TestWorkorderSupersedesLegacyVisibleFamilies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Skills) != 1 || p.Skills[0].ID != "workorder" || len(p.Methods) != 3 || p.Methods[0].Family != "workorder" || p.Methods[0].Status != "bound" || p.Methods[1].Method != "test-first" || p.Methods[2].Status != "unavailable" {
+	if len(p.Skills) != 1 || p.Skills[0].ID != "workorder" || len(p.Methods) != 3 || p.Methods[0].Family != "workorder" || p.Methods[0].Status != "bound" || p.Methods[1].Method != "test-first" || p.Methods[1].Family != "test" || p.Methods[1].Status != "unavailable" || p.Methods[2].Status != "unavailable" {
 		t.Fatalf("unexpected compatibility projection: %+v", p)
 	}
 	for _, kind := range []string{"plan", "dispatch", "build"} {
@@ -104,7 +128,7 @@ func TestWorkorderSupersedesLegacyVisibleFamilies(t *testing.T) {
 }
 
 func TestConsolidatedArchitectAndTestBindings(t *testing.T) {
-	for _, tc := range []struct{ kind, family string }{{"grill", "architect"}, {"spec", "architect"}, {"regression", "audit"}, {"test", "qa"}, {"qa", "qa"}, {"audit-visual", "qa"}} {
+	for _, tc := range []struct{ kind, family string }{{"grill", "architect"}, {"spec", "architect"}, {"historical-regression", "audit"}, {"regression", "test"}, {"tdd", "test"}, {"test", "test"}, {"qa", "qa"}, {"audit-visual", "qa"}} {
 		p, _, err := Build(Request{Name: tc.kind, Revision: 1, Families: []string{tc.kind}, Kind: tc.kind}, source(), nil)
 		if err != nil || len(p.Skills) != 1 || p.Skills[0].Family != tc.family || len(p.Methods) != 1 || p.Methods[0].Family != tc.family || p.Methods[0].Status != "bound" {
 			t.Fatalf("%s: %+v %v", tc.kind, p, err)

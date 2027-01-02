@@ -1,7 +1,7 @@
 # Designer visual evidence capture
 
 Use this reference when a qualitative critique needs rendered pixels. For capture procedure,
-follow the canonical [`audit-visual` capture protocol](../../../engineering/audit-visual/references/visual-qa-capture.md)
+follow the canonical [`audit-visual` capture protocol](../../../engineering/qa/references/visual/visual-qa-capture.md)
 and the project's QA contract. This file makes that procedure reachable from Designer; it does not
 make Designer the owner of rendered-state coverage.
 
@@ -14,7 +14,7 @@ make Designer the owner of rendered-state coverage.
 - For qualitative critique, gather enough pixels to substantiate the specific visual findings.
   Freeze a complete route/viewport/state matrix and reconcile coverage only when the request asks
   for rendered-state enumeration, coverage, or regression evidence; route that work to
-  `/audit-visual`.
+  `/qa`.
 - QA owns functional interaction execution. Designer may use QA-produced captures as evidence,
   while making no claim that capture alone proves functional behavior.
 - If the target cannot be rendered, the host has no capture capability, or required pixels are

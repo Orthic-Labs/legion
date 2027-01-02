@@ -10,6 +10,10 @@
   "capabilities": {
     "skills": [
       {
+        "id": "adapt",
+        "path": "library/core/adapt/SKILL.md"
+      },
+      {
         "id": "ads",
         "path": "library/marketing/ads/SKILL.md"
       },
@@ -38,10 +42,6 @@
         "path": "library/engineering/audit-fix/SKILL.md"
       },
       {
-        "id": "audit-visual",
-        "path": "library/engineering/audit-visual/SKILL.md"
-      },
-      {
         "id": "blueprint",
         "path": "library/engineering/blueprint/SKILL.md"
       },
@@ -54,10 +54,6 @@
         "path": "library/design/brand-identity/SKILL.md"
       },
       {
-        "id": "build",
-        "path": "library/engineering/build/SKILL.md"
-      },
-      {
         "id": "calendar-work",
         "path": "library/operations/calendar-work/SKILL.md"
       },
@@ -68,6 +64,10 @@
       {
         "id": "commit",
         "path": "library/engineering/commit/SKILL.md"
+      },
+      {
+        "id": "cortex",
+        "path": "library/core/cortex/SKILL.md"
       },
       {
         "id": "council",
@@ -98,10 +98,6 @@
         "path": "library/design/designer/SKILL.md"
       },
       {
-        "id": "dispatch",
-        "path": "skills/dispatch/SKILL.md"
-      },
-      {
         "id": "explore",
         "path": "library/engineering/explore/SKILL.md"
       },
@@ -116,10 +112,6 @@
       {
         "id": "gotchas",
         "path": "skills/gotchas/SKILL.md"
-      },
-      {
-        "id": "grill",
-        "path": "library/engineering/grill/SKILL.md"
       },
       {
         "id": "guard",
@@ -150,6 +142,10 @@
         "path": "library/core/learn/SKILL.md"
       },
       {
+        "id": "ledger",
+        "path": "library/core/ledger/SKILL.md"
+      },
+      {
         "id": "macos-development",
         "path": "library/engineering/macos-development/SKILL.md"
       },
@@ -164,10 +160,6 @@
       {
         "id": "oracle",
         "path": "skills/oracle/SKILL.md"
-      },
-      {
-        "id": "plan",
-        "path": "library/engineering/plan/SKILL.md"
       },
       {
         "id": "prune",
@@ -198,20 +190,12 @@
         "path": "library/marketing/social/SKILL.md"
       },
       {
-        "id": "spec",
-        "path": "library/engineering/spec/SKILL.md"
-      },
-      {
-        "id": "tasklist",
-        "path": "skills/tasklist/SKILL.md"
-      },
-      {
-        "id": "tdd",
-        "path": "library/engineering/tdd/SKILL.md"
-      },
-      {
         "id": "terse",
         "path": "library/core/terse/SKILL.md"
+      },
+      {
+        "id": "test",
+        "path": "library/engineering/test/SKILL.md"
       },
       {
         "id": "verify",
@@ -224,6 +208,10 @@
       {
         "id": "watchdog",
         "path": "skills/watchdog/SKILL.md"
+      },
+      {
+        "id": "workorder",
+        "path": "library/engineering/workorder/SKILL.md"
       },
       {
         "id": "writing",

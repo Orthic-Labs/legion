@@ -173,6 +173,37 @@ func TestBuildBindsMethodsAndSourceBoundInputs(t *testing.T) {
 	}
 }
 
+func TestRollbackPreservesEightFamilyProjection(t *testing.T) {
+	source, err := LoadLibrary(testLibrary(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	families := []string{"architect", "workorder", "debug", "qa", "review", "audit", "writing", "designer"}
+	old, receipt, err := Build(Request{Name: "prior", Revision: 1, Families: families}, source, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, next, err := Build(Request{Name: "current", Revision: 2}, source, &old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	prior, active, out := filepath.Join(root, "prior"), filepath.Join(root, "active"), filepath.Join(root, "restored")
+	if err := Write(prior, old, receipt); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(active, current, next); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, diag := runCLI(t, "rollback", "--current", active, "--prior", prior, "--out", out); code != 0 {
+		t.Fatalf("rollback: %s", diag)
+	}
+	got, _, err := Read(out)
+	if err != nil || len(got.Skills) != 8 || got.ReceiptHash != old.ReceiptHash {
+		t.Fatalf("restored %d families, receipt %s, error %v", len(got.Skills), got.ReceiptHash, err)
+	}
+}
+
 func TestRunCLIRollbackUsesReceiptGuard(t *testing.T) {
 	library := testLibrary(t)
 	source, err := LoadLibrary(library)
@@ -260,6 +291,10 @@ func TestActualLibraryPortableReferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	compact, _, err := Build(Request{Name: "compact", Revision: 1, Families: []string{"workorder"}, Kind: "implementation"}, src, nil)
+	if err != nil || len(compact.Methods) != 3 || compact.Methods[1].Status != "bound" || compact.Methods[2].Status != "unavailable" {
+		t.Fatalf("compact Workorder must bind its Test procedure without claiming QA: %+v, %v", compact.Methods, err)
+	}
 	p, r, err := Build(Request{Name: "actual", Revision: 1}, src, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -268,27 +303,43 @@ func TestActualLibraryPortableReferences(t *testing.T) {
 	if err := Write(dir, p, r); err != nil {
 		t.Fatal(err)
 	}
+	for _, skill := range p.Skills {
+		if skill.Family != "workorder" {
+			continue
+		}
+		only := []VisibleSkill{skill}
+		if got := methodBindings(Request{Kind: "implementation"}, only); got[1].Status != "bound" {
+			t.Fatalf("missing inline test-first procedure: %v", got)
+		}
+		for _, kind := range []string{"test", "regression"} {
+			if got := methodBindings(Request{Kind: kind}, only); got[0].Status != "unavailable" {
+				t.Fatalf("inline procedure exposed as standalone %s: %v", kind, got)
+			}
+		}
+	}
 	for _, path := range []string{
 		"skills/architect/references/intake-and-acceptance.md",
 		"skills/workorder/references/implementation.md",
 		"skills/workorder/references/ledger.md",
-		"skills/workorder/references/internal/tdd/procedure.md",
-		"skills/workorder/references/internal/tdd/references/test-quality.md",
-		"skills/build/references/checks.md",
-		"skills/build/references/parallel.md",
+		"skills/workorder/references/internal/test/procedure.md",
+		"skills/workorder/references/internal/test/references/test-quality.md",
+		"skills/workorder/references/checks.md",
+		"skills/workorder/references/parallel.md",
 		"skills/qa/references/manual.md",
-		"skills/qa/references/internal/audit-visual/procedure.md",
-		"skills/qa/references/internal/audit-visual/references/visual-qa-capture.md",
-		"skills/qa/references/internal/test/procedure.md",
-		"skills/audit/references/internal/regression/procedure.md",
-		"skills/audit/references/internal/regression/references/register.schema.json",
+		"skills/test/SKILL.md",
+		"skills/test/references/regression/procedure.md",
+		"skills/test/references/test-first.md",
+		"skills/qa/references/visual/procedure.md",
+		"skills/qa/references/visual/visual-qa-capture.md",
+		"skills/audit/references/internal/test/procedure.md",
+		"skills/audit/references/internal/test/references/regression/register.schema.json",
 		"_shared/review-evidence.md",
 	} {
 		if data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path))); err != nil || len(data) == 0 {
 			t.Fatalf("required reference %s: %v", path, err)
 		}
 	}
-	for _, path := range []string{"skills/tdd/SKILL.md", "skills/build/SKILL.md", "skills/plan/SKILL.md", "skills/test/SKILL.md", "skills/audit-visual/SKILL.md", "skills/regression/SKILL.md", "skills/qa/references/internal/test/SKILL.md", "skills/qa/evals/evals.json"} {
+	for _, path := range []string{"skills/tdd/SKILL.md", "skills/grill/SKILL.md", "skills/spec/SKILL.md", "skills/dispatch/SKILL.md", "skills/tasklist/SKILL.md", "skills/build/SKILL.md", "skills/plan/SKILL.md", "skills/audit-visual/SKILL.md", "skills/regression/SKILL.md", "skills/qa/references/internal/test/procedure.md", "skills/qa/references/internal/test/SKILL.md", "skills/qa/evals/evals.json"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(path))); !os.IsNotExist(err) {
 			t.Fatalf("unexpected exposed file %s: %v", path, err)
 		}
@@ -620,10 +671,17 @@ func TestLegacyV1ProfileRollbackByteIdentical(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	canonicalTest := false
 	for _, skill := range newProfile.Skills {
-		if skill.ID == "build" || skill.ID == "test" {
+		if skill.ID == "build" || skill.ID == "tdd" || skill.ID == "regression" {
 			t.Fatalf("legacy family in v2: %s", skill.ID)
 		}
+		if skill.ID == "test" {
+			canonicalTest = skill.Family == "test" && skill.ContentSHA256 != old.Skills[1].ContentSHA256
+		}
+	}
+	if !canonicalTest {
+		t.Fatal("v2 must render the current Test method, not reuse the v1 file")
 	}
 	back := filepath.Join(t.TempDir(), "back")
 	if c, _, d := runCLI(t, "rollback", "--current", current, "--prior", prior, "--out", back); c != 0 {

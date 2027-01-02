@@ -25,7 +25,7 @@ const legacySchema = "legion.skill-profile.v1"
 
 // CoreFamilies are the proposed visible method families. Roles are deliberately
 // absent because a role is an execution identity, not a skill surface.
-var CoreFamilies = []string{"architect", "workorder", "debug", "qa", "review", "audit", "writing", "designer"}
+var CoreFamilies = []string{"architect", "workorder", "debug", "test", "qa", "review", "audit", "writing", "designer"}
 
 // GuideDefs are conditioned tool-use guides. A guide may be visible in a
 // projection when its condition is present, but never becomes another core
@@ -340,13 +340,21 @@ func inputExposure(inputs []ProjectInput) ([]InputExposure, ExposureUsage) {
 }
 
 func methodBindings(req Request, visible []VisibleSkill) []MethodBinding {
+	internalTest := false
 	available := make(map[string]struct{}, len(visible))
 	for _, skill := range visible {
 		available[skill.Family] = struct{}{}
+		if skill.Family == "workorder" {
+			for _, ref := range skill.References {
+				if ref.Path == "skills/workorder/references/internal/test/procedure.md" {
+					internalTest = true
+				}
+			}
+		}
 	}
 	add := func(method, family, target, reason, status string) MethodBinding {
 		if family != "" {
-			if _, ok := available[family]; ok {
+			if _, ok := available[family]; ok || (method == "test-first" && internalTest) {
 				status = "bound"
 			} else {
 				status = "unavailable"
@@ -367,17 +375,19 @@ func methodBindings(req Request, visible []VisibleSkill) []MethodBinding {
 		}
 	case "architecture", "engineering-design", "clarify", "grill", "spec", "acceptance":
 		bindings = append(bindings, add("architect", "architect", req.Target, "clarification, technical decisions and acceptance belong to Architect", "unavailable"))
-	case "regression", "historical-regression":
-		bindings = append(bindings, add("historical-regression", "audit", req.Target, "project-wide historical coverage assessment belongs to Audit", "unavailable"))
-	case "test", "qa", "visual-test", "audit-visual", "regression-proof":
+	case "historical-regression":
+		bindings = append(bindings, add("audit", "audit", req.Target, "read-only historical coverage assessment belongs to Audit", "unavailable"))
+	case "regression", "regression-proof", "test", "tdd":
+		bindings = append(bindings, add("test", "test", req.Target, "executable test authoring, proof and regression coverage belong to Test", "unavailable"))
+	case "qa", "visual-test", "audit-visual":
 		bindings = append(bindings, add("qa", "qa", req.Target, "integrated customer journey and visual proof belong to QA", "unavailable"))
 	case "debug":
 		bindings = append(bindings, add("debug", "debug", req.Target, "unknown causal diagnosis belongs to Debug", "unavailable"))
 	case "plan", "planning", "workorder":
 		bindings = append(bindings, add("prepare", "workorder", req.Target, "planning requires Workorder", "unavailable"))
-	case "implementation", "settled-implementation", "build", "dispatch", "tdd":
+	case "implementation", "settled-implementation", "build", "dispatch":
 		bindings = append(bindings, add("build", "workorder", req.Target, "settled implementation uses Workorder context and the internal implementation method", "unavailable"))
-		bindings = append(bindings, add("test-first", "workorder", req.Target, "freeze acceptance before edits; use the internal test-first procedure when applicable", "unavailable"))
+		bindings = append(bindings, add("test-first", "test", req.Target, "Workorder freezes Test-defined acceptance before edits", "unavailable"))
 		bindings = append(bindings, add("qa", "qa", req.Target, "required integrated QA is separate from worker evidence", "unavailable"))
 	case "review":
 		bindings = append(bindings, add("review", "review", req.Target, "scoped review requires Review", "unavailable"))
@@ -422,18 +432,20 @@ func Build(req Request, source []SourceSkill, previous *Projection) (Projection,
 	if _, err := sortedUnique(families); err != nil {
 		return Projection{}, Receipt{}, fmt.Errorf("families: %w", err)
 	}
-	// Explicit legacy family names normalize to their consolidated methods; the
-	// compatibility stubs retain their manual command semantics.
+	// Explicit legacy family names normalize to their consolidated methods; this
+	// does not register command stubs.
 	for i, family := range families {
 		switch family {
-		case "plan", "build", "dispatch", "tasklist", "tdd":
+		case "plan", "build", "dispatch", "tasklist":
 			families[i] = "workorder"
 		case "grill", "spec":
 			families[i] = "architect"
-		case "test", "audit-visual":
+		case "audit-visual":
 			families[i] = "qa"
-		case "regression":
+		case "historical-regression":
 			families[i] = "audit"
+		case "tdd", "regression":
+			families[i] = "test"
 		}
 	}
 	sort.Strings(families)
@@ -1021,18 +1033,20 @@ func ownSupportPath(rel string) bool {
 	return true
 }
 
-var workorderSupport = []struct{ id, file string }{
-	{"build", "references/checks.md"},
-	{"build", "references/parallel.md"},
-	{"plan", "references/modes.md"},
+// Prior frozen profiles may contain these manifest-pinned reference paths.
+// Preserve reader/rollback validation only; new projections use Workorder-owned
+// files and never discover the retired skill entries.
+var legacyWorkorderSupport = []string{
+	"skills/build/references/checks.md",
+	"skills/build/references/parallel.md",
+	"skills/plan/references/modes.md",
 }
 
 // These are scoped procedural documents, not new visible families. Rename the
 // entry document to procedure.md and retain its relative reference layout.
 var internalProcedures = map[string][]struct{ id, marker string }{
-	"qa":        {{"audit-visual", "Audit Visual"}, {"test", "Test proof method"}},
-	"audit":     {{"regression", "Regression procedure"}},
-	"workorder": {{"tdd", "test-first method"}},
+	"audit":     {{"test", "canonical Test"}},
+	"workorder": {{"test", "canonical Test"}},
 }
 
 var directReference = regexp.MustCompile(`(^|[^[:alnum:]_./-])((references|specialists|engine)/[[:alnum:]_./-]+\.(md|json|jsx|js|svg|html))\b`)
@@ -1068,8 +1082,8 @@ func allowedReference(group, id, rel string) bool {
 		}
 	}
 	if id == "workorder" {
-		for _, ref := range workorderSupport {
-			if rel == "skills/"+ref.id+"/"+ref.file {
+		for _, path := range legacyWorkorderSupport {
+			if rel == path {
 				return true
 			}
 		}
@@ -1172,22 +1186,6 @@ func loadReferences(root string, item librarySkill, byID map[string]librarySkill
 			return nil, err
 		}
 		refs = append(refs, ReferenceFile{Path: "_shared/" + name, SHA256: contentHash(string(data)), Content: string(data)})
-	}
-	if item.ID == "workorder" {
-		for _, support := range workorderSupport {
-			if !contains(support.id + "/" + support.file) {
-				continue
-			}
-			source, ok := byID[support.id]
-			if !ok {
-				return nil, fmt.Errorf("missing internal reference source %s", support.id)
-			}
-			ref, err := manifestReference(root, source, support.file, "skills/"+support.id+"/"+support.file)
-			if err != nil {
-				return nil, err
-			}
-			refs = append(refs, ref)
-		}
 	}
 	for _, procedure := range internalProcedures[item.ID] {
 		prefix := "references/internal/" + procedure.id + "/"

@@ -470,21 +470,31 @@ func liftRisk(risk, floor string) string {
 // stale task/branch failure facts can select Debug. It is deliberately not a
 // generic "test" keyword match. A diagnosis of failed QA remains diagnosis.
 func requestedMethod(text string) string {
-	if word, _, found := commandOf(text); found {
+	if word, rest, found := commandOf(text); found {
 		name := strings.TrimPrefix(strings.ToLower(word), "/")
 		name = strings.TrimPrefix(name, "legion:")
+		// Historical /qa test-author and /test-author spell the same
+		// authoring method. Keep QA reserved for customer journeys.
+		if name == "test-author" || (name == "qa" && testAuthorAlias.MatchString(rest)) {
+			return "legion:test"
+		}
+		// Interpret legacy text only. This does not register commands or grant execution.
 		switch name {
-		case "qa", "test", "audit-visual":
+		case "qa", "audit-visual":
 			return qaSkill
+		case "delivery":
+			return "legion:delivery"
+		case "test", "tdd", "regression":
+			return "legion:test"
 		case "debug", "debugger":
 			return failureSkill
 		case "architect", "grill", "spec":
 			return "legion:architect"
-		case "workorder", "plan", "build", "dispatch", "tasklist", "tdd":
+		case "workorder", "plan", "build", "dispatch", "tasklist":
 			return "legion:workorder"
 		case "review":
 			return "legion:review"
-		case "audit", "regression":
+		case "audit":
 			return "legion:audit"
 		case "designer":
 			return "legion:designer"
@@ -503,6 +513,15 @@ func requestedMethod(text string) string {
 	}
 	if strings.HasPrefix(head, "investigate why ") && failSignals.MatchString(head) {
 		return failureSkill
+	}
+	if legacySuiteRequest.MatchString(head) && historicalSuiteScope.MatchString(text) {
+		return "legion:audit"
+	}
+	if repairTestFirst.MatchString(head) || (testRequest.MatchString(head) && testPlusRepair.MatchString(RunePrefixOf(text, 600))) {
+		return "legion:workorder"
+	}
+	if testRequest.MatchString(head) || testSuiteRequest.MatchString(head) || legacySuiteRequest.MatchString(head) {
+		return "legion:test"
 	}
 	if qaRequest.MatchString(head) && !methodQAComponent.MatchString(head) {
 		return qaSkill
@@ -543,6 +562,14 @@ func methodClause(head string) string {
 // An explicit later exclusion is not evidence for another method. A selected
 // preparation method remains distinct from permission to execute work.
 func methodVeto(text, skill string) bool {
+	if skill == "legion:test" {
+		// Keep independent cancellation clauses after removing scope and coverage statements.
+		text = testAbsence.ReplaceAllString(text, "")
+		if testCancellation.MatchString(text) {
+			return true
+		}
+		text = testScopeConstraint.ReplaceAllString(text, "")
+	}
 	if veto := methodVetoes[skill]; veto != nil && veto.MatchString(text) {
 		return true
 	}
@@ -584,7 +611,7 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	approvedExecution := method == "legion:workorder" && approvedWorkorderExecution.MatchString(methodHead(text))
 	paths := pathTokens(body)
 	domain, pathDomain := domainOf(low, paths, body)
-	if method == qaSkill || method == failureSkill || approvedExecution {
+	if method == qaSkill || method == failureSkill || method == "legion:test" || method == "legion:delivery" || approvedExecution {
 		domain = "engineering"
 	}
 	critical, criticalWhy := criticalOf(low, domain, paths, cfg, facts)
@@ -622,6 +649,10 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 	case hasCommand:
 		role = cmdRole
 		rule = "explicit"
+	case method == "legion:delivery":
+		role, rule, intent = "", "explicit delivery method", "do"
+	case method == "legion:test":
+		role, rule, intent = "", "test method", "do"
 	case method == qaSkill:
 		// QA is the lead's qualification method, not a delegated role. The
 		// router never launches it or grants authority to run a check.
@@ -700,7 +731,7 @@ func tier0(prompt string, cfg Config, rules Rules, facts Facts) (Route, bool, er
 			risk = "L2"
 		}
 	default:
-		if rule == "inline design" || rule == "qualification method" {
+		if rule == "inline design" || rule == "qualification method" || rule == "test method" || rule == "explicit delivery method" {
 			risk = "L1"
 		} else if (rule == "no role needed" || rule == "trivial change") && !(floorOther || critical) {
 			risk = "L0"

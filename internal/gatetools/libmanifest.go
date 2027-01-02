@@ -22,9 +22,9 @@ var (
 	libLegionKeys = []string{"domain", "tier", "triggers", "roles", "alias_of", "version", "effects", "host_requirements", "phone_capable"}
 	libLibraryKey = []string{"version", "effects", "host_requirements", "phone_capable"}
 	// LibAliases maps an alias command to its library skill.
-	LibAliases = map[string]string{"debugger": "debug", "dispatch": "build", "tasklist": "plan", "delivery": "commit", "gotchas": "learn"}
-	// LibCommands are the ten agent commands.
-	LibCommands = []string{"alchemist", "oracle", "council", "watchdog", "wake", "debugger", "dispatch", "tasklist", "delivery", "gotchas"}
+	LibAliases = map[string]string{"debugger": "debug", "gotchas": "learn"}
+	// LibCommands are the eight agent commands.
+	LibCommands = []string{"alchemist", "oracle", "council", "watchdog", "wake", "debugger", "delivery", "gotchas"}
 	// LibRoleNames are the ten roster roles.
 	LibRoleNames = []string{"legion", "scout", "sage", "alchemist", "alchemist-specialist", "oracle", "council", "sentry", "arcane", "guard"}
 	// LibVisibilities are the accepted package visibilities.
@@ -706,7 +706,7 @@ func libScanLibrary(root string, f *LibFlavor, errs *[]string, warnings *[]strin
 				}
 				data = LibNormalize(data)
 				files = append(files, LibFile{Path: pair[0], Sha256: SHA256Hex(data), Size: len(data)})
-				if pair[0] == "RIGHTS.json" {
+				if pair[0] == "RIGHTS.json" || strings.HasSuffix(pair[0], "/RIGHTS.json") {
 					hasRights = true
 				}
 				if libContains(libCodeExt, pyExt(pair[0])) && !(strings.HasPrefix(pair[0], "assets/") || strings.Contains(pair[0], "/assets/")) {

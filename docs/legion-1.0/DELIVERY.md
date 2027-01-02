@@ -4,7 +4,7 @@ Implementation reference for locked control-plane V5, SHA-256
 `63769fc7515f7b6c346f082f3d1bb75e92b7ff0e71538e4b06bda3f2482c0760`.
 The operator surface in this branch is a local scratch CLI. No install,
 ordinary prompt, generated hook, history import or routed message starts work.
-Keep legacy Commit aliases separate. Existing Git delivery checks remain in force.
+The directly callable Delivery operator entry replaces the obsolete Commit alias; Commit remains a separate Git method. Existing Git delivery checks remain in force.
 See the [pre-index skill-flow consolidation](SKILL-FLOW-CONSOLIDATION.md) for the
 updated skill ownership decisions and their evidence. The original V5 authority
 and rollout boundaries remain binding.
@@ -36,7 +36,7 @@ is lost. Use the returned run ID for controls. Omit the order selector for
 run-wide controls. Supervise reattaches after a host restart. Never reuse a
 state directory as the repository, patch source or credentials store.
 
-Architect owns design and numbered acceptance, Workorder owns decomposition and the frozen pre-implementation checks, and QA owns integrated customer-journey and visual evidence. The Alchemist implements and opens a PR; Review owns the integration decision and authorized merge after exact Gate and applicable QA evidence. Reuse trusted unchanged receipts, and run only missing or invalidated evidence. Audit owns wider historical regression assessment, not ordinary PR review. The eight-family trial projection uses Workorder rather than separate Plan/Build/Dispatch entry points; explicit compatibility commands remain until qualified migration. The optional structural ledger validates scope, coverage and prerequisites, not execution or qualification. It cannot admit a worker.
+Architect owns design and numbered acceptance, Workorder owns decomposition and the frozen pre-implementation checks, and QA owns integrated customer-journey and visual evidence. The Alchemist implements and opens a PR; Review owns the integration decision and authorized merge after exact Gate and applicable QA evidence. Reuse trusted unchanged receipts, and run only missing or invalidated evidence. Test owns canonical test and historical regression methods; Audit consumes that evidence for wider read-only assessment, not ordinary PR review. The trial library projection uses Workorder rather than separate Plan/Build/Dispatch entry points; the former Build/Plan/Dispatch/Tasklist skill entries are retired from source discovery; their native commands and methods remain. The optional structural ledger validates scope, coverage and prerequisites, not execution or qualification. It cannot admit a worker.
 
 Workorder binds the source revision, repository graph observations, disputed
 edges, scope, requirements, method and checks. The frozen graph records the

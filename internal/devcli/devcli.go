@@ -383,7 +383,7 @@ func catalog(root string, args []string, out, errOut io.Writer) int {
 
 var localCommandIDs = map[string]bool{
 	"alchemist": true, "council": true, "debugger": true, "delivery": true,
-	"dispatch": true, "gotchas": true, "oracle": true, "tasklist": true,
+	"gotchas": true, "oracle": true,
 	"wake": true, "watchdog": true,
 }
 

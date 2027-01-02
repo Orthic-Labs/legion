@@ -238,7 +238,6 @@ func TestQualificationIntentBeatsFailureHistory(t *testing.T) {
 		"/qa",
 		"/legion:qa",
 		"<command-name>/legion:qa</command-name>declared journeys",
-		"/test",
 	} {
 		for _, facts := range []Facts{{}, {Failure: true}} {
 			got, err := Classify(prompt, Config{}, rules, facts)
@@ -254,6 +253,22 @@ func TestQualificationIntentBeatsFailureHistory(t *testing.T) {
 			if problems := CheckRoute(got); len(problems) != 0 {
 				t.Errorf("invalid QA route: %v", problems)
 			}
+		}
+	}
+}
+
+func TestCanonicalTestAliases(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, prompt := range []string{"/test", "/test-author", "/qa test-author", "/legion:tdd", "/legion:regression"} {
+		got, err := Classify(prompt, Config{}, rules, Facts{})
+		if err != nil {
+			t.Fatalf("%q: %v", prompt, err)
+		}
+		if MethodHint(got) != "legion:test" {
+			t.Errorf("%q: method=%q, want legion:test", prompt, MethodHint(got))
 		}
 	}
 }
@@ -343,10 +358,11 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 		{"Prepare independent work orders for these issues.", "legion:workorder"},
 		{"Inspect the staged changes before merging.", "legion:review"},
 		{"Assess project-wide regression coverage.", "legion:audit"},
+		{"Measure our historical regression coverage.", "legion:audit"},
 		{"Rewrite this email in plain language.", "legion:writing"},
 		{"Restyle the responsive dashboard.", "legion:designer"},
 		{"Run the user checkout journey.", "legion:qa"},
-		{"Add unit tests for the invoice rounding logic.", ""},
+		{"Add unit tests for the invoice rounding logic.", "legion:test"},
 		{"Explain the Architect skill.", ""},
 		{"Compare the QA and debugging approaches.", ""},
 		{"Don't run QA; just review the code.", ""},
@@ -362,12 +378,16 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 		{"/legion:build", "legion:workorder"},
 		{"/legion:dispatch", "legion:workorder"},
 		{"/legion:tasklist", "legion:workorder"},
-		{"/legion:tdd", "legion:workorder"},
-		{"/legion:test", "legion:qa"},
+		{"/legion:test", "legion:test"},
+		{"/legion:tdd", "legion:test"},
+		{"/legion:regression", "legion:test"},
+		{"Write a regression test for rounding.", "legion:test"},
 		{"/legion:audit-visual", "legion:qa"},
-		{"/legion:regression", "legion:audit"},
 		{"/legion:debugger", "legion:debug"},
-		{"/legion:delivery", ""},
+		{"/legion:delivery", "legion:delivery"},
+		{"Deliver this approved work order.", ""},
+		{"Deliver this draft work order.", ""},
+		{"Deliver this frozen work order; do not start.", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.prompt, func(t *testing.T) {
@@ -403,7 +423,6 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 	}
 	for _, prompt := range []string{
 		"Do not debug the code.",
-		"Add unit tests for the invoice rounding logic.",
 		"Should I use QA or Review?",
 		"Explain the QA skill.",
 		"Compare the QA and debugging approaches.",
@@ -423,6 +442,93 @@ func TestV5DirectMethodRoutes(t *testing.T) {
 		got, err := Classify(prompt, Config{}, rules, Facts{})
 		if err != nil || MethodHint(got) != failureSkill {
 			t.Fatalf("current failure diagnosis missed Debug for %q: %+v / %v", prompt, got, err)
+		}
+	}
+}
+
+func TestTestScopeAndCancellation(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(prompt, want string) {
+		t.Helper()
+		got, err := Classify(prompt, Config{}, rules, Facts{})
+		if err != nil || MethodHint(got) != want {
+			t.Errorf("%q method=%q want=%q err=%v", prompt, MethodHint(got), want, err)
+		}
+	}
+	const prefix = "Write tests for the parser; "
+	for _, neg := range []string{"do not run ", "never run ", "no "} {
+		for _, article := range []string{"", "the "} {
+			if neg == "no " && article != "" {
+				continue
+			}
+			for _, target := range []string{"against the live profile", "in production", "outside Gate"} {
+				check(prefix+neg+article+"tests "+target+".", "legion:test")
+			}
+		}
+	}
+	check(prefix+"we have no tests for negative totals.", "legion:test")
+	check(prefix+"there are no tests at all.", "legion:test")
+	check(prefix+"there are no tests at all; do not run tests.", "")
+	check(prefix+"actually don't write any yet.", "")
+	check("Run the unit tests; do not run tests in any environment yet.", "")
+	for _, sep := range []string{" and ", "; then ", "\n"} {
+		check("Add a regression test for the date-range helper"+sep+"fix the off-by-one.", "legion:workorder")
+	}
+}
+
+func TestV5MethodBoundariesAndRiskFloors(t *testing.T) {
+	rules, err := DefaultRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		prompt string
+		skill  string
+		risk   string
+	}{
+		{"Add a test only for the Go handler's retry behavior.", "legion:test", "L1"},
+		{"Add a browser regression test for the checkout flow.", "legion:test", "L1"},
+		{"Write tests for the parser.", "legion:test", "L1"},
+		{"Write tests for the parser; do not test against the live profile.", "legion:test", "L1"},
+		{"Add unit tests for rounding; no test covers negative totals.", "legion:test", "L1"},
+		{"Write tests for the parser; never run tests in production; actually do not run tests.", "", ""},
+		{"Add a regression test and fix the off-by-one in the date-range helper.", "legion:workorder", ""},
+		{"Fix the off-by-one in the date-range helper, test first.", "legion:workorder", ""},
+		{"Write tests for the parser; never run tests against the live profile.", "legion:test", "L1"},
+		{"add unit tests for the invoice rounding logic", "legion:test", "L1"},
+		{"Create a test account for the demo.", "", ""},
+		{"Run the test journeys through right-ctl.", "legion:qa", "L1"},
+		{"Add unit tests for rounding; there are no tests today.", "legion:test", "L1"},
+		{"Write tests for rounding; don’t run tests outside Gate.", "legion:test", "L1"},
+		{"Write a regression test for rounding; do not run tests outside Gate.", "legion:test", "L1"},
+		{"Write a regression test for rounding; actually do not run tests.", "", ""},
+		{"Review the test suite changes in this PR.", "", ""},
+		{"Audit the test suite; report historical gaps only.", "legion:audit", ""},
+		{"Assess the legacy test suite for redundancy.", "legion:test", "L1"},
+		{"Run the customer onboarding journey; do not test it yet.", "", ""},
+		{"Diagnose why the build failed; do not rerun it.", "legion:debug", "L1"},
+		{"Prepare independent work orders for these issues; do not implement them.", "legion:workorder", "L1"},
+		{"/legion:grill challenge the architecture.", "legion:architect", ""},
+		{"/legion:spec define the acceptance boundary.", "legion:architect", ""},
+		{"/legion:plan split this into executable slices.", "legion:workorder", ""},
+		{"/legion:build implement the frozen work order.", "legion:workorder", ""},
+		{"/legion:dispatch execute the approved work order.", "legion:workorder", ""},
+		{"/legion:tdd add a red-green unit test.", "legion:test", ""},
+		{"/legion:regression replay the prior failure.", "legion:test", ""},
+	}
+	for _, tc := range cases {
+		got, err := Classify(tc.prompt, Config{}, rules, Facts{})
+		if err != nil {
+			t.Fatalf("%q: %v", tc.prompt, err)
+		}
+		if MethodHint(got) != tc.skill || (tc.risk != "" && got.Risk != tc.risk) {
+			t.Errorf("%q: got skill=%q risk=%q role=%q; want skill=%q risk=%q", tc.prompt, MethodHint(got), got.Risk, got.Role, tc.skill, tc.risk)
+		}
+		if problems := CheckRoute(got); len(problems) != 0 {
+			t.Errorf("%q invalid route: %v", tc.prompt, problems)
 		}
 	}
 }

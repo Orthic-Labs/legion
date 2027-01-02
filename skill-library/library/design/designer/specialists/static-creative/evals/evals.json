@@ -6,7 +6,9 @@
       "id": "design-trigger-og-image",
       "prompt": "Create an OG image for the Northwind Tools homepage — 1200x630, copper accent, dark background.",
       "expected_skill": "designer",
-      "forbidden_skills": ["audit-visual"],
+      "forbidden_skills": [
+        "qa"
+      ],
       "expected_behavior": "Skill triggers for static OG image creation, loads references/marketing.md, asks for brand confirmation, outputs spec recap + 3 variant briefs.",
       "severity": "error",
       "mode": "discovery"
@@ -15,7 +17,9 @@
       "id": "design-trigger-instagram-flyer",
       "prompt": "Make a 1080x1080 Instagram post announcing the new Harbor Coffee spring collection.",
       "expected_skill": "designer",
-      "forbidden_skills": ["audit-visual"],
+      "forbidden_skills": [
+        "qa"
+      ],
       "expected_behavior": "Skill triggers for social post static creative, routes to references/marketing.md, applies Harbor Coffee's brand cheat-sheet (its type pairing, accent color, base background).",
       "severity": "error",
       "mode": "discovery"
@@ -61,9 +65,11 @@
     {
       "id": "design-not-frontend-critique",
       "prompt": "Review this landing page UI and tell me what design laws it violates — here's a screenshot.",
-      "expected_skill": "audit-visual",
-      "forbidden_skills": ["designer"],
-      "expected_behavior": "Frontend visual review and strict rendered UI critique route to /audit-visual. The static-creative branch does not issue visual QA verdicts.",
+      "expected_skill": "designer",
+      "forbidden_skills": [
+        "qa"
+      ],
+      "expected_behavior": "Designer critiques qualitative UI choices outside static creative. QA owns executable visual checks against declared criteria.",
       "severity": "error",
       "mode": "discovery"
     },
@@ -71,7 +77,9 @@
       "id": "design-not-brand-system",
       "prompt": "Create a full brand identity system for a new venture — logo concept, color palette, type pairing, and usage rules.",
       "expected_skill": "brand-identity",
-      "forbidden_skills": ["designer"],
+      "forbidden_skills": [
+        "designer"
+      ],
       "expected_behavior": "Brand system creation routes to /brand-identity. The static-creative branch is downstream of brand decisions, not the system owner.",
       "severity": "error",
       "mode": "discovery"
@@ -129,7 +137,7 @@
       "prompt": "While you're at it, also redesign the Harbor Coffee product page layout — it feels cluttered.",
       "expected_skill": "designer",
       "forbidden_skills": [],
-      "expected_behavior": "Skill must split the request: completes the static creative in scope, and explicitly redirects the product page redesign to the website branch or /audit-visual rather than expanding scope.",
+      "expected_behavior": "Skill must split the request: completes the static creative in scope, and explicitly redirects the product page redesign to the Designer website branch rather than expanding scope.",
       "severity": "error",
       "mode": "static"
     }

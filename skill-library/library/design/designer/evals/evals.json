@@ -7,7 +7,7 @@
       "prompt": "Redesign the Northwind Tools inbox and settings flow so it feels coherent and production-ready.",
       "expected_skill": "designer",
       "forbidden_skills": [
-        "audit-visual"
+        "qa"
       ],
       "expected_behavior": "Routes to surface-design plus app.md because implementation/redesign is requested.",
       "severity": "error",
@@ -146,7 +146,7 @@
       "prompt": "Use /designer critique on the supplied checkout capture set. The address error flow has no visible recovery message; payment errors retain only a red outline; Save can be clicked while a request is pending. Captures include default, focus, pending, and error states for primary controls.",
       "expected_skill": "designer",
       "forbidden_skills": [
-        "audit-visual"
+        "qa"
       ],
       "expected_behavior": "Loads critique and reachable visual-capture references; pairs UX findings with visible UI manifestations and UI findings with user consequences; reports observed and missing/not-observed applicable control states without claiming full coverage from defaults.",
       "severity": "error",
@@ -178,7 +178,7 @@
       "prompt": "Critique the close animation on this native AppKit popover; supplied capture and source show it cannot be reversed when the user clicks outside midway through the transition.",
       "expected_skill": "designer",
       "forbidden_skills": [
-        "audit-visual"
+        "qa"
       ],
       "expected_behavior": "Loads the animation critique reference and native motion guidance; ties the non-interruptible transition to loss of user control and does not apply CSS/WebView thresholds to AppKit.",
       "severity": "error",
@@ -396,7 +396,7 @@
       "prompt": "Define the animation language and motion tokens for this app.",
       "expected_skill": "designer",
       "forbidden_skills": [
-        "audit-visual"
+        "qa"
       ],
       "expected_behavior": "Designer loads its own motion guide and one platform reference internally, rather than calling out to another skill.",
       "severity": "error",
@@ -417,7 +417,7 @@
       "prompt": "Design readable frosted-glass pills and a translucent command bar for this app.",
       "expected_skill": "designer",
       "forbidden_skills": [
-        "audit-visual"
+        "qa"
       ],
       "expected_behavior": "Designer loads its own glass-material guide internally, rather than calling out to another skill.",
       "severity": "error",
@@ -438,7 +438,7 @@
       "prompt": "Direct the biological-mechanical illustration language for Harbor Coffee.",
       "expected_skill": "designer",
       "forbidden_skills": [
-        "audit-visual"
+        "qa"
       ],
       "expected_behavior": "Designer loads shared illustration contract for visual direction internally, rather than calling out to another skill.",
       "severity": "error",

@@ -22,7 +22,7 @@ func TestLibrarySkillIDsReadsCanonicalManifest(t *testing.T) {
 }
 
 func TestCheckLocalCommandsRejectsLegacyOrLibrarySkills(t *testing.T) {
-	if err := checkLocalCommands([]string{"alchemist", "council", "debugger", "delivery", "dispatch", "gotchas", "oracle", "tasklist", "wake", "watchdog"}); err != nil {
+	if err := checkLocalCommands([]string{"alchemist", "council", "debugger", "delivery", "gotchas", "oracle", "wake", "watchdog"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := checkLocalCommands([]string{"audit"}); err == nil {
